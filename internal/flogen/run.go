@@ -17,7 +17,7 @@ type Run struct {
 
 	// Loopback gives the routers addresses in 127.0.0.0/8, so that this host can send as each of them. Set it before Prepare.
 	Loopback bool
-	// OnPacket takes each packet in the order of time. Nil: no packets are made. It must not keep Data.
+	// OnPacket takes each packet in the order of time. Nil: no packets are made. Each has a Data of its own, so it may keep them.
 	OnPacket func(Packet) error
 	// OnFlow takes what flo must store for each record, by the plan of the network: no fault is in it. Nil: not wanted.
 	OnFlow func(*model.Flow) error

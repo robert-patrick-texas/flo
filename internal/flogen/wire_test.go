@@ -146,6 +146,46 @@ func TestAPacketSaysWhenItLeaves(t *testing.T) {
 	}
 }
 
+// TestAhead: the packets that wait leave in their order, and a fault of one ends the run.
+func TestAhead(t *testing.T) {
+	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_ = c.SetReadBuffer(8 << 20)
+	to := c.LocalAddr().(*net.UDPAddr).AddrPort()
+	send := &Sender{To: [2]netip.AddrPort{to, to}}
+	defer send.Close()
+	router := &Router{format: 10, Address: netip.MustParseAddr("127.0.0.1")}
+	put, finish := send.Ahead(t.Context())
+	for i := range byte(200) {
+		if err := put(Packet{Router: router, Data: []byte{i}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := finish(); err != nil {
+		t.Fatal(err)
+	}
+	_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+	for i := range byte(200) {
+		b := make([]byte, 2)
+		if n, err := c.Read(b); n != 1 || err != nil || b[0] != i {
+			t.Fatalf("packet %d is % x, %v", i, b[:n], err)
+		}
+	}
+	put, finish = send.Ahead(t.Context())
+	stranger := &Router{Name: "far", format: 10, Address: netip.MustParseAddr("203.0.113.1")}
+	for range 10_000_000 {
+		if err = put(Packet{Router: stranger, Data: []byte{1}}); err != nil {
+			break
+		}
+	}
+	if last := finish(); err == nil || last == nil {
+		t.Errorf("a router that cannot send ends the run with %v and %v", err, last)
+	}
+}
+
 func countCapture(t *testing.T, r io.Reader) (n int) {
 	t.Helper()
 	head := make([]byte, 24)

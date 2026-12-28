@@ -134,8 +134,9 @@ needs collector.clock = "traffic". With --now it begins with this minute and tak
 			from := r.Scenario.From.Unix()
 			send := &flogen.Sender{To: ports, Rate: rate, Live: s.now, Judged: [2]int64{from + 30, from + 60*r.Scenario.Minutes - 1}}
 			defer send.Close()
-			r.OnPacket = func(p flogen.Packet) error { return send.Send(c.Context(), p) }
-			if err := s.play(c.Context(), r, c.OutOrStdout()); err != nil {
+			put, finish := send.Ahead(c.Context())
+			r.OnPacket = put
+			if err := errors.Join(s.play(c.Context(), r, c.OutOrStdout()), finish()); err != nil {
 				return err
 			}
 			if s.now {

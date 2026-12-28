@@ -29,6 +29,40 @@ type Sender struct {
 // next second. At 250,000 records a second it is 3,000 packets in a row.
 const maxCatchUp = 200 * time.Millisecond
 
+// aheadBy is how many packets wait for their time at most: some 4 seconds at 250,000 records a second.
+const aheadBy = 1 << 16
+
+// Ahead sends in the background, so that the traffic of the next seconds is made while the packets of this one leave. One after the other takes
+// longer than a second at 250,000 records a second. put gives a packet, and finish waits until all have left.
+func (s *Sender) Ahead(ctx context.Context) (put func(Packet) error, finish func() error) {
+	queue, ended := make(chan Packet, aheadBy), make(chan error, 1)
+	ctx, stop := context.WithCancelCause(ctx)
+	go func() {
+		var err error
+		for p := range queue {
+			if err == nil {
+				if err = s.Send(ctx, p); err != nil {
+					stop(err)
+				}
+			}
+		}
+		ended <- err
+	}()
+	put = func(p Packet) error {
+		select {
+		case queue <- p:
+			return nil
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		}
+	}
+	return put, func() error {
+		close(queue)
+		defer stop(nil)
+		return <-ended
+	}
+}
+
 // Send sends one packet, when its time has come.
 func (s *Sender) Send(ctx context.Context, p Packet) error {
 	c, err := s.conn(p.Router)
