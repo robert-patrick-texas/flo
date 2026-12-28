@@ -14,11 +14,20 @@ sleep 15
 rm -f /var/lib/flo/published/settings.json
 echo '{}' | runuser -u flo-worker -- flo setup database >/dev/null
 systemctl stop flo-worker # a person stopped it
+# The flo setup of an older release gave fewer rights in ClickHouse.
+users=/etc/clickhouse-server/users.d/flo.xml
+sed -i '/system.detached_parts/d' $users
+lacks() { ! ch -q 'SHOW GRANTS' | grep detached_parts; }
+await 20 lacks
+flo doctor >/root/doctor 2>&1
+check "doctor names the right that is missing, and what to do" bash -c "grep -q '^warning.*SELECT ON system.detached_parts' /root/doctor && grep -q 'about flow database: sudo flo setup --yes' /root/doctor"
 socket=$(systemctl show -p ActiveEnterTimestampMonotonic --value flo-listen.socket)
 cp /dist/flo-later.deb /root/flo_later_amd64.deb
 check "apt installs it" bash -c "cd /root && apt-get install -y -q ./flo_later_amd64.deb </dev/null"
 await 20 running
 check "flod runs the later release" is "$(running)" 99.0.0
+refused "the update has given that right" lacks
+check "before flod started" test "$(stat -c %Y $users)" -le "$(date -d "$(systemctl show -p ExecMainStartTimestamp --value flod)" +%s)"
 check "flo-api was restarted" systemctl is-active flo-api
 check "what a person stopped stays stopped" bash -c '! systemctl is-active flo-worker'
 check "the sockets were never closed" is "$(systemctl show -p ActiveEnterTimestampMonotonic --value flo-listen.socket)" "$socket"

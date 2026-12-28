@@ -165,7 +165,7 @@ func (s *Server) readStatus(ctx context.Context) (*state, error) {
 	if err := s.lookAtJobs(ctx, st); err != nil {
 		return nil, err
 	}
-	if st.AlertsCheckedSeconds, err = alerts.LastLook(ctx, s.DB); err != nil {
+	if st.AlertRulesOn, st.AlertsCheckedSeconds, err = alerts.LastLook(ctx, s.DB); err != nil {
 		return nil, err
 	}
 	if st.CoverageHour, err = s.coverageHour(ctx); err != nil {

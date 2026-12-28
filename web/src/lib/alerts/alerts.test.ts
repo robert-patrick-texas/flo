@@ -67,17 +67,19 @@ test('no alert is good news only when somebody looks at everything', () => {
 	expect(alerts.calm({ on: 3, blind: 0 }, true)).toMatch(/^Every rule was looked at/);
 });
 
-test('after 10 minutes without a look at the rules, or without any look, nobody checks', () => {
-	const status = (alerts_checked_seconds: number | null) =>
-		({ alerts_checked_seconds }) as Schema['Status'];
-	// A rule about many contacts has its turn every 5 minutes.
-	expect([20, 6 * 60, 10 * 60, null].map((s) => alerts.unchecked(status(s)))).toEqual([
-		false,
-		false,
-		true,
-		true
-	]);
-	expect(alerts.unchecked(undefined)).toBe(false); // not known yet
+test('after 10 minutes without a look at the rules nobody checks, and without a rule there is nothing to check', () => {
+	const status = (alert_rules_on: number, alerts_checked_seconds: number | null) =>
+		({ alert_rules_on, alerts_checked_seconds }) as Schema['Status'];
+	for (const [rules, seconds, unchecked] of [
+		[3, 20, false],
+		[3, 6 * 60, false], // a rule about many contacts has its turn every 5 minutes
+		[3, 10 * 60, true],
+		[0, null, false]
+	] as const) {
+		expect(alerts.unchecked(status(rules, seconds))).toBe(unchecked);
+		expect(alerts.ruleless(status(rules, seconds))).toBe(rules === 0);
+	}
+	expect([alerts.unchecked(undefined), alerts.ruleless(undefined)]).toEqual([false, false]); // not known yet
 });
 
 test('who does not see every alert is never told that none is open', () => {

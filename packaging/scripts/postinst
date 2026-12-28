@@ -10,10 +10,12 @@ set -e
 SERVICES="flod.service flo-api.service flo-worker.service"
 FLO=/opt/flo/bin/flo
 
-# Brings the settings files and the settings database to this release. flod does it for the flow database, at its start.
+# Brings the settings files, the settings database and the rights in the flow database to this release. flod does it for the
+# tables of the flow database, at its start.
 upgrade() {
     "$FLO" config upgrade && "$FLO" config validate || return 1
     [ -s /etc/flo/worker.key ] || return 0 # flo setup has not run yet
+    "$FLO" setup flow-rights || return 1
     echo '{}' | runuser -u flo-worker -- "$FLO" setup database
 }
 

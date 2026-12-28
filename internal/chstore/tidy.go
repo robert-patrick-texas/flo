@@ -223,7 +223,7 @@ func damagedParts(ctx context.Context, db *chpool.Pool) (notes []string, err err
 			return nil
 		}})
 	if ch.IsErr(err, proto.ErrAccessDenied) {
-		return nil, nil // the user of an older installation may not ask
+		return nil, nil // flo doctor names a right that is missing
 	}
 	return notes, err
 }

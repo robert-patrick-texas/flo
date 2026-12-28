@@ -41,7 +41,7 @@ func newSetup(a *App) *cobra.Command {
 	c.Flags().StringVar(&f.admin.SignIn, "admin", "", "sign-in `name` of the first admin")
 	c.Flags().StringVar(&f.admin.Name, "name", "", "full `name` of the first admin (default: the sign-in name)")
 	c.Flags().StringVar(&f.passwordFile, "password-file", "", "`file` that holds only the password of the first admin")
-	c.AddCommand(setupDatabase(a))
+	c.AddCommand(setupDatabase(a), setupFlowRights(a))
 	return c
 }
 
@@ -125,6 +125,24 @@ func (a *App) firstAdmin(c *cobra.Command, h *setup.Host, options *config.Config
 	}
 	fmt.Fprintf(a.Err, "  made the admin %s\n", who.SignIn)
 	return nil
+}
+
+// setupFlowRights is for the package of flo: it runs this before the services of a new release start.
+func setupFlowRights(a *App) *cobra.Command {
+	return &cobra.Command{
+		Use: "flow-rights", Hidden: true, Args: cobra.NoArgs,
+		Short: "For flo itself: the rights of this release in the flow database",
+		RunE: func(c *cobra.Command, _ []string) error {
+			if err := a.root("flo setup flow-rights"); err != nil {
+				return err
+			}
+			options, err := a.Config()
+			if err != nil {
+				return err
+			}
+			return a.host().FlowRights(c.Context(), options)
+		},
+	}
 }
 
 // setupDatabase does the part that needs the settings database. flo starts it as the user flo-worker, and gives it the task

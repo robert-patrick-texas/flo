@@ -160,6 +160,24 @@ for (const notes of [[], [note(), note(), note()]])
 		await page.screenshot({ path: `test-results/wall-unchecked-${notes.length}.png` });
 	});
 
+for (const notes of [[], [note()]])
+	test(`without a rule that is on, the wall says so in place of ${notes.length} alerts`, async ({
+		page
+	}) => {
+		await status(page, { alert_rules_on: 0 });
+		await network(page, { notes });
+		await page.setViewportSize({ width: 1920, height: 1080 });
+		await start(page, '/wall/100');
+		await expect(page.getByText(note().title)).toHaveCount(notes.length);
+		await expect(page.getByText('No alert rule is on')).toHaveCount(1 - notes.length);
+		await expect(page.getByText('No open alert to show here')).toHaveCount(0);
+		await expect(page.getByText('Alerts are not checked')).toHaveCount(0);
+		await quiet(page);
+		expect(await cut(page)).toEqual([]);
+		await accessible(page);
+		await page.screenshot({ path: `test-results/wall-no-rule-${notes.length}.png` });
+	});
+
 test('on a phone the wall shows as many rows as fit whole', async ({ page }) => {
 	await network(page, { backup: true });
 	await page.setViewportSize({ width: 390, height: 844 });

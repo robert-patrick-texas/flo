@@ -4,10 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"net/netip"
 	"strings"
 	"time"
+
+	"github.com/ClickHouse/ch-go"
+	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/chstore"
@@ -23,7 +27,10 @@ var (
 		"zookeeper_connection_log", "background_schedule_pool_log", "s3queue_log", "blob_storage_log", "backup_log", "user_query_log", "delta_lake_metadata_log", "iceberg_metadata_log"}
 )
 
-const clickhouseFile = "/etc/clickhouse-server/config.d/flo.xml"
+const (
+	clickhouseFile = "/etc/clickhouse-server/config.d/flo.xml"
+	usersFile      = "/etc/clickhouse-server/users.d/flo.xml"
+)
 
 func tcpPort(port uint16) string { return fmt.Sprintf("<tcp_port>%d</tcp_port>", port) }
 
@@ -52,7 +59,7 @@ func clickhouseServer(port uint16) string {
 	return b.String()
 }
 
-// clickhouseUsers is users.d/flo.xml: one user who writes and one who reads. The user "default", who has no password as
+// clickhouseUsers is usersFile: one user who writes and one who reads. The user "default", who has no password as
 // shipped, goes. readonly is 2: each question of flo sets its own limits of time and memory.
 func clickhouseUsers(c *config.Config, write, read string) string {
 	var b strings.Builder
@@ -99,21 +106,12 @@ func (h *Host) flowDatabase(ctx context.Context, c *config.Config) error {
 	if err != nil {
 		return err
 	}
-	// flo-worker is in the group flo-collector. flo-api is not, and gets only the user who reads.
-	write, err := h.password(c.Text("clickhouse.password_file"), "flo-collector")
-	if err != nil {
-		return err
-	}
-	read, err := h.password(c.Text("clickhouse.read_password_file"), "flo-api")
-	if err != nil {
+	if err := h.flowUsers(c); err != nil {
 		return err
 	}
 	changed, err := h.write(file{clickhouseFile, clickhouseServer(at.Port()), "clickhouse:clickhouse", 0o400})
 	if err != nil {
 		return err
-	}
-	if _, err := h.write(file{"/etc/clickhouse-server/users.d/flo.xml", clickhouseUsers(c, write, read), "clickhouse:clickhouse", 0o400}); err != nil {
-		return err // ClickHouse reads its users again by itself
 	}
 	action := "start"
 	if changed {
@@ -123,6 +121,66 @@ func (h *Host) flowDatabase(ctx context.Context, c *config.Config) error {
 		return fmt.Errorf("the flow database does not start: journalctl -u clickhouse-server says why: %w", err)
 	}
 	return h.answers(ctx, c)
+}
+
+// flowUsers writes the two users of ClickHouse, which reads them again by itself.
+func (h *Host) flowUsers(c *config.Config) error {
+	// flo-worker is in the group flo-collector. flo-api is not, and gets only the user who reads.
+	write, err := h.password(c.Text("clickhouse.password_file"), "flo-collector")
+	if err != nil {
+		return err
+	}
+	read, err := h.password(c.Text("clickhouse.read_password_file"), "flo-api")
+	if err != nil {
+		return err
+	}
+	_, err = h.write(file{usersFile, clickhouseUsers(c, write, read), "clickhouse:clickhouse", 0o400})
+	return err
+}
+
+// FlowRights gives the users of the flow database the rights of this release: an update can need more than flo setup gave.
+func (h *Host) FlowRights(ctx context.Context, c *config.Config) error {
+	if !h.Exists(usersFile) {
+		return nil // flo setup has not run yet
+	}
+	if err := h.flowUsers(c); err != nil || !h.Active(ctx, "clickhouse-server") {
+		return err
+	}
+	// The services start after this. When it takes longer they start all the same, and flo doctor names what is missing.
+	_ = Wait(ctx, 10*time.Second, func() error {
+		lacks, err := LacksRights(ctx, c)
+		if err == nil && len(lacks) > 0 {
+			err = errors.New("ClickHouse has not read its users again yet")
+		}
+		return err
+	})
+	return nil
+}
+
+// LacksRights names what the user of flod and flo-worker needs beside its own database, and may not do.
+func LacksRights(ctx context.Context, c *config.Config) (lacks []string, err error) {
+	ctx, stop := context.WithTimeout(ctx, 10*time.Second)
+	defer stop()
+	o, err := chdb.OptionsFrom(c, false)
+	if err != nil {
+		return nil, err
+	}
+	o.Conns = 1
+	pool, err := chdb.Open(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	defer pool.Close()
+	for _, r := range chstore.Rights {
+		var has proto.ColUInt8
+		if err := pool.Do(ctx, ch.Query{Body: "CHECK GRANT " + r, Result: proto.Results{{Name: "result", Data: &has}}}); err != nil {
+			return nil, err
+		}
+		if has.Rows() == 0 || has.Row(0) == 0 {
+			lacks = append(lacks, r)
+		}
+	}
+	return lacks, nil
 }
 
 // answers waits until both users can sign in.

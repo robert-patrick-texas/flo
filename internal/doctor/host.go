@@ -64,7 +64,12 @@ func flowDatabase(ctx context.Context, s *Server) []Finding {
 		}
 	}
 	installed := s.Host.Package(ctx, "clickhouse-server")
+	lacks, err := setup.LacksRights(ctx, s.Config)
 	switch {
+	case err != nil:
+		return one(name, Unknown, "ClickHouse does not say what flo may do: "+err.Error(), "")
+	case len(lacks) > 0:
+		return one(name, Warning, "flo may not do all that it needs in ClickHouse. What is missing: "+strings.Join(lacks, ", ")+".", "sudo flo setup --yes")
 	case installed == "":
 		return one(name, Warning, "ClickHouse "+running+" answers, and does not come from a package of this server. Nobody updates it.", "")
 	case !strings.HasPrefix(installed, setup.ClickHouse+"."):

@@ -8581,7 +8581,13 @@ export interface components {
             age_seconds: number | null;
             /**
              * Format: int64
-             * @description Seconds since flo last judged an alert rule that is on. null: it never did, or no rule is on. It judges the slowest rules every 5 minutes. So after 10 minutes nobody looks, and that no alert is open says nothing
+             * @description Alert rules that are on. 0: no alert can open, and that is no fault
+             * @example 4
+             */
+            alert_rules_on: number;
+            /**
+             * Format: int64
+             * @description Seconds since flo last judged an alert rule that is on. While it judged none, since the first of them was written. It judges the slowest rules every 5 minutes. So after 10 minutes nobody looks, and that no alert is open says nothing. null: no rule is on
              * @example 20
              */
             alerts_checked_seconds: number | null;
