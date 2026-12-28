@@ -239,11 +239,12 @@ comes from the range around it, and a note says so.
   what it measured still waits in its spool; or a collector ran, and flo had no router yet that measures this traffic.
 - **A router with an active timeout over a minute** reports a long transfer late. A period that ends less than that time ago is
   incomplete, and a note names the router.
-- **The time before a gap lacks a part too.** A router reports a long transfer once in each active timeout. When a silence, a loss or
-  a stop of the collector takes that report, the bytes before the gap are missing. So a period is incomplete when it has a minute of the
-  active timeout before a gap of a router, also when the gap comes after the period. A note names the first such time. In `share` and
-  `covered` it counts as half, for that router and for the part of the records that the gap took. Half is the mean when all traffic is
-  long: flo cannot know how much of it was. A router whose timeout flo does not know has one minute.
+- **The time before a gap lacks a part too.** A router reports a long transfer once in each active timeout, and one that ended just
+  before that only after the inactive timeout. When a silence, a loss or a stop of the collector takes that report, the bytes before the
+  gap are missing. So a period is incomplete when it has a part of the two timeouts together before a gap of a router, also when the gap
+  comes after the period. A note names the first such time. In `share` and `covered` it counts as half, for that router and for the part
+  of the records that the gap took. Half is the mean when all traffic is long: flo cannot know how much of it was. A timeout that flo does
+  not know, or that is shorter, counts as 60 seconds for the active and 15 for the inactive one.
 - **A correction that is not finished** makes each answer about its time incomplete, and a note gives the time. The records of a day are
   corrected first, and its totals after them. A rebuild that fails between the two leaves its row in the table `half_day`, until a rebuild
   of that day ends well.

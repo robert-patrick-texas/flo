@@ -49,7 +49,7 @@ func (p *played) lacks(t *testing.T) {
 
 // complete asks each site for what it sent, and holds what the answer says of itself against what the scenario planted: the
 // share where something is missing, and "complete" where nothing is. After the scenario nothing more comes. So flo cannot know whether
-// the last reports of a router with a long active timeout came, and says "complete" only of the time before.
+// the last reports came, and says "complete" only of the time before.
 func (p *played) complete(t *testing.T) {
 	t.Helper()
 	for _, s := range p.settings.Sites {
