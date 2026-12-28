@@ -68,7 +68,8 @@ S01, out, once.
 3,000,001 bytes.
 
 A router can name the start of the whole flow in both records. The second one then says 10:00:30 to 10:02:30, and flo begins it where the
-first one ended: `before_ms` is 60,000. The start stays as it was sent.
+first one ended: `before_ms` is 60,000. The start stays as it was sent. When flo does not know the first one, the second one covers the last active
+timeout before its end, which is the same here.
 
 ## What flogen sends beside these
 

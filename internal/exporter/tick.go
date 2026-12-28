@@ -132,8 +132,12 @@ func (r *Router) collect(t *round) {
 		if t.minute == t.begin {
 			d.Away = r.silent || d.Silent
 		}
+		if t.minute-d.Last/minute < silent {
+			d.Echo = d.echoes()
+		}
 		sampling = max(sampling, d.Sampling)
 	}
+	rated := r.rated()
 	for _, w := range t.window {
 		if _, there := r.parts[w]; !there {
 			continue
@@ -141,7 +145,7 @@ func (r *Router) collect(t *round) {
 		if r.ports.unmetered(w, now) {
 			r.unmetered[w] = true
 		}
-		r.rows(t, ids, w, sampling)
+		r.rows(t, ids, w, sampling, rated)
 		for s := range r.from[w] {
 			t.from[w][s] = true
 		}
@@ -172,7 +176,7 @@ func (r *Router) collect(t *round) {
 }
 
 // rows adds the rows of one minute. The newest one says whether the router went silent.
-func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
+func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32, rated map[uint64]bool) {
 	x := r.parts[w]
 	mine := model.RouterRows{RouterPart: x}
 	ids = slices.DeleteFunc(slices.Clone(ids), func(id uint32) bool { return w < r.domains[id].First/minute })
@@ -180,7 +184,7 @@ func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
 	for _, id := range ids {
 		d := r.domains[id]
 		row, c := d.row(w, t.minute, t.begin)
-		if reporting && (d.Mean == 0 || d.Last-d.Twice < silent*minute) { // or what it sent last came from another one too
+		if reporting && (d.Mean == 0 || d.Echo) {
 			row.Reporting = true // nothing is missing without it
 		} else if reporting && w == t.minute && row.Reporting == d.Silent {
 			r.partSilence(d, w)
@@ -189,8 +193,8 @@ func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32) {
 		if row.Sampling == 0 {
 			row.Sampling = sampling // some routers say it in one domain for all of them
 		}
-		lacking := r.uncounted(d, c, row.Sampling, w*minute, w <= t.minute-silent)
-		row.Records, row.Broken = row.Records-lacking, row.Broken+lacking
+		lacking := r.uncounted(d, w, c, rated, w <= t.minute-silent)
+		row.Records, row.Broken = row.Records-min(row.Records, lacking), row.Broken+lacking
 		t.add(&mine, row, &d.sent)
 	}
 	if len(mine.Rows) == 0 { // accepted, and it never sent
@@ -276,9 +280,12 @@ func drop[V any](m map[int64]V, oldest int64) {
 func (r *Router) state(d *domain, at int64) model.RouterState {
 	s := model.RouterState{Router: r.id, Domain: d.ID, Format: decode.FormatName(d.Version), First: time.UnixMilli(d.First).UTC(), Last: time.UnixMilli(d.Last).UTC(),
 		Templates: []model.TemplateSeen{}, Unknown: []model.FieldSeen{}, Sampling: d.Sampling, Egress: d.Egress, Options: append([]string{}, d.Options...)}
-	s.ActiveMs, s.IdleMs = d.times.seen()
+	s.ActiveMs, s.IdleMs = d.times.seen(d.repeats())
 	if d.times.young(at, d.Timeouts[0]) { // the values from before hold
 		s.ActiveMs, s.IdleMs = max(s.ActiveMs, d.Timeouts[0]), cmp.Or(s.IdleMs, d.Timeouts[1])
+	}
+	if d.repeats() { // it has no long flow now, and nothing else tells its timeout
+		s.ActiveMs = cmp.Or(s.ActiveMs, d.Timeouts[0])
 	}
 	d.Timeouts = [2]int64{s.ActiveMs, s.IdleMs}
 	var mine []*decode.Template

@@ -2,7 +2,6 @@ package exporter
 
 import (
 	"hash/maphash"
-	"net/netip"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -11,7 +10,10 @@ const (
 	packetsKept = 5 * minute // as long as a packet can come late
 	mostPackets = 1024
 	recordsKept = 15_000  // ms, and up to twice as long. A router can empty its cache to one exporter first, and then to the other
-	mostRecords = 1 << 17 // 8,000 a second for so long: the busiest router takes some 15 MB
+	mostRecords = 1 << 19 // 30,000 a second for so long, in 35 MB
+	aSecond     = 1000    // ms
+	manySingles = 100     // records of a second or more that came once: so the router does not send twice
+	sureTwice   = 10      // and so many that came twice
 )
 
 // copies finds packets that came before. The hash is over the whole packet, so router, domain, sequence number, export
@@ -25,11 +27,10 @@ type copies struct {
 	records recent[origin]
 }
 
-// origin is where a record came from, and when the flow and the router began, in the low 32 bits of the ms: it has to be small, for there
-// are many. In NetFlow v9 each packet gives the two times up to a second later or earlier, and the time between them is exact.
+// origin is where a record came from.
 type origin struct {
-	start, boot, domain uint32
-	port                uint16
+	domain uint32
+	port   uint16
 }
 
 func newCopies() copies {
@@ -45,36 +46,53 @@ func (c *copies) seen(b []byte, at int64) bool {
 	return had
 }
 
-// record says whether the router sent this record before, and from which domain. boot is when the router started, 0: not known. In one
-// cache a flow is there once: so a record with exactly the same times, amounts and ends is the same traffic.
-func (c *copies) record(r *model.Record, domain uint32, port uint16, boot, at int64) (other uint32, twice bool) {
-	if r.Start == 0 {
-		return 0, false // without a time, two records can look the same
+// twice says whether the router sent this record before, and reports it. flow is the hash of its flow and start: with the same amounts and the
+// same length it is the same traffic.
+//
+// But a router with several chips counts a flow on each of them. Two packets that arrive in the same ms can so make two records that look the
+// same, and both count. That is common for a flow of a moment, and hardly happens to one of a second or more. So a double of a short flow is
+// one only while those of the longer flows come twice too, or until flo has seen some of them.
+func (r *Router) twice(d *domain, c *counts, rec *model.Record, flow uint64, port uint16, at int64) bool {
+	if rec.Start == 0 {
+		return false // without a time, two records can look the same
 	}
-	x := origin{uint32(r.Start), uint32(boot), domain, port}
-	h := maphash.Comparable(c.seed, struct {
-		src, dst         netip.Addr
-		srcPort, dstPort uint16
-		protocol, dscp   uint8
-		vrf              uint32
-		leaving          bool
-		in, out          uint32
-		bytes, packets   uint64
-		lasted           int64
-	}{r.Src, r.Dst, r.SrcPort, r.DstPort, r.Protocol, r.DSCP, r.VRF, r.Leaving, r.InIf, r.OutIf, r.Bytes, r.Packets, r.End - r.Start})
-	if had, is := c.records.get(h); is {
-		apart := int32(x.start - had.start)
-		if had.domain == domain && had.port == port {
-			twice = apart == 0 || x.start-x.boot == had.start-had.boot
-		} else {
-			twice = max(apart, -apart) <= 2000
+	lasted := rec.End - rec.Start
+	h := maphash.Comparable(r.copies.seed, [4]uint64{flow, rec.Bytes, rec.Packets, uint64(lasted)})
+	had, is := r.copies.records.get(h)
+	switch {
+	case !is:
+		r.copies.records.put(h, origin{d.ID, port}, at)
+		if lasted >= aSecond {
+			if d.Singles++; d.Singles >= manySingles {
+				d.Doubles = 0
+			}
 		}
-		if twice {
-			return had.domain, true
-		} // else the same again, later
+		return false
+	case lasted >= aSecond:
+		d.Singles, d.Doubles = 0, d.Doubles+1
+	case d.Singles >= manySingles:
+		return false
 	}
-	c.records.put(h, x, at)
-	return 0, false
+	c.Twice++
+	if other := r.domains[had.domain]; other != nil && other != d {
+		c.Shared, other.at(at).Shared = c.Shared+1, other.at(at).Shared+1
+	}
+	if d.Doubles >= sureTwice {
+		r.once(d, at, sentTwice)
+		r.group.fault(faultTwice, "the router "+r.group.nameOf(r.id)+" sends the same flows twice, from two exporters or two monitors: flo counts each flow once. Remove one of the two from its settings")
+	}
+	return true
+}
+
+// echoes says that nearly all that a domain sent last came from another one too: nothing is missing without it.
+func (d *domain) echoes() bool {
+	all, shared := uint64(0), uint64(0)
+	for m := d.Last/minute - silent + 1; m <= d.Last/minute; m++ {
+		if c := d.Minutes[m]; c != nil {
+			all, shared = all+c.Records+c.Broken+c.Twice, shared+c.Shared
+		}
+	}
+	return shared > 0 && 20*shared >= 19*all
 }
 
 // recent holds what came last, by its hash: for some time, and up to twice as long.

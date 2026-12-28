@@ -36,6 +36,7 @@ func TestPT02HardCases(t *testing.T) {
 					p.equal(t)
 				} else {
 					p.lacks(t)
+					p.minutes(t, 1)
 				}
 				p.complete(t)
 				if name == clockAhead {

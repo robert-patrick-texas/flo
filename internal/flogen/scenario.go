@@ -62,6 +62,7 @@ type RouterSet struct {
 	Name     string `toml:"name"`
 	Active   int64  `toml:"active"`   // seconds. 0: 60
 	Inactive int64  `toml:"inactive"` // seconds. 0: 15
+	Full     bool   `toml:"full"`     // it reports a long flow with the next full minute after the active timeout, as Juniper routers do
 	Domains  int    `toml:"domains"`  // observation domains, such as line cards. 0: 1
 	Format   string `toml:"format"`   // "netflow-v9" or "ipfix". "": by the kind of router
 }

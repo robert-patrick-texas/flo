@@ -23,11 +23,31 @@ type timeouts struct {
 	waited        [2][longestIdle + 1]uint32 // and by how long the router waited after the last packet
 }
 
-func (t *timeouts) see(r *model.Record) {
+// cuts are the longest records of a router, in ms, and in how many minutes one of about that length came.
+type cuts struct {
+	Lasted  int64 `json:"lasted"`
+	Last    int64 `json:"last"`
+	Minutes int   `json:"minutes"`
+}
+
+// see says whether that is news.
+func (c *cuts) see(lasted, at int64) bool {
+	switch {
+	case 50*lasted > 51*c.Lasted || at-c.Last > 3*longest*1000:
+		*c = cuts{lasted, at, 1}
+	case 50*lasted >= 49*c.Lasted && at-c.Last >= minute:
+		c.Last, c.Minutes = at, c.Minutes+1
+		return c.Minutes == sureTimeout
+	}
+	return false
+}
+
+// see takes a record that tells a time in ms: how long the flow lasted, or how long after the record before this one came.
+func (t *timeouts) see(r *model.Record, tells int64) {
 	if r.End < r.Start || r.Start == 0 {
 		return
 	}
-	lasted := (r.End - r.Start - r.Before + 500) / 1000
+	lasted := (tells + 500) / 1000
 	if lasted <= longest {
 		t.lasted[0][lasted]++
 	}
@@ -57,7 +77,24 @@ func (t *timeouts) young(at, was int64) bool {
 // seen gives both timeouts in ms. 0: not known. A long transfer is cut at the active timeout, so that is the longest time
 // that more than a few flows lasted. No flow lasts longer: so one that did shows a longer timeout, however few there are. The router
 // waits for the inactive timeout after most of the others.
-func (t *timeouts) seen() (active, idle int64) {
+//
+// A router that repeats the start tells the time between two records. That is longer when one between them was lost, so there most of them say it.
+func (t *timeouts) seen(repeats bool) (active, idle int64) {
+	if repeats {
+		const from = longFlow / 1000 // below it are the flows that ended
+		if active = most(t.lasted[0][from:], t.lasted[1][from:], 3); active > 0 {
+			active += longFlow
+		}
+	} else {
+		active = t.longest()
+	}
+	if active > 0 && active/1000 != t.active { // the flows that it cut are among those that waited
+		t.active, t.waited = active/1000, [2][longestIdle + 1]uint32{}
+	}
+	return active, most(t.waited[0][:], t.waited[1][:], 5)
+}
+
+func (t *timeouts) longest() (active int64) {
 	all := uint32(0)
 	for s := range longest + 1 {
 		all += t.lasted[0][s] + t.lasted[1][s]
@@ -75,23 +112,25 @@ func (t *timeouts) seen() (active, idle int64) {
 	if one > max(onTime, active*3/2) {
 		active = one
 	}
-	if active > 0 && active/1000 != t.active { // the flows that it cut are among those that waited
-		t.active, t.waited = active/1000, [2][longestIdle + 1]uint32{}
-	}
-	// A router looks for old flows now and then, so a timeout of 15 seconds shows as 15 and 16: two together count.
-	best, sum, before := uint32(0), uint32(0), uint32(0)
-	for s := 1; s <= longestIdle; s++ {
-		n := t.waited[0][s] + t.waited[1][s]
-		if sum += n; n+before > best {
-			best, idle = n+before, int64(s)*1000
-			if before > n/4 {
-				idle -= 1000
+	return active
+}
+
+// most gives the time in ms that most of some records say, 0: too few say one, or they are too far apart. A router looks for old flows now and
+// then, so a timeout of 15 seconds shows as 15 and 16: two together count.
+func most(now, before []uint32, few uint32) (ms int64) {
+	best, sum, last := uint32(0), uint32(0), uint32(0)
+	for s := 1; s < len(now); s++ {
+		n := now[s] + before[s]
+		if sum += n; n+last > best {
+			best, ms = n+last, int64(s)*1000
+			if last > n/4 {
+				ms -= 1000
 			}
 		}
-		before = n
+		last = n
 	}
-	if best < 5 || best < sum/4 {
-		return active, 0 // too few flows, or too far apart, to say
+	if best < few || best < sum/4 {
+		return 0
 	}
-	return active, idle
+	return ms
 }

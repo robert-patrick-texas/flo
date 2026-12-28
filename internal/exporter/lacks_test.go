@@ -94,8 +94,15 @@ func TestWhatARecordLacks(t *testing.T) {
 		{"a destination of 3 bytes", layout(wire.Field{ID: 12, Length: 3}), nil, 0, "both full addresses"},
 		{"a table without bytes and addresses", layout(wire.Field{ID: 12}, wire.Field{ID: 1}), nil, 1, ""},
 		{"no input interface", layout(wire.Field{ID: 10}), nil, 0, "no input interface"},
-		{"a short counter that did not run over", layout(wire.Field{ID: 1, Length: 4}), values{1: 4_200_000_000, 2: 2_800_000}, 1, ""},
+		{"a short counter that did not run over", layout(wire.Field{ID: 1, Length: 4}), values{1: 4_200_000_000, 2: 460_000}, 1, ""},
 		{"a short counter that did", layout(wire.Field{ID: 1, Length: 4}), values{1: 3_205_032_704, 2: 5_000_000}, 0.9, "4 bytes"},
+		{"a short counter that did, with large packets", layout(wire.Field{ID: 1, Length: 4}), values{1: 1_105_032_704, 2: 600_000}, 0.9, "4 bytes"},
+		{"a short counter, and no packets", layout(wire.Field{ID: 1, Length: 4}, wire.Field{ID: 2}), values{1: 3_205_032_704}, 0, "how many packets"},
+		{"no packets", layout(wire.Field{ID: 2}), nil, 0, "how many packets"},
+		{"no start and no end", layout(wire.Field{ID: 21}, wire.Field{ID: 22}), nil, 0, "no start or no end"},
+		{"no start", layout(wire.Field{ID: 22}), nil, 0, "no start or no end"},
+		{"no end", layout(wire.Field{ID: 21}), nil, 0, "no start or no end"},
+		{"an end, and how long it lasted", layout(wire.Field{ID: 22}, wire.Field{ID: 161, Length: 4}), values{161: 9000}, 1, ""},
 		{"a long counter", layout(), values{1: 7_500_000_000, 2: 5_000_000}, 1, ""},
 		{"more bytes behind the router, as in a tunnel", layout(wire.Field{ID: 23, Length: 8}), values{1: 1000, 2: 2, 23: 1100}, 1, ""},
 		{"the way back in field 23", layout(wire.Field{ID: 23, Length: 8}), values{1: 1000, 2: 2, 23: 50_000}, 10.0 / 11, "both ways"},
@@ -159,6 +166,8 @@ func TestTheRateOfASampler(t *testing.T) {
 		share float64
 		words string
 	}{
+		{"that of another sampler", []wire.Field{{ID: 50, Length: 4}}, values{50: 1, 48: 2}, 0, 0, "does not say how many"},
+		{"that of all samplers", []wire.Field{{ID: 50, Length: 4}}, values{50: 100, 48: 0}, 0, 0.01, ""},
 		{"no rate", nil, nil, 0, 0, "does not say how many"},
 		{"one in 100, by packets", []wire.Field{{ID: 305, Length: 4}, {ID: 306, Length: 4}}, values{305: 1, 306: 99}, 0, 0.01, ""},
 		{"size and population", []wire.Field{{ID: 309, Length: 4}, {ID: 310, Length: 4}}, values{309: 1, 310: 100}, 0, 0.01, ""},
@@ -175,7 +184,7 @@ func TestTheRateOfASampler(t *testing.T) {
 			r.at(float64(60*m + 20))
 			sets := [][]byte{wire.Set(0, wire.Template(256, list...)), wire.Set(256, r.usual().with(values{48: 1}).record(nil, list))}
 			if c.rate != nil && m >= c.from {
-				sets = append(sets, wire.Set(1, wire.OptionsV9(300, scope, append([]wire.Field{named}, c.rate...))), wire.Set(300, c.says.with(values{48: 1}).record(values{}.record(nil, scope), append([]wire.Field{named}, c.rate...))))
+				sets = append(sets, wire.Set(1, wire.OptionsV9(300, scope, append([]wire.Field{named}, c.rate...))), wire.Set(300, values{48: 1}.with(c.says).record(values{}.record(nil, scope), append([]wire.Field{named}, c.rate...))))
 			}
 			r.v9(r01, sets...)
 		}
@@ -227,6 +236,22 @@ func TestTwoRoutersWithOneAddress(t *testing.T) {
 			continue
 		}
 		r.lacks("a few packets with another start time", "", 4, 1)
+	}
+}
+
+// The header of a router says each time that it started a moment ago. That is one router.
+func TestARouterWithoutAnUptime(t *testing.T) {
+	r := newRig(t)
+	for i := range 90 {
+		r.at(float64(10*i) + 5)
+		h := r.head(r01)
+		h.Uptime = 0
+		r.packet(r01, wire.V9(h, template, wire.Set(256, r.flows(10, s01, 1))))
+		r.seq[r01]++
+	}
+	r.at(15*60 + 2.5)
+	if said := r.details(r01); len(said) > 0 {
+		t.Errorf("the page of the router says %q", said)
 	}
 }
 

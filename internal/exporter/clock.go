@@ -51,6 +51,7 @@ func (r *Router) step(now, by int64) {
 	}
 	for _, d := range r.domains {
 		d.First, d.Last, d.Told = min(d.First, now), min(d.Last+by, now), 0
+		d.Clocks, d.Jump = nil, 0 // it was not that of the router
 		dropFrom(d.Minutes, open)
 		dropFrom(d.sent, open)
 		for _, s := range d.Streams {

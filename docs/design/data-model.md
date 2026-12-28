@@ -174,8 +174,9 @@ row of spikes.
 - **A total from the records takes only the part inside the period.** So it reads from one hour
   before the period on, and equals the total of the summaries.
 - **A record can begin later than it says.** Some routers name the start of the whole flow in each record. The column
-  `before_ms` has the time that the record before covers, and the amounts go to the time after it. `flod` knows the
-  last record of a flow for 20 to 40 minutes, and only while it runs.
+  `before_ms` has the time that the record before covers, and the amounts go to the time after it. `flod` learns once
+  which routers do so. It knows the last record of a flow for two active timeouts, and only while it runs. Without that one, the record covers the last
+  active timeout before its end.
 - A record longer than one hour is spread over its last hour, counts its flow in the first
   minute of that hour, and is reported. It means a wrong timeout or a wrong clock.
 
@@ -290,9 +291,9 @@ this, so a page can show a gap as a gap.
 - **A router is one router,** however many observation domains it has, such as one for each line card. It reports when one
   of them does, and its share is that of all its records together. **When one of 4 domains is silent, a quarter of the
   router is missing,** and an event says so: nobody knows what the domain had to say. A domain that never brought a flow, or
-  whose last records another domain brought too, is never missed. A domain that was silent for a day is forgotten, with an event.
+  whose last records nearly all came from another domain too, is never missed. A domain that was silent for a day is forgotten, with an event.
 - **These lower the share too:** records without a template, packets that cannot be read, records without the input
-  interface or without the bytes (flo stores them, and nothing can count them), records
+  interface, the bytes, the packets, the start or the end (flo stores them, and nothing can count them), records
   given up because the spool was full, records from an interface without a role, and sampling. A record
   that also holds the way back of its conversation (RFC 5103) counts as two, one of them missing: flo reads the way out only. A
   router that meters traffic only as it leaves has the share 0. `internal/exporter/lacks.go` has all that flo cannot count as a router

@@ -139,29 +139,41 @@ set interfaces ge-0/0/0 unit 0 family inet6 sampling input
 
 Look at it on the router: `show services accounting flow inline-jflow fpc-slot 0` and `show services accounting errors inline-jflow fpc-slot 0`.
 
+**How such a router reports.** This comes from the documents of Juniper and from reports of users. **Nobody has tried it with flo on a router yet:** [Phase 0](../PHASE-0.md)
+says what to look at first.
+
+- **Each record of a long flow has the start of the whole flow,** and the bytes since the last record. flo learns that from the first records, and puts the bytes into the time
+  since the last one. There is nothing to set. The first three minutes of such a router can say that they are incomplete.
+- **A long flow is reported with the next full minute after the active timeout.** So its first record can come after two minutes. That is no wrong timeout.
+- **A line card with several chips counts a flow on each of them.** One flow can be there twice at the same time, each part with its own bytes. They are not sent twice: flo adds
+  them up.
+- **After a restart of flod,** the last record of a flow that ends in the next minute can stand some seconds beside its right time.
+
 ## What flo says when a router sends something else
 
-flo does not repair what a router sends. It stores the records, takes the coverage of the router down, and names the setting on the page of the
-router, once for each case, as **Setting to change**. A total that such a router touches says that it is incomplete.
+flo does not repair what a router sends. It stores the records, takes the coverage of the router down for the minutes in which that is so, and names the setting on the page of the
+router as **Setting to change**: once for each case, and again when it comes back after a day. A total that such a router touches says that it is incomplete.
 
 | The router | What flo does | What to change |
 |---|---|---|
 | Leaves out an address, or sends only a prefix | It cannot store the records. They count as missing | Send the full source and destination address |
-| Leaves out the input interface or the bytes | It stores the records and counts none | Send both |
-| Sends the input interface 0 in most records | The same, while that is so | Send the interface that the traffic arrived on |
-| Has a 4-byte counter, and a flow with more than 2.8 million packets | That record does not count | Use 8-byte counters |
+| Leaves out the input interface, the bytes, the packets, the start or the end | It stores the records and counts none | Send all of them |
+| Sends the input interface 0 in most records of a minute | The same, for that minute | Send the interface that the traffic arrived on |
+| Has a 4-byte counter, and a flow with more than 466,000 packets | That record does not count: with packets of 9,216 bytes, the counter can have begun again | Use 8-byte counters |
 | Says an amount that cannot be, such as 18 exabytes in 3 packets | That record is stored, and is in no sum | Look for a newer version of its software |
 | Puts both ways of a conversation in one record | It counts the way out. The way back is missing | Send a record for each way |
 | Takes samples, and says the rate | The coverage is 1 divided by the rate | Turn sampling off |
-| Names a sampler, and does not say its rate | The coverage is 0: nobody knows what is missing | Turn sampling off |
+| Names a sampler, and does not say the rate of that one | The coverage is 0: nobody knows what is missing | Turn sampling off |
 | Has an active timeout above 60 seconds | A period is incomplete until its long transfers are reported, and the time before a gap too | Set 60 seconds |
-| Adds up the bytes of a long flow from record to record | The coverage is 0 | Send the bytes since the last record |
+| Adds up the bytes of a long flow from record to record | The coverage is 0. flo knows it after 40 such records over five minutes or more, and then says it of the minutes before too, up to 12 of them | Send the bytes since the last record |
+| Has a clock that jumps by more than 5 seconds, such as when NTP corrects it | The coverage of some minutes around it is 0: nobody knows the times of the flows that began before. The event is **Clock changed** | Set NTP. Nothing more when it was the first time |
 | Shares its address with another router | The coverage is 0. flo sees it in NetFlow v9 only: an IPFIX packet does not say when the router started | Give each router an address of its own |
 
 Three things need no change:
 
-- **A flow that comes twice counts once,** from two exporters or two monitors. flo names it as **Sent twice**. Remove one of the two: a monitor with other
-  timeouts makes other records, and those count twice.
+- **A flow that comes twice counts once,** from two exporters or two monitors with the same settings. flo names it as **Sent twice**. Remove one of the two.
+  **Two monitors with different timeouts count twice, and flo cannot see that:** their records differ, as the parts of one flow from two chips do. Have one monitor on each
+  interface, and look for a second one in the settings of the router.
 - **A long flow that names its first start in each record,** as the standard allows. flo begins each record where the one before ended.
 - **A clock that is wrong by more than 5 seconds.** flo corrects the times and names the router. Set NTP all the same.
 

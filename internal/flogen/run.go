@@ -165,7 +165,7 @@ func (r *Run) record(sec int64, p pending) error {
 			return err
 		}
 	}
-	if err := h.In.r.exp.add(sec, l, h, a, p.from, p.to); err != nil {
+	if err := h.In.r.exp.add(sec, l, h, a, p.from, p.to, p.to < end && !slices.Contains(c.Restarts, p.to)); err != nil {
 		return err
 	}
 	if p.to < end {

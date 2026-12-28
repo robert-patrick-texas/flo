@@ -27,6 +27,7 @@ type form struct {
 	changed bool // someone changed its template
 	vendor  bool // with a field that nobody knows and one of variable length. In IPFIX only
 	sampler bool // with the number of a sampler
+	ends    bool // with the reason why the router sent the record
 }
 
 func (x form) vendors() bool { return x.vendor && x.format == 10 }
@@ -51,6 +52,9 @@ func (x form) flowFields(family int) []wire.Field {
 	if x.sampler {
 		f = append(f, wire.Field{ID: 48, Length: 2})
 	}
+	if x.ends {
+		f = append(f, wire.Field{ID: 136, Length: 1})
+	}
 	if x.vendors() {
 		f = append(f, wire.Field{ID: 1001, Length: 4, Vendor: exampleVendor}, wire.Field{ID: 1002, Length: variable, Vendor: exampleVendor})
 	}
@@ -66,7 +70,7 @@ type record struct {
 	in, out          uint32
 	bytes, packets   uint64
 	start, end       int64 // ms
-	leaving          uint8
+	leaving, reason  uint8
 	srcAS, dstAS     uint32
 }
 
@@ -90,6 +94,9 @@ func (r *record) put(b []byte, x form, boot int64) []byte {
 	b = be.AppendUint32(be.AppendUint32(b, r.srcAS), r.dstAS)
 	if x.sampler {
 		b = append(b, 0, 1)
+	}
+	if x.ends {
+		b = append(b, r.reason)
 	}
 	if x.vendors() {
 		b = append(be.AppendUint32(b, 7), 5, 'h', 'e', 'l', 'l', 'o')

@@ -30,7 +30,7 @@ var faultKinds = map[string]model.EventKind{
 	"template-change": model.EventTemplate,
 	"sampled":         model.EventSampled,
 	"unrated":         model.EventSetting, // it samples, its records name a sampler, and nothing says the rate
-	"same-start":      "",                 // each record of a long flow has the start of the whole flow
+	"same-start":      "",                 // each record of a long flow has the start of the whole flow, and in IPFIX says whether the flow goes on
 	"sent-twice":      model.EventTwice,   // a second monitor of the same exporter sends each flow again
 	"clock":           model.EventClock,
 	"egress":          model.EventEgress, // it meters what leaves too
@@ -124,7 +124,7 @@ func (n *Network) applySettings(s *Scenario) error {
 		if min(x.Active, x.Inactive) < 0 || max(x.Active, x.Inactive) > 3600 || x.Domains < 0 || x.Domains > maxDomains {
 			return fmt.Errorf("router %s: active and inactive are 1 to 3600 seconds, and domains 1 to %d", x.Name, maxDomains)
 		}
-		if x.Active > 0 {
+		if r.clock.Full = x.Full; x.Active > 0 {
 			r.clock.Active = x.Active * 1000
 		}
 		if x.Inactive > 0 {

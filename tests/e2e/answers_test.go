@@ -5,6 +5,7 @@ package e2e
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -45,6 +46,30 @@ func (p *played) lacks(t *testing.T) {
 	if got != want {
 		t.Errorf("the total is %+v, want %+v: the truth is %+v", got, want, p.truth.Total)
 	}
+}
+
+// minutes holds the bytes of each minute that no fault touches against the truth: what is missing in a gap must not move those of the others.
+// So many seconds of traffic can stand in the minute beside the right one.
+func (p *played) minutes(t *testing.T, seconds uint64) {
+	t.Helper()
+	touched := func(at time.Time) bool {
+		return slices.ContainsFunc(p.truth.Expect, func(e model.Expect) bool {
+			return e.Share != nil && at.Before(e.To) && at.Add(time.Minute).After(e.From.Add(-unsaid))
+		})
+	}
+	a := p.ask(t, model.Query{Kind: "series", View: "counted", Measure: "bytes", Step: 60})
+	slack, compared := seconds*p.truth.Total.Bytes/uint64(p.truth.To.Sub(p.truth.From).Seconds()), 0
+	for i, m := range p.truth.Minutes {
+		if touched(m.Time) || i >= len(a.Total.PointsIn) {
+			continue
+		}
+		compared++
+		got := uint64(*a.Total.PointsIn[i] + *a.Total.PointsOut[i])
+		if off := max(got, m.Amount.Bytes) - min(got, m.Amount.Bytes); !a.PointAt(i).Equal(m.Time) || off > slack {
+			t.Errorf("minute %s has %d bytes, and %d are right: more than %d are in the wrong minute", m.Time.Format("15:04"), got, m.Amount.Bytes, slack)
+		}
+	}
+	t.Logf("%d minutes without a fault compared", compared)
 }
 
 // complete asks each site for what it sent, and holds what the answer says of itself against what the scenario planted: the
