@@ -1,6 +1,8 @@
 package exporter
 
 import (
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -85,6 +87,55 @@ func TestRightRoutersInTrouble(t *testing.T) {
 					t.Errorf("%s: an event %s", c.name, e)
 				}
 			}
+		}
+	}
+}
+
+// NTP corrects the clock of a router while flows run, forward and back. Nobody knows the times of a flow that began by the old clock: so some
+// minutes around it say nothing, one event names the jump, and nobody is told to change a timeout. A router that counts its times from its own
+// start has them right all the time, and so has one whose clock moves by a second.
+func TestAClockThatJumps(t *testing.T) {
+	const minutes, at = 30, 1200
+	for _, c := range []struct {
+		name            string
+		juniper, uptime bool
+		step            int64 // seconds
+		events          []model.EventKind
+	}{
+		{"Cisco", false, false, 6, []model.EventKind{model.EventClock, model.EventClock}},
+		{"Cisco", false, false, 32, []model.EventKind{model.EventClock, model.EventClock}},
+		{"Cisco", false, false, 600, []model.EventKind{model.EventClock, model.EventClock}},
+		{"Cisco", false, false, -50, []model.EventKind{model.EventClock, model.EventClock}},
+		{"Cisco", false, false, -600, []model.EventKind{model.EventClock, model.EventClock}},
+		{"Juniper", true, false, 600, []model.EventKind{model.EventClock, model.EventClock}},
+		{"Juniper", true, false, -50, []model.EventKind{model.EventClock, model.EventClock}},
+		{"times by uptime", false, true, 600, []model.EventKind{model.EventClock}},
+		{"Cisco", false, false, 1, nil},
+		{"Juniper", true, false, -1, nil},
+	} {
+		s := newSteady(t, c.juniper)
+		if s.uptime, s.skew = c.uptime, -c.step*1000; c.events == nil {
+			s.slack = 2 // flo lets a clock pass that is wrong by some seconds
+		}
+		s.older(100)
+		for sec := range int64(minutes * 60) {
+			if sec == at {
+				s.skew = 0
+			}
+			s.random(start+sec*1000, 3)
+			s.second(start + sec*1000 + 1000)
+		}
+		s.right(fmt.Sprintf("%s, %d seconds", c.name, c.step), minutes, func(m int64) (from, to float32) {
+			switch {
+			case len(c.events) == 2 && (m == 19 || m == 20):
+				return 0, 0
+			case len(c.events) == 2 && (m >= 17 && m <= 21 || c.step == -600 && m >= 8 && m <= 10), c.juniper && m < 3:
+				return 0, 1
+			}
+			return 1, 1
+		})
+		if got := s.events(r01); !slices.Equal(got, c.events) {
+			t.Errorf("%s, %d seconds: events %v, want %v", c.name, c.step, got, c.events)
 		}
 	}
 }

@@ -29,6 +29,7 @@ type steady struct {
 	rnd             *rand.Rand
 	truth           amounts
 	got             *amountSink
+	slack           float64 // seconds of traffic that can stand in the minute beside the right one
 }
 
 // part is a flow, or what one chip has of it.
@@ -61,7 +62,7 @@ func (s *amountSink) Put(_ context.Context, flows []model.Flow) error {
 }
 
 func newSteady(t *testing.T, juniper bool) *steady {
-	s := &steady{rig: newRig(t), juniper: juniper, boot: start - 100_000_000, seq: 5000, due: map[int64][]*part{}, rnd: rand.New(rand.NewPCG(1, 7)), truth: amounts{}, got: &amountSink{amounts{}}}
+	s := &steady{rig: newRig(t), juniper: juniper, boot: start - 100_000_000, seq: 5000, due: map[int64][]*part{}, rnd: rand.New(rand.NewPCG(1, 7)), truth: amounts{}, got: &amountSink{amounts{}}, slack: 1}
 	s.group.Flows = s.got
 	return s
 }
@@ -207,7 +208,7 @@ func (s *steady) again(at int64) {
 	}
 }
 
-// right wants each byte in its minute: a second of traffic can stand in the one beside it. And it wants the coverage that a minute must have.
+// right wants each byte in its minute, but for the slack. And it wants the coverage that a minute must have.
 func (s *steady) right(name string, minutes int64, share func(m int64) (from, to float32)) {
 	s.Helper()
 	s.at(float64(minutes)*60 + 2.5)
@@ -223,7 +224,7 @@ func (s *steady) right(name string, minutes int64, share func(m int64) (from, to
 		if c.Share < from || c.Share > to {
 			s.Errorf("%s: the share of minute %d is %v, want %v to %v", name, m, c.Share, from, to)
 		}
-		if off := s.got.amounts[m] - s.truth[m]; from > 0 && math.Abs(off) > second {
+		if off := s.got.amounts[m] - s.truth[m]; from > 0 && math.Abs(off) > s.slack*second {
 			s.Errorf("%s: minute %d has %.0f bytes, and %.0f are right: %.1f seconds of traffic are in the wrong minute", name, m, s.got.amounts[m], s.truth[m], off/second)
 		}
 	}

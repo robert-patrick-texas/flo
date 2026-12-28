@@ -275,7 +275,7 @@ func (d *domain) measureClock(ms, at int64, traffic bool) int64 {
 	off := func(x int64) bool { return max(x-d.Behind, d.Behind-x) > clockStep }
 	if middle := s[(len(s)-1)/2]; len(s) == 1 || off(middle) {
 		if d.Lows, ms = nil, middle; len(s) > 1 && !traffic && model.ClockIsOff(middle-before, false) {
-			d.jumped(at)
+			d.jumped(at, middle-before)
 		}
 	} else if off(ms) {
 		return d.Behind
@@ -298,11 +298,15 @@ func (d *domain) measureClock(ms, at int64, traffic bool) int64 {
 	return d.Behind
 }
 
-// jumped notes that the clock of the router jumped. Its records can have the start by the old clock, and the end by the new one. So nobody knows
-// the times of those that go out until the longest flow of before is over, nor what the minutes before have of them.
-func (d *domain) jumped(at int64) {
-	if d.Jump = at; d.Dated {
-		for m := max(d.First, min(d.Steady, at)-d.across()) / minute; m <= at/minute; m++ {
+// jumped notes that the clock of the router jumped, by how many ms back. Its records can have the start by the old clock, and the end by the new
+// one. So nobody knows the times of those that go out until the longest flow of before is over, nor what the minutes before have of them. The first
+// packets after a jump back looked late, so theirs went to minutes that are as far back.
+func (d *domain) jumped(at, back int64) {
+	if d.Jump = at; !d.Dated {
+		return
+	}
+	for _, by := range []int64{0, max(0, back)} {
+		for m := max(d.First, min(d.Steady, at)-d.across()-by) / minute; m <= (at-by)/minute; m++ {
 			c := d.at(m * minute)
 			c.Lack = max(c.Lack, lackClock)
 		}

@@ -105,6 +105,40 @@ func TestASilenceAfterTwoExporters(t *testing.T) {
 	}
 }
 
+// A router with several chips counts a flow on each of them. Two packets of one ms, such as two questions of one host for a name, then make two
+// records that look the same. Both count, and nobody hears that the router sends twice. A monitor that was left does send twice: then each
+// record counts once, also those of a moment.
+func TestTwoChipsAreNoSecondMonitor(t *testing.T) {
+	for _, monitor := range []bool{false, true} {
+		r := newRig(t)
+		moment := func(f *wire.Flow) { f.Start = f.End; f.Bytes, f.Packets = 60, 1 }
+		sent := 0
+		for m := range 20 {
+			r.at(float64(60*m) + 20)
+			usual, short := r.flows(20, s01, 1), r.flows(5, s01, 1, moment)
+			r.v9(r01, template, wire.Set(256, usual), wire.Set(256, short))
+			if m < 10 { // flo has to see some flows first
+				sent += 25
+				continue
+			}
+			if r.at(float64(60*m) + 22); monitor {
+				r.v9(r01, wire.Set(256, usual))
+				sent -= 5
+			}
+			r.v9(r01, wire.Set(256, short))
+			sent += 30
+		}
+		r.at(20*60 + 2.5)
+		if got := slices.Contains(r.events(r01), model.EventTwice); got != monitor {
+			t.Errorf("a second monitor: %v, and flo names one: %v", monitor, got)
+		}
+		_ = r.group.Close()
+		if n := len(r.sink.Flows()); n != sent {
+			t.Errorf("a second monitor: %v: %d flows are stored, and the router metered %d", monitor, n, sent)
+		}
+	}
+}
+
 // What it costs to know each record for 15 to 30 seconds, and the last one of each long flow. One router with 30,000 records a second, half of
 // them of long flows, for three minutes: as Cisco sends them, and with the start of the whole flow in each.
 func BenchmarkRecord(b *testing.B) {

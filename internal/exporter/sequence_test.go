@@ -38,6 +38,8 @@ func TestSequence(t *testing.T) {
 		{"a restart from far up", decode.IPFIX, []step{{3_900_000_000, 100, 10, 0, 0, verdict{}}, {0, 160, 10, 0, 60_000, again}}},
 		{"a restart from far up, after 5 minutes", decode.IPFIX, []step{{3_900_000_000, 100, 10, 0, 0, verdict{}}, {0, 400, 10, 0, 300_000, again}}},
 		{"a restart from far up whose first packets are lost", decode.IPFIX, []step{{3_900_000_000, 100, 10, 0, 0, verdict{}}, {70, 400, 10, 0, 300_000, again}}},
+		{"a small site restarts, and its first packets are lost", decode.IPFIX, []step{{5000, 100, 10, 0, 0, verdict{}}, {5, 300, 10, 0, 200_000, again}}},
+		{"a router that restarts with an old clock", decode.V9, []step{{5000, 1000, 1, 900_000, 0, verdict{}}, {0, 400, 1, 3000, 120_000, again}, {1, 401, 1, 4000, 1000, verdict{}}}},
 		{"IPFIX goes past its end", decode.IPFIX, []step{{1<<32 - 15, 100, 10, 0, 0, verdict{}}, {5, 101, 10, 0, 1000, lost(10)}}},
 		{"the counter goes past its end", decode.V9, []step{{1<<32 - 1, 100, 1, 1000, 0, verdict{}}, {0, 101, 1, 2000, 0, verdict{}}, {2, 102, 1, 3000, 0, lost(1)}, {1, 102, 1, 3000, 0, filled(1)}}},
 		{"the uptime goes past its end", decode.V9, []step{{7, 100, 1, 1<<32 - 500, 0, verdict{}}, {8, 101, 1, 500, 0, verdict{}}}},
@@ -46,7 +48,7 @@ func TestSequence(t *testing.T) {
 	} {
 		s := new(sequence)
 		for i, p := range c.steps {
-			got := s.see(&decode.Header{Version: c.version, Sequence: p.seq, Uptime: p.uptime, Exported: p.seconds * 1000}, p.records, p.idle, 1<<40, 1)
+			got := s.see(&decode.Header{Version: c.version, Sequence: p.seq, Uptime: p.uptime, Exported: p.seconds * 1000}, p.records, p.idle, 100_000, 1)
 			got.minute = 0
 			if got != p.want {
 				t.Errorf("%s, packet %d: %+v, want %+v", c.name, i+1, got, p.want)
