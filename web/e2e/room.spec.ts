@@ -44,6 +44,10 @@ test('the text under a title uses the width, and carries no few words over', asy
 		}
 		expect(await linesOf(page, /^The traffic of an organization includes/)).toBe(1);
 		expect(await linesOf(page, /^Each has its own ranges only/)).toBe(1);
+		await open(page, '/admin/imports', { width });
+		await quiet(page);
+		const columns = await page.locator('p', { hasText: 'Columns:' }).boundingBox();
+		expect(columns?.height, `the columns of an import at ${width}`).toBeLessThan(30);
 		await open(page, '/groups', { width });
 		await quiet(page);
 		expect(await linesOf(page, /^\s*Each conversation shows only in its first group/)).toBe(2);

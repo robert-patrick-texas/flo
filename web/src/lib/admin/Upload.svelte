@@ -42,7 +42,7 @@
 
 <form onsubmit={check}>
 	<Field label="What is in the file" bind:value={kind} options={KINDS} error={wrong.of('kind')} />
-	{#if about?.columns}<p>
+	{#if about?.columns}<p class="columns">
 			Columns: <code>{about.columns}</code>
 			<button type="button" class="quiet" onclick={() => saveCsv(kind)}>
 				Save what flo has now
@@ -88,7 +88,12 @@
 	form {
 		display: grid;
 		gap: 14px;
+	}
+	form > :global(*) {
 		max-width: 620px;
+	}
+	form > .columns {
+		max-width: none;
 	}
 	p {
 		margin: 0;
