@@ -18,9 +18,9 @@ import (
 const (
 	longFlow   = 30_000                 // ms: no active timeout in use is shorter
 	sureRepeat = 4                      // times that a flow came a third time with one start. A usual router has a new start each time
-	sample     = 1 << 12                // flows that flo looks at while it does not know that
+	sample     = 1 << 12                // flows that flo looks at while it does not know that: 0.3 MB
 	sampleKept = (longest + 300) * 1000 // ms: longer than any active timeout
-	mostLong   = 1 << 20                // flows of a router that repeats the start
+	mostLong   = 1 << 20                // flows of a router that repeats the start: 100 MB. With 15,000 long records a second it has 900,000, in 65 MB
 	sureTotal  = 40                     // records in a row: see growth
 )
 

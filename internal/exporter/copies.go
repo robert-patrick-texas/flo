@@ -10,10 +10,10 @@ const (
 	packetsKept = 5 * minute // as long as a packet can come late
 	mostPackets = 1024
 	recordsKept = 15_000  // ms, and up to twice as long. A router can empty its cache to one exporter first, and then to the other
-	mostRecords = 1 << 19 // 30,000 a second for so long
+	mostRecords = 1 << 19 // 30,000 a second for so long, in 35 MB
 	aSecond     = 1000    // ms
-	manySingles = 100
-	sureTwice   = 10
+	manySingles = 100     // records of a second or more that came once: so the router does not send twice
+	sureTwice   = 10      // and so many that came twice
 )
 
 // copies finds packets that came before. The hash is over the whole packet, so router, domain, sequence number, export
