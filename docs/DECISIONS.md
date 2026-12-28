@@ -36,7 +36,7 @@ What was decided about flo, and when. The open questions come last.
 | D-28 | **flo can stand below a path of a site,** such as `https://example.com/flo/`, beside other applications. The proxy takes the path off and names it in `X-Forwarded-Prefix`, as for hirdir. Nothing that flo stores has the path in it. ([guide](operations/install.md)) | 2026-12-28 |
 | D-29 | **The web interface sets no cookie.** The browser keeps the secret of the session in its local storage, and the page sends it with each request as `Authorization: Bearer`. So no other site can act for a person, and the CSRF token is gone. The price: a script that runs in a page of the same host name could read the secret, and with a cookie it could not. The content policy of flo runs no script but its own. Beside other applications on one host name, that depends on them too. ([guide](operations/install.md)) | 2026-12-28 |
 | D-30 | **A named enterprise server marks new flows only,** when flo gets such servers ([roadmap](ROADMAP.md), F-06). For the time before, people ask for its addresses. | 2026-12-28 |
-| D-31 | **An admin can clear the audit, on the command line only** ([roadmap](ROADMAP.md), F-12). The clearing itself stays in the audit: who, when, and what went. | 2026-12-28 |
+| D-31 | **An admin can clear the audit, on the command line only** ([guide](guide/admin.md#clear-the-audit)). The clearing itself stays in the audit: who, when, and what went. | 2026-12-28 |
 
 ## Proposed
 
@@ -52,7 +52,7 @@ The pilot is planned on these. They need the maintainer's yes before they count 
 | P-06 | **The source of interface names is chosen for each router:** vakr where it polls the router, else flo's own SNMP, the table that the router sends with its flows, or a CSV. flo's own SNMP is off for a router until an admin gives it a credential. |
 | P-07 | **Filters by group, label and organization read a summary by address range.** The other summaries hold no addresses. ([data model](design/data-model.md#summaries)) |
 | P-08 | **Generated test networks use `198.18.0.0/15` and `2001:db8::/32`.** The three IPv4 documentation ranges hold 768 addresses, too few for 100 sites. `198.18.0.0/15` is [reserved for tests](https://www.rfc-editor.org/rfc/rfc2544.html). |
-| P-09 | **Host names come from reverse DNS, for enterprise addresses only.** A lookup of an outside address could tell its owner that someone is looking. |
+| P-09 | **Host names come from reverse DNS, for enterprise addresses only.** A lookup of an outside address could tell its owner that someone is looking. Lookups are off as shipped. A host is one question to one name server, with one second for the answer. |
 | P-10 | **The pilot has the three roles, with the rights of D-11, D-22 and D-26, and no other limits.** There is no named role, no account limited to one site, and no team. |
 | P-11 | **The collector writes the summaries itself, and asks before it sends a batch again.** ClickHouse's deduplication lost batches when the server was killed. No materialized views, no deduplication window. ([data model](design/data-model.md#written-once)) |
 | P-12 | **GoFlow2 reads headers, templates and option data. flo's own reader takes the flow records.** It is five times as fast and sees records that are cut short. This narrows D-07. ([components](design/components.md#1-flow-collector)) |
