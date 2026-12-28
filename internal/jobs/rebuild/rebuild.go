@@ -1,7 +1,7 @@
 // Package rebuild corrects stored flows: their marks after a change of a role, the facts of a new range, their category and their tags.
 // Then it makes the summaries of that time again, and the coverage. Raw fields never change.
 //
-// It works on one day at a time: it writes the day beside the table, and puts it in place in one step. The five rules in
+// It works on one day at a time: it writes the day beside the table, and puts it in place in one step. The six rules in
 // contract/clickhouse/0002_summaries.sql hold: flod delivers nothing between the last copy and the swap, each partition keeps the
 // highest batch number of each collector, rows outside the period stay as they are, and a record counts in the hour after its start too.
 //
@@ -113,8 +113,8 @@ func (r *Rebuilder) do(ctx context.Context, input []byte, progress func(float64)
 	if err := r.untilNow(ctx, w, in.To); err != nil {
 		return nil, err
 	}
-	defer func() { _ = w.clear(context.WithoutCancel(ctx)) }() // the next rebuild clears them too
-	if err := w.clear(ctx); err != nil {
+	defer func() { _ = clear(context.WithoutCancel(ctx), w.flows, beside...) }() // the next rebuild clears them too
+	if err := clear(ctx, w.flows, beside...); err != nil {
 		return nil, err
 	}
 	days, gone, err := w.days(ctx)
@@ -310,12 +310,16 @@ func (w *work) day(ctx context.Context, o Options, d span) (read uint64, err err
 	if err != nil {
 		return 0, err
 	}
+	begin, end, err := w.half(ctx, d)
+	if err != nil {
+		return 0, err
+	}
 	h := &held{by: o.Collector}
 	if err := h.take(ctx); err != nil {
 		return 0, err
 	}
 	defer func() {
-		if free := o.Collector.Release(context.WithoutCancel(ctx), h.id); free != nil && err == nil {
+		if free := h.release(ctx, w.flows); free != nil && err == nil {
 			err = free
 		}
 	}()
@@ -332,13 +336,16 @@ func (w *work) day(ctx context.Context, o Options, d span) (read uint64, err err
 		return 0, err
 	}
 	return read + more, jobs.Finish(ctx, func(ctx context.Context) error {
-		if err := h.swap(ctx, w, "flow", d.partition); err != nil {
+		if !w.sums && !w.coverage {
+			return h.swap(ctx, w, "flow", d.partition)
+		}
+		if err := h.swap(ctx, w, "flow", d.partition, fmt.Sprintf("INSERT INTO half_day SELECT %d, %d, %d", d.partition, begin.Unix(), end.Unix())); err != nil {
 			return err
 		}
-		if err := w.totals(ctx, h, d.from.Truncate(hour), d.to.Add(2*hour-time.Second).Truncate(hour)); err != nil {
+		if err := w.totals(ctx, h, begin, end); err != nil {
 			return fmt.Errorf("the records of this day are corrected, and a part of its totals is not, until this job has run to its end: %w", err)
 		}
-		return nil
+		return chdb.Exec(ctx, w.flows, fmt.Sprintf("ALTER TABLE half_day DROP PARTITION %d", d.partition))
 	})
 }
 

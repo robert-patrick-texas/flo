@@ -207,6 +207,12 @@ that was away for 10 minutes would leave a gap in coverage, although no flow is 
 **A rebuild holds the delivery** while it copies the last rows and puts the new table in place. Its rules are in
 [`0002_summaries.sql`](../../contract/clickhouse/0002_summaries.sql).
 
+**A rebuild corrects the records of a day first, and its totals after them.** One that ends between the two leaves the day in the
+table `half_day`. Each answer about that time is incomplete until a rebuild of that day has ended well.
+
+**A flow database that lost flows gets them again as they were on their arrival.** So each correction that was done since then begins again
+by itself.
+
 **The spool holds flows with their facts added,** not packets. A batch that is sent again after
 a change of the settings must have the same rows as before.
 

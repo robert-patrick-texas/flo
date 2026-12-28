@@ -15,6 +15,7 @@ type kept struct {
 	begin  int64 // the oldest row of all: the first flow, as far as the finer tables still know it
 	gone   int64 // before this moment no table has a row any more, and flo measured then. 0: begin is the first flow of all
 	newest int64
+	half   []span // whose records are corrected, and their totals not yet
 }
 
 // keptFor is how long nobody asks again after a fault. The answer itself holds for the questions of one look at the tables (nextLook): a month
@@ -61,7 +62,8 @@ func (q *Querier) extent(ctx context.Context) (*kept, error) {
 	// Days of records that went early because the disk was too full: the oldest ones first. Late records can fill a part of such
 	// a day again.
 	parts = append(parts, "SELECT 'removed', toUInt32(0), if(count() = 0, 0, toUnixTimestamp(toDateTime(max(day) + 1, 'UTC'))) FROM removed_day",
-		"SELECT 'measured', toUnixTimestamp(min(time)), toUInt32(0) FROM coverage_1m")
+		"SELECT 'measured', toUnixTimestamp(min(time)), toUInt32(0) FROM coverage_1m",
+		"SELECT 'half', toUnixTimestamp(min(begin)), toUnixTimestamp(max(end)) FROM half_day GROUP BY day")
 	var name proto.ColStr
 	var oldest, newest proto.ColUInt32
 	first := map[string]int64{}
@@ -76,6 +78,9 @@ func (q *Querier) extent(ctx context.Context) (*kept, error) {
 					continue
 				case "measured":
 					measured = int64(oldest.Row(i)) * 1000
+					continue
+				case "half":
+					k.half = append(k.half, span{int64(oldest.Row(i)) * 1000, int64(newest.Row(i)) * 1000})
 					continue
 				}
 				first[name.Row(i)] = int64(oldest.Row(i)) * 1000

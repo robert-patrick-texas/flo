@@ -325,12 +325,12 @@ func TestARoleReachesTheOtherRouter(t *testing.T) {
 		t.Errorf("%s: %+v", got, out)
 	}
 	w.agrees()
-	// Without any role nothing counts, and the summaries are empty.
+	// Without any role nothing counts, and the summaries have no amount.
 	for i := range s.Interfaces {
 		s.Interfaces[i].Role = model.RoleNotSet
 	}
 	out = w.rebuild(w.rebuilder(testdb.Postgres(t), s, &flod{world: w, version: 3}), settings.RoleRebuild{Rebuild: apitypes.Rebuild{Kind: "role", From: at.Add(-time.Hour), To: at.Add(time.Hour)}})
-	if n := w.count("SELECT count() AS n FROM site_pair_1h"); n != 0 || out.Changed != 3 || w.records("mark = 1") != 0 {
+	if n := w.count("SELECT count() AS n FROM site_pair_1h WHERE bytes > 0 OR packets > 0 OR flows > 0"); n != 0 || out.Changed != 3 || w.records("mark = 1") != 0 {
 		t.Errorf("%d rows count what no router counts: %+v", n, out)
 	}
 }

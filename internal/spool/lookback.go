@@ -46,7 +46,7 @@ func (s *Spool) lookBack(ctx context.Context, f *feed) error {
 	if missing == len(stored)-1 {
 		many = "1 batch"
 	}
-	text := fmt.Sprintf("The flow database %s lost %s that it had. The spool sends them again.", f.db.Name(), many)
+	text := fmt.Sprintf("The flow database %s lost %s that it had. The spool sends them again, and the corrections of these flows begin again too: look at flo jobs.", f.db.Name(), many)
 	if missing == 0 {
 		has, err := f.db.Has(ctx, stored[0].collector(s.o.Directory, s.o.Collector), number-1)
 		if err != nil {
@@ -65,6 +65,7 @@ func (s *Spool) lookBack(ctx context.Context, f *feed) error {
 	defer s.mu.Unlock()
 	f.stored, f.had = number-1, number-1
 	s.note(text)
+	s.keepAgain(stored[missing].first)
 	return nil
 }
 

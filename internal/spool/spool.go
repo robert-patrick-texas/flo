@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -92,6 +93,7 @@ type Spool struct {
 	closed   bool
 	faults   []fault
 	measure  measure
+	again    *control.Again
 }
 
 // file is what the spool needs of an *os.File.
@@ -168,6 +170,7 @@ func (s *Spool) read() error {
 	if n := len(s.sealed); n > 0 {
 		s.next = max(s.next, s.sealed[n-1].number+1)
 	}
+	s.again = readAgain(s.o.Directory)
 	for _, db := range s.o.Databases {
 		f := &feed{db: db, loads: map[uint64]*load{}}
 		if f.stored, err = readCursor(s.o.Directory, db.Name()); err != nil {
