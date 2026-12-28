@@ -2,9 +2,10 @@
 # Ubuntu, PostgreSQL and ClickHouse on its own disk, with their real signatures. packaging/tests/run.sh builds it with
 # --network host and runs it with --network none.
 #
-# When a repository no longer has an older version, the build stops: raise CH_OLD, CH_NEW or PG_OLD.
+# The newer version of each database is the newest that its repository has at the build, because flo setup takes that one.
+# When a repository no longer has an older version, the build stops: raise CH_OLD or PG_OLD, here and in the tests.
 FROM ubuntu:26.04 AS mirror
-ARG CH_OLD=26.8.66.20 CH_NEW=26.8.77.10 PG_OLD=19.0-1.pgdg26.04+1
+ARG CH_OLD=26.8.66.20 PG_OLD=19.0-1.pgdg26.04+1
 RUN cp /var/lib/dpkg/status /clean-status \
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 ca-certificates curl openssl
@@ -16,7 +17,8 @@ RUN chmod 0755 /srv/keys && chmod 0644 /srv/keys/* \
     && printf 'Types: deb\nURIs: https://apt.postgresql.org/pub/repos/apt\nSuites: resolute-pgdg\nComponents: main\nSigned-By: /srv/keys/postgresql.asc\n' > /etc/apt/sources.list.d/pgdg.sources \
     && printf 'Types: deb\nURIs: https://packages.clickhouse.com/deb\nSuites: lts\nComponents: main\nSigned-By: /srv/keys/clickhouse.asc\n' > /etc/apt/sources.list.d/clickhouse.sources \
     && apt-get update \
-    && sed -i "s/OLDCH/$CH_OLD/g; s/NEWCH/$CH_NEW/g; s/OLDPG/$PG_OLD/g" /sets.txt \
+    && new=$(apt-cache madison clickhouse-server | awk -v line="${CH_OLD%.*.*}." 'index($3, line) == 1 {print $3}' | sort -V | tail -1) \
+    && sed -i "s/OLDCH/$CH_OLD/g; s/NEWCH/${new:?}/g; s/OLDPG/$PG_OLD/g" /sets.txt \
     && python3 -I /fetch.py packages /clean-status /sets.txt
 RUN mkdir /srv/mirror-tls && cd /srv/mirror-tls \
     && openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj '/CN=Test mirror CA' -keyout ca.key -out ca.pem \
