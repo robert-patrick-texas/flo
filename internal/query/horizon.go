@@ -109,7 +109,7 @@ func (k *kept) fill(first map[string]int64, removed, measured int64) {
 func (q *Querier) newestUntil(ctx context.Context, limit time.Time) (at int64, err error) {
 	a := &args{}
 	var newest proto.ColUInt32
-	until := "time <= " + a.seconds(limit.Unix())
+	until := "time >= " + a.seconds(0) + " AND time < " + a.seconds(limit.Unix()+1) // in this form the memory sees that later rows do not matter
 	err = q.ask(ctx, "SELECT toUnixTimestamp(max(time)) AS newest FROM flow WHERE "+until+" AND toStartOfFiveMinutes(time) = (SELECT toStartOfFiveMinutes(time) FROM flow WHERE "+until+" ORDER BY toStartOfFiveMinutes(time) DESC LIMIT 1)",
 		a, proto.Results{{Name: "newest", Data: &newest}}, func(int) error {
 			at = int64(newest.Row(0)) * 1000
