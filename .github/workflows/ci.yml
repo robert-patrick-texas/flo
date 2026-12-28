@@ -53,6 +53,7 @@ jobs:
           # The image has an empty cluster of an older PostgreSQL. Without it the package makes its own, as on a clean server.
           pg_lsclusters --no-header | while read -r version cluster _; do sudo pg_dropcluster --stop "$version" "$cluster"; done
           sudo apt-get install -y postgresql-19
+          sudo systemctl start postgresql@19-main # the service is switched off in the image
           sudo -u postgres createuser --superuser "$USER"
       # Without cmd/flod: it needs no database, the job go tests it, and its tests under load want the processors for themselves.
       - run: make test-db PKG="$(go list ./... | grep -v '/cmd/flod$' | tr '\n' ' ')"
