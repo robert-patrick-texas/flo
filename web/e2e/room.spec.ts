@@ -31,6 +31,7 @@ test('the text under a title uses the width, and carries no few words over', asy
 			'/admin/sources',
 			'/admin/conflicts',
 			'/admin/tokens',
+			'/admin/audit',
 			'/applications',
 			'/tags',
 			'/organizations'

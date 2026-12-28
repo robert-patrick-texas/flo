@@ -74,7 +74,7 @@ test('a page names no time that the server did not say', async ({ page }) => {
 	await open(page, '/admin/imports', { scene: 'state=failed,only=listOptions' });
 	await expect(page.getByText('as long as the audit keeps its entries')).toBeVisible();
 	await open(page, '/admin/audit', { scene: 'state=failed,only=listOptions' });
-	await expect(page.getByText('Each change, each sign-in')).toBeVisible();
+	await expect(page.getByText('Each change, sign-in and export')).toBeVisible();
 	await expect(page.getByText('An entry stays')).toHaveCount(0);
 });
 

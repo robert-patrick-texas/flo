@@ -99,9 +99,9 @@
 
 <Title
 	title="Audit"
-	lead="Each change, each sign-in, each export, and each look at a watched or threat range.{kept.time
+	lead="Each change, sign-in and export, and each look at a watched or threat range.{kept.time
 		? ` An entry stays for ${kept.time}.`
-		: ''} To clear older ones, an admin runs flo audit clear on the server."
+		: ''} An admin clears older ones on the server: flo audit clear."
 />
 <Listing
 	title="What people did"
