@@ -112,15 +112,20 @@ func TestALiveStreamKeepsNoRights(t *testing.T) {
 	b.s.live.check = 50 * time.Millisecond
 	lines, stop := b.listen(b.operator)
 	defer stop()
-	// hears tells something to operators and then something to all, and says whether the first one came. A line of the check stands before it.
-	hears := func() bool {
-		for range 2 {
-			for line := range lines {
-				if line == ": " {
-					break
-				}
+	next := func(want string) {
+		for line := range lines {
+			if line == want {
+				return
 			}
 		}
+	}
+	// hears tells something to operators and then something to all, and says whether the first one came. Two lines of the check
+	// stand before it, and both come after a mark: on a slow host, lines from before the change of the role still wait here.
+	hears := func() bool {
+		b.s.live.tell(event{kind: "mark", data: "{}"})
+		next("event: mark")
+		next(": ")
+		next(": ")
 		b.s.live.tell(event{kind: "secret", data: "{}", may: func(v model.Viewer) bool { return v.Role.Allows(model.Operator) }})
 		b.s.live.tell(event{kind: "end", data: "{}"})
 		heard := false

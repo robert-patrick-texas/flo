@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Ctrl-C after the question does not stop an update half way.
@@ -185,6 +186,24 @@ func (h *host) cutAtApt() {
 	h.half = false
 	h.cut("apt-get", func() { h.update(Request{}) })
 	h.half = true
+}
+
+// After a loss of power another program can have the lock of dpkg, which does not wait for it as apt does. flo waits, but not
+// for ever, and then says why it did not go back.
+func TestAWayBackWaitsForDpkg(t *testing.T) {
+	for wait, want := range map[time.Duration]string{time.Minute: RolledBack, 0: Failed} {
+		h := newHost(t, "1.0.0")
+		h.twoReleases()
+		h.cutAtApt()
+		h.locked = 3
+		u, said := h.updater(), []string{}
+		u.lockWait, u.Say = wait, func(line string) { said = append(said, line) }
+		out, err := u.Rollback(t.Context())
+		must(t, err)
+		if text := strings.Join(said, "\n"); out.Status != want || (want == Failed) != strings.Contains(text, "lock was locked by") || strings.Count(text, "Waiting for it") > 1 {
+			t.Errorf("with %s to wait: %+v\n%s", wait, out, text)
+		}
+	}
 }
 
 // A damaged package on the disk is downloaded again. Without a network the message names both faults.

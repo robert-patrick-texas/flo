@@ -8,6 +8,10 @@ install_flo >/dev/null 2>&1
 # The versions of the image: packaging/container/Dockerfile.
 { setup_flo && apt-get install -y -q --allow-downgrades clickhouse-server=26.8.66.20 clickhouse-client=26.8.66.20 clickhouse-common-static=26.8.66.20 \
     postgresql-19=19.0-1.pgdg26.04+1 postgresql-client-19=19.0-1.pgdg26.04+1 </dev/null; } >/root/setup.log 2>&1 || { tail -20 /root/setup.log; fail "the older versions do not install"; finish; }
+# The newest of each line that the repositories have, whatever flo's own settings of apt let through.
+newest() { apt-cache madison "$1" | awk -v line="$2" 'index($3, line) == 1 {print $3}' | sort -V | tail -1; }
+new_ch=$(newest clickhouse-server 26.8.) new_pg=$(newest postgresql-19 19.)
+check "both databases have a newer patch: ${new_ch:-none}, ${new_pg:-none}" test "${new_ch:-26.8.66.20}" != 26.8.66.20 -a "${new_pg:-19.0-1.pgdg26.04+1}" != 19.0-1.pgdg26.04+1
 systemctl restart clickhouse-server
 await 30 ch -q 'SELECT 1'
 check "the older ClickHouse runs" is "$(ch -q 'SELECT version()')" 26.8.66.20
@@ -23,8 +27,8 @@ sleep 10
 flod=$(systemctl show -p MainPID --value flod)
 nightly
 await 60 ch -q 'SELECT 1'
-check "the newer ClickHouse is installed and runs" is "$(version clickhouse-server) $(ch -q 'SELECT version()')" "26.8.77.10 26.8.77.10"
-check "the newer PostgreSQL is installed and runs" is "$(version postgresql-19) $(pg 'SHOW server_version' | grep -o '19.0-2.pgdg26.04+1')" "19.0-2.pgdg26.04+1 19.0-2.pgdg26.04+1"
+check "the newer ClickHouse is installed and runs" is "$(version clickhouse-server) $(ch -q 'SELECT version()')" "$new_ch $new_ch"
+check "the newer PostgreSQL is installed and runs" is "$(version postgresql-19) $(pg 'SHOW server_version' | grep -oF "$new_pg")" "$new_pg $new_pg"
 check "flod is the same process: needrestart leaves flo alone" is "$(systemctl show -p MainPID --value flod)" "$flod"
 check "every flow is stored once: $(flows_truth)" flows_end 200
 flo doctor >/root/doctor 2>&1
@@ -39,7 +43,7 @@ nightly
 check "the hold keeps the night from taking it again" is "$(version clickhouse-server)" 26.8.66.20
 apt-mark unhold clickhouse-server clickhouse-client clickhouse-common-static >/dev/null
 nightly
-check "it takes the fix, and stays in its line" is "$(version clickhouse-server)" 26.8.77.10
+check "it takes the fix, and stays in its line" is "$(version clickhouse-server)" "$new_ch"
 await 60 ch -q 'SELECT 1'
 check "both databases start with flo's settings" bash -c "[ \$(stat -c %U /etc/clickhouse-server/config.d/flo.xml) = clickhouse ]"
 finish

@@ -64,6 +64,14 @@ func TestTheAddressBehindAProxy(t *testing.T) {
 
 const trusted = `auth.trusted_sources = ["192.0.2.0/24", "2001:db8:42::/48"]`
 
+// longWaits adds to the failures that flo has counted. The first wait takes a second, and a slow host needs longer than that
+// to check one password.
+func (b *bench) longWaits() {
+	b.t.Helper()
+	_, err := b.db.Exec(b.t.Context(), "UPDATE sign_in_failure SET failures = failures + 8 WHERE failures >= 5")
+	must(b.t, err)
+}
+
 // TestATrustedSourceBehindAProxy: people of a trusted network always may try, and nobody else gets that by a header.
 func TestATrustedSourceBehindAProxy(t *testing.T) {
 	b := newBench(t, trusted)
@@ -73,6 +81,7 @@ func TestATrustedSourceBehindAProxy(t *testing.T) {
 	for range 5 {
 		try("198.51.100.9")
 	}
+	b.longWaits()
 	r := try("198.51.100.10")
 	if r.status != http.StatusTooManyRequests || r.header.Get("Retry-After") == "" || r.header.Get("Retry-After") == "0" {
 		t.Errorf("a stranger does not wait: %d %s, Retry-After %q", r.status, r.body, r.header.Get("Retry-After"))
@@ -86,11 +95,14 @@ func TestATrustedSourceBehindAProxy(t *testing.T) {
 
 func TestAForgedTrustedSource(t *testing.T) {
 	b := newBench(t, trusted, `api.trusted_proxies = ["203.0.113.0/24"]`) // the test itself is no proxy
-	code := ""
-	for range 6 {
-		code = b.from(b.nobody, "POST", "/session", wrongPassword, map[string]string{"X-Forwarded-For": "192.0.2.7"}).code()
+	try := func() string {
+		return b.from(b.nobody, "POST", "/session", wrongPassword, map[string]string{"X-Forwarded-For": "192.0.2.7"}).code()
 	}
-	if code != "too_many" {
+	for range 5 {
+		try()
+	}
+	b.longWaits()
+	if code := try(); code != "too_many" {
 		t.Errorf("a forged header makes a stranger trusted: %s", code)
 	}
 }

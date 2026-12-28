@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 // install asks, and then changes the server.
@@ -128,7 +130,7 @@ var keepEdits = []string{"--force-confdef", "--force-confold"}
 
 func (u *Updater) apt(ctx context.Context, file string) error {
 	// It waits when the nightly updates have apt. --reinstall is for a way back that stopped after this step.
-	args := []string{"apt-get", "install", "--yes", "--reinstall", "--allow-downgrades", "-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Use-Pty=0"}
+	args := []string{"apt-get", "install", "--yes", "--reinstall", "--allow-downgrades", "-o", fmt.Sprintf("DPkg::Lock::Timeout=%.0f", u.lockWait.Seconds()), "-o", "Dpkg::Use-Pty=0"}
 	for _, option := range keepEdits {
 		args = append(args, "-o", "Dpkg::Options::="+option)
 	}
@@ -136,9 +138,24 @@ func (u *Updater) apt(ctx context.Context, file string) error {
 	return err
 }
 
-// endWork ends what dpkg has begun: after a loss of power apt refuses all work until then. When it fails, apt says why.
+// endWork ends what dpkg has begun: after a loss of power apt refuses all work until then. apt waits for another program that
+// installs, and dpkg gives up at once: so flo asks it again. A dpkg that was killed can also keep its lock while a slow disk
+// writes. When the work does not end, the reason is said here, because apt then says only that there is work.
 func (u *Updater) endWork(ctx context.Context) {
-	_, _ = u.Run(ctx, Command{Args: append(append([]string{"dpkg"}, keepEdits...), "--configure", "-a"), Limit: 30 * time.Minute})
+	for end, told := time.Now().Add(u.lockWait), false; ; time.Sleep(200 * time.Millisecond) {
+		_, err := u.Run(ctx, Command{Args: append(append([]string{"dpkg"}, keepEdits...), "--configure", "-a"), Limit: 30 * time.Minute})
+		if err == nil {
+			return
+		}
+		if !strings.Contains(err.Error(), "lock was locked by") || time.Now().After(end) {
+			u.Say(fmt.Sprintf("dpkg does not end the work that it has begun: %v", err))
+			return
+		}
+		if !told {
+			u.Say(fmt.Sprintf("Another program installs something now. Waiting for it, %s at most.", format.Plural(int(u.lockWait.Minutes()), "minute")))
+			told = true
+		}
+	}
 }
 
 // asWorker runs a hidden command of the installed flo as flo-worker, which may change both databases.

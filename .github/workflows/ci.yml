@@ -30,6 +30,8 @@ jobs:
             tools/build.sum
       - name: ShellCheck
         run: command -v shellcheck || { sudo apt-get update && sudo apt-get install -y shellcheck; }
+      # As flo setup does it on a server: without it the kernel drops flows of the tests.
+      - run: sudo sysctl -w net.core.rmem_max=134217728
       - run: make check
 
   databases:
@@ -48,9 +50,13 @@ jobs:
           sudo install -m 0644 packaging/keys/postgresql.asc /etc/apt/keyrings/pgdg.asc
           echo "deb [signed-by=/etc/apt/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/flo-pgdg.list
           sudo apt-get update
+          # The image has an empty cluster of an older PostgreSQL. Without it the package makes its own, as on a clean server.
+          pg_lsclusters --no-header | while read -r version cluster _; do sudo pg_dropcluster --stop "$version" "$cluster"; done
           sudo apt-get install -y postgresql-19
+          sudo systemctl start postgresql@19-main # the service is switched off in the image
           sudo -u postgres createuser --superuser "$USER"
-      - run: make test-db
+      # Without cmd/flod: it needs no database, the job go tests it, and its tests under load want the processors for themselves.
+      - run: make test-db PKG="$(go list ./... | grep -v '/cmd/flod$' | tr '\n' ' ')"
 
   web:
     runs-on: ubuntu-26.04
