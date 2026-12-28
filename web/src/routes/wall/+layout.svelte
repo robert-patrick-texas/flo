@@ -3,6 +3,7 @@
 	import type { Snippet } from 'svelte';
 	import { updated } from '$app/state';
 	import { useQueryClient } from '@tanstack/svelte-query';
+	import { keepAwake } from '#lib/awake.ts';
 	import Said from '#lib/frame/Said.svelte';
 	import { troubleOf } from '#lib/frame/states.ts';
 	import { rooted } from '#lib/root.ts';
@@ -28,6 +29,9 @@
 		const timers = [setInterval(again, AGAIN), setInterval(() => void renew(), RELEASE)];
 		return () => timers.forEach(clearInterval);
 	});
+	/** Also while flo restarts. A screen where nobody has signed in may sleep. */
+	const on = $derived(Boolean(session.me ?? session.trouble));
+	$effect(() => (on ? keepAwake() : undefined));
 </script>
 
 {#if session.trouble}

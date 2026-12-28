@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { ApiProblem } from '#lib/api/client.ts';
 	import { chart, useAnswer } from '#lib/ask/ask.ts';
+	import { keepAwake } from '#lib/awake.ts';
 	import Actions from '#lib/dashboards/Actions.svelte';
 	import Board from '#lib/dashboards/Board.svelte';
 	import {
@@ -85,6 +86,7 @@
 	}
 	const enable = (of: Dashboard): Promise<boolean> =>
 		changes.make(of, { enabled: true }, `${of.name} is enabled again.`);
+	$effect(keepAwake);
 </script>
 
 <svelte:window bind:innerHeight={tall} />
