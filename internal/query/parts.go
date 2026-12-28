@@ -76,20 +76,34 @@ func (q *Querier) readParts(ctx context.Context, r *reading) {
 	defer stop()
 	var all []string
 	for _, t := range slices.Sorted(maps.Keys(tables)) {
-		since := "toUInt64(0)"
+		times := "toUInt64(0) AS since, toUInt64(0) AS until"
 		if tables[t].byTime {
-			since = "toUInt64(toUnixTimestamp(min(time)))"
+			times = "toUInt64(toUnixTimestamp(min(time))) AS since, toUInt64(toUnixTimestamp(max(time))) AS until"
 		}
-		all = append(all, "SELECT '"+t+"' AS name, CAST(_part, 'String') AS part, count() AS n, "+since+" AS since FROM "+t+" GROUP BY part")
+		all = append(all, "SELECT '"+t+"' AS name, CAST(_part, 'String') AS part, count() AS n, "+times+" FROM "+t+" GROUP BY part")
 	}
 	// A new table counts its parts from 1 again. Its own number stands beside them, as a part without a time.
-	all = append(all, "SELECT name, '"+tablePrefix+"' || toString(uuid), toUInt64(0), toUInt64(0) FROM system.tables WHERE database = currentDatabase()")
+	all = append(all, "SELECT name, '"+tablePrefix+"' || toString(uuid), toUInt64(0), toUInt64(0), toUInt64(0) FROM system.tables WHERE database = currentDatabase()",
+		// Days of records that went early because the disk was too full: the oldest ones first. Late records can fill a part of such a day again.
+		"SELECT '"+removedDays+"', '', toUInt64(0), toUInt64(0), toUInt64(if(count() = 0, 0, toUnixTimestamp(toDateTime(max(day) + 1, 'UTC')))) FROM removed_day",
+		"SELECT '"+halfDays+"', '', toUInt64(0), toUInt64(toUnixTimestamp(min(begin))), toUInt64(toUnixTimestamp(max(end))) FROM half_day GROUP BY day")
 	var name, id proto.ColStr
-	var rows, since proto.ColUInt64
-	r.parts = map[string][]tablePart{}
-	r.err = q.run(ctx, "SELECT name, part, n, since FROM ("+strings.Join(all, " UNION ALL ")+") ORDER BY name, part SETTINGS max_threads = 1", &args{},
-		proto.Results{{Name: "name", Data: &name}, {Name: "part", Data: &id}, {Name: "n", Data: &rows}, {Name: "since", Data: &since}}, func(n int) error {
+	var rows, since, until proto.ColUInt64
+	r.parts, r.times = map[string][]tablePart{}, map[string]span{}
+	r.err = q.run(ctx, "SELECT name, part, n, since, until FROM ("+strings.Join(all, " UNION ALL ")+") ORDER BY name, part SETTINGS max_threads = 1", &args{},
+		proto.Results{{Name: "name", Data: &name}, {Name: "part", Data: &id}, {Name: "n", Data: &rows}, {Name: "since", Data: &since}, {Name: "until", Data: &until}}, func(n int) error {
 			for i := range n {
+				x := span{int64(since.Row(i)) * 1000, int64(until.Row(i)) * 1000}
+				switch t := name.Row(i); t {
+				case removedDays:
+					r.removed = x.to
+					continue
+				case halfDays:
+					r.half = append(r.half, x)
+					continue
+				default:
+					r.see(t, x)
+				}
 				p := tablePart{name: id.Row(i), rows: rows.Row(i), since: since.Row(i)}
 				p.mark = markOf(p.name, p.rows)
 				r.parts[name.Row(i)] = append(r.parts[name.Row(i)], p)
@@ -110,7 +124,19 @@ func (q *Querier) readParts(ctx context.Context, r *reading) {
 	}
 }
 
-const tablePrefix = "table "
+// The rows of a look that are about no part, and what stands before the number of a table.
+const removedDays, halfDays, tablePrefix = "removed days", "half days", "table "
+
+// see widens the time that a table has rows of.
+func (r *reading) see(table string, x span) {
+	if x.to == 0 {
+		return
+	}
+	if all, ok := r.times[table]; ok {
+		x = span{min(x.from, all.from), max(x.to, all.to)}
+	}
+	r.times[table] = x
+}
 
 // grown is what flo knows of the parts of a table from the look before. ClickHouse joins the small parts of new flows all the time. The rows
 // stay the same, and only the names change. So a joined part keeps the marks of those that went into it, and the answers that were read from

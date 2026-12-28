@@ -3,7 +3,6 @@ package query
 import (
 	"cmp"
 	"context"
-	"strings"
 	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
@@ -24,8 +23,9 @@ const keptFor = 2 * time.Second
 
 const newestTime = 5 * time.Second
 
-// horizon asks each table for its oldest and newest row. The database knows both without reading a row, because time is
-// what its partitions are made of. So one that takes longer than newestTime does not answer, and those who wait for their turn learn the same.
+// horizon says what the tables keep, by the oldest and the newest row of each. The database knows both without reading a row, because time is
+// what its partitions are made of: the look at the tables gives them. So one that takes longer than newestTime does not answer, and those who
+// wait for their turn learn the same.
 func (q *Querier) horizon(whole context.Context) (*kept, error) {
 	ctx, stop := context.WithTimeout(whole, newestTime)
 	defer stop()
@@ -37,7 +37,7 @@ func (q *Querier) horizon(whole context.Context) (*kept, error) {
 	}
 	came, _ := ctx.Value(momentKey{}).(*reading)
 	if fresh := time.Since(q.read) < keptFor; q.fault != nil && !fresh || q.fault == nil && (q.kept == nil || came != q.sight || came == nil && !fresh) {
-		k, err := q.extent(ctx)
+		k, err := q.extent(ctx, came)
 		switch {
 		case err != nil && whole.Err() != nil:
 			return nil, err // the person left, or has no more time: that says nothing of the database
@@ -49,49 +49,31 @@ func (q *Querier) horizon(whole context.Context) (*kept, error) {
 	return q.kept, q.fault
 }
 
-// extent asks for it.
-func (q *Querier) extent(ctx context.Context) (*kept, error) {
-	var parts []string
+// extent works it out from what the look at the tables of this question found, or from one of its own.
+func (q *Querier) extent(ctx context.Context, look *reading) (*kept, error) {
+	if look == nil {
+		look = q.nextLook(ctx)
+	}
+	select {
+	case <-look.done:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	if look.err != nil {
+		return nil, look.err
+	}
+	first := map[string]int64{}
+	k := &kept{since: map[string]int64{}, half: look.half}
 	all := []*table{flow}
 	for _, f := range []family{sitePairs, rangePairs, outside, lines, hosts5m} {
 		all = append(all, f[:len(f)-1]...)
 	}
 	for _, t := range all {
-		parts = append(parts, "SELECT '"+t.name+"' AS name, toUnixTimestamp(min(time)) AS oldest, toUnixTimestamp(max(time)) AS newest FROM "+t.name)
+		first[t.name] = look.times[t.name].from
+		k.newest = max(k.newest, look.times[t.name].to)
 	}
-	// Days of records that went early because the disk was too full: the oldest ones first. Late records can fill a part of such
-	// a day again.
-	parts = append(parts, "SELECT 'removed', toUInt32(0), if(count() = 0, 0, toUnixTimestamp(toDateTime(max(day) + 1, 'UTC'))) FROM removed_day",
-		"SELECT 'measured', toUnixTimestamp(min(time)), toUInt32(0) FROM coverage_1m",
-		"SELECT 'half', toUnixTimestamp(min(begin)), toUnixTimestamp(max(end)) FROM half_day GROUP BY day")
-	var name proto.ColStr
-	var oldest, newest proto.ColUInt32
-	first := map[string]int64{}
-	removed, measured := int64(0), int64(0)
-	k := &kept{since: map[string]int64{}}
-	err := q.ask(ctx, "SELECT name, oldest, newest FROM ("+strings.Join(parts, " UNION ALL ")+")", &args{}, proto.Results{{Name: "name", Data: &name}, {Name: "oldest", Data: &oldest}, {Name: "newest", Data: &newest}},
-		func(rows int) error {
-			for i := range rows {
-				switch name.Row(i) {
-				case "removed":
-					removed = int64(newest.Row(i)) * 1000
-					continue
-				case "measured":
-					measured = int64(oldest.Row(i)) * 1000
-					continue
-				case "half":
-					k.half = append(k.half, span{int64(oldest.Row(i)) * 1000, int64(newest.Row(i)) * 1000})
-					continue
-				}
-				first[name.Row(i)] = int64(oldest.Row(i)) * 1000
-				k.newest = max(k.newest, int64(newest.Row(i))*1000)
-			}
-			return nil
-		})
-	if err != nil {
-		return nil, err
-	}
-	k.fill(first, removed, measured)
+	k.fill(first, look.removed, look.times["coverage_1m"].from)
+	var err error
 	if limit := q.o.Clock.Now().Add(time.Minute); k.newest > limit.UnixMilli() { // rows of a time when the clock was ahead
 		k.newest, err = q.newestUntil(ctx, limit)
 	}

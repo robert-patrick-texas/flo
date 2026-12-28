@@ -122,9 +122,11 @@ func (q *Querier) reached(ctx context.Context, p *period, list []Published, out 
 	servers := "(SELECT s.1 AS s_n, s.2 AS s_addr, s.3 AS s_port, s.4 AS s_protocol, s.5 AS s_mark, s.6 AS s_from, s.7 AS s_to FROM (SELECT arrayJoin(" + a.array("Tuple(UInt32, IPv6, UInt16, UInt8, UInt8, Int64, Int64)", rows) + ") AS s))"
 	b := &builder{a: a}
 	way := func(ours, theirs string) string {
-		return "WITH s_from AS c_lo, s_to AS c_hi SELECT s_n AS n, s_mark AS m, " + theirs + "_addr AS client, " + part("bytes") + " AS b FROM flow INNER JOIN " + servers + " AS s ON " + ours + "_addr = s_addr WHERE " +
-			and(b.during(span{p.from, p.to}), in(ours+"_addr", a.addresses(addrs)), "mark IN (1, 3)", "mark = s_mark", "protocol = s_protocol", "(s_port = 0 OR "+ours+"_port = s_port)", theirs+"_scope = 5",
-				"c_lo < c_hi", "from_ms < c_hi", "(to_ms > c_lo OR from_ms >= c_lo)")
+		// The records stand in a SELECT of their own, so that the memory sees that nothing after the period is read.
+		records := "SELECT " + ours + "_addr, " + ours + "_port, " + theirs + "_addr, mark, protocol, bytes, from_ms, to_ms FROM flow WHERE " +
+			and(b.during(span{p.from, p.to}), in(ours+"_addr", a.addresses(addrs)), "mark IN (1, 3)", theirs+"_scope = 5")
+		return "WITH s_from AS c_lo, s_to AS c_hi SELECT s_n AS n, s_mark AS m, " + theirs + "_addr AS client, " + part("bytes") + " AS b FROM (" + records + ") AS f INNER JOIN " + servers + " AS s ON " + ours + "_addr = s_addr WHERE " +
+			and("mark = s_mark", "protocol = s_protocol", "(s_port = 0 OR "+ours+"_port = s_port)", "c_lo < c_hi", "from_ms < c_hi", "(to_ms > c_lo OR from_ms >= c_lo)")
 	}
 	var n proto.ColUInt32
 	var outside, inside, came, reached, both proto.ColUInt64

@@ -151,11 +151,15 @@ func (q *Querier) keyOf(ctx context.Context, sql string, a *args, result proto.R
 	return [32]byte(h.Sum(nil)), true
 }
 
-// reading is one look at the names of all parts.
+// reading is one look at all parts.
 type reading struct {
 	done  chan struct{}
 	parts map[string][]tablePart
 	err   error
+
+	times   map[string]span // the oldest and the newest row of each table that has some, in ms
+	removed int64           // the end of the days of records that went early. 0: none did
+	half    []span          // whose records are corrected, and their totals not yet
 }
 
 // nextLook gives a look that has not begun. The one on its way can have missed what was stored since it began, so those who come
