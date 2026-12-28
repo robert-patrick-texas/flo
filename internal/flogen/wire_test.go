@@ -118,6 +118,34 @@ func TestSendAndCapture(t *testing.T) {
 	}
 }
 
+// TestAPacketSaysWhenItLeaves: a sender that is ten seconds behind writes the time of now into each header, as a router does.
+func TestAPacketSaysWhenItLeaves(t *testing.T) {
+	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	to := c.LocalAddr().(*net.UDPAddr).AddrPort()
+	send := &Sender{To: [2]netip.AddrPort{to, to}, Live: true}
+	defer send.Close()
+	word := func(b []byte, at int) int64 { return int64(binary.BigEndian.Uint32(b[at:])) }
+	for _, format := range []uint16{9, 10} {
+		wanted := time.Now().Unix() - 10
+		data := binary.BigEndian.AppendUint16(nil, format)
+		if data = append(data, 0, 20); format == 9 {
+			data = binary.BigEndian.AppendUint32(data, 5000) // for how long it runs, in ms
+		}
+		data = append(binary.BigEndian.AppendUint32(data, uint32(wanted)), make([]byte, 12)...)
+		if err := send.Send(t.Context(), Packet{Router: &Router{format: format, Address: netip.MustParseAddr("127.0.0.1")}, Seconds: wanted, Data: data}); err != nil {
+			t.Fatal(err)
+		}
+		at := map[uint16]int{9: 8, 10: 4}[format]
+		if late := word(data, at) - wanted; late < 10 || late > 12 || format == 9 && word(data, 4) != 5000+1000*late {
+			t.Errorf("format %d: a packet that is 10 s late says % x", format, data)
+		}
+	}
+}
+
 func countCapture(t *testing.T, r io.Reader) (n int) {
 	t.Helper()
 	head := make([]byte, 24)

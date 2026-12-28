@@ -33,7 +33,7 @@ var lackWords = [allLacks]string{
 	decode.LackSense:   "A record of the router says an amount that no router can have seen. flo stores such a record and does not count it: look for a newer version of its software.",
 	decode.LackBack:    "A record of the router holds both ways of a conversation. flo reads only the way out, so the way back is missing from the totals: have the router send a record for each way.",
 	lackInputs:         "Most records of the router have the input interface 0, so flo cannot count them: have it send the interface that the traffic arrived on.",
-	lackClock:          "The clock of the router jumped by more than 5 seconds against that of this server. Nobody knows the times of its flows around that moment, so those minutes are incomplete. When it happens again, look at NTP on the router.",
+	lackClock:          "The clock of the router jumped by more than 5 seconds against that of this server, or this server stood still for so long. Nobody knows the times of its flows around that moment, so those minutes are incomplete. When it happens again to this router alone, look at its NTP.",
 	lackTotals:         "Each record of a long transfer has the bytes of all of it, and not those since the last record. So flo counts them again and again: have the router send the amounts of each record (field 1, octetDeltaCount).",
 	lackIdentity:       "Two routers send from one address, and flo cannot tell them apart. Give each one a sending address of its own: look for address translation (NAT) between them and flo.",
 	lackRate:           "The router names a sampler in its records, and does not say how many packets it leaves out. So nobody knows what is missing: turn sampling off.",

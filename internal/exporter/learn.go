@@ -61,18 +61,26 @@ func (r *Router) event(d *domain, at int64, kind model.EventKind, detail string)
 	}
 }
 
-// checkClock reports a clock that is wrong by more than flo lets pass, once.
+// tellClock is how long a clock is wrong before flo tells a person, in ms. When the server of flo stood still for some seconds, such as a virtual
+// machine for a snapshot, the packets that waited look like those of a wrong clock, from all routers at once.
+const tellClock = 30_000
+
+// checkClock looks whether a clock is wrong by more than flo lets pass, and reports it once when it stays so.
 func (r *Router) checkClock(d *domain, at int64) {
-	ms := max(d.Behind, -d.Behind)
-	off := model.ClockIsOff(d.Behind, d.ClockOff)
-	if off && !d.ClockOff {
-		word, by := "behind", time.Duration(ms)*time.Millisecond
+	switch off := model.ClockIsOff(d.Behind, d.ClockOff); {
+	case off && !d.ClockOff:
+		d.ClockOff, d.OffSince = true, at
+	case !off:
+		d.ClockOff, d.OffSince = false, 0
+	case d.OffSince > 0 && at-d.OffSince >= tellClock:
+		d.OffSince = 0
+		word := "behind"
 		if d.Behind < 0 {
 			word = "ahead"
 		}
+		by := time.Duration(max(d.Behind, -d.Behind)) * time.Millisecond
 		r.event(d, at, model.EventClock, fmt.Sprintf("The clock of the router is %s %s. flo corrects the times of its flows: set NTP on the router.", by.Round(time.Second), word))
 	}
-	d.ClockOff = off
 }
 
 // describe says in words how a template changed.

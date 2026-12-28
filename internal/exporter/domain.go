@@ -64,14 +64,15 @@ type domain struct {
 	Sampling  uint32                `json:"sampling"`
 	Egress    bool                  `json:"egress"`
 	ClockOff  bool                  `json:"clock_off"`
-	Clocks    []int64               `json:"clocks"` // of the last packets
-	Lows      map[int64]int64       `json:"lows"`   // the best measure of the clock in each of the last minutes
-	Behind    int64                 `json:"behind"` // how far its clock is behind, in ms
-	Steady    int64                 `json:"steady"` // when a packet last had the clock of the ones before
-	Jump      int64                 `json:"jump"`   // when the clock had jumped
-	Dated     bool                  `json:"dated"`  // its records tell their times by its clock
-	Lacked    map[decode.Lack]int64 `json:"lacked"` // when each thing in lacks.go last showed, in ms
-	Boots     [2]int64              `json:"boots"`  // the last two times at which it started, by NetFlow v9
+	OffSince  int64                 `json:"off_since"` // when that began. 0: a person was told, or the clock is good
+	Clocks    []int64               `json:"clocks"`    // of the last packets
+	Lows      map[int64]int64       `json:"lows"`      // the best measure of the clock in each of the last minutes
+	Behind    int64                 `json:"behind"`    // how far its clock is behind, in ms
+	Steady    int64                 `json:"steady"`    // when a packet last had the clock of the ones before
+	Jump      int64                 `json:"jump"`      // when the clock had jumped
+	Dated     bool                  `json:"dated"`     // its records tell their times by its clock
+	Lacked    map[decode.Lack]int64 `json:"lacked"`    // when each thing in lacks.go last showed, in ms
+	Boots     [2]int64              `json:"boots"`     // the last two times at which it started, by NetFlow v9
 	Options   []string              `json:"options"`
 	Timeouts  [2]int64              `json:"timeouts"`   // active and inactive in ms, as last given out
 	Away      bool                  `json:"away"`       // it was silent before flod began to measure

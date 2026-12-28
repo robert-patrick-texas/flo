@@ -2,6 +2,7 @@ package flogen
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
@@ -37,6 +38,9 @@ func (s *Sender) Send(ctx context.Context, p Packet) error {
 	if err := s.wait(ctx, p); err != nil {
 		return err
 	}
+	if late := time.Now().Unix() - p.Seconds; s.Live && late > 0 && !p.Copy {
+		p.stamp(late)
+	}
 	_, err = c.Write(p.Data)
 	if errors.Is(err, syscall.ECONNREFUSED) { // the answer to the packet before: this one has not left
 		s.Refused++
@@ -46,6 +50,20 @@ func (s *Sender) Send(ctx context.Context, p Packet) error {
 		return fmt.Errorf("a packet of %s cannot be sent: %w", p.Router.Name, err)
 	}
 	return nil
+}
+
+// stamp says in the header of a packet that it leaves so many seconds later. A router writes there when it sends, and not when it wanted to:
+// else flod takes the delay for a clock that is wrong. All that is open at the end leaves in one flood, which takes many seconds.
+func (p Packet) stamp(late int64) {
+	add := func(at int, by int64) {
+		binary.BigEndian.PutUint32(p.Data[at:], binary.BigEndian.Uint32(p.Data[at:])+uint32(by))
+	}
+	if p.Router.format == 10 {
+		add(4, late)
+		return
+	}
+	add(4, late*1000) // for how long the router runs
+	add(8, late)
 }
 
 // wait holds the rate. Packets go in small groups, because no timer is good enough for one.

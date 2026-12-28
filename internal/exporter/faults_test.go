@@ -164,6 +164,9 @@ func TestClocks(t *testing.T) {
 		send(hub, 0)
 	}
 	send(hub, 300)
+	r.at(41) // a person hears of a clock that stays wrong
+	send(r01, 7200)
+	send(r02, -900)
 	r.at(62.5)
 	for router, ms := range map[uint32]int64{r01: 7_200_000, r02: -900_000, r03: 4000, hub: 0} {
 		if got := r.row(router, 0); got.ClockMs != ms || got.BadTime != 0 {
@@ -180,6 +183,34 @@ func TestClocks(t *testing.T) {
 	for router, want := range map[uint32][]model.EventKind{r01: {model.EventClock}, r02: {model.EventClock}, r03: nil, hub: nil} {
 		if got := r.events(router); !slices.Equal(got, want) {
 			t.Errorf("router %d: events %v, want %v", router, got, want)
+		}
+	}
+}
+
+// TestAServerThatStoodStill: the packets that waited come at once, and all of them look late. No router has a wrong clock.
+func TestAServerThatStoodStill(t *testing.T) {
+	r := newRig(t)
+	for second := range 100 {
+		if r.at(float64(second)); second > 40 && second < 52 {
+			continue // it stands still
+		}
+		h, late := r.head(r01), 0
+		if second == 52 {
+			late = 11
+		}
+		for ; late >= 0; late-- {
+			h.Time, h.Uptime, h.Sequence = uint32(r.clock.Now().Unix())-uint32(late), uint32(100_000+1000*(second-late)), r.seq[r01]
+			r.packet(r01, wire.V9(h, template, wire.Set(256, r.flows(2, s01, 1))))
+			r.seq[r01]++
+		}
+	}
+	r.at(182.5)
+	_ = r.group.Close()
+	for _, h := range r.sink.Health() {
+		for _, e := range h.Events {
+			if t.Logf("a person reads: %s", e.Detail); strings.Contains(e.Detail, "set NTP") {
+				t.Error("and the clock is right")
+			}
 		}
 	}
 }
