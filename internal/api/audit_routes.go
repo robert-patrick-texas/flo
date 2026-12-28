@@ -3,11 +3,8 @@ package api
 import (
 	"bytes"
 	"encoding/csv"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
-	"mime"
-	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -18,8 +15,7 @@ import (
 
 func init() { add((*Server).auditRoutes) }
 
-// Limits of the file of the audit. An entry about a dashboard can hold all of it, so the number of entries alone is no limit. The
-// contract names both.
+// Limits of the file of the audit. An entry can have several KB, so the number of entries alone is no limit. The contract names both.
 const (
 	mostAuditRows = 50_000
 	mostAuditFile = 32 << 20
@@ -73,30 +69,30 @@ func (s *Server) auditFile(c *call, rows, size int) (any, error) {
 		_ = w.Write([]string{fmt.Sprintf("These are the newest %s of %s entries that match. A file has %s at most, and about %d MB. For the others, choose an earlier end.", format.Count(float64(n)), format.Count(float64(max(total, int64(n)+1))), format.Count(float64(rows)), size>>20)})
 	}
 	w.Flush()
-	if err := audit.Write(c.ctx(), s.DB, audit.Entry{Who: c.actor(), Action: audit.Exported, Kind: "csv", Name: "audit", After: map[string]any{"rows": n, "filter": c.r.URL.RawQuery}}); err != nil {
+	after := chosen(c)
+	after["rows"] = n
+	if err := audit.Write(c.ctx(), s.DB, audit.Entry{Who: c.actor(), Action: audit.Exported, Kind: "csv", Name: "audit", After: after}); err != nil {
 		return nil, err
 	}
 	return s.file(c, "text/csv; charset=utf-8", "flo-audit-"+s.Now().UTC().Format("2006-01-02-1504")+".csv", out.Bytes())
 }
 
-// asText gives the fields of a change in one cell. Without any the cell is empty.
+// chosen gives the filters that the person set, by their names, for the entry about the file.
+func chosen(c *call) map[string]any {
+	out := map[string]any{}
+	for _, name := range []string{"find", "kind", "action", "by", "from", "to"} {
+		if v := c.text(name); v != "" {
+			out[name] = v
+		}
+	}
+	return out
+}
+
+// asText gives the fields of a change in one cell, with each sign as it is: who looks for R&D finds it. Without any the cell is empty.
 func asText(fields map[string]any) string {
 	if len(fields) == 0 {
 		return ""
 	}
-	raw, _ := json.Marshal(fields) // it came from JSON
+	raw, _ := json.Marshal(fields, json.Deterministic(true)) // it came from JSON
 	return string(raw)
-}
-
-// file sends a file that is in memory.
-func (s *Server) file(c *call, kind, name string, content []byte) (any, error) {
-	h := c.w.Header()
-	h.Set("Content-Type", kind)
-	h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
-	h.Set("Content-Length", strconv.Itoa(len(content)))
-	_ = http.NewResponseController(c.w).SetWriteDeadline(time.Now().Add(writeTime)) // a test has no connection
-	if _, err := c.w.Write(content); err != nil {
-		s.Log.Debug("a file did not arrive", "path", c.r.Pattern, "error", err)
-	}
-	return sent{}, nil
 }

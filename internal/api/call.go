@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/netip"
@@ -96,6 +97,19 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, status int, kind 
 	if err := apitypes.Write(w, v); err != nil && r.Context().Err() == nil {
 		s.Log.Debug("an answer did not arrive", "path", r.Pattern, "error", err)
 	}
+}
+
+// file sends a file that is in memory. It can have 32 MB, and the line can be slow.
+func (s *Server) file(c *call, kind, name string, content []byte) (any, error) {
+	h := c.w.Header()
+	h.Set("Content-Type", kind)
+	h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+	h.Set("Content-Length", strconv.Itoa(len(content)))
+	_ = http.NewResponseController(c.w).SetWriteDeadline(time.Now().Add(downloadTime)) // a test has no connection
+	if _, err := c.w.Write(content); err != nil {
+		s.Log.Debug("a file did not arrive", "path", c.r.Pattern, "error", err)
+	}
+	return sent{}, nil
 }
 
 // refuse writes a problem. One that no part of flo foresaw goes to the log, and the answer does not show it.

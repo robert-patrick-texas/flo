@@ -37,3 +37,4 @@ sudo flo audit clear --before 2026-06-01 --reason "Yearly cleanup"
 
 This removes what is older than that day, from the audit and from the log of searches, for good. flo says how many entries go
 and from what time, and then asks. The audit gets an entry with who cleared it, how much and why. No clearing removes that entry.
+A backup from before the clearing still has the old entries, and a restore brings them back.

@@ -48,7 +48,7 @@ func TestTheFileOfAPastImport(t *testing.T) {
 	if _, _, err := b.File(b.ctx, b.admin, 999999); codeOf(err) != "not_found" {
 		t.Errorf("an import that is not there: %v", err)
 	}
-	saved, err := audit.List(b.ctx, b.db, audit.Filter{Action: audit.Exported})
+	saved, err := audit.List(b.ctx, b.db, audit.Filter{Action: audit.Exported, Kind: "csv"})
 	must(t, err)
 	if saved.Total != 2 || saved.Items[0].Name != "labels.csv" || saved.Items[0].By != b.admin.Name || fmt.Sprint(saved.Items[1].After["import"]) != fmt.Sprint(ids[0]) {
 		t.Errorf("the audit has %+v", saved.Items)

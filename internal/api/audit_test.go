@@ -2,12 +2,14 @@ package api
 
 import (
 	"encoding/csv"
+	"maps"
 	"mime"
 	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
@@ -39,7 +41,7 @@ func TestTheAuditAsAFile(t *testing.T) {
 	b := newBench(t)
 	who := b.actor(b.operator)
 	who.Reason = "+1 for me"
-	for _, name := range []string{"=HYPERLINK(1)", "second", "third"} {
+	for _, name := range []string{"=HYPERLINK(1)", "second", "R&D <east>"} {
 		must(t, audit.Write(t.Context(), b.db, audit.Entry{Who: who, Action: audit.Changed, Kind: "site", ObjectID: "101", Name: name, Before: map[string]any{"name": "a"}, After: map[string]any{"name": name}}))
 	}
 	_, err := b.db.Exec(t.Context(), "INSERT INTO search_log (actor, text) VALUES ('Example operator', '192.0.2.25')")
@@ -50,7 +52,7 @@ func TestTheAuditAsAFile(t *testing.T) {
 	if r.status != 200 || !strings.HasPrefix(r.header.Get("Content-Type"), "text/csv") || !strings.Contains(r.header.Get("Content-Disposition"), "flo-audit-") || len(rows) != 4 {
 		t.Fatalf("%d %v\n%s", r.status, r.header, r.body)
 	}
-	if want := []string{"Example operator", "192.0.2.25", "changed", "site", "101", "'=HYPERLINK(1)", "'+1 for me", `{"name":"a"}`, `{"name":"=HYPERLINK(1)"}`}; !slices.Equal(rows[3][1:], want) || !strings.HasSuffix(rows[3][0], "Z") || rows[1][6] != "third" {
+	if want := []string{"Example operator", "192.0.2.25", "changed", "site", "101", "'=HYPERLINK(1)", "'+1 for me", `{"name":"a"}`, `{"name":"=HYPERLINK(1)"}`}; !slices.Equal(rows[3][1:], want) || !strings.HasSuffix(rows[3][0], "Z") || rows[1][9] != `{"name":"R&D <east>"}` {
 		t.Errorf("the lines are\n%s\nand the oldest has to be %q", r.body, want)
 	}
 	if rows := sheetOf(t, b.send(b.admin, "GET", "/audit/file?action=searched", nil).body); len(rows) != 2 || rows[1][6] != "192.0.2.25" {
@@ -60,8 +62,49 @@ func TestTheAuditAsAFile(t *testing.T) {
 		b.wants(who, "GET", "/audit/file", nil, 403, "refused")
 	}
 	saved := made[listOf[apitypes.AuditEntry]](b, b.admin, "GET", "/audit?action=exported", nil)
-	if saved.Total != 2 || saved.Items[0].Name != "audit" || saved.Items[0].After["filter"] != "action=searched" || saved.Items[0].After["rows"] != 1.0 {
+	if saved.Total != 2 || saved.Items[0].Name != "audit" || !maps.Equal(saved.Items[0].After, map[string]any{"action": "searched", "rows": 1.0}) {
 		t.Errorf("the audit has %+v", saved.Items)
+	}
+	b.send(b.admin, "GET", "/audit/file?find=R%26D&kind=site&limit=3", nil)
+	if last := made[listOf[apitypes.AuditEntry]](b, b.admin, "GET", "/audit?action=exported", nil).Items[0].After; !maps.Equal(last, map[string]any{"find": "R&D", "kind": "site", "rows": 1.0}) {
+		t.Errorf("the entry about the file has %v", last)
+	}
+}
+
+// slowLine is an answer that knows until when the other side may take it.
+type slowLine struct {
+	*httptest.ResponseRecorder
+	until time.Time
+}
+
+func (l *slowLine) SetWriteDeadline(t time.Time) error { l.until = t; return nil }
+
+// TestALargeFileOverASlowLine: 32 MB at 1 Mbit a second need more than four minutes.
+func TestALargeFileOverASlowLine(t *testing.T) {
+	w := &slowLine{ResponseRecorder: httptest.NewRecorder()}
+	_, err := (&Server{}).file(&call{w: w}, "text/csv", "a.csv", []byte("a"))
+	must(t, err)
+	if left := time.Until(w.until); left < time.Hour {
+		t.Errorf("a file breaks off after %s", left)
+	}
+}
+
+// theAuditIsReal: while the demo is shown, the page Audit shows the real one. So its file and a clearing are of that one too.
+func (b *bench) theAuditIsReal() {
+	b.t.Helper()
+	_, err := b.db.Exec(b.t.Context(), "INSERT INTO audit (at, actor, action, kind, name) VALUES ('2025-01-02T03:04:05Z', 'Example', 'changed', 'site', 'real and old')")
+	must(b.t, err)
+	const find = "?find=real+and+old"
+	if page, file := made[listOf[apitypes.AuditEntry]](b, b.admin, "GET", "/audit"+find, nil), sheetOf(b.t, b.send(b.admin, "GET", "/audit/file"+find, nil).body); page.Total != 1 || len(file) != 2 {
+		b.t.Errorf("the page has %d entries, and the file %q", page.Total, file)
+	}
+	if gone := made[apitypes.AuditCleared](b, b.admin, "POST", "/audit/clear", map[string]any{"before": "2026-01-01T00:00:00Z", "reason": "Yearly cleanup"}); gone.Entries != 1 {
+		b.t.Errorf("the clearing took %+v", gone)
+	}
+	for path, want := range map[string]int64{find: 0, "?action=cleared": 1} {
+		if got := made[listOf[apitypes.AuditEntry]](b, b.admin, "GET", "/audit"+path, nil).Total; got != want {
+			b.t.Errorf("%s: %d entries", path, got)
+		}
 	}
 }
 
