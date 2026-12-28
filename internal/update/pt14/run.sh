@@ -2,7 +2,7 @@
 # PT-14: flo self-update from one release to the next and back, and a release that fails, on a clean Ubuntu 26.04 while
 # flows arrive. Everything is real but GitHub, and the container has no network. It needs Docker and takes about 6 minutes.
 #
-#   90.1.0   this source
+#   90.1.0   this source, and its flo setup gives the user of ClickHouse one right less
 #   90.2.0   with a higher format of the settings file and of the spool, a new column in the flow database, and a new table
 #            and a new column in the settings database, and a change in a file of the package that an admin has edited
 #   90.3.0   the same, and its flo-worker ends right after its start
@@ -44,7 +44,9 @@ release() {
     [ ! -d "$root/web/node_modules" ] || ln -s "$root/web/node_modules" "$src/web/node_modules"
     echo "$version" >"$src/VERSION"
     echo "flo-release namespaces=\"flo-release\" $(cut -d' ' -f1,2 "$work/key.pub")" >"$src/packaging/release-signers"
-    if [ "$version" != 90.1.0 ]; then
+    if [ "$version" = 90.1.0 ]; then
+        replace "$src/internal/chstore/store.go" ', "SELECT ON system.detached_parts"' ''
+    else
         replace "$src/internal/model/settings.go" 'SettingsFormat = 1' 'SettingsFormat = 2'
         replace "$src/internal/spool/file.go" $'\tformat = 1' $'\tformat = 2'
         echo 'CREATE TABLE later (n integer); ALTER TABLE site ADD COLUMN later text;' >"$src/contract/postgres/0990_later.sql"

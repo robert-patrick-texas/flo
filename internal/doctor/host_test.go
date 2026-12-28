@@ -2,7 +2,9 @@ package doctor
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -10,7 +12,9 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/backup"
+	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/setup"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
 // PostgreSQL that hangs is what people ask the doctor about, so it must not hang too.
@@ -77,5 +81,29 @@ func TestTheDemoIsNamed(t *testing.T) {
 	p.demo = true
 	if f := demoNetwork(t.Context(), p.Server); len(f) != 1 || f[0].Next != "sudo flo demo off" {
 		t.Errorf("one that everybody sees: %+v", f)
+	}
+}
+
+// The flo setup of an older release gave fewer rights in ClickHouse. Without a word flo would then see no damaged part.
+func TestARightThatIsMissing(t *testing.T) {
+	flows := testdb.EmptyClickHouse(t)
+	const user = "flo_test_doctor"
+	do := func(sql string) {
+		t.Helper()
+		testdb.Must(t, chdb.Exec(t.Context(), flows, sql))
+	}
+	do("CREATE USER OR REPLACE " + user)
+	defer do("DROP USER " + user)
+	do("GRANT ALL ON " + user + ".* TO " + user)
+	do("GRANT SELECT ON system.parts, SELECT ON system.disks, SELECT ON system.processes TO " + user)
+	p := newPatient(t)
+	p.options(fmt.Sprintf("[clickhouse]\naddress = %q\nuser = %q\npassword_file = \"\"\nread_user = %[2]q\nread_password_file = \"\"\ndatabase = %[2]q\n", os.Getenv("FLO_TEST_CLICKHOUSE"), user))
+	defer do("DROP DATABASE IF EXISTS " + user + " SYNC")
+	if f := flowDatabase(t.Context(), p.Server); f[0].State != Warning || !strings.Contains(f[0].Text, "What is missing: SELECT ON system.detached_parts.") || f[0].Next != "sudo flo setup --yes" {
+		t.Errorf("%+v", f)
+	}
+	do("GRANT SELECT ON system.detached_parts TO " + user)
+	if f := flowDatabase(t.Context(), p.Server); strings.Contains(f[0].Text, "missing") {
+		t.Errorf("with the right: %+v", f)
 	}
 }

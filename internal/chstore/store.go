@@ -37,7 +37,7 @@ type Options struct {
 	WithoutTables bool
 }
 
-// Rights are what the user of flod and flo-worker needs beside those on its own database. flo setup gives them.
+// Rights are what the user of flod and flo-worker needs beside those on its own database. flo setup gives them, and so does each update.
 var Rights = []string{"SELECT ON system.parts", "SELECT ON system.disks", "SELECT ON system.processes", "SELECT ON system.detached_parts"}
 
 // Keep says how many days each kind of data stays, and how full the disk may be.
