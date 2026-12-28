@@ -5,6 +5,7 @@
 	import { useGet } from '../ask/ask.ts';
 	import { count } from '../format.ts';
 	import Panel from '../frame/Panel.svelte';
+	import Switch from '../forms/Switch.svelte';
 	import { focus } from '../state/focus.svelte.ts';
 	import { chipText, need } from '../state/names.svelte.ts';
 	import { notices } from '../state/notices.svelte.ts';
@@ -130,16 +131,13 @@
 {/snippet}
 {#snippet severity(r: Rule)}<Severity of={r.severity} />{/snippet}
 {#snippet on(r: Rule)}
-	<button
-		class="switch"
-		role="switch"
-		aria-checked={r.enabled}
-		aria-label={r.name}
-		aria-disabled={!may || busy !== null}
-		onclick={() => may && void turn(r)}
-	>
-		<i></i><span aria-hidden="true">{r.enabled ? 'On' : 'Off'}</span>
-	</button>
+	<Switch
+		label={r.name}
+		says={r.enabled ? 'On' : 'Off'}
+		checked={r.enabled}
+		disabled={!may || busy !== null}
+		onturn={() => may && void turn(r)}
+	/>
 {/snippet}
 
 <Panel title="Rules" ask={list}>
@@ -207,44 +205,6 @@
 	}
 	.name:hover {
 		text-decoration: underline;
-	}
-	.switch {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		min-width: 74px;
-		min-height: max(28px, var(--touch));
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--ink);
-		font-size: 13px;
-	}
-	.switch i {
-		position: relative;
-		width: 34px;
-		height: 20px;
-		border: 1px solid var(--edge-control);
-		border-radius: 10px;
-		background: var(--surface);
-	}
-	.switch i::after {
-		position: absolute;
-		top: 3px;
-		left: 3px;
-		width: 12px;
-		height: 12px;
-		border-radius: 50%;
-		background: var(--ink-muted);
-		content: '';
-	}
-	.switch[aria-checked='true'] i {
-		border-color: var(--action);
-		background: var(--action);
-	}
-	.switch[aria-checked='true'] i::after {
-		left: 17px;
-		background: var(--on-brand);
 	}
 	.first {
 		margin-top: 16px;

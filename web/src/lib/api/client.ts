@@ -24,9 +24,10 @@ export class ApiProblem extends Error {
 
 /**
  * A page that stands open asks for new data by itself, each minute or so. When nobody has touched it for longer, the API hears
- * that, so that the session of a desk that somebody left ends.
+ * that, so that the session of a desk that somebody left ends. A dashboard that stays open counts as touched.
  */
-const THERE = 120_000;
+export const THERE = 120_000;
+export const presence = { stays: false };
 let touched = Date.now();
 if (typeof document !== 'undefined')
 	for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel'])
@@ -35,7 +36,8 @@ if (typeof document !== 'undefined')
 export const api = createClient<paths>({ baseUrl: rooted('/api/v1') });
 api.use({
 	onRequest({ request }) {
-		if (Date.now() - touched > THERE) request.headers.set('X-Flo-Unattended', '1');
+		if (!presence.stays && Date.now() - touched > THERE)
+			request.headers.set('X-Flo-Unattended', '1');
 		signed(request.headers);
 		return request;
 	}

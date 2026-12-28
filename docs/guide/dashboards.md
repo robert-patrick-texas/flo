@@ -12,6 +12,9 @@
 - **Arrange:** drag a panel, or move it with the arrow keys.
 - **The screen stays on** while a dashboard is open and can be seen: no screensaver, no sleep. Your computer then does not
   lock itself, so lock it when you leave. It needs HTTPS, and a browser can refuse it to save its battery.
+- **Keep open:** flo signs you out after 30 minutes without a touch. Turn on this switch at the top of a dashboard, and you stay
+  signed in while it is open, until the time beside the switch. Your other pages of flo stay signed in too, so use it only where
+  nobody else can reach your computer.
 - **Go back:** every save keeps the version before. **Versions** brings it back.
 
 ## Put one on a wall
@@ -19,7 +22,7 @@
 **Open the address of flo with `/wall` on the screen,** such as `https://flo.example.com/wall`.
 
 - **You sign in there:** choose a dashboard. **Fill the window** on the page of a dashboard does the same.
-  flo signs you out after 30 minutes without a touch. For a screen that stays, use a token.
+  flo signs you out there as anywhere else. For a screen that stays, use a token.
 - **Nobody signs in there:** an admin makes a token under **Admin, Tokens**, for **A wall screen**. It opens one
   dashboard, for 30 days to a year. Type it once at `/wall`, and the screen keeps it until it ends.
 - **The screen stays on by itself,** also while flo restarts.

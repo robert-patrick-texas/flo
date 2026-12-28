@@ -1,8 +1,12 @@
-/** The private terms of this tab, behind short keys. They end with the tab. terms.ts says why. */
+/**
+ * What only this tab knows: the private terms behind short keys (terms.ts says why), and whether a dashboard stays open. It ends
+ * with the tab.
+ */
 import type { Choice } from './terms.ts';
 
 const PLACE = 'flo.own';
 const WHOSE = 'flo.own.of';
+const STAYS = 'flo.stays';
 const MOST = 200;
 type Kept = [string, Choice[]][];
 
@@ -31,9 +35,15 @@ export function keep(choices: Choice[], store: Storage = sessionStorage): string
 export const find = (key: string, store: Storage = sessionStorage): Choice[] | null =>
 	all(store).find(([k]) => k === key)?.[1] ?? null;
 
+/** Whether an open dashboard keeps its person signed in. Off until somebody turns it on. */
+export const stays = (store: Storage = sessionStorage): boolean => store.getItem(STAYS) === '1';
+export const stay = (on: boolean, store: Storage = sessionStorage): void =>
+	on ? store.setItem(STAYS, '1') : store.removeItem(STAYS);
+
 /** After signing out nothing of it stays. */
 export function forget(store: Storage = sessionStorage): void {
 	store.removeItem(PLACE);
+	store.removeItem(STAYS);
 	store.removeItem(WHOSE);
 }
 

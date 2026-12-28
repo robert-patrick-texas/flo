@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { belongTo, find, forget, keep } from './own.ts';
+import { belongTo, find, forget, keep, stay, stays } from './own.ts';
 
 function storage(): Storage {
 	const m = new Map<string, string>();
@@ -43,4 +43,16 @@ test('the terms of one person are gone when another one comes, and stay for the 
 	expect(find(key, s)).toEqual(host(1));
 	expect(belongTo('101', s)).toBe(true);
 	expect(find(key, s)).toBeNull();
+});
+
+test('a dashboard stays open only for the person who asked for it, and not after signing out', () => {
+	const s = storage();
+	belongTo('jsmith', s);
+	expect(stays(s)).toBe(false);
+	stay(true, s);
+	expect([belongTo('jsmith', s), stays(s)]).toEqual([false, true]);
+	expect([belongTo('mjones', s), stays(s)]).toEqual([true, false]);
+	stay(true, s);
+	forget(s);
+	expect(stays(s)).toBe(false);
 });

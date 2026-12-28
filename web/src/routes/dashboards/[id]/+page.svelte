@@ -7,6 +7,7 @@
 	import { keepAwake } from '#lib/awake.ts';
 	import Actions from '#lib/dashboards/Actions.svelte';
 	import Board from '#lib/dashboards/Board.svelte';
+	import KeepOpen from '#lib/dashboards/KeepOpen.svelte';
 	import {
 		Changes,
 		idIn,
@@ -106,6 +107,7 @@
 				<h1>{old ? old.input.name : d.name}</h1>
 			</div>
 			<div class="end">
+				<KeepOpen />
 				{#if !own}
 					<button class="quiet" onclick={() => open(shown.focus)}>Use its own selection</button>
 				{/if}
