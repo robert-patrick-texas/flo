@@ -164,7 +164,7 @@ export const HELP: Readonly<Record<string, Help>> = {
 		'explore',
 		'Host',
 		'What one host is, who it talks to, and what changed.',
-		'Its name comes from reverse DNS, and its site from your address ranges.'
+		'Its site comes from your address ranges. It has a name when an admin turned on reverse DNS.'
 	),
 	'/servers': help(
 		'explore',
