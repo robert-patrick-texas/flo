@@ -974,11 +974,72 @@
     ],
     "type": "object"
    },
+   "AuditCleared": {
+    "description": "What went. Or, with dry_run, what would go.",
+    "properties": {
+     "before": {
+      "example": "2026-06-01T00:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "entries": {
+      "description": "Of the audit",
+      "example": 1234,
+      "format": "int64",
+      "type": "integer"
+     },
+     "first_at": {
+      "description": "The oldest of both. Missing when there is none",
+      "example": "2025-12-26T14:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "last_at": {
+      "description": "The newest of both",
+      "example": "2026-05-31T14:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "searches": {
+      "description": "Of the log of searches",
+      "example": 56,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "before",
+     "entries",
+     "searches"
+    ],
+    "type": "object"
+   },
+   "AuditClearing": {
+    "description": "",
+    "properties": {
+     "before": {
+      "description": "What is older goes. It is not in the future",
+      "example": "2026-06-01T00:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "reason": {
+      "description": "For the audit. Only a dry run needs none",
+      "example": "Yearly cleanup",
+      "maxLength": 500,
+      "type": "string"
+     }
+    },
+    "required": [
+     "before"
+    ],
+    "type": "object"
+   },
    "AuditEntry": {
     "description": "",
     "properties": {
      "action": {
-      "description": "created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected, searched",
+      "description": "created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected, searched, cleared",
       "example": "changed",
       "type": "string"
      },
@@ -4108,6 +4169,11 @@
       "example": "Example Admin",
       "type": "string"
      },
+     "has_file": {
+      "description": "flo still has the file: GET /imports/{id}/file gives it",
+      "example": true,
+      "type": "boolean"
+     },
      "id": {
       "example": 42,
       "format": "int64",
@@ -4162,7 +4228,8 @@
      "source",
      "state",
      "at",
-     "by"
+     "by",
+     "has_file"
     ],
     "type": "object"
    },
@@ -13123,6 +13190,142 @@
     "x-role": "admin"
    }
   },
+  "/audit/clear": {
+   "post": {
+    "description": "For flo audit clear: the pages have no button for it (D-31). The entry about a clearing is written with it, and no clearing removes such an entry. Only retention.audit_days does.",
+    "operationId": "clearAudit",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/DryRun"
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AuditClearing"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditCleared"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Remove the older part of the audit and of the log of searches",
+    "tags": [
+     "admin"
+    ],
+    "x-role": "admin"
+   }
+  },
+  "/audit/file": {
+   "get": {
+    "description": "What GET /audit gives with the same filters, newest first. When not all of it fits, the last line of the file says so. It goes to the audit as an export.",
+    "operationId": "getAuditFile",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Find"
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "schema": {
+       "maxLength": 32,
+       "type": "string"
+      }
+     },
+     {
+      "description": "As in GET /audit",
+      "in": "query",
+      "name": "action",
+      "schema": {
+       "maxLength": 32,
+       "type": "string"
+      }
+     },
+     {
+      "description": "Account ID",
+      "in": "query",
+      "name": "by",
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "from",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "to",
+      "schema": {
+       "format": "date-time",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "The audit as CSV",
+    "tags": [
+     "admin"
+    ],
+    "x-limits": {
+     "file": "32 MB",
+     "rows": 50000
+    },
+    "x-role": "admin"
+   }
+  },
   "/capacity/circuits": {
    "post": {
     "description": "The parts of the selection that name a place or a line choose the circuits: site, region, kind of site, router, interface, role, circuit and carrier. The use is that of all traffic on the line, so any other part changes nothing, and a note says so. A period of over 31 days is cut to its last 31, and info.from says so.",
@@ -15715,6 +15918,49 @@
      "addresses"
     ],
     "x-role": "operator"
+   }
+  },
+  "/imports/{id}/file": {
+   "get": {
+    "description": "The bytes as flo took them in. flo keeps the file of the newest 20 imports of each source and kind: for an older one, and for a run of a source, which has no file, the answer is 404 with the code file_gone. It goes to the audit as an export.",
+    "operationId": "getImportFile",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Id"
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "404": {
+      "$ref": "#/components/responses/Error404"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "The file of a past import",
+    "tags": [
+     "addresses"
+    ],
+    "x-role": "admin"
    }
   },
   "/imports/{id}/rollback": {

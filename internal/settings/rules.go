@@ -257,14 +257,3 @@ func (s *Store) History(ctx context.Context, who audit.Actor, kind string, id in
 	}
 	return seen, err
 }
-
-// Audit gives who did what, newest first.
-func (s *Store) Audit(ctx context.Context, who audit.Actor, f audit.Filter) (*apitypes.AuditEntryList, error) {
-	if err := Check(who.Viewer, "listAudit"); err != nil {
-		return nil, err
-	}
-	if err := plainSearch(f.Find + f.Kind + f.Action + f.By); err != nil {
-		return nil, err
-	}
-	return audit.List(ctx, s.db, f)
-}

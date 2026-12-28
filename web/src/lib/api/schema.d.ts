@@ -190,6 +190,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/audit/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove the older part of the audit and of the log of searches
+         * @description For flo audit clear: the pages have no button for it (D-31). The entry about a clearing is written with it, and no clearing removes such an entry. Only retention.audit_days does.
+         */
+        post: operations["clearAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The audit as CSV
+         * @description What GET /audit gives with the same filters, newest first. When not all of it fits, the last line of the file says so. It goes to the audit as an export.
+         */
+        get: operations["getAuditFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/capacity/circuits": {
         parameters: {
             query?: never;
@@ -847,6 +887,26 @@ export interface paths {
          * @description An operator may apply labels only.
          */
         post: operations["applyImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The file of a past import
+         * @description The bytes as flo took them in. flo keeps the file of the newest 20 imports of each source and kind: for an older one, and for a run of a source, which has no file, the answer is 404 with the code file_gone. It goes to the audit as an export.
+         */
+        get: operations["getImportFile"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2927,9 +2987,54 @@ export interface components {
              */
             ranges: string[];
         };
+        /** @description What went. Or, with dry_run, what would go. */
+        AuditCleared: {
+            /**
+             * Format: date-time
+             * @example 2026-06-01T00:00:00Z
+             */
+            before: string;
+            /**
+             * Format: int64
+             * @description Of the audit
+             * @example 1234
+             */
+            entries: number;
+            /**
+             * Format: date-time
+             * @description The oldest of both. Missing when there is none
+             * @example 2025-12-26T14:00:00Z
+             */
+            first_at?: string;
+            /**
+             * Format: date-time
+             * @description The newest of both
+             * @example 2026-05-31T14:00:00Z
+             */
+            last_at?: string;
+            /**
+             * Format: int64
+             * @description Of the log of searches
+             * @example 56
+             */
+            searches: number;
+        };
+        AuditClearing: {
+            /**
+             * Format: date-time
+             * @description What is older goes. It is not in the future
+             * @example 2026-06-01T00:00:00Z
+             */
+            before: string;
+            /**
+             * @description For the audit. Only a dry run needs none
+             * @example Yearly cleanup
+             */
+            reason?: string;
+        };
         AuditEntry: {
             /**
-             * @description created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected, searched
+             * @description created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected, searched, cleared
              * @example changed
              */
             action: string;
@@ -4562,6 +4667,11 @@ export interface components {
             at: string;
             /** @example Example Admin */
             by: string;
+            /**
+             * @description flo still has the file: GET /imports/{id}/file gives it
+             * @example true
+             */
+            has_file: boolean;
             /**
              * Format: int64
              * @example 42
@@ -10033,6 +10143,71 @@ export interface operations {
             default: components["responses"]["ErrorOther"];
         };
     };
+    clearAudit: {
+        parameters: {
+            query?: {
+                /** @description Change nothing. Answer with the effect */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditClearing"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCleared"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    getAuditFile: {
+        parameters: {
+            query?: {
+                /** @example Text to look for in names and codes */
+                find?: components["parameters"]["Find"];
+                kind?: string;
+                /** @description As in GET /audit */
+                action?: string;
+                /** @description Account ID */
+                by?: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
     listCircuitUse: {
         parameters: {
             query?: never;
@@ -11631,6 +11806,33 @@ export interface operations {
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
             422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    getImportFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
             default: components["responses"]["ErrorOther"];
         };
     };

@@ -332,7 +332,15 @@ func TestRolesOfTheOtherActions(t *testing.T) {
 		"restoreSettings":      func(who audit.Actor) error { _, err := b.Restore(ctx, who, b.Current().Version, true); return err },
 		"listSettingsVersions": func(who audit.Actor) error { _, err := b.Versions(ctx, who, "", 1, 0); return err },
 		"listAudit":            func(who audit.Actor) error { _, err := b.Audit(ctx, who, audit.Filter{}); return err },
-		"listDisabled":         func(who audit.Actor) error { _, err := b.Disabled(ctx, who, "", 0); return err },
+		"getAuditFile": func(who audit.Actor) error {
+			_, err := b.AuditFile(ctx, who, audit.Filter{}, func(apitypes.AuditEntry) bool { return false })
+			return err
+		},
+		"clearAudit": func(who audit.Actor) error {
+			_, err := b.ClearAudit(ctx, who, apitypes.AuditClearing{}, true)
+			return err
+		},
+		"listDisabled": func(who audit.Actor) error { _, err := b.Disabled(ctx, who, "", 0); return err },
 		"changeDisabled": func(who audit.Actor) error {
 			_, err := b.ChangeDisabled(ctx, who, apitypes.DisabledAction{Action: "enable"}, true)
 			return err

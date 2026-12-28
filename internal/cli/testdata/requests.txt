@@ -388,6 +388,13 @@ POST /disabled {"action":"delete","kind":"tag","older_than_days":30,"reason":"Wh
 $ flo disabled delete --all --kind tag --older-than 30d --dry-run
 POST /disabled?dry_run=true {"action":"delete","kind":"tag","older_than_days":30}
 
+$ flo audit clear --before 2026-06-01 --reason Why --yes
+POST /audit/clear?dry_run=true {"before":"2026-06-01T04:00:00Z","reason":"Why"}
+POST /audit/clear {"before":"2026-06-01T04:00:00Z","reason":"Why"}
+
+$ flo audit clear --before 2026-06-01T08:30 --dry-run
+POST /audit/clear?dry_run=true {"before":"2026-06-01T12:30:00Z"}
+
 $ flo user list
 GET /accounts?limit=1000&state=all
 

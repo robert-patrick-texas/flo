@@ -3179,9 +3179,48 @@ type Assign struct {
 	Ranges []string `json:"ranges"`
 }
 
+// AuditCleared What went. Or, with dry_run, what would go.
+type AuditCleared struct {
+	// Before Example: 2026-06-01T00:00:00Z
+	Before time.Time `json:"before"`
+
+	// Entries Of the audit
+	//
+	// Example: 1234
+	Entries int64 `json:"entries"`
+
+	// FirstAt The oldest of both. Missing when there is none
+	//
+	// Example: 2025-12-26T14:00:00Z
+	FirstAt time.Time `json:"first_at,omitempty,omitzero"`
+
+	// LastAt The newest of both
+	//
+	// Example: 2026-05-31T14:00:00Z
+	LastAt time.Time `json:"last_at,omitempty,omitzero"`
+
+	// Searches Of the log of searches
+	//
+	// Example: 56
+	Searches int64 `json:"searches"`
+}
+
+// AuditClearing defines model for AuditClearing.
+type AuditClearing struct {
+	// Before What is older goes. It is not in the future
+	//
+	// Example: 2026-06-01T00:00:00Z
+	Before time.Time `json:"before"`
+
+	// Reason For the audit. Only a dry run needs none
+	//
+	// Example: Yearly cleanup
+	Reason string `json:"reason,omitempty,omitzero"`
+}
+
 // AuditEntry defines model for AuditEntry.
 type AuditEntry struct {
-	// Action created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected, searched
+	// Action created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in, sign-in-failed, corrected, searched, cleared
 	//
 	// Example: changed
 	Action string `json:"action"`
@@ -5117,6 +5156,11 @@ type Import struct {
 
 	// By Example: Example Admin
 	By string `json:"by"`
+
+	// HasFile flo still has the file: GET /imports/{id}/file gives it
+	//
+	// Example: true
+	HasFile bool `json:"has_file"`
 
 	// Id Example: 42
 	Id int64 `json:"id"`
@@ -9694,6 +9738,26 @@ type ListAuditParams struct {
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
 }
 
+// ClearAuditParams defines parameters for ClearAudit.
+type ClearAuditParams struct {
+	// DryRun Change nothing. Answer with the effect
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
+
+// GetAuditFileParams defines parameters for GetAuditFile.
+type GetAuditFileParams struct {
+	Find Find   `form:"find,omitempty" json:"find,omitempty,omitzero"`
+	Kind string `form:"kind,omitempty" json:"kind,omitempty,omitzero"`
+
+	// Action As in GET /audit
+	Action string `form:"action,omitempty" json:"action,omitempty,omitzero"`
+
+	// By Account ID
+	By   int64     `form:"by,omitempty" json:"by,omitempty,omitzero"`
+	From time.Time `form:"from,omitempty" json:"from,omitempty,omitzero"`
+	To   time.Time `form:"to,omitempty" json:"to,omitempty,omitzero"`
+}
+
 // ListCategoriesParams defines parameters for ListCategories.
 type ListCategoriesParams struct {
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
@@ -10633,6 +10697,9 @@ type CreateAlertRuleJSONRequestBody = AlertRuleInput
 
 // UpdateAlertRuleJSONRequestBody defines body for UpdateAlertRule for application/json ContentType.
 type UpdateAlertRuleJSONRequestBody = AlertRuleInput
+
+// ClearAuditJSONRequestBody defines body for ClearAudit for application/json ContentType.
+type ClearAuditJSONRequestBody = AuditClearing
 
 // ListCircuitUseJSONRequestBody defines body for ListCircuitUse for application/json ContentType.
 type ListCircuitUseJSONRequestBody = Focus

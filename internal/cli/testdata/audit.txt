@@ -1,0 +1,77 @@
+$ flo audit clear --before 2026-06-01 --dry-run
+BEFORE               ENTRIES  SEARCHES  OLDEST               NEWEST
+2026-06-01 00:00:00    1,234        56  2025-12-26 09:00:00  2026-05-31 10:00:00
+
+Nothing is changed.
+Times are in America/New_York.
+
+(exit 0)
+
+$ flo audit clear --before 2026-06-01 --reason Yearly~cleanup
+BEFORE               ENTRIES  SEARCHES  OLDEST               NEWEST
+2026-06-01 00:00:00    1,234        56  2025-12-26 09:00:00  2026-05-31 10:00:00
+
+Times are in America/New_York.
+Gone: 1,234 entries of the audit and 56 of the log of searches. The audit says who cleared it.
+(standard error)
+Remove 1,234 entries of the audit and 56 of the log of searches for good? [y/N] 
+(exit 0)
+
+$ flo audit clear --before 2026-06-01T08:30 --reason Yearly~cleanup
+BEFORE               ENTRIES  SEARCHES  OLDEST               NEWEST
+2026-06-01 08:30:00    1,234        56  2025-12-26 09:00:00  2026-05-31 10:00:00
+
+Times are in America/New_York.
+(standard error)
+Remove 1,234 entries of the audit and 56 of the log of searches for good? [y/N] flo: nothing is changed. To go on without a question, give --yes
+
+(exit 1)
+
+$ flo audit clear --before 2026-06-01 --reason Yearly~cleanup --yes -o json
+{
+  "before": "2026-06-01T04:00:00Z",
+  "entries": 1234,
+  "first_at": "2025-12-26T14:00:00Z",
+  "last_at": "2026-05-31T14:00:00Z",
+  "searches": 56
+}
+
+(exit 0)
+
+$ flo audit clear --before 2026-06-01 --reason Yearly~cleanup --yes -o csv
+before,entries,searches,first_at,last_at
+2026-06-01T04:00:00Z,1234,56,2025-12-26T14:00:00Z,2026-05-31T14:00:00Z
+
+(exit 0)
+
+$ flo audit clear --before 2026-06-01 --dry-run
+(role=operator)
+(standard error)
+flo: Your role cannot do this. Ask an admin.
+
+(exit 3)
+
+$ flo audit clear --before June --dry-run
+(standard error)
+flo: "June" is not a time that flo reads. Write it such as 2026-12-14, 2026-12-14T10:05 or 10:05
+
+(exit 2)
+
+$ flo audit clear --before 2026-06-01
+(standard error)
+flo: give --reason: the audit keeps it. To look first, give --dry-run
+
+(exit 2)
+
+$ flo audit clear --reason x
+(standard error)
+flo: give --before: what is older than that day goes
+
+(exit 2)
+
+$ flo audit clear
+(standard error)
+flo: give --before: what is older than that day goes
+
+(exit 2)
+

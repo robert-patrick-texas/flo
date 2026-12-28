@@ -25,6 +25,7 @@ func init() { add((*Server).addressRoutes) }
 type Imports interface {
 	Create(context.Context, audit.Actor, apitypes.ImportInput) (*apitypes.Import, error)
 	Get(ctx context.Context, who audit.Actor, id int64) (*apitypes.Import, error)
+	File(ctx context.Context, who audit.Actor, id int64) (name string, content []byte, err error)
 	List(ctx context.Context, who audit.Actor, kind, cursor string, limit int) (*apitypes.ImportList, error)
 	Apply(ctx context.Context, who audit.Actor, id int64, choice apitypes.ImportChoice) (*apitypes.Import, error)
 	RollBack(ctx context.Context, who audit.Actor, id int64) (*apitypes.Import, error)
@@ -65,6 +66,13 @@ func (s *Server) addressRoutes() handlers {
 		return s.Imports.Create(c.ctx(), c.actor(), in)
 	}
 	h["getImport"] = func(c *call) (any, error) { return s.Imports.Get(c.ctx(), c.actor(), c.id()) }
+	h["getImportFile"] = func(c *call) (any, error) {
+		name, content, err := s.Imports.File(c.ctx(), c.actor(), c.id())
+		if err != nil {
+			return nil, err
+		}
+		return s.file(c, "application/octet-stream", name, content)
+	}
 	h["applyImport"] = func(c *call) (any, error) {
 		in, err := read[apitypes.ImportChoice](c)
 		if err != nil {

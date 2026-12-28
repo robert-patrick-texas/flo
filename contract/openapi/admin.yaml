@@ -310,6 +310,53 @@ paths:
         '403': {$ref: '#/components/responses/Error403'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
+  /audit/file:
+    get:
+      operationId: getAuditFile
+      summary: The audit as CSV
+      description: >-
+        What GET /audit gives with the same filters, newest first. When not all of it fits, the last line of the file says so.
+        It goes to the audit as an export.
+      tags: [admin]
+      x-role: admin
+      x-limits: {rows: 50000, file: 32 MB}
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {name: kind, in: query, schema: {type: string, maxLength: 32}}
+        - {name: action, in: query, description: As in GET /audit, schema: {type: string, maxLength: 32}}
+        - {name: by, in: query, description: Account ID, schema: {type: integer, format: int64}}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+      responses:
+        '200': {description: Done, content: {text/csv: {schema: {type: string}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /audit/clear:
+    post:
+      operationId: clearAudit
+      summary: Remove the older part of the audit and of the log of searches
+      description: >-
+        For flo audit clear: the pages have no button for it (D-31). The entry about a clearing is written with it, and no
+        clearing removes such an entry. Only retention.audit_days does.
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AuditClearing'}}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/AuditCleared'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
   /options:
     get:
       operationId: listOptions
@@ -589,7 +636,7 @@ components:
           type: string
           description: >-
             created, changed, disabled, enabled, deleted, opened, viewed, exported, signed-in,
-            sign-in-failed, corrected, searched
+            sign-in-failed, corrected, searched, cleared
           example: changed
         kind: {type: string, example: label}
         object_id: {type: string, example: '101'}
@@ -607,6 +654,25 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/AuditEntry'}}
         total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
         next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    AuditClearing:
+      type: object
+      description: ''
+      properties:
+        before: {type: string, format: date-time, description: What is older goes. It is not in the future, example: '2026-06-01T00:00:00Z'}
+        reason: {type: string, maxLength: 500, description: For the audit. Only a dry run needs none, example: Yearly cleanup}
+      required: [before]
+
+    AuditCleared:
+      type: object
+      description: What went. Or, with dry_run, what would go.
+      properties:
+        before: {type: string, format: date-time, example: '2026-06-01T00:00:00Z'}
+        entries: {type: integer, format: int64, description: Of the audit, example: 1234}
+        searches: {type: integer, format: int64, description: Of the log of searches, example: 56}
+        first_at: {type: string, format: date-time, description: The oldest of both. Missing when there is none, example: '2025-12-26T14:00:00Z'}
+        last_at: {type: string, format: date-time, description: The newest of both, example: '2026-05-31T14:00:00Z'}
+      required: [before, entries, searches]
 
     Option:
       type: object

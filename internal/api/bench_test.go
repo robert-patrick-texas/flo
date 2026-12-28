@@ -285,6 +285,9 @@ func (madeUpImports) Create(context.Context, audit.Actor, apitypes.ImportInput) 
 func (madeUpImports) Get(context.Context, audit.Actor, int64) (*apitypes.Import, error) {
 	return &oneImport, nil
 }
+func (madeUpImports) File(context.Context, audit.Actor, int64) (string, []byte, error) {
+	return "Étiquettes \"new\".csv", []byte("label,range\n=1+1,192.0.2.0/27\n"), nil
+}
 func (madeUpImports) List(context.Context, audit.Actor, string, string, int) (*apitypes.ImportList, error) {
 	return &apitypes.ImportList{Items: []apitypes.Import{oneImport}, Total: 1}, nil
 }
