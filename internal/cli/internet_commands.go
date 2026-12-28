@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -73,20 +72,12 @@ func internetExits(a *App) *cobra.Command {
 			t.Notes = append(t.Notes, "These are the first "+strconv.Itoa(limit)+" of "+format.Plural(n, "site")+". For more, give a larger --limit.")
 		}
 		if len(x.Own) > 0 {
-			t.Notes = append(t.Notes, "With a line of their own to the Internet: "+namesIn(x.Own))
+			t.Notes = append(t.Notes, "With a line of their own to the Internet: "+refNames(x.Own)+".")
 		}
 		t.Notes = append(t.Notes, q.notes(x.Info)...)
 		return a.Print(x, t)
 	}
 	return c
-}
-
-func namesIn(list []apitypes.Ref) string {
-	var names []string
-	for _, x := range list {
-		names = append(names, x.Name)
-	}
-	return strings.Join(names, ", ") + "."
 }
 
 func word(s string) any {

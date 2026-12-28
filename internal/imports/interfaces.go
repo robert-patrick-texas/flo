@@ -21,7 +21,6 @@ import (
 type port struct {
 	ID          int64
 	Router      string
-	RouterID    int64
 	Name        string
 	Index       int64
 	Description string
@@ -34,7 +33,7 @@ type port struct {
 func portKey(router, name string) string { return strings.ToLower(router) + "\x00" + nameKey(name) }
 
 func (c *change) allPorts(ctx context.Context) (map[string]*port, error) {
-	return all(ctx, c.tx, func(p *port) string { return portKey(p.Router, p.Name) }, `SELECT i.id, r.name, r.id, i.name, coalesce(p.index, 0), i.description, coalesce(i.speed, 0), i.role, i.class, i.addresses
+	return all(ctx, c.tx, func(p *port) string { return portKey(p.Router, p.Name) }, `SELECT i.id, r.name, i.name, coalesce(p.index, 0), i.description, coalesce(i.speed, 0), i.role, i.class, i.addresses
 		FROM interface i JOIN router r ON r.id = i.router_id AND r.deleted_at IS NULL LEFT JOIN interface_index p ON p.interface_id = i.id AND upper_inf(p.valid) WHERE i.deleted_at IS NULL ORDER BY i.id`)
 }
 

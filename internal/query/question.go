@@ -42,7 +42,7 @@ type question struct {
 }
 
 // column is one field of group_by.
-type column struct{ name, end, field string }
+type column struct{ end, field string }
 
 // facts that a summary by site, by range and so on holds. The time is in all of them.
 var (
@@ -77,7 +77,7 @@ func columnsOf(names []string) []column {
 				end = "far"
 			}
 		}
-		out = append(out, column{name, end, f.Name})
+		out = append(out, column{end, f.Name})
 	}
 	return out
 }
