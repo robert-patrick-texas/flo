@@ -33,10 +33,11 @@ test('every built-in dashboard draws each of its panels', async ({ page }) => {
 	test.setTimeout(240_000);
 	const { wrong, quiet } = watch(page);
 	await signIn(page, '/dashboards', 'reader');
-	const { items } = await page.evaluate(
-		async () =>
-			(await (await fetch('/api/v1/dashboards?limit=1000')).json()) as Schema['DashboardList']
-	);
+	const { items } = await page.evaluate(async () => {
+		const headers = { Authorization: `Bearer ${localStorage.getItem('flo.session')}` };
+		const answer = await fetch('/api/v1/dashboards?limit=1000', { headers });
+		return (await answer.json()) as Schema['DashboardList'];
+	});
 	const shipped = items.filter((d) => d.builtin);
 	expect(shipped.length).toBeGreaterThan(0);
 	for (const d of shipped) {

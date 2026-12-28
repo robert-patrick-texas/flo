@@ -1,19 +1,7 @@
 /** The views of Explore, and what each one is called in the tabs and in the title of the page. */
 import { isPrivate, type Term } from '../state/terms.ts';
 import { lineIn, scopeOf, subjectOf } from './subject.ts';
-
-export const TABS: readonly (readonly [path: string, name: string])[] = [
-	['', 'Overview'],
-	['/conversations', 'Conversations'],
-	['/compare', 'Compare'],
-	['/time', 'Over time'],
-	['/map', 'Map'],
-	['/sankey', 'Sankey'],
-	['/heatmap', 'Heatmap'],
-	['/shares', 'Shares'],
-	['/rankings', 'Rankings'],
-	['/records', 'Flow records']
-];
+import { TABS } from './views.ts';
 
 /** "/explore/map" is "/map", and Explore itself is "". */
 export const viewOf = (path: string): string => path.replace(/^\/explore/, '').replace(/\/$/, '');

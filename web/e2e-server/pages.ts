@@ -1,5 +1,5 @@
 import { SECTIONS } from '../src/lib/admin/sections.ts';
-import { TABS } from '../src/lib/explore/tabs.ts';
+import { TABS } from '../src/lib/explore/views.ts';
 
 /** The pages that every role opens. */
 export const everybody: readonly string[] = [
