@@ -141,7 +141,7 @@
 			</div>
 		</div>
 		{#if !d.enabled}
-			<div class="t-attention bar" role="status">
+			<div class="banner t-attention" role="status">
 				<p>
 					<b>Disabled{d.disabled_by ? ` by ${d.disabled_by}` : ''}.</b> Read-only accounts do not see
 					it.
@@ -150,7 +150,7 @@
 			</div>
 		{/if}
 		{#if wanted > 0 && wanted !== d.revision}
-			<div class="t-attention bar" role="status">
+			<div class="banner t-attention" role="status">
 				{#if old}
 					<p>
 						<b>Version {old.saved.revision},</b> saved {at(old.saved.at)} by {old.saved.by}. It is
@@ -230,19 +230,15 @@
 	a.control {
 		text-decoration: none;
 	}
-	.bar {
+	.banner {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px 12px;
-		margin-bottom: 16px;
 		padding: 8px 14px;
-		border: 1px solid var(--edge-attention);
-		border-radius: min(var(--radius-small), 8px);
-		background: var(--fill-attention);
-		color: var(--ink-attention);
+		font-size: inherit;
 	}
-	.bar p {
+	.banner p {
 		flex: 1 1 300px;
 		margin: 0;
 	}

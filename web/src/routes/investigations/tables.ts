@@ -1,4 +1,5 @@
 /** The numbers of an answer that has no chart here, as a table: every route that a pin can ask has another form. */
+import { isFields, type Fields } from '#lib/fields.ts';
 import type { Schema } from '#lib/api/client.ts';
 import { ofCircuits } from '#lib/dashboards/circuits.ts';
 import { percent, words, type Measure } from '#lib/format.ts';
@@ -19,9 +20,6 @@ import {
 import { contactsOf, newOf } from '../insight/security/security.ts';
 import type { Pin } from './pins.ts';
 
-type Fields = Record<string, unknown>;
-const isFields = (v: unknown): v is Fields =>
-	typeof v === 'object' && v !== null && !Array.isArray(v);
 /** The longest list of things in an answer: its rows, whatever they are called. */
 function rowsIn(answer: Fields): Fields[] {
 	const lists = Object.values(answer).filter(

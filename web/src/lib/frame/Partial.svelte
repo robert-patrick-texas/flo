@@ -14,7 +14,7 @@
 {#if info && (all.length > 0 || info.coverage.status !== 'complete')}
 	{const whole = $derived(info.coverage.status === 'complete')}
 	{const little = $derived(slight(info))}
-	<div class={['partial', { 't-attention': !little, little }]} role="status">
+	<div class={['partial banner', { 't-attention': !little }]} role="status">
 		<p>
 			{#if !whole}<b>
 					<span aria-hidden="true">●&nbsp;</span>
@@ -43,18 +43,6 @@
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: 4px 16px;
-		margin: 0 0 16px;
-		padding: 9px 14px;
-		border: 1px solid var(--edge-attention);
-		border-radius: min(var(--radius-small), 8px);
-		background: var(--fill-attention);
-		color: var(--ink-attention);
-		font-size: 13.5px;
-	}
-	.little {
-		border-color: var(--border);
-		background: none;
-		color: var(--ink-secondary);
 	}
 	p {
 		flex: 1 1 320px;

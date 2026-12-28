@@ -1,5 +1,6 @@
 /** A dashboard as a file, and a file or an earlier version as a dashboard. What does not fit is refused here, with the reason. */
 import type { Schema } from '../api/client.ts';
+import { isFields, type Fields } from '../fields.ts';
 import { MOST_HEIGHT, MOST_PANELS, COLUMNS, type Content } from './panels.ts';
 import type { Panel } from './looks.ts';
 import type { Term, TimeRange } from '../state/terms.ts';
@@ -62,17 +63,13 @@ const WITH: Words<Schema['Compare']['with']> = {
 	period: true
 };
 
-type Loose = Record<string, unknown>;
-const isObject = (v: unknown): v is Loose =>
-	typeof v === 'object' && v !== null && !Array.isArray(v);
-
 export class NotADashboard extends Error {}
 
 function panelOf(v: unknown, at: number): Panel {
 	const wrong = (what: string): never => {
 		throw new NotADashboard(`Panel ${at + 1} ${what}.`);
 	};
-	if (!isObject(v)) return wrong('is not a panel');
+	if (!isFields(v)) return wrong('is not a panel');
 	const { id, title, visual, width, height } = v;
 	if (typeof id !== 'string' || id === '') wrong('has no ID');
 	if (typeof title !== 'string') wrong('has no title');
@@ -84,9 +81,9 @@ function panelOf(v: unknown, at: number): Panel {
 	for (const part of ['query', 'ask'] as const) {
 		const body = v[part];
 		if (body === undefined) continue;
-		if (!isObject(body) || !isFocus(body)) wrong('has a question that flo cannot read');
+		if (!isFields(body) || !isFocus(body)) wrong('has a question that flo cannot read');
 	}
-	if (isObject(v['query']) && !isQuery(v['query'])) wrong('has a question that flo cannot read');
+	if (isFields(v['query']) && !isQuery(v['query'])) wrong('has a question that flo cannot read');
 	if (!or(v['text'], isText)) wrong('has a text that flo cannot read');
 	return v as unknown as Panel;
 }
@@ -105,26 +102,26 @@ const isDate = (v: unknown): v is string => typeof v === 'string' && !Number.isN
 const LAST = /^[1-9]\d{0,3}[mhd]$/;
 /** One of the three ways to say a period, and one that the page can read. */
 function isTime(v: unknown): boolean {
-	if (!isObject(v)) return false;
+	if (!isFields(v)) return false;
 	const { last, preset, from, to } = v;
 	if (last !== undefined) return typeof last === 'string' && LAST.test(last);
 	if (preset !== undefined) return oneOf(PRESETS)(preset);
 	return isDate(from) && isDate(to) && Date.parse(from) < Date.parse(to);
 }
 const isTerm = (v: unknown): boolean =>
-	isObject(v) &&
+	isFields(v) &&
 	isText(v['field']) &&
 	or(v['op'], oneOf(OPS)) &&
 	isTexts(v['values']) &&
 	v['values'].length > 0;
-const isFocus = (v: Loose): boolean =>
+const isFocus = (v: Fields): boolean =>
 	isTime(v['time']) &&
 	or(v['selection'], (terms) => Array.isArray(terms) && terms.every(isTerm)) &&
 	or(v['search'], isText) &&
 	or(v['direction'], oneOf(DIRECTIONS));
 const isCompare = (v: unknown): boolean =>
-	isObject(v) && oneOf(WITH)(v['with']) && (v['with'] !== 'period' || isTime(v['period']));
-const isQuery = (v: Loose): boolean =>
+	isFields(v) && oneOf(WITH)(v['with']) && (v['with'] !== 'period' || isTime(v['period']));
+const isQuery = (v: Fields): boolean =>
 	oneOf(KINDS)(v['kind']) &&
 	or(v['view'], oneOf(VIEWS)) &&
 	or(v['measure'], oneOf(MEASURES)) &&
@@ -135,7 +132,7 @@ const isQuery = (v: Loose): boolean =>
 
 /** What the page can draw, from anything that was stored or sent. The API checks each value once more when it is saved. */
 export function contentOf(v: unknown): Content {
-	if (!isObject(v) || !isObject(v['focus']) || !Array.isArray(v['panels']))
+	if (!isFields(v) || !isFields(v['focus']) || !Array.isArray(v['panels']))
 		throw new NotADashboard('It has no panels.');
 	if (!isFocus(v['focus'])) throw new NotADashboard('Its selection cannot be read.');
 	if (v['panels'].length > MOST_PANELS)
@@ -148,7 +145,7 @@ export function contentOf(v: unknown): Content {
 
 /** The content of an earlier version, as GET /history gives it. */
 export function inputOf(v: unknown): Input {
-	if (!isObject(v) || typeof v['name'] !== 'string') throw new NotADashboard('It has no name.');
+	if (!isFields(v) || typeof v['name'] !== 'string') throw new NotADashboard('It has no name.');
 	return {
 		name: v['name'],
 		shared: v['shared'] === true,
@@ -168,7 +165,7 @@ export function fromFile(text: string): { name: string; content: Content } {
 	} catch {
 		throw new NotADashboard('It is not JSON.');
 	}
-	if (!isObject(v) || v['kind'] !== KIND)
+	if (!isFields(v) || v['kind'] !== KIND)
 		throw new NotADashboard('It was not saved by "Save as a file" of a dashboard.');
 	if (v['format'] !== 1) throw new NotADashboard('A newer flo wrote it.');
 	return { name: typeof v['name'] === 'string' ? v['name'] : '', content: contentOf(v['content']) };

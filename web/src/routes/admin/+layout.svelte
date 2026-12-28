@@ -41,7 +41,7 @@
 		<nav class="side" aria-label="Admin">{@render links('link')}</nav>
 		<div class="content">
 			{#if session.version?.demo && isDemo(here)}
-				<p class="demo t-attention">
+				<p class="banner t-attention">
 					This is the demo network. What you add or change here goes away with it.
 					<a href={rooted('/welcome')}>Show my own network</a>
 				</p>
@@ -72,16 +72,7 @@
 	.content {
 		min-width: 0;
 	}
-	.demo {
-		margin: 0 0 16px;
-		padding: 9px 14px;
-		border: 1px solid var(--edge-attention);
-		border-radius: min(var(--radius-small), 8px);
-		background: var(--fill-attention);
-		color: var(--ink-attention);
-		font-size: 13.5px;
-	}
-	.demo a {
+	.banner a {
 		color: inherit;
 		font-weight: 600;
 	}

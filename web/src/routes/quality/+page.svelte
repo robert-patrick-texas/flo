@@ -180,7 +180,7 @@
 		</div>
 	{/if}
 	{#if silent.length > 0}
-		<div class="t-attention silent" role="status">
+		<div class="banner t-attention" role="status">
 			<ul>
 				{#each silent.slice(0, 5) as line, i (i)}<li>{line}</li>{/each}
 				{#if silent.length > 5}<li>And {silent.length - 5} more, in the tables below.</li>{/if}
@@ -273,15 +273,6 @@
 	.failed {
 		margin-bottom: 16px;
 		border-radius: min(var(--radius-small), 8px);
-	}
-	.silent {
-		margin: 0 0 16px;
-		padding: 9px 14px;
-		border: 1px solid var(--edge-attention);
-		border-radius: min(var(--radius-small), 8px);
-		background: var(--fill-attention);
-		color: var(--ink-attention);
-		font-size: 13.5px;
 	}
 	ul {
 		margin: 0;

@@ -157,6 +157,9 @@ export function ticks(from: number, to: number, most: number): Tick[] {
 
 /** The text of an <input type="datetime-local">, in the zone of flo. */
 export const toInput = (at: number): string => new Date(wall(at)).toISOString().slice(0, 16);
+/** The same for a time of the API that may be absent. */
+export const timeInput = (time: string | undefined): string =>
+	time ? toInput(Date.parse(time)) : '';
 export function fromInput(text: string): number | null {
 	if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(text)) return null;
 	const shown = Date.parse(text + ':00Z');

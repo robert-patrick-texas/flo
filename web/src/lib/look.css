@@ -117,6 +117,16 @@ h1 mark {
 p {
 	text-wrap: pretty;
 }
+/* A message above the content. A family of theme-controls.css, such as .t-attention, gives it a color. */
+.banner {
+	margin: 0 0 16px;
+	padding: 9px 14px;
+	border: 1px solid var(--family-edge, var(--border));
+	border-radius: min(var(--radius-small), 8px);
+	background: var(--family-fill, none);
+	color: var(--family-ink, var(--ink-secondary));
+	font-size: 13.5px;
+}
 .hero {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;

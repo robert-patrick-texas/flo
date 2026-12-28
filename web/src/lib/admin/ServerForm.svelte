@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import { api, type Schema } from '../api/client.ts';
 	import Field from '../forms/Field.svelte';
-	import { toInput } from '../time.ts';
+	import { timeInput } from '../time.ts';
 	import Editor from './Editor.svelte';
 	import { choices, idOf, siteName, useSites } from './lists.ts';
 	import { hasPorts, moment, protocolName, SERVER_PROTOCOLS } from './words.ts';
@@ -12,10 +12,9 @@
 		$props();
 	const old = untrack(() => server);
 	const sites = useSites();
-	const time = (t: string | undefined): string => (t ? toInput(Date.parse(t)) : '');
 	/** The field has no seconds, and one hour of the year comes twice. So a time that nobody changed goes back as it came. */
 	const kept = (text: string, stored: string | undefined): string | undefined =>
-		stored && text === time(stored) ? stored : moment(text);
+		stored && text === timeInput(stored) ? stored : moment(text);
 	let name = $state(old?.name ?? '');
 	let protocol = $state(String(old?.protocol ?? 6));
 	let publicAddress = $state(old?.public_address ?? '');
@@ -23,8 +22,8 @@
 	let serverAddress = $state(old?.server_address ?? '');
 	let serverPort = $state(String(old?.server_port ?? 443));
 	let site = $state(old?.site_id == null ? '' : String(old.site_id));
-	let from = $state(time(old?.from));
-	let to = $state(time(old?.to));
+	let from = $state(timeInput(old?.from));
+	let to = $state(timeInput(old?.to));
 	const ports = $derived(hasPorts(Number(protocol)));
 	const protocols = $derived(
 		SERVER_PROTOCOLS.some((p) => p.value === protocol)

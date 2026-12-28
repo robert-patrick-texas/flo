@@ -1,7 +1,7 @@
 /** A change on a newer version: what this person changed, and all else as the other person left it. */
+import { isFields } from '../fields.ts';
+
 const isList = (x: unknown): x is readonly unknown[] => Array.isArray(x);
-const isObject = (x: unknown): x is Record<string, unknown> =>
-	typeof x === 'object' && x !== null && !isList(x);
 const text = (x: unknown): string => JSON.stringify(x) ?? '';
 
 /**
@@ -20,7 +20,7 @@ export function rebase(began: unknown, mine: unknown, newest: unknown): unknown 
 		for (const [key, x] of is) if (!was.has(key)) now.set(key, x);
 		return [...now.values()];
 	}
-	if (!isObject(began) || !isObject(mine) || !isObject(newest)) return mine;
+	if (!isFields(began) || !isFields(mine) || !isFields(newest)) return mine;
 	const keys = new Set([...Object.keys(newest), ...Object.keys(mine)]);
 	return Object.fromEntries(
 		[...keys]

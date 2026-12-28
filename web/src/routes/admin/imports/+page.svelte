@@ -66,7 +66,6 @@
 	.kept {
 		margin: 12px 0 0;
 		color: var(--ink-secondary);
-		text-wrap: pretty;
 	}
 	h2 {
 		margin: 0 0 12px;

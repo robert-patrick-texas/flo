@@ -3,21 +3,20 @@
 	import { untrack } from 'svelte';
 	import Field from '../forms/Field.svelte';
 	import type { Wrong } from '../forms/wrong.svelte.ts';
-	import { fromInput, toInput, zoneName } from '../time.ts';
+	import { fromInput, timeInput, zoneName } from '../time.ts';
 	interface Props {
 		from: string | undefined;
 		to: string | undefined;
 		wrong: Wrong;
 	}
 	let { from = $bindable(), to = $bindable(), wrong }: Props = $props();
-	const shown = (at: string | undefined): string => (at ? toInput(Date.parse(at)) : '');
 	/** undefined: it is no time yet. While a person types a year, it is 2, then 20, then 202. */
 	const read = (text: string): string | undefined => {
 		const at = /^[1-9]\d{3}-/.test(text) ? fromInput(text) : null;
 		return at === null || at < 0 ? undefined : new Date(at).toISOString();
 	};
 	/** The text stays as typed. Written back from the time, each key would change the rest of the field. */
-	const typed = $state(untrack(() => ({ from: shown(from), to: shown(to) })));
+	const typed = $state(untrack(() => ({ from: timeInput(from), to: timeInput(to) })));
 	const bad = (text: string): string | undefined =>
 		text !== '' && read(text) === undefined
 			? 'A year has four digits, and it is 1970 or later.'

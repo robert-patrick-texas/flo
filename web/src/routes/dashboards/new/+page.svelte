@@ -75,7 +75,7 @@
 	{:else if start && from !== 'empty' && !opening.settled}<Waiting height={320} />
 	{:else if start}
 		{#if from === 'file' && hasNumbers(start.content)}
-			<p class="t-attention check" role="status">
+			<p class="banner t-attention" role="status">
 				<b>Look at each selection before you save.</b> The file names sites, applications and other things
 				by number, and in another flo the same number is another thing.
 			</p>
@@ -143,12 +143,7 @@
 		font: 600 15px/20px var(--font-body);
 		letter-spacing: 0;
 	}
-	.check {
-		margin: 0 0 16px;
-		padding: 9px 14px;
-		border: 1px solid var(--edge-attention);
-		border-radius: min(var(--radius-small), 8px);
-		background: var(--fill-attention);
-		color: var(--ink-attention);
+	.banner {
+		font-size: inherit;
 	}
 </style>

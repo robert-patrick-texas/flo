@@ -93,7 +93,7 @@
 			</div>
 		</div>
 		{#if x.expired_pins}
-			<p class="t-attention bar" role="status">
+			<p class="banner t-attention" role="status">
 				<b>
 					The detail behind {x.expired_pins === x.pins.length
 						? 'these charts'
@@ -102,7 +102,7 @@
 				The charts show the numbers that were kept. "Open this view" finds less now, or nothing.
 			</p>
 		{:else if x.expired_pins === null}
-			<p class="t-attention bar" role="status">
+			<p class="banner t-attention" role="status">
 				<b>The flow database does not answer.</b>
 				The charts show what was kept. It is not known whether the detail behind them is still there.
 			</p>
@@ -244,15 +244,6 @@
 	}
 	a.control {
 		text-decoration: none;
-	}
-	.bar {
-		margin: 0 0 16px;
-		padding: 9px 14px;
-		border: 1px solid var(--edge-attention);
-		border-radius: min(var(--radius-small), 8px);
-		background: var(--fill-attention);
-		color: var(--ink-attention);
-		font-size: 13.5px;
 	}
 	.pins {
 		display: grid;
