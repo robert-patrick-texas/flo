@@ -2,8 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { says } from './admin.ts';
-import { accessible, noSidewaysScroll, open } from './open.ts';
+import { accessible, noSidewaysScroll, open, says } from './open.ts';
 
 type Import = components['schemas']['Import'];
 const made: Import = {
@@ -37,17 +36,15 @@ test('the file of a past import comes back under its name, while flo has it', as
 
 test('a file that went in the meantime is said in words', async ({ page }) => {
 	await says(page, '/imports/12', { ...made, has_file: true });
-	await page.route('**/api/v1/imports/12/file', (route) =>
-		route.fulfill({
-			status: 404,
-			contentType: 'application/problem+json',
-			json: {
-				code: 'file_gone',
-				status: 404,
-				title: 'flo does not have the file any more.',
-				next: 'x'
-			}
-		})
+	await says(
+		page,
+		'/imports/12/file',
+		{
+			code: 'file_gone',
+			title: 'flo does not have the file any more.',
+			next: 'x'
+		},
+		404
 	);
 	await open(page, '/admin/imports/12');
 	await page.getByRole('button', { name: 'Save the file' }).click();

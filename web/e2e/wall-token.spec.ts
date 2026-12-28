@@ -1,7 +1,7 @@
 /** Who opens a wall screen: a token, which shows one dashboard, or a person. */
 import { expect, test } from '@playwright/test';
 import { board, remember, text } from './boards.ts';
-import { accessible, live, open } from './open.ts';
+import { accessible, live, open, problem } from './open.ts';
 import { network, pageNow, quiet, start } from './wall.ts';
 
 test('a screen connects with its token, and shows its own dashboard and nothing else', async ({
@@ -15,15 +15,10 @@ test('a screen connects with its token, and shows its own dashboard and nothing 
 	const token = 'made-up-token';
 	await page.route('**/api/v1/session/display', async (route) => {
 		if ((route.request().postDataJSON() as { token: string }).token !== token)
-			return route.fulfill({
-				status: 401,
-				contentType: 'application/problem+json',
-				json: {
-					code: 'wrong_token',
-					status: 401,
-					title: 'The token is wrong, or it has ended.',
-					next: 'Type it again, or ask an admin for a new one.'
-				}
+			return problem(route, 401, {
+				code: 'wrong_token',
+				title: 'The token is wrong, or it has ended.',
+				next: 'Type it again, or ask an admin for a new one.'
 			});
 		await page
 			.context()

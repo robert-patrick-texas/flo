@@ -1,7 +1,7 @@
 /** Wall screens: a dashboard fills the window, turns its pages, and heals by itself. */
 import { expect, test } from '@playwright/test';
 import { board, remember, text } from './boards.ts';
-import { accessible, facts, live, noSidewaysScroll, open } from './open.ts';
+import { accessible, facts, live, noSidewaysScroll, open, says } from './open.ts';
 import { cut, network, note, pageNow, quiet, shown, start } from './wall.ts';
 
 const FULL = { S14: 0.99, S61: 0.96, S22: 0.81, S70: null };
@@ -184,17 +184,15 @@ test('what failed is asked again without a hand, and until then the screen says 
 	await start(page, '/wall/101');
 	await quiet(page);
 	await page.keyboard.press(' ');
-	await page.route('**/api/v1/{query,status}', (route) =>
-		route.fulfill({
-			status: 503,
-			contentType: 'application/problem+json',
-			json: {
-				code: 'database_away',
-				status: 503,
-				title: 'The flow database does not answer.',
-				next: 'Try again in a minute.'
-			}
-		})
+	await says(
+		page,
+		'/{query,status}',
+		{
+			code: 'database_away',
+			title: 'The flow database does not answer.',
+			next: 'Try again in a minute.'
+		},
+		503
 	);
 	await send('newest', { newest: '2026-12-26T15:12:00Z' });
 	await expect(page.getByText('The flow database does not answer.').first()).toBeVisible();

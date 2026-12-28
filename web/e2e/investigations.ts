@@ -1,6 +1,7 @@
 /** An API that remembers the investigations that it was sent. The mock API forgets each change. */
 import type { Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
+import { problem } from './open.ts';
 
 type Schemas = components['schemas'];
 export type Investigation = Schemas['Investigation'];
@@ -131,7 +132,11 @@ export async function remember(page: Page, ...first: Investigation[]): Promise<S
 			return route.fulfill({ json: { items, total: items.length } });
 		}
 		if (id && !old)
-			return problem(404, 'not_found', 'There is no such investigation.', 'Look in the list.');
+			return problem(route, 404, {
+				code: 'not_found',
+				title: 'There is no such investigation.',
+				next: 'Look in the list.'
+			});
 		if (r.method() === 'GET') return route.fulfill({ json: old });
 		const body = r.postDataJSON() as unknown;
 		store.sent.push({ method: r.method(), path: url.pathname.slice('/api/v1'.length), body });
@@ -151,12 +156,11 @@ export async function remember(page: Page, ...first: Investigation[]): Promise<S
 			old.revision++;
 		}
 		if (url.searchParams.get('revision') !== String(old.revision))
-			return problem(
-				409,
-				'wrong_revision',
-				'Someone changed this investigation while you worked on it.',
-				'Open it again and repeat your change.'
-			);
+			return problem(route, 409, {
+				code: 'wrong_revision',
+				title: 'Someone changed this investigation while you worked on it.',
+				next: 'Open it again and repeat your change.'
+			});
 		if (r.method() === 'DELETE') {
 			store.all.splice(at, 1);
 			return route.fulfill({ status: 204 });
@@ -177,14 +181,6 @@ export async function remember(page: Page, ...first: Investigation[]): Promise<S
 		}
 		store.all[at] = now;
 		return route.fulfill({ status: pins ? 201 : 200, json: now });
-
-		function problem(status: number, code: string, title: string, next: string): Promise<void> {
-			return route.fulfill({
-				status,
-				contentType: 'application/problem+json',
-				json: { code, status, title, next }
-			});
-		}
 	});
 	return store;
 }

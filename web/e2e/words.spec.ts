@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { capacity } from './capacity.ts';
-import { answers, changes, headline, open, panel, quiet } from './open.ts';
+import { answers, changes, headline, open, panel, quiet, says } from './open.ts';
 import { sites } from './relations.ts';
 
 type Schema = components['schemas'];
@@ -120,13 +120,7 @@ test('a thing that is not there gives one message', async ({ page }) => {
 		['/interfaces/99999', 'interfaces/99999/page'],
 		['/apps/999', 'categories/999/page']
 	] as const) {
-		await page.route(`**/api/v1/${route}`, (r) =>
-			r.fulfill({
-				status: 404,
-				contentType: 'application/problem+json',
-				json: { status: 404, title: 'It is not there.', next: 'Choose another one.' }
-			})
-		);
+		await says(page, `/${route}`, { title: 'It is not there.', next: 'Choose another one.' }, 404);
 		await open(page, path);
 		await expect(page.getByRole('alert')).toHaveCount(1);
 		await expect(page.getByRole('alert')).toContainText('It is not there. Choose another one.');

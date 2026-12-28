@@ -1,7 +1,7 @@
 /** The alerts page: what is wrong, what was, and where the messages go. */
 import { expect, test } from '@playwright/test';
 import { network, rule } from './alerts.ts';
-import { accessible, noSidewaysScroll, open, status } from './open.ts';
+import { accessible, noSidewaysScroll, open, says, status } from './open.ts';
 
 for (const [theme, width] of [
 	['light', 1440],
@@ -180,17 +180,15 @@ test('a test message goes out, and the page says why one did not', async ({ page
 	const send = page.getByRole('button', { name: 'Send a test' });
 	await send.click();
 	await expect(page.getByText('The test message left flo.')).toBeVisible();
-	await page.route('**/api/v1/alert-channels/test', (route) =>
-		route.fulfill({
-			status: 422,
-			contentType: 'application/problem+json',
-			json: {
-				code: 'not_possible',
-				status: 422,
-				title: 'The test message did not arrive.',
-				next: 'The webhook answered 403.'
-			}
-		})
+	await says(
+		page,
+		'/alert-channels/test',
+		{
+			code: 'not_possible',
+			title: 'The test message did not arrive.',
+			next: 'The webhook answered 403.'
+		},
+		422
 	);
 	await send.click();
 	await expect(page.getByRole('alert')).toContainText('The webhook answered 403.');

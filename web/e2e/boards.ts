@@ -1,6 +1,7 @@
 /** An API that remembers the dashboards that it was sent. The mock API forgets each change. */
 import type { Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
+import { problem } from './open.ts';
 
 type Dashboard = components['schemas']['Dashboard'];
 type Input = components['schemas']['DashboardInput'];
@@ -75,15 +76,10 @@ export async function remember(page: Page, first = board()): Promise<Store> {
 		if (r.method() === 'GET') return route.fulfill({ json: old });
 		const revision = url.searchParams.get('revision');
 		if (old && revision !== String(old.revision))
-			return route.fulfill({
-				status: 409,
-				contentType: 'application/problem+json',
-				json: {
-					code: 'conflict',
-					status: 409,
-					title: 'Someone changed this dashboard.',
-					next: 'Open it again.'
-				}
+			return problem(route, 409, {
+				code: 'conflict',
+				title: 'Someone changed this dashboard.',
+				next: 'Open it again.'
 			});
 		if (r.method() === 'DELETE') {
 			store.boards.splice(at, 1);

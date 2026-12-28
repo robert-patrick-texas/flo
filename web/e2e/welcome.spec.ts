@@ -1,6 +1,6 @@
 /** The first page for an admin, the help behind the question mark, and the demo switch. */
 import { expect, test, type Page } from '@playwright/test';
-import { accessible, headline, noSidewaysScroll, open } from './open.ts';
+import { accessible, headline, noSidewaysScroll, open, says } from './open.ts';
 
 const NEEDED = ['places', 'ranges', 'routers', 'roles', 'flows'];
 const step = (key: string, title: string, state: string, page = '/admin/places', count = 0) => ({
@@ -62,14 +62,15 @@ test('a flo that is ready says so, and a problem comes first', async ({ page }) 
 
 test('the demo is shown on request, and an error stays on the page', async ({ page }) => {
 	await given(page, READY);
-	const problem = {
-		code: 'not_possible',
-		status: 422,
-		title: 'There is no demo network yet.',
-		next: 'On the server, run: sudo flo demo'
-	};
-	await page.route('**/api/v1/demo', (r) =>
-		r.fulfill({ status: 422, contentType: 'application/problem+json', json: problem })
+	await says(
+		page,
+		'/demo',
+		{
+			code: 'not_possible',
+			title: 'There is no demo network yet.',
+			next: 'On the server, run: sudo flo demo'
+		},
+		422
 	);
 	await open(page, '/welcome');
 	await expect(page.getByText('First make it on the server, once: sudo flo demo')).toBeVisible();

@@ -1,6 +1,6 @@
 /** Signing in, the header, and what each role sees. */
 import { expect, test, type Page } from '@playwright/test';
-import { accessible, changes, HOME, open, status } from './open.ts';
+import { accessible, changes, HOME, open, says, status } from './open.ts';
 
 test('signing in leads to the page that was asked for', async ({ page, context }) => {
 	await open(page, '/parts?is=site:114', { scene: 'state=signed-out' });
@@ -15,17 +15,11 @@ test('signing in leads to the page that was asked for', async ({ page, context }
 });
 
 test('a wrong password is said, and what was typed stays', async ({ page }) => {
-	await page.route('**/api/v1/session', (route) =>
-		route.fulfill({
-			status: 401,
-			contentType: 'application/problem+json',
-			body: JSON.stringify({
-				code: 'not_signed_in',
-				status: 401,
-				title: 'The name or the password is wrong.',
-				next: 'Try again.'
-			})
-		})
+	await says(
+		page,
+		'/session',
+		{ code: 'not_signed_in', title: 'The name or the password is wrong.', next: 'Try again.' },
+		401
 	);
 	await open(page, '/login', { theme: 'dark' });
 	await page.getByLabel('Name').fill('example-admin');

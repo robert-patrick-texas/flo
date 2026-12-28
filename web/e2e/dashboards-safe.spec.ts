@@ -1,7 +1,7 @@
 /** Changes that cross each other: a slow answer, a second click, another person, and a selection that is stored as text. */
 import { expect, test, type Page } from '@playwright/test';
 import { board, remember, text } from './boards.ts';
-import { open, panel } from './open.ts';
+import { open, panel, problem } from './open.ts';
 
 const parse = '**/api/v1/search/parse';
 const inText = {
@@ -185,16 +185,11 @@ test('a mistake in a panel names it, and the form of that panel opens', async ({
 	await remember(page);
 	await page.route('**/api/v1/dashboards/200?*', (route) =>
 		route.request().method() === 'PUT'
-			? route.fulfill({
-					status: 422,
-					contentType: 'application/problem+json',
-					json: {
-						code: 'bad_value',
-						status: 422,
-						title: 'Not saved.',
-						next: 'Change it.',
-						fields: [{ field: 'content.panels.2.id', message: 'is missing' }]
-					}
+			? problem(route, 422, {
+					code: 'bad_value',
+					title: 'Not saved.',
+					next: 'Change it.',
+					fields: [{ field: 'content.panels.2.id', message: 'is missing' }]
 				})
 			: route.fallback()
 	);

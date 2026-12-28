@@ -3,7 +3,7 @@
  * policy refuses, fails the test.
  */
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Request } from '@playwright/test';
+import { expect, type Page, type Request, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { components } from '../src/lib/api/schema.d.ts';
 
@@ -75,6 +75,18 @@ export const headline = (page: Page) => page.getByRole('heading', { level: 1 });
 export const quiet = (page: Page) => expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 
 type Schema = components['schemas'];
+/** Refuses a request as flo-api does. */
+export const problem = (route: Route, status: number, json: object) =>
+	route.fulfill({
+		status,
+		contentType: 'application/problem+json',
+		json: { status, title: 'It did not work.', next: 'Look again.', ...json }
+	});
+/** Gives a route of the API another answer, or a problem. */
+export const says = (page: Page, path: string, json: object, status = 200) =>
+	page.route(`**/api/v1${path}`, (route) =>
+		status < 400 ? route.fulfill({ status, json }) : problem(route, status, json)
+	);
 /** Changes the answer of a route on its way to the page. */
 export const changes = <T extends object>(
 	page: Page,

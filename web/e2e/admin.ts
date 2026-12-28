@@ -29,16 +29,6 @@ export function coverage(): Schema['CoverageGrid'] {
 	return { start: START, step: 3600, sites };
 }
 
-/** Gives a route of the API another answer. */
-export const says = (page: Page, path: string, json: unknown, status = 200) =>
-	page.route(`**/api/v1${path}`, (route) =>
-		route.fulfill({
-			status,
-			contentType: status < 400 ? 'application/json' : 'application/problem+json',
-			json
-		})
-	);
-
 /** The bodies that the page sends to a route. The mock API answers them. */
 export function sent(page: Page, method: string, path: string): { body: unknown; dry: boolean }[] {
 	const all: { body: unknown; dry: boolean }[] = [];

@@ -1,8 +1,8 @@
 /** Importing a file: nothing changes before a person has seen the plan. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { says, sent } from './admin.ts';
-import { accessible, open } from './open.ts';
+import { sent } from './admin.ts';
+import { accessible, open, says } from './open.ts';
 
 type Schema = components['schemas'];
 const PLAN: Schema['ImportPlan'] = {

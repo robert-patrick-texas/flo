@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { sent } from './admin.ts';
-import { accessible, changes, live, open } from './open.ts';
+import { accessible, changes, live, open, says } from './open.ts';
 
 type Schema = components['schemas'];
 const dialog = (page: Page) => page.getByRole('dialog');
@@ -97,18 +97,16 @@ test('a new user gets a password in the next step', async ({ page }) => {
 	const next = page.getByRole('dialog', { name: 'Set the password of Example Person' });
 	await expect(next.getByRole('button', { name: 'Set the password' })).toBeDisabled();
 	// The server knows how long it must be: it is an option.
-	await page.route('**/api/v1/accounts/100/password', (route) =>
-		route.fulfill({
-			status: 422,
-			contentType: 'application/problem+json',
-			json: {
-				code: 'invalid',
-				status: 422,
-				title: 'The new password is not strong enough.',
-				next: 'Take several words.',
-				fields: [{ field: 'password', message: 'A password has at least 20 characters.' }]
-			}
-		})
+	await says(
+		page,
+		'/accounts/100/password',
+		{
+			code: 'invalid',
+			title: 'The new password is not strong enough.',
+			next: 'Take several words.',
+			fields: [{ field: 'password', message: 'A password has at least 20 characters.' }]
+		},
+		422
 	);
 	await next.getByLabel('New password').fill('too short');
 	await next.getByRole('button', { name: 'Set the password' }).click();

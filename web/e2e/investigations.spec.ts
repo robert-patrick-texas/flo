@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { card, everyLook, investigation, pinned, remember } from './investigations.ts';
-import { accessible, noSidewaysScroll, open } from './open.ts';
+import { accessible, noSidewaysScroll, open, problem } from './open.ts';
 
 type Input = components['schemas']['InvestigationInput'];
 
@@ -122,15 +122,10 @@ test('a pin that fails says why, and a second try makes no second investigation'
 	let broken = true;
 	await page.route('**/investigations/*/pins?*', (route) =>
 		broken
-			? route.fulfill({
-					status: 422,
-					contentType: 'application/problem+json',
-					json: {
-						code: 'not_possible',
-						status: 422,
-						title: 'This chart has 812 KB of numbers.',
-						next: 'Choose fewer rows.'
-					}
+			? problem(route, 422, {
+					code: 'not_possible',
+					title: 'This chart has 812 KB of numbers.',
+					next: 'Choose fewer rows.'
 				})
 			: route.fallback()
 	);

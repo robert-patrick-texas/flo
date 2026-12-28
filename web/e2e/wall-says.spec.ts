@@ -1,24 +1,22 @@
 /** What a wall screen says of itself: it stands alone, so nobody can look up what is missing. */
 import { expect, test } from '@playwright/test';
 import { board, remember } from './boards.ts';
-import { accessible, answers, facts, status } from './open.ts';
+import { accessible, answers, facts, says, status } from './open.ts';
 import { cut, network, note, quiet, shown, start } from './wall.ts';
 
 test('without the circuits the page of all sites does not say that all is well', async ({
 	page
 }) => {
 	await network(page);
-	await page.route('**/api/v1/capacity/circuits', (route) =>
-		route.fulfill({
-			status: 503,
-			contentType: 'application/problem+json',
-			json: {
-				code: 'database_away',
-				status: 503,
-				title: 'The flow database does not answer.',
-				next: ''
-			}
-		})
+	await says(
+		page,
+		'/capacity/circuits',
+		{
+			code: 'database_away',
+			title: 'The flow database does not answer.',
+			next: ''
+		},
+		503
 	);
 	await start(page, '/wall/100');
 	await page.keyboard.press('ArrowRight');

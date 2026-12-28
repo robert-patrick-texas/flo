@@ -1,8 +1,8 @@
 /** What an admin does: each change is checked first, says what it would do, and only then is saved. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { says, sent } from './admin.ts';
-import { accessible, changes, open } from './open.ts';
+import { sent } from './admin.ts';
+import { accessible, changes, open, problem, says } from './open.ts';
 
 type Schema = components['schemas'];
 const EFFECT: Schema['Effect'] = {
@@ -156,20 +156,15 @@ test('a mistake stands beside its field, and one without a field above the butto
 test('what is in use cannot go, and the page says what uses it', async ({ page }) => {
 	await page.route('**/api/v1/sites/*', (route) =>
 		route.request().method() === 'DELETE'
-			? route.fulfill({
-					status: 409,
-					contentType: 'application/problem+json',
-					json: {
-						...PROBLEM,
-						code: 'in_use',
-						status: 409,
-						title: 'Two things use S01.',
-						next: 'Move them first.',
-						used_by: [
-							{ kind: 'router', id: '301', name: 's01-wan-r01' },
-							{ kind: 'location', id: '7', name: 'Room 2' }
-						]
-					}
+			? problem(route, 409, {
+					...PROBLEM,
+					code: 'in_use',
+					title: 'Two things use S01.',
+					next: 'Move them first.',
+					used_by: [
+						{ kind: 'router', id: '301', name: 's01-wan-r01' },
+						{ kind: 'location', id: '7', name: 'Room 2' }
+					]
 				})
 			: route.continue()
 	);

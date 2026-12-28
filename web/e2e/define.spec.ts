@@ -1,7 +1,7 @@
 /** The pages of definitions: who may do what, and that nothing is saved before its effect was shown. */
 import { expect, test, type Page } from '@playwright/test';
-import { alter, button, form, problem } from './define.ts';
-import { accessible, noSidewaysScroll, open } from './open.ts';
+import { alter, button, form } from './define.ts';
+import { accessible, noSidewaysScroll, open, problem } from './open.ts';
 
 const PAGES = {
 	labels: 'Labels',

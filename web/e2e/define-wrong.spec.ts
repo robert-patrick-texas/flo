@@ -1,7 +1,7 @@
 /** The pages of definitions when something goes wrong: lists that do not come, mistakes out of sight, and other people. */
 import { expect, test } from '@playwright/test';
-import { alter, button, form, list, problem, type Json } from './define.ts';
-import { accessible, open } from './open.ts';
+import { alter, button, form, list, type Json } from './define.ts';
+import { accessible, open, problem } from './open.ts';
 
 const FAR = 'Ranges, one on each line';
 

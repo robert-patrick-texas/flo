@@ -24,9 +24,3 @@ export const list = (page: Page, path: string, items: (all: Json[]) => Json[]) =
 		const changed = items(json.items);
 		return { ...json, items: changed, total: changed.length };
 	});
-export const problem = (route: Route, status: number, json: object) =>
-	route.fulfill({
-		status,
-		contentType: 'application/problem+json',
-		body: JSON.stringify({ status, title: 'It did not work.', next: 'Look again.', ...json })
-	});

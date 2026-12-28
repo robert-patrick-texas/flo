@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { board, remember } from './boards.ts';
-import { answers, open, panel } from './open.ts';
+import { answers, bodies, open, panel, problem } from './open.ts';
 
 type Schema = components['schemas'];
 type Panel = Schema['Panel'];
@@ -23,25 +23,7 @@ const asks = (id: string, visual: Panel['visual'], query: object, more: object =
 });
 const withPanels = (page: Page, ...panels: Panel[]) =>
 	remember(page, board({ content: { focus: { time: { last: '6h' } }, panels } }));
-/** The bodies of all questions to one route. */
-function bodies<T>(page: Page, route: string): T[] {
-	const all: T[] = [];
-	page.on('request', (r) => {
-		if (r.url().endsWith(`/api/v1/${route}`)) all.push(r.postDataJSON() as T);
-	});
-	return all;
-}
 const parse = '**/api/v1/search/parse';
-const refuse = {
-	status: 503,
-	contentType: 'application/problem+json',
-	json: {
-		code: 'not_ready',
-		status: 503,
-		title: 'The database does not answer.',
-		next: 'Try again.'
-	}
-};
 const router = { search: 'router:s01-wan-r01' };
 
 test('a table and a heatmap are about the site that is chosen', async ({ page }) => {
@@ -50,7 +32,7 @@ test('a table and a heatmap are about the site that is chosen', async ({ page })
 		asks('p1', 'table', { group_by: ['near.site', 'app'] }),
 		asks('p2', 'heatmap', { kind: 'cross', group_by: ['near.site', 'app'], limit: 5 })
 	);
-	const asked = bodies<Schema['Query']>(page, 'query');
+	const asked = bodies<Schema['Query']>(page, '/query');
 	await open(page, '/dashboards/200?is=site:102');
 	await expect(panel(page, 'Panel p1').getByRole('table')).toBeVisible();
 	await expect(panel(page, 'Panel p2').getByRole('table')).toBeVisible();
@@ -61,7 +43,7 @@ test('a table and a heatmap are about the site that is chosen', async ({ page })
 
 test('a panel whose text names a router asks for what that router saw', async ({ page }) => {
 	await withPanels(page, asks('p1', 'number', { kind: 'total', ...router }));
-	const asked = bodies<Schema['Query']>(page, 'query');
+	const asked = bodies<Schema['Query']>(page, '/query');
 	await open(page, '/dashboards/200');
 	await expect(panel(page, 'Panel p1')).toContainText(/bps in/);
 	expect(asked.filter((q) => q.search).map((q) => q.view)).toEqual(['interface']);
@@ -69,8 +51,14 @@ test('a panel whose text names a router asks for what that router saw', async ({
 
 test('a panel whose text cannot be read asks nothing, and tries again', async ({ page }) => {
 	await withPanels(page, asks('p1', 'number', { kind: 'total', ...router }));
-	const asked = bodies<Schema['Query']>(page, 'query');
-	await page.route(parse, (route) => route.fulfill(refuse));
+	const asked = bodies<Schema['Query']>(page, '/query');
+	await page.route(parse, (route) =>
+		problem(route, 503, {
+			code: 'not_ready',
+			title: 'The database does not answer.',
+			next: 'Try again.'
+		})
+	);
 	await open(page, '/dashboards/200');
 	const p = panel(page, 'Panel p1');
 	await expect(p.getByRole('alert')).toContainText('The database does not answer.');
@@ -100,7 +88,7 @@ test('a site without a row is zero on the map only when nothing is missing', asy
 });
 
 test('circuits follow the selection and the period of the page', async ({ page }) => {
-	const asked = bodies<Schema['Focus']>(page, 'capacity/circuits');
+	const asked = bodies<Schema['Focus']>(page, '/capacity/circuits');
 	await open(page, '/dashboards/100?is=site:102&t=6h');
 	await expect(panel(page, 'Fullest circuits')).toContainText('main');
 	expect(asked.at(-1)).toMatchObject({
