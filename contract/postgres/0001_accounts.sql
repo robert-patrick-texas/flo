@@ -107,8 +107,8 @@ CREATE TABLE object_version (
 );
 
 -- Each published settings file. The collector loads the newest one. file is model.Settings, compressed with gzip; the last 50 keep theirs.
--- Whoever publishes takes one lock (pg_advisory_xact_lock), adds the row, writes settings.json and then commits: so 57 never
--- lands after 58. Each minute flo-worker compares the file with the newest row, and writes it again when it differs.
+-- Whoever publishes takes one lock (pg_advisory_xact_lock), adds the row and commits. Then it takes the lock again and puts settings.json in
+-- place, unless a newer version is there: so 57 never lands after 58, and flod never gets what nobody saved. Each minute flo-worker compares the file with the newest row, and writes it again when it differs.
 CREATE TABLE settings_version (
     version integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     at timestamptz NOT NULL DEFAULT now(),
