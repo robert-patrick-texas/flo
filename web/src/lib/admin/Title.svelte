@@ -29,6 +29,10 @@
 		gap: 12px 24px;
 		margin-bottom: 18px;
 	}
+	/* A long text takes a second line before the buttons do. */
+	header > div:first-child {
+		flex: 1 1 420px;
+	}
 	h1 {
 		min-height: 0;
 		font-size: 28px;
