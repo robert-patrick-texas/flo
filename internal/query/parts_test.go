@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/ClickHouse/ch-go/proto"
@@ -52,6 +53,8 @@ func TestJoinedParts(t *testing.T) {
 		"joined with one that nobody saw":       {look(old, a), look(part("20261226_1_92_8", 930, 3600)), flows, false},
 		"the unseen one is between":             {look(old, a, part("20261226_93_93_0", 5, noon)), look(part("20261226_1_93_8", 935, 3600)), flows, false},
 		"the unseen one has the first number":   {look(a, b), look(part("20261226_90_92_1", 31, noon)), flows, false},
+		"added up with one that nobody saw":     {look(old, a), look(part("20261226_1_92_8", 905, 3600)), sums, false},
+		"other rows under the same name":        {look(old, a), look(old, part("20261226_91_91_0", 11, noon)), flows, false},
 		"rows are gone":                         {look(old, a, b), look(part("20261226_1_92_8", 929, 3600)), flows, false},
 		"more rows than went in":                {look(old, a, b), look(part("20261226_1_92_8", 931, 3600)), sums, false},
 		"an ALTER":                              {look(old, a), look(part("20261226_1_90_7_92", 900, 3600), part("20261226_91_91_0_92", 10, noon)), flows, false},
@@ -135,4 +138,19 @@ func TestAMergeEndsNoAnswer(t *testing.T) {
 	if key() == first {
 		t.Error("a new flow in the period does not end the answer")
 	}
+}
+
+// One who leaves before the look is done must not touch it: the race detector sees it.
+func TestWhoLeavesDoesNotReadTheLook(t *testing.T) {
+	look := &reading{done: make(chan struct{})}
+	ctx, leave := context.WithCancel(context.WithValue(t.Context(), momentKey{}, look))
+	leave()
+	go func() {
+		look.err = errors.New("the database is away")
+		close(look.done)
+	}()
+	if _, ok := (&Querier{}).keyOf(ctx, "SELECT count() FROM flow", &args{}, nil); ok {
+		t.Error("an answer is kept for one who left")
+	}
+	<-look.done
 }

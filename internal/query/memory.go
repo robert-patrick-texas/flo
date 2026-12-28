@@ -127,7 +127,7 @@ func (q *Querier) keyOf(ctx context.Context, sql string, a *args, result proto.R
 	case <-came.done:
 	case <-ctx.Done():
 	}
-	if came.err != nil || ctx.Err() != nil {
+	if ctx.Err() != nil || came.err != nil { // in this order: the look is still being written when the person left before its end
 		return key, false // the question itself will say what is wrong
 	}
 	h := sha256.New()
