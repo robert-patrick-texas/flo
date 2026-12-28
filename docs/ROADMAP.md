@@ -23,7 +23,7 @@ What the pilot teaches in a real network comes first, and changes this list.
 | After the flow database lost flows, a corrected day can show its old total and "complete" until its correction ran again | `flo jobs` shows when that is done. It begins within a minute |
 | A correction that somebody cancelled half way is not repeated after such a loss | Start it again |
 | Infoblox, Palo Alto, Junos and each model of router are tested with made-up answers only | The first use proves them. [Phase 0](PHASE-0.md) says how |
-- **The browser takes the file of an export whole before it saves it,** and shows no progress. A file of a gigabyte or more takes a while, and the page must stay open. A link with a key for one use could do it better.
+| The browser takes the file of an export whole before it saves it, and shows no progress | Keep the page open. For a gigabyte or more, take a shorter period, or `flo flows` on the server |
 
 ## Next
 
