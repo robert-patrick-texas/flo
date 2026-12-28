@@ -80,6 +80,11 @@ address. It took 27 bytes a record in the trial, against 35 when sorted by route
 questions were faster. Each of the two addresses has a bloom filter index: a rare address
 over 10 days takes about 0.1 seconds, and 1.3 to 1.7 without the index.
 
+**Form on the disk.** Nearly every question reads the times, the addresses, the ports, the sites,
+the router and the amounts. These columns are packed with LZ4, and the others with ZSTD. LZ4
+takes about 5 bytes more a record in generated flows, and such a question takes about 15 percent
+less processor time.
+
 **A class is a set.** A partner can also be watched, so the class is one bit for each. A chart
 with one class for each address uses the first in the order threat, watched, extranet,
 internal, internet.
