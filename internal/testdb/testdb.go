@@ -9,6 +9,7 @@ package testdb
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/ClickHouse/ch-go/chpool"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/contract"
@@ -49,19 +51,47 @@ func Must(t testing.TB, err error) {
 	}
 }
 
+// place connects to the server when there is room for one more test, over all programs that test at this moment. The server allows so many
+// connections, 100 as a rule, and a test with its programs takes some six. The place is free again when the connection ends.
+func place(where string) (*pgx.Conn, error) {
+	const wait = 20 * time.Minute
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	defer cancel()
+	for {
+		admin, err := pgx.Connect(ctx, where)
+		if err == nil {
+			var mine int
+			err = admin.QueryRow(ctx, "SELECT i FROM generate_series(1, greatest(1, (current_setting('max_connections')::int - 10) / 6)) AS i WHERE pg_try_advisory_lock(hashtext('flo_test'), i) LIMIT 1").Scan(&mine)
+			if err == nil {
+				return admin, nil
+			}
+			_ = admin.Close(ctx)
+		}
+		full, _ := errors.AsType[*pgconn.PgError](err)
+		if !errors.Is(err, pgx.ErrNoRows) && (full == nil || full.Code != "53300") { // too_many_connections
+			return nil, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
+
 // EmptyPostgres makes a settings database without tables.
 func EmptyPostgres(t testing.TB) *pgxpool.Pool {
 	t.Helper()
-	ctx := need(t)
+	need(t)
 	where := os.Getenv("FLO_TEST_POSTGRES")
 	if where == "" {
 		where = "host=/var/run/postgresql dbname=postgres"
 	}
-	admin, err := pgx.Connect(ctx, where)
+	admin, err := place(where)
 	if err != nil {
 		t.Fatalf("PostgreSQL does not answer: %v", err)
 	}
-	db := name()
+	ctx, db := need(t), name()
 	// COLLATE differs from "C" on purpose: a test then sees an order that depends on the server.
 	if _, err := admin.Exec(ctx, "CREATE DATABASE "+db+" TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER icu ICU_LOCALE 'en-US' LOCALE 'C.UTF-8'"); err != nil {
 		t.Fatal(err)
