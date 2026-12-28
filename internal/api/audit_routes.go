@@ -52,9 +52,9 @@ func (s *Server) auditFile(c *call, rows, size int) (any, error) {
 	var out bytes.Buffer
 	w := csv.NewWriter(&out)
 	_ = w.Write([]string{"time", "by", "address", "action", "kind", "id", "name", "reason", "before", "after"}) // out takes everything
-	n := 0
+	n, cut := 0, false
 	total, err := s.Settings.AuditFile(c.ctx(), c.actor(), auditFilter(c), func(e apitypes.AuditEntry) bool {
-		if n == rows || out.Len() >= size {
+		if cut = n == rows || out.Len() >= size; cut {
 			return false
 		}
 		n++
@@ -69,8 +69,8 @@ func (s *Server) auditFile(c *call, rows, size int) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if left := total - int64(n); left > 0 {
-		_ = w.Write([]string{fmt.Sprintf("These are the newest %s of %s entries that match. A file has %s at most, and about %d MB. For the others, choose an earlier end.", format.Count(float64(n)), format.Count(float64(total)), format.Count(float64(rows)), size>>20)})
+	if cut {
+		_ = w.Write([]string{fmt.Sprintf("These are the newest %s of %s entries that match. A file has %s at most, and about %d MB. For the others, choose an earlier end.", format.Count(float64(n)), format.Count(float64(max(total, int64(n)+1))), format.Count(float64(rows)), size>>20)})
 	}
 	w.Flush()
 	if err := audit.Write(c.ctx(), s.DB, audit.Entry{Who: c.actor(), Action: audit.Exported, Kind: "csv", Name: "audit", After: map[string]any{"rows": n, "filter": c.r.URL.RawQuery}}); err != nil {
