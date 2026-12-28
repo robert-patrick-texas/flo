@@ -48,12 +48,23 @@ test('the link opens the chart of the cause, and a name its page', async ({ page
 	await expect.poll(() => seen).toBe(1);
 });
 
-test('no alert is open: the page says whether anybody looks', async ({ page }) => {
-	await network(page, [], []);
+for (const role of ['admin', 'read-only'])
+	test(`without a rule that is on, the page says so to ${role}`, async ({ page }) => {
+		await network(page, [], []);
+		await status(page, { alerts_open: 0, alert_rules_on: 0 });
+		await open(page, '/alerts', { scene: `role=${role}` });
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('No alert rule is on');
+		await expect(page.getByText('No rule is on, so flo would not tell you')).toBeVisible();
+		await accessible(page);
+		await page.screenshot({ path: `test-results/alerts-no-rule-${role}.png` });
+	});
+
+test('the first rule is on, and the status is from before', async ({ page }) => {
+	await network(page, [], [rule(101, {})]);
+	await status(page, { alerts_open: 0, alert_rules_on: 0 });
 	await open(page, '/alerts');
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('No alert is open');
-	await expect(page.getByText('No rule is on, so flo would not tell you')).toBeVisible();
-	await accessible(page);
+	await expect(page.getByText('1 rule is on, and flo looks each minute.')).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nothing is wrong now');
 });
 
 test('a rule that cannot be judged does not look like calm', async ({ page }) => {

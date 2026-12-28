@@ -225,9 +225,17 @@ test('without an alert, the header says of whom that is known', async ({ page })
 	await expect(bell).toHaveAccessibleName('No open alert to show here');
 });
 
+test('without a rule the bell is quiet: that is no fault of flo', async ({ page }) => {
+	await status(page, { alerts_open: 0, alert_rules_on: 0 });
+	await open(page, '/quality');
+	const bell = page.getByRole('banner').getByRole('link', { name: /alert/i });
+	await expect(bell).toHaveAccessibleName('No open alerts');
+	await expect(bell).toHaveAttribute('title', 'Alerts');
+	await expect(bell.locator('b')).toHaveCount(0);
+});
+
 for (const [alerts_checked_seconds, alerts_open, name, badge] of [
 	[5 * 3600, 0, 'Alerts are not checked', '?'],
-	[null, 0, 'Alerts are not checked', '?'],
 	[5 * 3600, 2, '2 open alerts. Alerts are not checked', '2']
 ] as const)
 	test(`with ${alerts_open} alerts and the last look ${alerts_checked_seconds} s ago, the bell says "${name}"`, async ({

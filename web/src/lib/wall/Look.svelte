@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** The open alerts that need a look first. */
-	import { NONE_HERE, UNCHECKED, unchecked } from '../alerts/alerts.ts';
+	import { NONE_HERE, RULELESS, ruleless, UNCHECKED, unchecked } from '../alerts/alerts.ts';
 	import { useStatus } from '../ask/ask.ts';
 	import { plural } from '../format.ts';
 	import Icon from '../frame/Icon.svelte';
@@ -40,7 +40,9 @@
 				<time>{since(n.opened_at)}</time>
 			</li>
 		{:else}
-			{#if !blind}<li class="none"><Icon name="bell" size={21} /><b>{NONE_HERE}</b></li>{/if}
+			{#if !blind}<li class="none">
+					<Icon name="bell" size={21} /><b>{ruleless(status.data) ? RULELESS : NONE_HERE}</b>
+				</li>{/if}
 		{/each}
 	</ul>
 {/if}

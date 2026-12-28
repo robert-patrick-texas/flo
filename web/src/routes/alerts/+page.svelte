@@ -2,7 +2,15 @@
 	/** What is wrong now, what was, the rules, and for admins where the messages go. The bell of the header leads here. */
 	import { api } from '#lib/api/client.ts';
 	import { useGet, useStatus } from '#lib/ask/ask.ts';
-	import { at, headline, UNCHECKED, unchecked, type Looks } from '#lib/alerts/alerts.ts';
+	import {
+		at,
+		headline,
+		RULELESS,
+		ruleless,
+		UNCHECKED,
+		unchecked,
+		type Looks
+	} from '#lib/alerts/alerts.ts';
 	import Earlier from '#lib/alerts/Earlier.svelte';
 	import Now from '#lib/alerts/Now.svelte';
 	import Rules from '#lib/alerts/Rules.svelte';
@@ -49,6 +57,10 @@
 			: undefined
 	);
 	const blind = $derived(known?.blind ?? 0);
+	/** Why it says nothing that no alert is open. The status can be older than the first rule. */
+	const nobody = $derived(
+		unchecked(status.data) ? UNCHECKED : ruleless(status.data) && !known?.on ? RULELESS : ''
+	);
 </script>
 
 <svelte:head><title>Alerts · flo</title></svelte:head>
@@ -56,17 +68,15 @@
 	<div class="hero">
 		<div>
 			<h1>
-				{open.data?.total === 0 && unchecked(status.data)
-					? UNCHECKED
+				{open.data?.total === 0 && nobody
+					? nobody
 					: open.data
 						? headline(open.data.items, open.data.total, known, session.may('operator'))
 						: 'Alerts'}
 			</h1>
 			<p class="lead">
 				{#if oldest}The oldest is from {at(oldest, now)}.{/if}
-				{#if known}{known.on === 0
-						? 'No rule is on.'
-						: `${plural(known.on, 'rule')} ${known.on === 1 ? 'is' : 'are'} on${blind === 0 ? ', and flo looks each minute' : ''}.`}{/if}
+				{#if known?.on}{`${plural(known.on, 'rule')} ${known.on === 1 ? 'is' : 'are'} on${blind === 0 ? ', and flo looks each minute' : ''}.`}{/if}
 				{#if blind > 0}<b>
 						<span aria-hidden="true">▲</span>
 						{blind === 1 ? 'One rule cannot' : `${blind} rules cannot`} be judged now: look under Rules.
