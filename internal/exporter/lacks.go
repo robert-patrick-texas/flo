@@ -158,9 +158,9 @@ func (r *Router) uncounted(d *domain, m int64, c *counts, over bool) uint64 {
 func (r *Router) slow(d *domain, activeMs, at int64) {
 	limit, sure := int64(onTime), d.Repeats == 0 && d.Longest.Minutes >= sureTimeout
 	if d.repeats() {
-		limit, sure = onTime+minute, true
+		limit, sure = onTime+minute, d.times.begun > 0 && at-d.times.begun >= stateEvery*minute
 	}
-	if sure && activeMs > limit && d.times.begun > 0 && at-d.times.begun >= stateEvery*minute {
+	if sure && activeMs > limit {
 		r.onceWith(d, at, lackTimeout, "The router reports a long transfer only every "+format.Plural((activeMs+minute/2)/minute, "minute")+". Until then it is missing from the totals: set the active timeout to 60 seconds.")
 	}
 }

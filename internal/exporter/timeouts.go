@@ -30,13 +30,16 @@ type cuts struct {
 	Minutes int   `json:"minutes"`
 }
 
-func (c *cuts) see(lasted, at int64) {
+// see says whether that is news.
+func (c *cuts) see(lasted, at int64) bool {
 	switch {
 	case 50*lasted > 51*c.Lasted || at-c.Last > 3*longest*1000:
 		*c = cuts{lasted, at, 1}
 	case 50*lasted >= 49*c.Lasted && at-c.Last >= minute:
 		c.Last, c.Minutes = at, c.Minutes+1
+		return c.Minutes == sureTimeout
 	}
+	return false
 }
 
 // see takes a record that tells a time in ms: how long the flow lasted, or how long after the record before this one came.

@@ -42,6 +42,7 @@ func (r *Router) flow(rec *model.Record, start uint64) uint64 {
 type longRecord struct {
 	from, to       uint32
 	at             uint32 // when it came, in seconds
+	ended          bool   // it was the last one
 	bytes, packets uint64
 }
 
@@ -82,7 +83,7 @@ func (r *Router) goesOn(d *domain, c *counts, rec *model.Record, note *decode.No
 	}
 	h = maphash.Comparable(r.copies.seed, [2]uint64{h, uint64(d.ID)})
 	was, again := r.long.flows[h]
-	after := lasted - int64(was.to)
+	after, ends := lasted-int64(was.to), ended(rec, note)
 	from, most := int64(0), active+minute // the first record comes with the next full minute after the timeout
 	switch {
 	case !again && !d.repeats():
@@ -91,7 +92,8 @@ func (r *Router) goesOn(d *domain, c *counts, rec *model.Record, note *decode.No
 		most = lasted
 	case !again:
 		d.miss(at)
-	case after <= 0 || note.Ended == decode.ActiveTimeout && after < longFlow: // it is of another chip, with a part of the same flow, or it came late: the same time once more
+	case after <= 0 || was.ended || note.Ended == decode.ActiveTimeout && after < longFlow:
+		// It is of another chip, with a part of the same flow, or it came late: the same time once more.
 		from = int64(was.from)
 	default:
 		if tells, from, most = after, int64(was.to), lasted; d.repeats() {
@@ -103,27 +105,27 @@ func (r *Router) goesOn(d *domain, c *counts, rec *model.Record, note *decode.No
 		}
 	}
 	if lasted-from > most || from >= lasted {
-		if from = lasted - active; ended(rec, note) {
+		if from = lasted - active; ends {
 			from += active / 2 // it ended at some time after the last timeout
 		}
 		from = max(0, from)
 	}
-	if rec.Before = from; again && after > 0 || !again && !ended(rec, note) {
+	if rec.Before = from; again && after > 0 || !again && !ends {
 		size, kept := sample, int64(sampleKept)
 		if d.repeats() {
 			size, kept = r.long.most, 2*active
 		}
-		r.long.put(h, longRecord{from: uint32(from), to: uint32(lasted), bytes: rec.Bytes, packets: rec.Packets}, at, size, kept)
+		r.long.put(h, longRecord{from: uint32(from), to: uint32(lasted), ended: ends, bytes: rec.Bytes, packets: rec.Packets}, at, size, kept)
 	}
 	return tells
 }
 
-// ended says that a flow does not go on, as far as its record shows it: the table would fill with such flows.
+// ended says that a flow does not go on, as far as its record shows it: the router waited for the inactive timeout, or it says so.
 func ended(rec *model.Record, note *decode.Note) bool {
 	if note.Ended != 0 {
 		return note.Ended != decode.ActiveTimeout
 	}
-	return rec.Exported-rec.End > 10_000 || rec.Protocol == tcp && rec.TCPFlags&finOrReset != 0
+	return rec.Exported-rec.End > 10_000
 }
 
 // hit notes a record with the start of the one before.

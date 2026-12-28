@@ -29,7 +29,13 @@ type reader struct {
 	blind     map[string]bool  // a packet waits, so the next one says where the sequence stands
 	replay    bool             // the packets that waited are read
 	known     map[string]bool  // each record as it came, with its router: one that comes again is a double
-	ends      map[string]int64 // by flow and start: the end of the last record
+	ends      map[string]piece // by flow and start
+}
+
+// piece is the last record of a flow, and over says that none follows.
+type piece struct {
+	from, to int64
+	over     bool
 }
 
 // change is what a template was before, and the packet that changed it. One that was sent before that still has the old one.
@@ -53,7 +59,7 @@ func (r *reader) most(router, what string, value int64) {
 }
 
 func newReader(t *testing.T, s *model.Settings, flows func(*model.Router, int64, map[uint16][]byte)) *reader {
-	r := &reader{t: t, s: s, routers: map[netip.Addr]*model.Router{}, templates: map[string][]wire.Field{}, changed: map[string]change{}, last: map[string][]byte{}, next: map[string]uint32{}, lost: map[string]uint64{}, flows: flows, names: map[string]bool{}, seen: map[string]map[string]int64{}, blind: map[string]bool{}, known: map[string]bool{}, ends: map[string]int64{}}
+	r := &reader{t: t, s: s, routers: map[netip.Addr]*model.Router{}, templates: map[string][]wire.Field{}, changed: map[string]change{}, last: map[string][]byte{}, next: map[string]uint32{}, lost: map[string]uint64{}, flows: flows, names: map[string]bool{}, seen: map[string]map[string]int64{}, blind: map[string]bool{}, known: map[string]bool{}, ends: map[string]piece{}}
 	for i := range s.Routers {
 		r.routers[s.Routers[i].Address] = &s.Routers[i]
 	}
@@ -261,11 +267,16 @@ func (r *reader) data(from *model.Router, key string, b []byte, at, boot, shift 
 		}
 		start, end := int64(num(rec[152])), int64(num(rec[153]))
 		flow := fmt.Sprint(from.Name, rec[8], rec[12], rec[27], rec[28], rec[7], rec[11], rec[4], rec[5], rec[10], rec[14], rec[61], start)
-		if last := r.ends[flow]; last > start && end > last && end-start >= 30_000 && rec[4][0] != esp { // the start of the whole flow. A tunnel has many records here that are one in a router
-			start, rec[152] = last, be.AppendUint64(nil, uint64(last))
+		more := rec[136] != nil && rec[136][0] == 2
+		if last := r.ends[flow]; last.to > start && end-start >= 30_000 && rec[4][0] != esp { // the start of the whole flow. A tunnel has many records here that are one in a router
+			if start = last.to; end <= last.to || last.over || more && end-last.to < 30_000 { // another chip has a part of the same flow
+				start = last.from
+				r.count(from.Name, "parts")
+			}
+			rec[152] = be.AppendUint64(nil, uint64(start))
 			r.count(from.Name, "starts")
 		}
-		r.ends[flow] = end
+		r.ends[flow] = piece{start, max(end, r.ends[flow].to), rec[136] != nil && !more}
 		r.most(from.Name, "longest", (end-start+999)/1000)
 		r.most(from.Name, "waited", (at-end)/1000)
 		r.flows(from, at, rec)

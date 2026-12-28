@@ -115,7 +115,7 @@ func (s *steady) random(at int64, many float64) {
 		}
 		if s.begin(p, begin); s.juniper && s.rnd.IntN(4) == 0 { // the rest of its packets went to another chip
 			if p.end > begin+aSecond { // two packets of one moment can look the same, and hardly a longer flow
-				begin, p.rate = begin+s.rnd.Int64N(2)*s.rnd.Int64N(20), p.rate+1+s.rnd.Int64N(20)
+				begin, p.end, p.rate = begin+s.rnd.Int64N(2)*s.rnd.Int64N(20), p.end+s.rnd.Int64N(20_000), p.rate+1+s.rnd.Int64N(20)
 			}
 			s.begin(p, begin)
 		}

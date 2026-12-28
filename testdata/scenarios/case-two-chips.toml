@@ -1,0 +1,78 @@
+about = "A Juniper router counts a flow on two of its chips: each has a part of it, with the same start or with one of its own"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 12
+
+[network]
+centers = 2
+gateways = 1
+site_list = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+extras = true
+
+[traffic]
+records_per_second = 40
+ipv6 = 0.25
+
+[[router]]
+name = "s03-wan-r01"
+format = "ipfix"
+full = true
+
+[[fault]]
+kind = "same-start"
+router = "s03-wan-r01"
+
+[[router]]
+name = "dc1-hub-r01"
+format = "ipfix"
+full = true
+
+[[fault]]
+kind = "same-start"
+router = "dc1-hub-r01"
+
+# The two parts of one flow have the same ends. These begin in the same ms, and one ends before the other.
+[[flow]]
+from = "S03 users 1"
+to = "DC1 servers 1"
+app = "backup"
+start = 20
+length = 500
+bytes = 600000000
+packets = 500000
+reply_bytes = 30000000
+reply_packets = 400000
+
+[[flow]]
+from = "S03 users 1"
+to = "DC1 servers 1"
+app = "backup"
+start = 20
+length = 431
+bytes = 410000000
+packets = 330000
+reply_bytes = 21000000
+reply_packets = 290000
+
+# And these begin a moment after one another.
+[[flow]]
+from = "S03 users 2"
+to = "DC1 servers 2"
+app = "backup"
+start = 35.5
+length = 400
+bytes = 480000000
+packets = 400000
+reply_bytes = 24000000
+reply_packets = 320000
+
+[[flow]]
+from = "S03 users 2"
+to = "DC1 servers 2"
+app = "backup"
+start = 35.52
+length = 400
+bytes = 390000000
+packets = 310000
+reply_bytes = 19000000
+reply_packets = 250000

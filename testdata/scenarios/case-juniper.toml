@@ -1,0 +1,51 @@
+about = "A Juniper router in a data center: each record of a long flow has the first start. It restarts, loses packets, and is silent for a while"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 18
+
+[network]
+centers = 2
+gateways = 1
+site_list = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+extras = true
+
+[traffic]
+records_per_second = 60
+ipv6 = 0.5
+
+# Such a router reports a long flow with the next full minute after the active timeout.
+[[router]]
+name = "dc2-hub-r01"
+format = "ipfix"
+full = true
+
+[[fault]]
+kind = "same-start"
+router = "dc2-hub-r01"
+
+[[fault]]
+kind = "restart"
+router = "dc2-hub-r01"
+from = 240
+
+[[fault]]
+kind = "drop"
+router = "dc2-hub-r01"
+every = 2
+from = 480
+to = 540
+
+[[fault]]
+kind = "silent"
+router = "dc2-hub-r01"
+from = 720
+to = 900
+
+[[router]]
+name = "s07-wan-r01"
+format = "ipfix"
+full = true
+
+[[fault]]
+kind = "same-start"
+router = "s07-wan-r01"

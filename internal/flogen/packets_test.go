@@ -44,6 +44,7 @@ func (r *reader) signs() map[string]string {
 		add(s["longest"] > 60, "over 60 s")
 		add(s["twice"] > 0, "twice")
 		add(s["starts"] > 0, "one start")
+		add(s["parts"] > 0, "parts")
 		add(s["sampler"] > 0, "a sampler")
 		if len(words) > 0 {
 			out[router] = strings.Join(words, ", ")
@@ -62,12 +63,14 @@ func TestEachFaultIsInThePackets(t *testing.T) {
 		"case-domains":         {hub: "4 domains", inside: "2 domains"},
 		"case-egress":          {hub: "leaving too", s03: "leaving too"},
 		"case-egress-only":     {s03: "leaving only"},
+		"case-juniper":         {"dc2-hub-r01": "1 restarts, gaps, over 60 s, one start", "s07-wan-r01": "over 60 s, one start"},
 		"case-late":            {s01: "late", hub: "late", inside: "late"},
 		"case-late-template":   {s03: "late, 2 changes"},
 		"case-lost":            {s03: "gaps", inside: "gaps"},
 		"case-pause":           {s03: "1 restarts"},
 		"case-same-start":      {s03: "one start", "s04-wan-r01": "one start"},
 		"case-sent-twice":      {s03: "twice", "s04-wan-r01": "twice"},
+		"case-two-chips":       {s03: "over 60 s, one start, parts", hub: "over 60 s, one start, parts"},
 		"case-unrated":         {s03: "a sampler"},
 		"case-renumber":        {s01: "1 restarts"},
 		"case-restart":         {s03: "1 restarts", inside: "1 restarts"},

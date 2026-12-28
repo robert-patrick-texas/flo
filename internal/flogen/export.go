@@ -82,7 +82,7 @@ func newExporter(r *Router, s *Scenario, give func(Packet) error) *exporter {
 		case "unrated":
 			x.sampling, x.sampler = uint32(f.Value), true
 		case "same-start":
-			x.starts = map[passage]int64{}
+			x.starts, x.ends = map[passage]int64{}, r.format == 10
 		case "sent-twice":
 			x.twice = true
 		case "clock":
@@ -111,8 +111,8 @@ func (x *exporter) stream(h *Hop) *stream { return x.streams[int(h.In.index)%len
 // lack notes that the total will miss an amount.
 func (s *stream) lack(a model.Amount) { s.sent.Missing.Add(a) }
 
-// add sends what the router saw of one leg in one piece of time.
-func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int64) error {
+// add sends what the router saw of one leg in one piece of time. more says that the flow goes on.
+func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int64, more bool) error {
 	s := x.stream(h)
 	counted := h.Mark == model.Counted
 	if x.sampling > 1 {
@@ -133,6 +133,9 @@ func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int
 		flags: uint8(l.Flags), in: h.In.index + x.renumber, bytes: a.Bytes, packets: a.Packets, start: start - x.behind, end: end - x.behind, srcAS: h.Src.AS, dstAS: h.Dst.AS}
 	if h.Outer {
 		r.protocol, r.flags = esp, 0
+	}
+	if r.reason = 1; more { // it waited for the inactive timeout, or the active one is over
+		r.reason = 2
 	}
 	if h.Out != nil {
 		r.out = h.Out.index + x.renumber
@@ -331,6 +334,9 @@ func (x *exporter) restart(sec int64, renumber bool) {
 	}
 	for _, s := range x.streams {
 		s.sequence = 0
+	}
+	if x.starts != nil { // a flow that goes on is a new one
+		x.starts = map[passage]int64{}
 	}
 }
 

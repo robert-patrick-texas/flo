@@ -90,5 +90,5 @@ A way that the two ends do not have is refused, and so is a flow that no router 
 conversations, each one a second after the one before it.
 
 `[traffic]` makes conversations at random, `[[router]]` changes the timeouts, the format or the number of domains of one
-router, and `[[fault]]` plants a fault. A fault can have `from` and `to`, in seconds. Some kinds last for the whole scenario, and flogen
+router, or has it report as Juniper routers do (`full`), and `[[fault]]` plants a fault. A fault can have `from` and `to`, in seconds. Some kinds last for the whole scenario, and flogen
 says so when they have a time. `internal/flogen/scenario.go` and `fault.go` have every field.

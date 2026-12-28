@@ -289,7 +289,7 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 		} else if rec.ClockShift, bad = rec.ShiftFor(d.Behind, d.ClockOff); tells > 0 {
 			d.times.see(rec, tells)
 			if tells > onTime && !d.repeats() {
-				d.Longest.see(tells, at)
+				d.News = d.Longest.see(tells, at) || d.News
 			}
 		}
 		if bad {

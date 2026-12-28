@@ -6,6 +6,7 @@ import "math/bits"
 type Clock struct {
 	Delay    int64   // how much later than the first router it sees each packet
 	Active   int64   // active timeout: a longer flow gives a record each time it has passed
+	Full     bool    // and that record comes with the next full minute
 	Restarts []int64 // the router ends every flow here and begins it again
 }
 
@@ -41,7 +42,10 @@ func (c Clock) cut(start, end int64, piece func(Piece)) {
 func (c Clock) Next(from, end int64) int64 {
 	to := end
 	if c.Active > 0 {
-		to = min(end, from+c.Active)
+		if to = from + c.Active; c.Full {
+			to = (to + 59_999) / 60_000 * 60_000
+		}
+		to = min(end, to)
 	}
 	for _, r := range c.Restarts {
 		if from < r && r < to {
