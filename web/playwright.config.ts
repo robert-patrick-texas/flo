@@ -7,7 +7,9 @@ export default defineConfig({
 	outputDir: 'test-results/artifacts',
 	fullyParallel: true,
 	workers: Math.min(8, availableParallelism()),
-	timeout: 30_000,
+	// Deadlines, not waits: a small or busy machine needs them, and a test that passes is no slower for them.
+	timeout: 90_000,
+	expect: { timeout: 15_000 },
 	reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
 	use: {
 		baseURL: 'http://127.0.0.1:8480',

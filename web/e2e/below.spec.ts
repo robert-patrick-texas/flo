@@ -110,9 +110,9 @@ test('what flo stores has no path in it, and the link that a person gets has', a
 	const asked = page.waitForRequest((r) => r.url().endsWith('/shares') && r.method() === 'POST');
 	await page.getByRole('button', { name: 'Share' }).click();
 	expect(((await asked).postDataJSON() as { page: string }).page).toBe('/explore/map');
-	const link = await page.getByRole('textbox', { name: /link/i }).inputValue();
-	expect(link).toMatch(/^http:\/\/127\.0\.0\.1:8480\/flo\/s\//);
-	await page.goto(link);
+	const link = page.getByRole('textbox', { name: /link/i });
+	await expect(link).toHaveValue(/^http:\/\/127\.0\.0\.1:8480\/flo\/s\//);
+	await page.goto(await link.inputValue());
 	await expect(page).toHaveURL(/\/flo\/explore/);
 	expect(out).toEqual([]);
 });

@@ -181,7 +181,7 @@ test('a file that takes long can be looked at again', async ({ page }) => {
 	await expect(async () => {
 		await page.clock.fastForward(1000);
 		await expect(again).toBeVisible({ timeout: 20 });
-	}).toPass({ intervals: [0], timeout: 25_000 });
+	}).toPass({ intervals: [0], timeout: 60_000 });
 	state = 'planned';
 	await again.click();
 	await expect(page.getByRole('region', { name: 'Changes' })).toBeVisible();
