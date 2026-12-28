@@ -162,7 +162,7 @@ func TestASiteWithSeveralWaysToTheInternet(t *testing.T) {
 		{"a person sends, whichever way it leaves", 1, model.ScopePrivate, model.Counted},
 		{"the data center answers: it counted where it entered", 2, model.ScopePrivate, model.Kept},
 		{"the Internet answers through the service", 3, model.ScopeInternet, model.Counted},
-		{"a remote person comes through the service: not counted yet (O-16)", 3, model.ScopePrivate, model.Kept},
+		{"a remote person comes through the service: not counted, unless its site lies behind this firewall (D-64)", 3, model.ScopePrivate, model.Kept},
 		{"the Internet answers on the line", 4, model.ScopeInternet, model.Counted},
 		{"the outer packet of a tunnel, whose far end has a range", 4, model.ScopeRegisteredRaw, model.Kept},
 		{"the same without that range counts twice", 4, model.ScopeInternet, model.Counted},

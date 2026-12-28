@@ -98,7 +98,7 @@ straight to a cloud service. The pages say so where it matters.
 
 **Seen, but counted nowhere:** what a server in a DMZ, or a person on a VPN that ends at the
 firewall, sends to the inside. It arrives from the firewall with an enterprise address, and the
-role `firewall` counts only sources outside. They are to count as enterprise (D-41), and O-16 says how. Data quality shows its volume.
+role `firewall` counts only sources outside. They are to count as enterprise (D-41), and D-64 says how. Data quality shows its volume.
 
 ## Where matching flows still helps
 
