@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/capture"
+	"github.com/robert-patrick-texas/flo/internal/decode"
 	"github.com/robert-patrick-texas/flo/internal/decode/wire"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -104,26 +105,40 @@ func TestASilenceAfterTwoExporters(t *testing.T) {
 	}
 }
 
-// What it costs to know each record for 15 to 30 seconds, for a router with 100,000 records a second and for one with 1,000.
-func BenchmarkKnownRecords(b *testing.B) {
-	for name, second := range map[string]int{"100000 a second": 100_000, "1000 a second": 1000} {
+// What it costs to know each record for 15 to 30 seconds, and the last one of each long flow. One router with 30,000 records a second, half of
+// them of long flows, for three minutes: as Cisco sends them, and with the start of the whole flow in each.
+func BenchmarkRecord(b *testing.B) {
+	for name, repeats := range map[string]bool{"usual": false, "repeats the start": true} {
 		b.Run(name, func(b *testing.B) {
-			c := newCopies()
-			rec := model.Record{Src: netip.MustParseAddr("198.18.1.1"), Dst: netip.MustParseAddr("2001:db8::1"), Bytes: 1000, Packets: 2, Start: start, End: start + 1000}
+			const second, long = 30_000, 15_000 * 60
+			r := &Router{copies: newCopies(), long: longFlows{flows: map[uint64]longRecord{}, most: mostLong}, domains: map[uint32]*domain{}}
+			d, c := newDomain(1, decode.IPFIX, start), new(counts)
 			var before, after runtime.MemStats
 			runtime.GC()
 			runtime.ReadMemStats(&before)
-			n := 0
-			for b.Loop() {
-				n++
-				rec.SrcPort, rec.DstPort = uint16(n), uint16(n>>16)
-				c.record(&rec, 0, 5000, start-1000, start+int64(n*1000/second))
+			for n := 0; b.Loop(); n++ {
+				at := start + int64(n)*1000/second
+				rec := model.Record{Src: netip.MustParseAddr("198.18.1.1"), Dst: netip.MustParseAddr("2001:db8::1"), Protocol: 6, InIf: 1, OutIf: 2,
+					SrcPort: uint16(n), DstPort: uint16(n >> 16), Bytes: 1000 + uint64(n%7), Packets: 2, Start: at - 1000, End: at}
+				if n%2 == 0 {
+					flow := n / 2 % long
+					if rec.SrcPort, rec.DstPort, rec.Start = uint16(flow), uint16(flow>>16), at-60_000; repeats {
+						rec.Start = start - 600_000 + int64(flow)*1000/15_000
+					}
+				}
+				note := decode.Note{Start: uint64(rec.Start)}
+				flow := r.flow(&rec, note.Start)
+				if r.twice(d, c, &rec, flow, 5000, at) {
+					b.Fatal("a record comes twice")
+				}
+				d.times.see(&rec, r.goesOn(d, c, &rec, &note, flow, at))
 			}
 			b.StopTimer()
 			runtime.GC()
 			runtime.ReadMemStats(&after)
 			b.ReportMetric(float64(after.HeapAlloc-min(before.HeapAlloc, after.HeapAlloc))/1e6, "MB")
-			runtime.KeepAlive(c)
+			b.ReportMetric(float64(len(r.long.flows)), "flows")
+			runtime.KeepAlive(r)
 		})
 	}
 }

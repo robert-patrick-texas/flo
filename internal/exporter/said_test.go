@@ -117,8 +117,8 @@ func TestAnOldStartTimeIsForgotten(t *testing.T) {
 		return slices.Concat(wire.Set(3, wire.OptionsIPFIX(260, []wire.Field{{ID: 149, Length: 4}}, []wire.Field{{ID: 160, Length: 8}})),
 			wire.Set(260, wire.U32(nil, 0, uint32(uint64(boot)>>32), uint32(boot))))
 	}
-	fields := wire.Set(2, wire.Template(256, wire.Field{ID: 8, Length: 4}, wire.Field{ID: 12, Length: 4}, wire.Field{ID: 1, Length: 4}, wire.Field{ID: 10, Length: 4}, wire.Field{ID: 22, Length: 4}, wire.Field{ID: 21, Length: 4}))
-	flow := wire.Set(256, wire.U32(nil, 0x0a006501, 0xcb007101, 500, 1, 70_000, 95_000)) // from 30 to 5 s before second 400
+	fields := wire.Set(2, wire.Template(256, wire.Field{ID: 8, Length: 4}, wire.Field{ID: 12, Length: 4}, wire.Field{ID: 1, Length: 4}, wire.Field{ID: 2, Length: 4}, wire.Field{ID: 10, Length: 4}, wire.Field{ID: 22, Length: 4}, wire.Field{ID: 21, Length: 4}))
+	flow := wire.Set(256, wire.U32(nil, 0x0a006501, 0xcb007101, 500, 2, 1, 70_000, 95_000)) // from 30 to 5 s before second 400
 	head := func(seq uint32) wire.Head {
 		return wire.Head{Time: uint32(r.clock.Now().Unix()), Sequence: seq}
 	}

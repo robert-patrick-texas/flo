@@ -93,19 +93,28 @@ type Set struct {
 // Packet is what one export packet held. Decode uses its lists again.
 type Packet struct {
 	Header
-	Flows   []model.Record
-	Records int // data records of every kind that could be read: what the sequence of IPFIX counts
-	Lacks   Lacks
-	Missing []Set
-	Broken  int // bytes that could not be read
-	News    bool
-	Changes []Change
-	Learned Learned
-	Rate    uint32 // the highest sampling rate that a flow record named. 0: none did
-	Sampler bool   // a flow record named a sampler, and not its rate
-	Refused []Refusal
-	Booted  bool // option data said when the router started
-	ByBoot  bool // IPFIX: times of flow records rest on what option data said of that
+	Flows     []model.Record
+	Notes     []Note // one for each of Flows
+	Records   int    // data records of every kind that could be read: what the sequence of IPFIX counts
+	Missing   []Set
+	Broken    int // bytes that could not be read
+	News      bool
+	Changes   []Change
+	Learned   Learned
+	Rate      uint32   // the highest sampling rate that a flow record named. 0: none did
+	Unrated   []uint64 // the numbers of samplers that flow records named without a rate
+	Refused   []Refusal
+	NoAddress int  // records with bytes that are not in Flows, for they do not have both full addresses: LackAddress
+	Booted    bool // option data said when the router started
+	ByBoot    bool // IPFIX: times of flow records rest on what option data said of that
+}
+
+// Note is what a flow record says beside what flo stores of it.
+type Note struct {
+	Start uint64 // the start of the flow as it stands in the record. It tells two flows apart, or says that they are one, without any arithmetic
+	Dated bool   // the start is a time by the clock of the router. Else it is one after the router started
+	Ended uint8  // why the router sent the record: ActiveTimeout, another number of the standard, or 0 when it does not say so
+	Lack  Lack
 }
 
 // Decoder reads the packets of one router. It is not safe for use by several goroutines.
@@ -160,7 +169,7 @@ func (d *Decoder) newest(p *Packet, s Set, at int64) {
 func (h *Header) key(id uint16) Key { return Key{Version: h.Version, Domain: h.Domain, ID: id} }
 
 func (d *Decoder) begin(h Header, p *Packet) {
-	*p = Packet{Header: h, Flows: p.Flows[:0], Missing: p.Missing[:0], Changes: p.Changes[:0], Refused: p.Refused[:0]}
+	*p = Packet{Header: h, Flows: p.Flows[:0], Notes: p.Notes[:0], Unrated: p.Unrated[:0], Missing: p.Missing[:0], Changes: p.Changes[:0], Refused: p.Refused[:0]}
 }
 
 func (d *Decoder) set(p *Packet, s Set, at int64) {

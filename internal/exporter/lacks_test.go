@@ -94,7 +94,7 @@ func TestWhatARecordLacks(t *testing.T) {
 		{"a destination of 3 bytes", layout(wire.Field{ID: 12, Length: 3}), nil, 0, "both full addresses"},
 		{"a table without bytes and addresses", layout(wire.Field{ID: 12}, wire.Field{ID: 1}), nil, 1, ""},
 		{"no input interface", layout(wire.Field{ID: 10}), nil, 0, "no input interface"},
-		{"a short counter that did not run over", layout(wire.Field{ID: 1, Length: 4}), values{1: 4_200_000_000, 2: 2_800_000}, 1, ""},
+		{"a short counter that did not run over", layout(wire.Field{ID: 1, Length: 4}), values{1: 4_200_000_000, 2: 460_000}, 1, ""},
 		{"a short counter that did", layout(wire.Field{ID: 1, Length: 4}), values{1: 3_205_032_704, 2: 5_000_000}, 0.9, "4 bytes"},
 		{"a long counter", layout(), values{1: 7_500_000_000, 2: 5_000_000}, 1, ""},
 		{"more bytes behind the router, as in a tunnel", layout(wire.Field{ID: 23, Length: 8}), values{1: 1000, 2: 2, 23: 1100}, 1, ""},

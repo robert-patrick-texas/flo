@@ -4,39 +4,39 @@ package decode
 // coverage of the router falls, and its page names what to change. A record has one lack at most, and one that arrived.
 type Lack uint8
 
-// The first ones have no record that counts. LackBack is in a record that does: half of what it reports is missing.
+// A record with one of them does not count, but for LackBack: half of what it reports is missing.
 const (
-	LackAddress Lack = iota // it has bytes and not both full addresses, so flo cannot store it
-	LackInput               // it has no input interface, or no bytes
-	LackWidth               // it has so many packets that its short byte counter can have run over
-	LackSense               // no router can have seen such an amount
-	LackBack                // it also has bytes of the way back, and flo reads only the way out
-	lacks
+	None        Lack = iota
+	LackAddress      // it has bytes and not both full addresses, so flo cannot store it
+	LackInput        // it has no input interface, or no bytes
+	LackPackets      // it has no packets
+	LackTime         // it has no start, or no end
+	LackWidth        // it has so many packets that its short byte counter can have run over
+	LackSense        // no router can have seen such an amount
+	LackBack         // it also has bytes of the way back, and flo reads only the way out
 )
 
-// Lacks counts the records of a packet with each lack.
-type Lacks [lacks]int
-
-// Uncounted gives how many of the records in Packet.Flows cannot count.
-func (l *Lacks) Uncounted() int { return l[LackInput] + l[LackWidth] + l[LackSense] }
+// Counts says whether the record counts all the same.
+func (l Lack) Counts() bool { return l == None || l == LackBack }
 
 const (
-	usualPacket = 1500 // bytes
+	largePacket = 9216 // bytes, in a data center
 	mostHeader  = 100  // bytes that a tunnel adds to a packet
+	maxSamplers = 16   // in one packet
 )
 
-// lack says what a finished record lacks. ok is false when nothing does.
-func (w *work) lack(t *Template) (l Lack, ok bool) {
+// lack says what a finished record lacks.
+func (w *work) lack(t *Template) Lack {
 	switch r := w.r; {
 	case r.Leaving:
-	case t.lacking:
-		return LackInput, true
+	case t.lack != None:
+		return t.lack
 	case r.Impossible():
-		return LackSense, true
+		return LackSense
 	case t.runsOver > 0 && r.Packets >= t.runsOver:
-		return LackWidth, true
+		return LackWidth
 	case w.back || r.Bytes > 0 && w.after > r.Bytes+mostHeader*r.Packets: // the same traffic, counted after the device worked on it, has no more
-		return LackBack, true
+		return LackBack
 	}
-	return 0, false
+	return None
 }

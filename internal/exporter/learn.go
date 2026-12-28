@@ -40,9 +40,9 @@ func (r *Router) learn(d *domain, at int64) {
 			r.news = append(r.news, model.RouterInterface{Time: at / 1000, Router: r.id, Index: i.Index, Name: i.Name, Description: i.Description})
 		}
 	}
-	news := p.Rate > 0 && d.sampled(fromFlows, p.Rate, at)
+	news := p.Rate > 0 && d.sampled(fromFlows, 0, p.Rate, at)
 	for _, s := range p.Learned.Samplers {
-		news = d.sampled(samplerKey(s.Interface, s.ID), s.Rate, at) || news
+		news = d.sampled(samplerKey(s.Interface, s.ID), s.ID, s.Rate, at) || news
 	}
 	if !news {
 		return

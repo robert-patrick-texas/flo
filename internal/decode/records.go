@@ -1,7 +1,9 @@
 package decode
 
 import (
+	"cmp"
 	"net/netip"
+	"slices"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -67,15 +69,14 @@ func (d *Decoder) records(p *Packet, t *Template, b []byte) (fits bool) {
 		p.Records++
 		if !t.flow {
 			if t.bytes && !w.r.Leaving {
-				p.Lacks[LackAddress]++
+				p.NoAddress++
 			}
 			p.Flows = p.Flows[:len(p.Flows)-1] // such as a table of NAT events: no flow between two addresses
 			continue
 		}
+		dated := w.hasStart
 		w.finish(p, base)
-		if l, ok := w.lack(t); ok {
-			p.Lacks[l]++
-		}
+		p.Notes = append(p.Notes, Note{Start: cmp.Or(w.sent, uint64(w.start)), Dated: dated, Ended: w.ended, Lack: w.lack(t)})
 		fits = fits && !w.odd
 	}
 	if len(b) >= minRecord {
@@ -89,8 +90,9 @@ type work struct {
 	r     *model.Record
 	names *Names
 
-	start, end       int64 // ms, absolute
-	upStart, upEnd   int64 // ms after the router started
+	sent             uint64 // the start, as it stands in the record
+	start, end       int64  // ms, absolute
+	upStart, upEnd   int64  // ms after the router started
 	hasStart, hasEnd bool
 	hasUpStart       bool
 	hasUpEnd         bool
@@ -101,6 +103,7 @@ type work struct {
 	sampler          uint64 // the number of a sampler
 	back             bool   // it has bytes of the way back
 	odd              bool   // no router can have seen this
+	ended            uint8  // why the router sent it
 }
 
 func (w *work) field(id uint16, b []byte) {
@@ -153,18 +156,21 @@ func (w *work) rare(id uint16, b []byte) {
 	switch id {
 	case 22:
 		w.upStart, w.hasUpStart = n, true
+		if !w.hasStart {
+			w.sent = uint64(n)
+		}
 	case 21:
 		w.upEnd, w.hasUpEnd = n, true
 	case 152:
-		w.start, w.hasStart = n, true
+		w.sent, w.start, w.hasStart = uint64(n), n, true
 	case 153:
 		w.end, w.hasEnd = n, true
 	case 150:
-		w.start, w.hasStart = n*1000, true
+		w.sent, w.start, w.hasStart = uint64(n), n*1000, true
 	case 151:
 		w.end, w.hasEnd = n*1000, true
 	case 154, 156:
-		w.start, w.hasStart = ntp(uint64(n)), true
+		w.sent, w.start, w.hasStart = uint64(n), ntp(uint64(n)), true
 	case 155, 157:
 		w.end, w.hasEnd = ntp(uint64(n)), true
 	case 158:
@@ -175,6 +181,8 @@ func (w *work) rare(id uint16, b []byte) {
 		w.boot = n
 	case 161:
 		w.lasted = n
+	case endReason:
+		w.ended = uint8(n)
 	case outBytes:
 		w.after = uint64(n)
 	case 24:
@@ -260,7 +268,10 @@ func (w *work) finish(p *Packet, base int64) {
 		r.DstPort = w.icmp
 	}
 	rate := w.sampling.rate()
-	p.Rate, p.Sampler = max(p.Rate, rate), p.Sampler || w.sampler > 0 && rate == 0
+	p.Rate = max(p.Rate, rate)
+	if w.sampler > 0 && rate == 0 && len(p.Unrated) < maxSamplers && !slices.Contains(p.Unrated, w.sampler) {
+		p.Unrated = append(p.Unrated, w.sampler)
+	}
 }
 
 // since turns ms after the start of the router into a time. That count begins again every 49 days, so it is read against

@@ -46,7 +46,7 @@ func TestSequence(t *testing.T) {
 	} {
 		s := new(sequence)
 		for i, p := range c.steps {
-			got := s.see(&decode.Header{Version: c.version, Sequence: p.seq, Uptime: p.uptime, Exported: p.seconds * 1000}, p.records, p.idle, 1)
+			got := s.see(&decode.Header{Version: c.version, Sequence: p.seq, Uptime: p.uptime, Exported: p.seconds * 1000}, p.records, p.idle, 1<<40, 1)
 			got.minute = 0
 			if got != p.want {
 				t.Errorf("%s, packet %d: %+v, want %+v", c.name, i+1, got, p.want)
@@ -70,9 +70,9 @@ func TestSequenceAfterRecordsThatCannotBeRead(t *testing.T) {
 		{"broken, and more is missing", 20, 0, 0, 50, lost(30)},
 	} {
 		s := new(sequence)
-		s.see(&decode.Header{Version: decode.IPFIX, Exported: 1000}, 0, 0, 1)
+		s.see(&decode.Header{Version: decode.IPFIX, Exported: 1000}, 0, 0, 10_000, 1)
 		s.Broken, s.Waits, s.Most = c.broken, c.waits, c.most
-		got := s.see(&decode.Header{Version: decode.IPFIX, Sequence: c.next, Exported: 2000}, 1, 1000, 1)
+		got := s.see(&decode.Header{Version: decode.IPFIX, Sequence: c.next, Exported: 2000}, 1, 1000, 10_000, 1)
 		got.minute = 0
 		if got != c.want {
 			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)

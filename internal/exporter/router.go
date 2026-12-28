@@ -32,7 +32,7 @@ type Router struct {
 	packet     decode.Packet
 	domains    map[uint32]*domain
 	copies     copies
-	long       recent[longRecord] // of the flows that can go on
+	long       longFlows
 	waits      []*waiting
 	waitBytes  int                       // with what each packet and set costs
 	from       map[int64]map[uint32]bool // by minute: the sites that records came from
@@ -59,7 +59,7 @@ type tally struct {
 // newRouter makes a router that is accepted from a time in ms on.
 func (g *Group) newRouter(id uint32, since int64) *Router {
 	return &Router{id: id, membership: membership{since: since, parts: map[int64]model.RouterPart{}}, in: newQueue(g.budget.limit / 2), group: g, domains: map[uint32]*domain{},
-		copies: newCopies(), long: newRecent[longRecord](longKept, mostLong), from: map[int64]map[uint32]bool{}, unmetered: map[int64]bool{}, useless: map[uint16]bool{}, interfaces: map[uint32]decode.Interface{},
+		copies: newCopies(), long: longFlows{flows: map[uint64]longRecord{}, most: mostLong}, from: map[int64]map[uint32]bool{}, unmetered: map[int64]bool{}, useless: map[uint16]bool{}, interfaces: map[uint32]decode.Interface{},
 		batch: make([]model.Flow, 0, batchFlows)}
 }
 
@@ -162,7 +162,7 @@ func (r *Router) read(q *queued) {
 	if own {
 		s = d.stream(q.port, &h, at)
 	}
-	if s.restarts(&h, at-s.Last) { // before the packet is read: its templates can mean something else now
+	if s.restarts(&h, at-s.Last, d.usualPause()) { // before the packet is read: its templates can mean something else now
 		r.restart(d, s, &h)
 	}
 	_ = r.decoder.Decode(b, at, &r.packet) // the header is good, so there is no other error
@@ -171,7 +171,7 @@ func (r *Router) read(q *queued) {
 	d.heard(at)
 	c.Packets++
 	d.boots(c, &h)
-	c.Clock = d.measureClock(at-p.Exported, at/minute, r.group.traffic != nil)
+	c.Clock = d.measureClock(at-p.Exported, at, r.group.traffic != nil)
 	r.checkClock(d, at)
 	if n := len(p.Flows); n > 0 {
 		d.Size += (float64(len(b))/float64(n) - d.Size) / 16
@@ -180,9 +180,8 @@ func (r *Router) read(q *queued) {
 	c.Broken += broken
 	w, bytes := r.hold(d, s, at)
 	if w == nil {
-		d.count(len(p.Flows) + p.Lacks[decode.LackAddress])
+		d.count(len(p.Flows) + p.NoAddress)
 	}
-	c.Sampler = c.Sampler || p.Sampler
 	if p.Version == decode.IPFIX && (broken > 0 || w != nil) {
 		if order != late {
 			s.note(w, broken, bytes)
@@ -232,7 +231,7 @@ func (r *Router) sequence(d *domain, s *stream, c *counts, at int64) order {
 		}
 		return max(m, at/minute-kept+1, d.First/minute)
 	}
-	v := s.see(&r.packet.Header, uint32(r.packet.Records), at-s.Last, at/minute)
+	v := s.see(&r.packet.Header, uint32(r.packet.Records), at-s.Last, d.usualPause(), at/minute)
 	if v.exact && s.open != nil {
 		s.open.correct(v, at)
 	}
@@ -273,35 +272,50 @@ func (r *Router) restart(d *domain, s *stream, h *decode.Header) {
 
 // take gives the records of the packet just read what they lack, and puts them in the batch.
 func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
-	flows := r.packet.Flows
-	clock, before, boot := d.Behind, len(r.batch), int64(0)
-	if r.packet.Version == decode.V9 {
-		boot = r.packet.Exported - int64(r.packet.Uptime)
-	}
-	for i := range flows {
-		rec := &flows[i]
-		if other, twice := r.copies.record(rec, d.ID, s.Port, boot, at); twice {
-			r.twice(at, d, r.domains[other])
+	p, before := &r.packet, len(r.batch)
+	for i := range p.Flows {
+		rec, note := &p.Flows[i], &p.Notes[i]
+		flow := r.flow(rec, note.Start)
+		if r.twice(d, c, rec, flow, s.Port, at) {
 			continue
 		}
-		rec.Router, rec.Received, rec.Clock = r.id, at, clock
-		r.goesOn(d, rec, boot, at)
-		d.times.see(rec)
-		shift, bad := rec.ShiftFor(clock, d.ClockOff)
-		rec.ClockShift = shift
+		rec.Router, rec.Received, rec.Clock = r.id, at, d.Behind
+		tells := r.goesOn(d, c, rec, note, flow, at)
+		bad := false
+		if d.Dated = note.Dated; d.Dated && at-d.Jump < d.across() {
+			// It can have the times of two clocks. So it ends with its arrival, and an active timeout before that is the earliest that it can begin.
+			rec.ClockShift, bad = at-max(rec.Start, rec.End), true
+			rec.Before, c.Lack = max(rec.Before, rec.End-rec.Start-d.active()), max(c.Lack, lackClock)
+		} else if rec.ClockShift, bad = rec.ShiftFor(d.Behind, d.ClockOff); tells > 0 {
+			d.times.see(rec, tells)
+			if tells > onTime && !d.repeats() {
+				d.Longest.see(tells, at)
+			}
+		}
 		if bad {
 			c.BadTime++
 		}
 		r.batch = append(r.batch, model.Flow{})
 		f := &r.batch[len(r.batch)-1]
 		r.group.Enricher.Enrich(rec, f)
-		r.look(d, c, f, at)
+		r.look(d, c, f, note.Lack, at)
+	}
+	if d.Totals {
+		c.Lack = max(c.Lack, lackTotals)
+	}
+	for _, id := range p.Unrated {
+		if len(c.Unrated) < mostUnrated && !slices.Contains(c.Unrated, id) {
+			c.Unrated = append(c.Unrated, id)
+		}
+	}
+	if p.NoAddress > 0 {
+		c.Broken += uint64(p.NoAddress)
+		r.once(d, at, decode.LackAddress)
 	}
 	n := len(r.batch) - before
-	if n < len(flows) {
+	if n < len(p.Flows) {
 		c.Copies++
 	}
-	r.records(d, c, n, at)
 	if n == 0 {
 		return
 	}
@@ -309,17 +323,9 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 	r.tally = append(r.tally, tally{c, n})
 }
 
-// twice reports a flow that came before. When it was from another domain, nothing is missing when one of the two ends soon after.
-func (r *Router) twice(at int64, d, other *domain) {
-	r.once(d, at, sentTwice, model.EventTwice, "The router sends the same flows twice, from two exporters or two monitors. flo counts each flow once: remove one of the two from the settings of the router.")
-	if other != nil && other != d {
-		d.Twice, other.Twice = at, at
-	}
-	r.group.fault(faultTwice, "the router "+r.group.nameOf(r.id)+" sends the same flows twice, from two exporters or two monitors: flo counts each flow once. Remove one of the two from its settings")
-}
-
 // look counts what a stored flow says about the router and its settings.
-func (r *Router) look(d *domain, c *counts, f *model.Flow, at int64) {
+func (r *Router) look(d *domain, c *counts, f *model.Flow, lack decode.Lack, at int64) {
+	r.lack(d, c, lack, at)
 	if f.Leaving {
 		c.Extra++
 		if !d.Egress {
@@ -331,7 +337,7 @@ func (r *Router) look(d *domain, c *counts, f *model.Flow, at int64) {
 		if f.InRole == model.RoleNotSet {
 			c.NotSet++
 		}
-		if f.InIf == 0 {
+		if f.InIf == 0 && lack.Counts() {
 			c.NoInput++
 		}
 		r.ports.arrive(f.InIf, at)

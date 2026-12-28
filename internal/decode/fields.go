@@ -14,6 +14,18 @@ const (
 	dstV6    = 28
 	appID    = 95
 	bootTime = 160
+
+	endReason = 136
+)
+
+// ActiveTimeout is what a record says in field 136 when its flow goes on.
+const ActiveTimeout = 2
+
+// The fields that hold the start and the end of a flow, and its packets. Any number of a row will do.
+var (
+	starts  = []uint16{22, 150, 152, 154, 156, 158}
+	ends    = []uint16{21, 151, 153, 155, 157, 159}
+	packets = []uint16{2, 24}
 )
 
 // names are the fields that flo knows, used or not. A page shows any other one by its number.
@@ -58,7 +70,7 @@ func FieldName(f nf.Field) string {
 
 // asked are the fields of the published router settings (docs/design/requirements.md). Any number of a row will do.
 var asked = [][]uint16{
-	{srcV4, srcV6}, {dstV4, dstV6}, {7}, {11}, {4}, {ifIndex}, {outIndex}, {22, 150, 152, 154, 156, 158}, {21, 151, 153, 155, 157, 159},
+	{srcV4, srcV6}, {dstV4, dstV6}, {7}, {11}, {4}, {ifIndex}, {outIndex}, starts, ends,
 	{inBytes}, {2}, {6}, {5, 195}, {15, 62}, {61},
 }
 

@@ -12,6 +12,7 @@ const (
 
 // sampler is a rate that a router said, for one interface and one number of a sampler.
 type sampler struct {
+	ID    uint64 `json:"id"` // 0: the router named none, so it is the rate of all
 	Rate  uint32 `json:"rate"`
 	Last  int64  `json:"last"`  // when it was said last, in ms
 	Every int64  `json:"every"` // ms between the last two times. 0: it was said once
@@ -30,7 +31,7 @@ func samplerKey(iface uint32, id uint64) string { return fmt.Sprintf("%d/%d", if
 
 // sampled takes in what a router says about sampling. It says whether that is news. Of the flow records the highest rate
 // holds, because each of them speaks for itself only.
-func (d *domain) sampled(key string, rate uint32, at int64) bool {
+func (d *domain) sampled(key string, id uint64, rate uint32, at int64) bool {
 	s, had := d.Samplers[key]
 	switch {
 	case had && key == fromFlows && rate < s.Rate:
@@ -44,7 +45,7 @@ func (d *domain) sampled(key string, rate uint32, at int64) bool {
 	if had && at > s.Last {
 		s.Every = at - s.Last
 	}
-	s.Rate, s.Last = rate, max(at, s.Last)
+	s.ID, s.Rate, s.Last = id, rate, max(at, s.Last)
 	d.Samplers[key] = s
 	return news
 }
@@ -69,6 +70,18 @@ func (d *domain) quiet(idle int64) {
 		s.Last += idle
 		d.Samplers[k] = s
 	}
+}
+
+// rated says whether the router told the rate of a sampler. Some say it in one domain for all of them.
+func (r *Router) rated(id uint64) bool {
+	for _, d := range r.domains {
+		for key, s := range d.Samplers {
+			if key != fromFlows && (s.ID == id || s.ID == 0) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // highest settles the rate that holds for the domain. changed says that it is another one.

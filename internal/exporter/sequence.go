@@ -57,8 +57,8 @@ type verdict struct {
 	minute int64  // and the minute that they were missing in
 }
 
-// see takes a packet with n data records. idle is the time since the one before, in ms.
-func (s *sequence) see(h *decode.Header, n uint32, idle, minute int64) verdict {
+// see takes a packet with n data records. idle is the time since the one before, and usual the longest usual one, in ms.
+func (s *sequence) see(h *decode.Header, n uint32, idle, usual, minute int64) verdict {
 	step := n
 	if h.Version == decode.V9 {
 		step = 1
@@ -68,7 +68,7 @@ func (s *sequence) see(h *decode.Header, n uint32, idle, minute int64) verdict {
 	switch {
 	case !s.On:
 		s.On = true
-	case s.restarts(h, idle):
+	case s.restarts(h, idle, usual):
 		v.order = restarted
 	case d == 0 && n == 0 && s.Broken+s.Waits > 0:
 		s.Newest = max(s.Newest, h.Exported)
@@ -97,18 +97,20 @@ func (s *sequence) see(h *decode.Header, n uint32, idle, minute int64) verdict {
 }
 
 // restarts says whether the counter began again with a packet. The header alone tells it, so the packet can be read after.
-func (s *sequence) restarts(h *decode.Header, idle int64) bool {
-	d := int32(h.Sequence - s.Next)
+func (s *sequence) restarts(h *decode.Header, idle, usual int64) bool {
+	d, away := int32(h.Sequence-s.Next), idle > usual
+	newer := h.Exported > s.Newest || away // a router that boots can have an old clock until NTP has it
 	switch v9 := h.Version == decode.V9; {
 	case !s.On:
 		return false
-	case v9 && h.Exported > s.Newest && rebooted(s.Uptime, h.Uptime):
+	case v9 && newer && rebooted(s.Uptime, h.Uptime):
 		return true
 	case d > 0:
 		return !s.fromBefore(h) && int64(d) > s.farthest(h.Sequence, idle)
 	default:
-		// A router that counts its records in another way steps back a little again and again: that is no restart.
-		return d < 0 && h.Exported > s.Newest && s.hole(h.Sequence) < 0 && (v9 || h.Sequence == 0 || d < -farBack)
+		// A router that counts its records in another way steps back a little again and again: that is no restart. But one that boots is away for
+		// a while, and its first packets often do not arrive.
+		return d < 0 && newer && s.hole(h.Sequence) < 0 && (v9 || h.Sequence == 0 || d < -farBack || away)
 	}
 }
 

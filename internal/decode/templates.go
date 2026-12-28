@@ -34,11 +34,11 @@ type Template struct {
 	Every   int64      `json:"every"` // ms between the last two times it came. 0: it came once
 
 	least    int    // bytes of its shortest record
-	flow     bool   // it has both addresses
+	flow     bool   // it has both addresses, and is no table of events
 	bytes    bool   // it counts bytes. With no flow, it is no other table, but one that flo cannot use
 	leaving  bool   // it counts only what leaves the router
-	lacking  bool   // it has no input interface or no bytes, and nothing counts without them
-	runsOver uint64 // so many usual packets make its byte counter run over. 0: none do
+	lack     Lack   // what none of its records has, and nothing counts without
+	runsOver uint64 // so many large packets make its byte counter run over. 0: none do
 	refused  bool
 	doubted  bool // data came that does not fit it: the router may have changed it unseen
 }
@@ -60,14 +60,22 @@ func (t *Template) prepare() bool {
 			t.least += int(f.Length)
 		}
 	}
-	t.flow = !t.Options && t.address(srcV4, srcV6) && t.address(dstV4, dstV6)
 	t.bytes = !t.Options && t.has(inBytes, outBytes)
+	events := !t.bytes && !t.has(packets...) && t.has(230, 323) // of NAT, beside the flows
+	t.flow = !t.Options && !events && t.address(srcV4, srcV6) && t.address(dstV4, dstV6)
 	t.leaving = t.has(outBytes) && !t.has(inBytes)
-	t.lacking = !t.has(ifIndex) || !t.bytes
+	switch t.lack = None; {
+	case !t.has(ifIndex) || !t.bytes:
+		t.lack = LackInput
+	case !t.has(packets...):
+		t.lack = LackPackets
+	case !(t.has(starts...) && t.has(ends...) || t.has(161) && t.has(slices.Concat(starts, ends)...)): // 161 is how long it lasted
+		t.lack = LackTime
+	}
 	t.runsOver = 0
 	for _, f := range t.Fields {
 		if f.Pen == 0 && f.Length <= 4 && (f.Type == inBytes || t.leaving && f.Type == outBytes) {
-			t.runsOver = 1 << (8 * f.Length) / usualPacket
+			t.runsOver = 1 << (8 * f.Length) / largePacket
 		}
 	}
 	return t.Options || t.least >= minRecord
