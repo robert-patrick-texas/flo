@@ -14,7 +14,9 @@ export async function readText(file: Blob): Promise<{ text: string } | { wrong: 
 	if (file.size === 0) return { wrong: 'This file is empty.' };
 	if (file.size > MOST_BYTES) return { wrong: `This file is larger than 32 MB. ${LARGE}` };
 	try {
-		const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
+		const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+			await file.arrayBuffer()
+		);
 		return tooLarge(text)
 			? { wrong: `This file is larger than 32 MB as it is sent: each quote counts twice. ${LARGE}` }
 			: { text };
