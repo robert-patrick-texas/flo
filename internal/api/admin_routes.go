@@ -61,10 +61,6 @@ func (s *Server) adminRoutes() handlers {
 		}
 		return st.ChangeDisabled(c.ctx(), c.actor(), in, c.dry())
 	}
-	h["listAudit"] = func(c *call) (any, error) {
-		return st.Audit(c.ctx(), c.actor(), audit.Filter{Find: c.text("find"), Kind: c.text("kind"), Action: c.text("action"), By: c.text("by"), From: c.moment("from"), To: c.moment("to"),
-			Cursor: c.text("cursor"), Limit: int(c.number("limit"))})
-	}
 	h["getToolLinks"] = func(c *call) (any, error) { return st.ToolLinks(c.ctx()) }
 	h["setToolLinks"] = func(c *call) (any, error) {
 		in, err := read[apitypes.ToolLinks](c)

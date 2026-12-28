@@ -29,8 +29,8 @@ const (
 	mostHosts  = 200_000            // that one run looks at
 	mostNames  = 5000               // and asks for: the others wait for the next one
 	askAtOnce  = 20
-	askTime    = 3 * time.Second
-	giveUp     = 400           // questions in a row without any answer: a minute
+	askTime    = time.Second   // for the one question about a host
+	giveUp     = 400           // questions in a row without any answer: 20 seconds
 	failedKept = 2 * time.Hour // a host that gets no name because its server fails is not asked for so long: others get their turn
 )
 
@@ -153,18 +153,41 @@ func (c *Chores) askAll(ctx context.Context, some []netip.Addr) (found map[netip
 // cannotTell is what package net says when a server answers with SERVFAIL, such as for a zone whose own servers are gone.
 const cannotTell = "server misbehaving"
 
-// ask is the question to the name servers of the options, or to those of this server.
+// ask is one question to one name server: those of the options in turn, or the first of this server. Package net would go on to the next
+// server, ask each one twice, and repeat a long answer over TCP. So it gets one connection, and no second one.
 func (c *Chores) ask(ctx context.Context, a netip.Addr) ([]string, error) {
-	r := &net.Resolver{PreferGo: true}
-	if servers := c.o.Servers(); len(servers) > 0 {
-		next := 0
-		r.Dial = func(ctx context.Context, network, _ string) (net.Conn, error) {
-			to := servers[next%len(servers)]
-			next++
-			return new(net.Dialer).DialContext(ctx, network, to)
+	asked, answered := false, false
+	r := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, to string) (net.Conn, error) {
+		if asked {
+			return nil, errors.New("flo asks once")
 		}
+		asked = true
+		if servers := c.o.Servers(); len(servers) > 0 {
+			to = servers[int(c.turn.Add(1)-1)%len(servers)]
+		}
+		conn, err := new(net.Dialer).DialContext(ctx, network, to)
+		if udp, ok := conn.(*net.UDPConn); ok {
+			conn = ear{udp, &answered}
+		}
+		return conn, err
+	}}
+	names, err := r.LookupAddr(ctx, a.String())
+	if wrong, ok := errors.AsType[*net.DNSError](err); ok && answered && !wrong.IsNotFound {
+		wrong.Err = cannotTell // package net says why it could not ask again
 	}
-	return r.LookupAddr(ctx, a.String())
+	return names, err
+}
+
+// ear notes that something came back. Package net tells UDP from TCP by the methods of the connection, so it has them all.
+type ear struct {
+	*net.UDPConn
+	answered *bool
+}
+
+func (e ear) Read(p []byte) (int, error) {
+	n, err := e.UDPConn.Read(p)
+	*e.answered = *e.answered || err == nil
+	return n, err
 }
 
 // hostName takes one name of an address, in the form that a search uses. What is no name of a host is none: anybody who runs the zone

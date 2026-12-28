@@ -1,15 +1,14 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/csv"
 	"maps"
-	"mime"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -61,13 +60,9 @@ func (s *Server) getCSV(c *call) (any, error) {
 	if err := audit.Write(c.ctx(), s.DB, audit.Entry{Who: c.actor(), Action: audit.Exported, Kind: "csv", Name: kind}); err != nil {
 		return nil, err
 	}
-	h := c.w.Header()
-	h.Set("Content-Type", "text/csv; charset=utf-8")
-	h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": "flo-" + kind + ".csv"}))
-	_ = http.NewResponseController(c.w).SetWriteDeadline(time.Now().Add(writeTime)) // a test has no connection
-	c.w.WriteHeader(http.StatusOK)
-	w := csv.NewWriter(c.w)
-	_ = w.Write(strings.Split(sheet.columns, ", ")) // w keeps the first error
+	var out bytes.Buffer
+	w := csv.NewWriter(&out)
+	_ = w.Write(strings.Split(sheet.columns, ", ")) // out takes everything
 	for _, row := range rows {
 		if strings.HasPrefix(row[0], "#") {
 			row[0] = "'" + row[0] // an import takes the line for a comment
@@ -80,10 +75,7 @@ func (s *Server) getCSV(c *call) (any, error) {
 		_ = w.Write(row)
 	}
 	w.Flush()
-	if err := w.Error(); err != nil {
-		s.Log.Debug("a CSV did not arrive", "error", err)
-	}
-	return sent{}, nil
+	return s.file(c, "text/csv; charset=utf-8", "flo-"+kind+".csv", out.Bytes())
 }
 
 func (s *Server) sheet(ctx context.Context, sql string) ([][]string, error) {

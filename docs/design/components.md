@@ -86,6 +86,7 @@ flo import ranges prefixes.csv --plan
 flo import infoblox --plan
 flo import history
 flo import rollback 42
+flo audit clear --before 2026-06-01 --dry-run
 flo firewall extract running-config.xml
 flo spool status
 flo tui

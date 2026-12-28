@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"testing"
@@ -331,7 +332,6 @@ func TestRolesOfTheOtherActions(t *testing.T) {
 		"settleConflict":       func(who audit.Actor) error { return b.Settle(ctx, who, 1, "winner") },
 		"restoreSettings":      func(who audit.Actor) error { _, err := b.Restore(ctx, who, b.Current().Version, true); return err },
 		"listSettingsVersions": func(who audit.Actor) error { _, err := b.Versions(ctx, who, "", 1, 0); return err },
-		"listAudit":            func(who audit.Actor) error { _, err := b.Audit(ctx, who, audit.Filter{}); return err },
 		"listDisabled":         func(who audit.Actor) error { _, err := b.Disabled(ctx, who, "", 0); return err },
 		"changeDisabled": func(who audit.Actor) error {
 			_, err := b.ChangeDisabled(ctx, who, apitypes.DisabledAction{Action: "enable"}, true)
@@ -343,6 +343,7 @@ func TestRolesOfTheOtherActions(t *testing.T) {
 			return err
 		},
 	}
+	maps.Copy(admin, auditActions(b))
 	for least, actions := range map[apitypes.AccountRole]map[string]func(audit.Actor) error{model.Admin: admin, model.Operator: operatorActions(b)} {
 		for name, do := range actions {
 			for _, who := range []audit.Actor{b.readOnly, b.operator, b.admin} {

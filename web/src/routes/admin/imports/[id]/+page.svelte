@@ -2,6 +2,7 @@
 	/** One import: its plan, and the yes or the way back. */
 	import { page } from '$app/state';
 	import { api } from '#lib/api/client.ts';
+	import { take } from '#lib/api/file.ts';
 	import { useGet } from '#lib/ask/ask.ts';
 	import Apply from '#lib/admin/Apply.svelte';
 	import Badge from '#lib/admin/Badge.svelte';
@@ -24,6 +25,8 @@
 	);
 	const x = $derived(made.data);
 	let taking = $state(false);
+	const saveFile = (name: string): Promise<void> =>
+		take(api.GET('/imports/{id}/file', { params: path, parseAs: 'blob' }), name);
 	/** While flo reads the file the page asks again. It stops after a while, and then says so. */
 	const EVERY = 1000;
 	let since = $state(performance.now());
@@ -46,6 +49,9 @@
 {:else if !x}<Waiting height={320} />
 {:else}
 	<Title title={x.name} lead="{kindName(x.kind)}, by {x.by}, {at(x.at)}">
+		{#if x.has_file}<button class="control" onclick={() => void saveFile(x.name)}>
+				Save the file
+			</button>{/if}
 		<a class="control" href={rooted('/admin/imports')}>All imports</a>
 	</Title>
 	<p class="state">
@@ -66,7 +72,11 @@
 	{:else}
 		{#if x.plan}{#if x.state === 'planned'}<Apply made={x} plan={x.plan} />{:else}<Plan
 					plan={x.plan}
-				/>{/if}{:else}<Said nothing="The plan of this import is not kept." />{/if}
+				/>{/if}{:else}<Said
+				nothing="{x.kind === 'source'
+					? 'The plan of this import is'
+					: 'The file and the plan of this import are'} gone: flo keeps those of the newest 20 of each source and kind."
+			/>{/if}
 		{#if x.state === 'applied'}<p>
 				<button class="control" onclick={() => (taking = true)}>Take it back</button>
 			</p>{/if}

@@ -83,7 +83,7 @@ func (i *Imports) sourceOf(ctx context.Context, who audit.Actor, kind string, is
 }
 
 const importFields = `SELECT to_jsonb(q) FROM (SELECT i.id, i.kind, i.name, jsonb_build_object('kind', 'source', 'id', s.id::text, 'name', s.name, 'detail', s.kind) AS source, i.state, i.needs_approval,
-	i.plan, i.at, coalesce(a.name, i.actor, CASE WHEN i.kind = 'source' THEN 'flo' ELSE 'root' END) AS by, i.applied_at, i.settings_version FROM import i JOIN source s ON s.id = i.source_id LEFT JOIN account a ON a.id = i.account_id WHERE `
+	i.plan, i.at, coalesce(a.name, i.actor, CASE WHEN i.kind = 'source' THEN 'flo' ELSE 'root' END) AS by, i.applied_at, i.settings_version, ` + hasFile + ` AS has_file FROM import i JOIN source s ON s.id = i.source_id LEFT JOIN account a ON a.id = i.account_id WHERE `
 
 func (i *Imports) read(ctx context.Context, id int64) (*apitypes.Import, error) {
 	rows, err := i.o.DB.Query(ctx, importFields+"i.id = $1) q", id)

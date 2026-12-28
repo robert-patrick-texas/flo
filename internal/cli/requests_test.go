@@ -55,6 +55,7 @@ var asks = []string{
 	"security rare-ports --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search port:445 --last 24h", "security rare-ports --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --direction in --period yesterday", "security rare-ports --from 08:00 --to 09:00",
 	"disabled list --kind tag --older-than 30d", "disabled enable --all --kind tag --older-than 30d --reason Why --yes", "disabled enable --all --dry-run",
 	"disabled delete --all --kind tag --older-than 30d --reason Why --yes", "disabled delete --all --kind tag --older-than 30d --dry-run",
+	"audit clear --before 2026-06-01 --reason Why --yes", "audit clear --before 2026-06-01T08:30 --dry-run",
 	"user list", "user add example --name Example --role operator", "user password example-operator", "user role example-operator admin", "user enable example-operator", "user disable example-operator", "user delete example-operator --yes",
 	"user token list", "user token add Report --file NEW --days 90 --role operator", "user token end 7",
 }

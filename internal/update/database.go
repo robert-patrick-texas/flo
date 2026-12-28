@@ -65,14 +65,18 @@ func text(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 
 const maxChanges = 1000
 
-// changes lists what people changed in the database since a time. When the list is too long, it says so at its end.
+// changes lists what people changed in the database since a time. A clearing of the audit is such a change: the older database has the entries
+// again. When the list is not whole, it says so at its end: it was too long, or somebody cleared the audit of a time after since.
 func (d database) changes(ctx context.Context, since time.Time) ([]string, error) {
+	from := text(since.UTC().Format(time.RFC3339Nano))
 	lines, err := d.sql(ctx, d.name, `SELECT concat_ws(' ', to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI "UTC"'), actor, action, kind, translate(left(coalesce(name, object_id), 200), E'\n\r', '  '))
-		FROM audit WHERE at > `+text(since.UTC().Format(time.RFC3339Nano))+` AND action IN ('created', 'changed', 'disabled', 'enabled', 'deleted', 'corrected') ORDER BY id LIMIT `+strconv.Itoa(maxChanges+1)+`;`)
+		FROM audit WHERE at > `+from+` AND action IN ('created', 'changed', 'disabled', 'enabled', 'deleted', 'corrected', 'cleared') ORDER BY id LIMIT `+strconv.Itoa(maxChanges+1)+`;`)
 	if len(lines) > maxChanges {
 		lines = append(lines[:maxChanges], fmt.Sprintf("and more: this list has only the first %d", maxChanges))
 	}
-	return lines, err
+	cleared, noAnswer := d.sql(ctx, d.name, `SELECT 'and perhaps more: somebody cleared the audit, so this list has no change from before ' || to_char(upto AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI "UTC"')
+		FROM (SELECT max(CASE action WHEN 'cleared' THEN (after->>'before')::timestamptz END) AS upto FROM audit) c WHERE upto > `+from+`;`)
+	return append(lines, cleared...), errors.Join(err, noAnswer)
 }
 
 // restore puts the database of a dump in the place of the one that is there. It fills another one beside it, and then both change their names

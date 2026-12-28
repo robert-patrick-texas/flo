@@ -82,7 +82,7 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `hour_days` | `400` | 1 to 3660 | Days that the summaries by hour are kept, for sites, interfaces and providers. |
 | `range_hour_days` | `90` | 1 to 3660 | Days that the summary of range pairs by hour is kept. It is the largest one. Filters by group, label and organization reach back this far. |
 | `health_days` | `400` | 7 to 3660 | Days that coverage, interface counters and the measures of routers are kept. Keep it as long as the longest summary: without coverage a page cannot say how complete a total is. |
-| `audit_days` | `730` | 30 to 3660 | Days that the audit and the log of searches are kept. |
+| `audit_days` | `730` | 30 to 3660 | Days that the audit, the log of searches, the list of imports and closed alerts are kept. An admin can clear the first two earlier: flo audit clear. |
 | `disk_percent` | `70` | 30 to 95 | When the disk of the flow database is fuller than this, flo removes the oldest day of flow records early, one day at a time, and says so. It removes none when flow records take less than a tenth of the used space: then other files fill the disk. |
 
 ## [query]
@@ -128,8 +128,8 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `secret_key_file` | `"/etc/flo/worker.key"` | a path | The private key that opens the stored secrets of SNMP, of other systems and of the webhook. Only flo-worker can read it. flo setup makes it. Back it up: without it they must be typed again. *Needs a restart.* |
 | `public_key_file` | `"/etc/flo/worker.pub"` | a path | The public key of that pair. flo-api seals a new secret with it, and cannot open one. *Needs a restart.* |
 | `stop_percent` | `5` | 1 to 100 | An import that would remove more than this share of what a source supplies waits for an admin. |
-| `reverse_dns` | `true` | bool | Look up the names of enterprise addresses. flo never asks about an outside address: its owner could see that. |
-| `dns_servers` | `[]` | address:port | Name servers for that, such as 192.0.2.53:53. Empty: those of this server. |
+| `reverse_dns` | `false` | bool | Look up the names of enterprise addresses, in the background. One host is one question to one name server, with one second for the answer. flo never asks about an outside address: its owner could see that. |
+| `dns_servers` | `[]` | address:port | Name servers for that, such as 192.0.2.53:53. flo asks them in turn. Empty: the first one of this server. |
 
 ## [snmp]
 

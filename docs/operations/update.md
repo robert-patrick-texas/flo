@@ -32,7 +32,7 @@ Each day at 04:00 in your time zone, by itself: `sudo systemctl enable --now flo
 `flo check health` warns when an update failed, and when the timer has reached no GitHub for two days.
 
 To go back by hand: `sudo flo self-update --rollback`. This also puts back the copy of the settings database, so changes that people made after the
-update are lost. flo lists them first. Everybody must sign in again. A correction of stored flows that has begun goes on, with the older settings.
+update are lost. flo lists them first, and says when `flo audit clear` has made that list incomplete. Everybody must sign in again. A correction of stored flows that has begun goes on, with the older settings.
 
 To stay below a release: `update.hold_version` in `flo config edit`.
 

@@ -258,6 +258,7 @@ func TestOldRowsGo(t *testing.T) {
 	}
 	for _, age := range []string{"800 days", "3 days", "1 hour"} {
 		run("INSERT INTO audit (at, actor, action, kind) VALUES (now() - $1::interval, 'flo', 'changed', 'site')", age)
+		run("INSERT INTO audit (at, actor, action, kind) VALUES (now() - $1::interval, 'flo', 'cleared', 'audit')", age) // only this job takes one
 		run("INSERT INTO search_log (at, actor, text) VALUES (now() - $1::interval, 'flo', 'x')", age)
 		run("INSERT INTO sign_in_failure (sign_in, address, last_at) VALUES ($1::text, '::', now() - $1::interval)", strings.ReplaceAll(age, " ", ""))
 		run("INSERT INTO host_name (address, looked_up_at) VALUES ('198.18.0.1'::inet + (random() * 60000)::int, now() - $1::interval)", age)
@@ -271,7 +272,7 @@ func TestOldRowsGo(t *testing.T) {
 	_, err := c.run(t.Context())
 	must(t, err)
 	for sql, want := range map[string]string{
-		"SELECT count(*) FROM audit": "2", "SELECT count(*) FROM search_log": "2", "SELECT count(*) FROM sign_in_failure": "1", "SELECT count(*) FROM host_name": "2",
+		"SELECT count(*) FROM audit": "4", "SELECT count(*) FROM search_log": "2", "SELECT count(*) FROM sign_in_failure": "1", "SELECT count(*) FROM host_name": "2",
 		"SELECT count(*) FROM job WHERE kind = 'often'": "2", "SELECT count(*) FROM job WHERE kind = 'once'": "2",
 		"SELECT count(*) FROM job WHERE kind = 'rare'": "1", "SELECT count(*) FROM import": "25", "SELECT count(*) FROM import WHERE content IS NOT NULL": "20",
 	} {

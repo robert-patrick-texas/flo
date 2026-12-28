@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -16,6 +17,7 @@ import (
 	"github.com/ClickHouse/ch-go/chpool"
 	"github.com/ClickHouse/ch-go/proto"
 
+	"github.com/robert-patrick-texas/flo/contract"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/demo"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -180,6 +182,7 @@ func TestTheDemoSwitch(t *testing.T) {
 		}
 	}
 	b.hearsOfItsOwn()
+	b.theAuditIsReal()
 	if sites.Total != 46 {
 		t.Errorf("the demo has %d sites", sites.Total)
 	}
@@ -187,8 +190,7 @@ func TestTheDemoSwitch(t *testing.T) {
 	if !a.Info.Demo || a.Total.In == nil && a.Total.Out == nil {
 		t.Errorf("an answer of the demo: %+v", a.Info)
 	}
-	label := made[apitypes.Label](b, b.operator, "POST", "/labels", apitypes.LabelInput{Name: "Tried out", Ranges: []string{"198.18.1.0/28"}, Enabled: true})
-	if label.UpdatedBy == "" && label.Id == 0 {
+	if label := made[apitypes.Label](b, b.operator, "POST", "/labels", apitypes.LabelInput{Name: "Tried out", Ranges: []string{"198.18.1.0/28"}, Enabled: true}); label.UpdatedBy == "" && label.Id == 0 {
 		t.Errorf("a label of the demo: %+v", label)
 	}
 	b.wants(b.reader, "POST", "/labels", apitypes.LabelInput{Name: "No", Ranges: []string{}, Enabled: true}, 403, "refused")
@@ -343,12 +345,20 @@ func TestTheSwitchIsReadOnce(t *testing.T) {
 	}
 }
 
-// TestEveryRouteOfTheDemoIsThere: a word in the two lists that names no route would do nothing.
+// TestEveryRouteOfTheDemoIsThere: a word in the two lists that names no route would do nothing. And what stands below a path of the real
+// network goes there too: else a page shows one network and changes the other.
 func TestEveryRouteOfTheDemoIsThere(t *testing.T) {
 	b := newBench(t, noPasswords...)
-	have := map[string]bool{}
+	top := func(r contract.Route) string { return strings.Split(r.Path, "/")[1] }
+	have, real := map[string]bool{}, map[string]bool{}
 	for _, r := range b.routes {
 		have[r.Operation] = true
+		real[top(r)] = real[top(r)] || slices.Contains(ofReal, r.Operation)
+	}
+	for _, r := range b.routes {
+		if real[top(r)] && !slices.Contains(ofReal, r.Operation) {
+			t.Errorf("%s goes to the demo, and other routes of /%s to the real network", r.Operation, top(r))
+		}
 	}
 	for _, name := range append(append([]string{}, ofReal...), notInDemo...) {
 		if !have[name] {

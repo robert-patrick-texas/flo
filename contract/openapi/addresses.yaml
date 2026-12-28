@@ -342,6 +342,25 @@ paths:
         '404': {$ref: '#/components/responses/Error404'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
+  /imports/{id}/file:
+    get:
+      operationId: getImportFile
+      summary: The file of a past import
+      description: >-
+        The bytes as flo took them in. flo keeps the file of the newest 20 imports of each source and kind: for an older one,
+        and for a run of a source, which has no file, the answer is 404 with the code file_gone. It goes to the audit as an export.
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/octet-stream: {schema: {type: string}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
   /imports/{id}/apply:
     post:
       operationId: applyImport
@@ -795,6 +814,7 @@ components:
         by: {type: string, example: Example Admin}
         applied_at: {type: string, format: date-time}
         settings_version: {type: integer, format: int64, example: 57}
+        has_file: {type: boolean, description: 'flo still has the file: GET /imports/{id}/file gives it. Missing when it is gone', example: true}
       required: [id, kind, name, source, state, at, by]
 
     ImportList:

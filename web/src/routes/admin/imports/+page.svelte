@@ -10,12 +10,14 @@
 	import { rooted } from '#lib/root.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
+	import { useKept } from '../audit/kept.ts';
 
 	type Row = Schema['Import'];
 	const imports = usePages(
 		() => ['imports'],
 		(page, signal) => api.GET('/imports', { params: { query: page }, signal })
 	);
+	const kept = useKept();
 	const waiting = $derived((imports.data?.items ?? []).filter(waits).length);
 	const cols: Col<Row>[] = [
 		{ id: 'name', name: 'Import', cell: name, sort: (r) => r.name },
@@ -49,12 +51,22 @@
 	key={(r) => String(r.id)}
 	nothing="Nothing was imported yet."
 />
+<p class="kept">
+	An import stays in this list for {kept.time ?? 'as long as the audit keeps its entries'}. flo
+	keeps the file and the plan of the newest 20 of each source and kind. A plan that nobody applied
+	ends after 30 days.
+</p>
 
 <style>
 	section {
 		margin-bottom: 20px;
 		padding: 14px 16px 16px;
 		border-radius: min(var(--radius-small), 8px);
+	}
+	.kept {
+		margin: 12px 0 0;
+		color: var(--ink-secondary);
+		text-wrap: pretty;
 	}
 	h2 {
 		margin: 0 0 12px;

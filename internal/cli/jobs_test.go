@@ -73,7 +73,7 @@ func TestAWaitForAWorkerThatIsStopped(t *testing.T) {
 
 // Ctrl-C ends a question at once: a read of the terminal alone would go on.
 func TestAQuestionEndsWhenAPersonStopsIt(t *testing.T) {
-	for _, args := range [][]string{{"import", "rollback", "42"}, {"user", "delete", "example-operator"}, {"disabled", "delete", "--all", "--reason", "x"}} {
+	for _, args := range [][]string{{"import", "rollback", "42"}, {"user", "delete", "example-operator"}, {"disabled", "delete", "--all", "--reason", "x"}, {"audit", "clear", "--before", "2026-06-01", "--reason", "x"}} {
 		api, err := mock()
 		if err != nil {
 			t.Fatal(err)
@@ -115,7 +115,7 @@ func (s *seen) Write(b []byte) (int, error) {
 }
 
 func TestNobodySeesAQuestionOfAProgram(t *testing.T) {
-	for _, args := range [][]string{{"import", "rollback", "42"}, {"user", "delete", "example-operator"}, {"disabled", "delete", "--all", "--reason", "x"}, {"import", "ranges", "testdata/ranges.csv"}, {"category", "rebuild", "--from", "08:00", "--to", "09:00", "--reason", "x"}} {
+	for _, args := range [][]string{{"import", "rollback", "42"}, {"user", "delete", "example-operator"}, {"disabled", "delete", "--all", "--reason", "x"}, {"audit", "clear", "--before", "2026-06-01", "--reason", "x"}, {"import", "ranges", "testdata/ranges.csv"}, {"category", "rebuild", "--from", "08:00", "--to", "09:00", "--reason", "x"}} {
 		if out, errOut, code := runWith(t, "", "y\n", append(args, "-o", "jsonl")...); code != ExitUsage || out != "" || !strings.Contains(errOut, "nobody would see the question") {
 			t.Errorf("%v gave %q, %q and %d", args, out, errOut, code)
 		}

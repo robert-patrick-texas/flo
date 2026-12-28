@@ -44,7 +44,7 @@ const (
 // another system, or a file on the disk: the demo has none of these.
 var (
 	ofReal = []string{"getWelcome", "setDemo", "getHealth", "getMetrics", "listAccounts", "createAccount", "deleteAccount", "getAccount", "updateAccount", "setPassword",
-		"listTokens", "createToken", "deleteToken", "listOptions", "listAudit", "listPageUse", "getAlertChannels", "setAlertChannels", "testAlertChannels"}
+		"listTokens", "createToken", "deleteToken", "listOptions", "listAudit", "getAuditFile", "clearAudit", "listPageUse", "getAlertChannels", "setAlertChannels", "testAlertChannels"}
 	ofPeople  = []string{"createAccount", "updateAccount", "deleteAccount"} // of ofReal: the demo copies the people again after them
 	notInDemo = []string{"createImport", "applyImport", "rollBackImport", "createSource", "updateSource", "deleteSource", "runSource", "createSnmpCredential", "updateSnmpCredential", "deleteSnmpCredential",
 		"discoverRouters", "createRebuild", "createExport"}

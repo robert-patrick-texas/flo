@@ -1,6 +1,7 @@
 <script lang="ts">
-	/** Who did what, newest first. It only grows: nobody can change it here. */
+	/** Who did what, newest first. Nobody can change it here: only a command on the server clears its older part (D-31). */
 	import { api, type Schema } from '#lib/api/client.ts';
+	import { take } from '#lib/api/file.ts';
 	import { useGet } from '#lib/ask/ask.ts';
 	import Filter from '#lib/admin/Filter.svelte';
 	import Find from '#lib/admin/Find.svelte';
@@ -12,6 +13,7 @@
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
+	import { useKept } from './kept.ts';
 
 	type Row = Schema['AuditEntry'];
 	let find = $state('');
@@ -29,24 +31,29 @@
 	const by = $derived(Number(focus.option('by')) || undefined);
 	const from = $derived(moment(span.from));
 	const to = $derived(moment(span.to));
+	/** What the filters say, for the list and for the file. */
+	const asked = $derived({
+		find,
+		...(kind ? { kind } : {}),
+		...(action ? { action } : {}),
+		...(by ? { by } : {}),
+		...(from ? { from } : {}),
+		...(to ? { to } : {})
+	});
 	const entries = usePages(
-		() => ['audit', find, kind, action, by, from, to],
-		(page, signal) =>
-			api.GET('/audit', {
-				params: {
-					query: {
-						...page,
-						find,
-						...(kind ? { kind } : {}),
-						...(action ? { action } : {}),
-						...(by ? { by } : {}),
-						...(from ? { from } : {}),
-						...(to ? { to } : {})
-					}
-				},
-				signal
-			})
+		() => ['audit', asked],
+		(page, signal) => api.GET('/audit', { params: { query: { ...page, ...asked } }, signal })
 	);
+	const kept = useKept();
+	let saving = $state(false);
+	async function saveAll(): Promise<void> {
+		if (saving) return;
+		saving = true;
+		await take(
+			api.GET('/audit/file', { params: { query: asked }, parseAs: 'blob' }),
+			'flo-audit.csv'
+		).finally(() => (saving = false));
+	}
 	const ACTIONS: Record<string, string> = {
 		created: 'Added',
 		changed: 'Changed',
@@ -59,11 +66,17 @@
 		'signed-in': 'Signed in',
 		'sign-in-failed': 'Sign-in failed',
 		corrected: 'Corrected stored flows',
-		searched: 'Searched'
+		searched: 'Searched',
+		cleared: 'Cleared'
 	};
 	const actions = [
 		{ value: '', name: 'Anything' },
 		...Object.entries(ACTIONS).map(([value, name]) => ({ value, name }))
+	];
+	const kinds = [
+		{ value: '', name: 'Anything' },
+		...KINDS_AUDIT,
+		{ value: 'audit', name: 'The audit' }
 	];
 	const cols: Col<Row>[] = [
 		{ id: 'at', name: 'When', whole: true, text: (r) => at(r.at) },
@@ -90,7 +103,9 @@
 
 <Title
 	title="Audit"
-	lead="Each change, each sign-in, each export, and each look at a watched or threat range."
+	lead="Each change, each sign-in, each export, and each look at a watched or threat range.{kept.time
+		? ` An entry stays for ${kept.time}.`
+		: ''} To clear older ones, an admin runs flo audit clear on the server."
 />
 <Listing
 	title="What people did"
@@ -99,10 +114,15 @@
 	key={(r) => String(r.id)}
 	nothing="Nothing matches."
 >
+	{#snippet tools()}
+		<button class="quiet" aria-disabled={saving} onclick={saveAll}>
+			{saving ? 'Saving' : 'Save as CSV'}
+		</button>
+	{/snippet}
 	{#snippet filters()}
 		<Find label="Find a name" bind:value={find} />
 		<Filter label="Did" name="action" options={actions} />
-		<Filter label="With" name="kind" options={[{ value: '', name: 'Anything' }, ...KINDS_AUDIT]} />
+		<Filter label="With" name="kind" options={kinds} />
 		<Filter label="Who" name="by" options={choices(accounts.data, (a) => a.name, 'Anyone')} />
 		{#each SPAN as [name, id] (id)}
 			<label>
