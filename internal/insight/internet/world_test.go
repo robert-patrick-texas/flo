@@ -70,7 +70,8 @@ func newWorld(t *testing.T, minutes int64, rate int, faults ...flogen.Fault) *wo
 		must(t, st.Prepare(b)(t.Context(), false))
 	}
 	w.period = model.TimeRange{From: w.truth.From, To: w.truth.To}
-	w.Page = &Page{Settings: fake.Settings{S: w.settings}, Questions: w.questions(10 * time.Minute)}
+	// As soon as the last minute has arrived. Later flo sees that the routers are silent, and knows that their last reports never came.
+	w.Page = &Page{Settings: fake.Settings{S: w.settings}, Questions: w.questions(2 * time.Minute)}
 	return w
 }
 
