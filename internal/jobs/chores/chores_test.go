@@ -64,8 +64,6 @@ func newBench(t *testing.T) *bench {
 	return b
 }
 
-func (b *bench) text(sql string) string { b.t.Helper(); return testdb.Text(b.t, b.flows, sql) }
-
 func (b *bench) pg(sql string, args ...any) (out string) {
 	b.t.Helper()
 	must(b.t, b.db.QueryRow(b.t.Context(), "SELECT coalesce(("+sql+")::text, '')", args...).Scan(&out))
