@@ -35,6 +35,8 @@ What was decided about flo, and when. The open questions come last.
 | D-27 | **Failed sign-ins in a row count for a name over all addresses together,** and each further try then waits, 30 seconds at most as shipped. The right password ends the count. **Networks in a list of trusted sources (IPv4 and IPv6) may always try:** their failures count and stand in the audit, and they never wait. ([options](operations/configuration.md)) | 2026-12-26 |
 | D-28 | **flo can stand below a path of a site,** such as `https://example.com/flo/`, beside other applications. The proxy takes the path off and names it in `X-Forwarded-Prefix`, as for hirdir. Nothing that flo stores has the path in it. ([guide](operations/install.md)) | 2026-12-28 |
 | D-29 | **The web interface sets no cookie.** The browser keeps the secret of the session in its local storage, and the page sends it with each request as `Authorization: Bearer`. So no other site can act for a person, and the CSRF token is gone. The price: a script that runs in a page of the same host name could read the secret, and with a cookie it could not. The content policy of flo runs no script but its own. Beside other applications on one host name, that depends on them too. ([guide](operations/install.md)) | 2026-12-28 |
+| D-30 | **A named enterprise server marks new flows only,** when flo gets such servers ([roadmap](ROADMAP.md), F-06). For the time before, people ask for its addresses. | 2026-12-28 |
+| D-31 | **An admin can clear the audit, on the command line only** ([roadmap](ROADMAP.md), F-12). The clearing itself stays in the audit: who, when, and what went. | 2026-12-28 |
 
 ## Proposed
 

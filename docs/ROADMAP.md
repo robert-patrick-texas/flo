@@ -35,7 +35,7 @@ What the pilot teaches in a real network comes first, and changes this list.
 
 ## Wishes from the first look at the pilot
 
-From the maintainer, 2026-12-28. "Small" is a change in one place, "middle" touches the API or the settings, "large" needs a design first. Nothing here is built or decided yet.
+From the maintainer, 2026-12-28. "Small" is a change in one place, "middle" touches the API or the settings, "large" needs a design first. Nothing here is built yet. Decided: F-06 marks new flows only (D-30), and an admin can clear the audit on the command line (D-31).
 
 | No. | Wish | What flo does today | What to do | Size |
 |---|---|---|---|---|
@@ -44,17 +44,17 @@ From the maintainer, 2026-12-28. "Small" is a change in one place, "middle" touc
 | F-03 | From a server in Admin to its page in Insight | The addresses in Published servers are plain text | Make each inside address a link to One server | Small |
 | F-04 | ICMP as a protocol of a published server | The form offers TCP, UDP, SCTP and ESP. The API takes every protocol, and wants port 0 where there are no ports | Add ICMP and ICMPv6, and hide the ports where a protocol has none | Small |
 | F-05 | Published servers under Definitions | Only admins see the page and change it. The API lets everybody read the list already | Move the page. Operators change it, everybody sees it, and a click shows the traffic. Imports stay with the admins. This changes the table of rights (P-10) | Middle |
-| F-06 | Enterprise servers: a name for addresses and ranges, with a protocol and ports if wanted | A label names addresses and ranges, without ports, and works for past flows too. A tag takes addresses, protocols and ports together, but marks new flows only. Neither is called a server | One page Servers for both kinds, with and without a public address. First decide whether a new entry must also find past flows: then flo has to mark the stored ones again | Large |
+| F-06 | Enterprise servers: a name for addresses and ranges, with a protocol and ports if wanted | A label names addresses and ranges, without ports, and works for past flows too. A tag takes addresses, protocols and ports together, but marks new flows only. Neither is called a server | One page Servers for both kinds, with and without a public address. An entry marks the flows that arrive from then on (D-30). The page says so, and leads to the same addresses in Explore for the time before. To mark stored flows again can come later | Large |
 | F-07 | One mark in all graphs of Collector health | Each graph has a mark of its own | Share the moment between the five graphs, for the mouse and the keys. They have the same points in time already | Small |
 | F-08 | Use the width for the text under a title | One rule stops these texts at 72 characters. Measured at 1920 pixels: 8 pages under Admin and Definitions carry a few words over to a second line, and some notes in panels do too | Let the text go to about 120 characters, and let the browser leave no single word on the last line | Small |
 | F-09 | Long lists | Every list under Admin loads 500 rows, scrolls inside its panel, and has "Show more" for the next 500. Most have a search. With more than 500 rows a click on a column does not sort: the first of those loaded need not be the first of all. Audit, Jobs and Versions are always newest first | Let the API sort, so that a click works on lists of any length | Middle |
 | F-10 | Take the file of a past import, change it, import it again | flo keeps the file of the newest 20 imports of each source and kind, and has no button for it. "Save what flo has now" gives the data of today as a CSV | A button "Save the file" on the page of an import, for admins | Small |
 | F-11 | How long past imports stay | In the list for 730 days (`retention.audit_days`). The file and the plan of the newest 20 of each source and kind. A plan that nobody applied ends after 30 days | Say it on the page | Small |
-| F-12 | How long the audit stays, and clearing it by hand | 730 days (30 to 3,660), then a nightly job removes the oldest. It can be narrowed by text, person, action, kind and time. Nobody can clear it | Say it on the page, and add "Save as CSV". No button to clear: whoever could clear the audit could also hide what they did | Small |
+| F-12 | How long the audit stays, and clearing it by hand | 730 days (30 to 3,660), then a nightly job removes the oldest. It can be narrowed by text, person, action, kind and time. Nobody can clear it | Say it on the page, and add "Save as CSV". And a command for admins, such as `flo audit clear --before 2027-01-01` (D-31): it says how many entries go, asks, and leaves one entry of its own with who cleared what. The pages get no button | Small |
 | F-13 | How many published settings stay | Every version stays in the list for good. "Go back" works for the newest 50 | Say it on the page, and mark where "Go back" ends | Small |
 | F-14 | How many jobs stay | 30 days after their end, and the last good run of each routine job for good. The name lookup alone writes 144 a day, about 4,300 in 30 days, and buries the rest | Show the jobs that people asked for and those that failed first. Put the routine runs of one kind into one row | Middle |
 
-**A good order:** first the small ones in one go (F-03, F-04, F-07, F-08, F-10 to F-13, and F-02 a). Then F-05, F-09 and F-14, which change the same lists. Then F-01 and the rest of F-02. F-06 last, after its question is decided.
+**A good order:** first the small ones in one go (F-03, F-04, F-07, F-08, F-10 to F-13, and F-02 a). Then F-05, F-09 and F-14, which change the same lists. Then F-01 and the rest of F-02. F-06 last: it needs its design first.
 
 ## Smaller things that were put aside
 
