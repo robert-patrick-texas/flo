@@ -4170,7 +4170,7 @@
       "type": "string"
      },
      "has_file": {
-      "description": "flo still has the file: GET /imports/{id}/file gives it",
+      "description": "flo still has the file: GET /imports/{id}/file gives it. Missing when it is gone",
       "example": true,
       "type": "boolean"
      },
@@ -4228,8 +4228,7 @@
      "source",
      "state",
      "at",
-     "by",
-     "has_file"
+     "by"
     ],
     "type": "object"
    },
@@ -6311,6 +6310,22 @@
     "description": "A page of options.",
     "properties": {
      "items": {
+      "example": [
+       {
+        "default": "10",
+        "description": "How long flow records are kept",
+        "from": "/etc/flo/config.toml:12",
+        "key": "retention.flow_days",
+        "value": "10"
+       },
+       {
+        "default": "730",
+        "description": "Days that the audit and the log of searches are kept.",
+        "from": "/etc/flo/config.toml:14",
+        "key": "retention.audit_days",
+        "value": "365"
+       }
+      ],
       "items": {
        "$ref": "#/components/schemas/Option"
       },

@@ -4668,10 +4668,10 @@ export interface components {
             /** @example Example Admin */
             by: string;
             /**
-             * @description flo still has the file: GET /imports/{id}/file gives it
+             * @description flo still has the file: GET /imports/{id}/file gives it. Missing when it is gone
              * @example true
              */
-            has_file: boolean;
+            has_file?: boolean;
             /**
              * Format: int64
              * @example 42
@@ -6051,6 +6051,24 @@ export interface components {
         };
         /** @description A page of options. */
         OptionList: {
+            /**
+             * @example [
+             *       {
+             *         "default": "10",
+             *         "description": "How long flow records are kept",
+             *         "from": "/etc/flo/config.toml:12",
+             *         "key": "retention.flow_days",
+             *         "value": "10"
+             *       },
+             *       {
+             *         "default": "730",
+             *         "description": "Days that the audit and the log of searches are kept.",
+             *         "from": "/etc/flo/config.toml:14",
+             *         "key": "retention.audit_days",
+             *         "value": "365"
+             *       }
+             *     ]
+             */
             items: components["schemas"]["Option"][];
             /** @description Give this as cursor for the next page. Missing on the last one */
             next?: string;

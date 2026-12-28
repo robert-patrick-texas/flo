@@ -690,7 +690,12 @@ components:
       description: A page of options.
       required: [items, total]
       properties:
-        items: {type: array, items: {$ref: '#/components/schemas/Option'}}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Option'}
+          example:
+            - {key: retention.flow_days, value: '10', default: '10', from: '/etc/flo/config.toml:12', description: How long flow records are kept}
+            - {key: retention.audit_days, value: '365', default: '730', from: '/etc/flo/config.toml:14', description: Days that the audit and the log of searches are kept.}
         total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
         next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
 

@@ -814,8 +814,8 @@ components:
         by: {type: string, example: Example Admin}
         applied_at: {type: string, format: date-time}
         settings_version: {type: integer, format: int64, example: 57}
-        has_file: {type: boolean, description: 'flo still has the file: GET /imports/{id}/file gives it', example: true}
-      required: [id, kind, name, source, state, at, by, has_file]
+        has_file: {type: boolean, description: 'flo still has the file: GET /imports/{id}/file gives it. Missing when it is gone', example: true}
+      required: [id, kind, name, source, state, at, by]
 
     ImportList:
       type: object

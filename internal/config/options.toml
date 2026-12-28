@@ -299,7 +299,7 @@ max = 3660
 default = 730
 since = "0.1.0"
 reload = "live"
-description = "Days that the audit and the log of searches are kept."
+description = "Days that the audit, the log of searches, the list of imports and closed alerts are kept. An admin can clear the first two earlier: flo audit clear."
 
 [[options]]
 key = "retention.disk_percent"

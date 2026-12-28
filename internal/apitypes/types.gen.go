@@ -5157,10 +5157,10 @@ type Import struct {
 	// By Example: Example Admin
 	By string `json:"by"`
 
-	// HasFile flo still has the file: GET /imports/{id}/file gives it
+	// HasFile flo still has the file: GET /imports/{id}/file gives it. Missing when it is gone
 	//
 	// Example: true
-	HasFile bool `json:"has_file"`
+	HasFile bool `json:"has_file,omitempty,omitzero"`
 
 	// Id Example: 42
 	Id int64 `json:"id"`
@@ -6111,6 +6111,7 @@ type Option struct {
 
 // OptionList A page of options.
 type OptionList struct {
+	// Items Example: [{"default":"10","description":"How long flow records are kept","from":"/etc/flo/config.toml:12","key":"retention.flow_days","value":"10"},{"default":"730","description":"Days that the audit and the log of searches are kept.","from":"/etc/flo/config.toml:14","key":"retention.audit_days","value":"365"}]
 	Items []Option `json:"items"`
 
 	// Next Give this as cursor for the next page. Missing on the last one
