@@ -7,13 +7,17 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
@@ -170,6 +174,30 @@ func TestALongListOfChanges(t *testing.T) {
 	add(1)
 	if lost, err := d.changes(t.Context(), since); err != nil || len(lost) != maxChanges+1 || !strings.HasPrefix(lost[maxChanges], "and more") {
 		t.Errorf("%d lines, %v", len(lost), err)
+	}
+}
+
+// TestTheListAfterAClearing: a clearing takes changes since the backup out of the audit. The list says so, and never that nobody changed anything.
+func TestTheListAfterAClearing(t *testing.T) {
+	d, pool := testDatabase(t)
+	_, err := pool.Exec(t.Context(), "INSERT INTO audit (at, actor, action, kind, name) VALUES (now() - interval '1 hour', 'Example Admin', 'created', 'label', 'Contractors')")
+	must(t, err)
+	since := time.Now().Add(-24 * time.Hour)
+	for _, x := range []struct {
+		before time.Time
+		want   []string
+	}{
+		{since.Add(-time.Minute), []string{"Example Admin created label Contractors", "root cleared audit Entries before "}}, // of a time before the backup: the list is whole
+		{time.Now().Add(-time.Minute), []string{"root cleared audit Entries before ", "root cleared audit Entries before ", "and perhaps more: somebody cleared the audit"}},
+	} {
+		must(t, pgx.BeginFunc(t.Context(), pool, func(tx pgx.Tx) error {
+			_, err := audit.Clear(t.Context(), tx, audit.Actor{Viewer: model.Viewer{Name: "root"}}, x.before, false)
+			return err
+		}))
+		lost, err := d.changes(t.Context(), since)
+		if err != nil || !slices.EqualFunc(lost, x.want, strings.Contains) {
+			t.Errorf("cleared before %s: %q, %v", x.before, lost, err)
+		}
 	}
 }
 
