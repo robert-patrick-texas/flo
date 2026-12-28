@@ -30,8 +30,10 @@ type exporter struct {
 	form
 	starts  map[passage]int64 // of the flows that go on, by the clock of the router. nil: each record has a start of its own
 	second  int64
-	same    map[record]bool // of this second
-	twice   bool            // a second monitor sends each packet again, with a number of its own
+	same    map[record]bool    // of this second
+	begun   [2]map[record]bool // the starts of long flows, of this time and the one before
+	turned  int64
+	twice   bool // a second monitor sends each packet again, with a number of its own
 	rng     *rand.Rand
 	give    func(Packet) error
 	minutes map[int64]*[2]uint64 // records sent and dropped, for the coverage. nil: the router has no fault "drop"
@@ -142,14 +144,7 @@ func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int
 			x.starts[passage{l, h}] = r.start
 		}
 	}
-	// Two flows that look the same to a router are one in its cache, with the amount of both. Here the second one begins a ms before the first.
-	if x.second != sec {
-		x.second, x.same = sec, map[record]bool{}
-	}
-	for x.same[r] {
-		r.start--
-	}
-	x.same[r] = true
+	x.apart(sec, &r)
 	for _, f := range x.faults {
 		if counted && takes(f.Kind) && f.at(sec-x.from) {
 			s.lack(a)
@@ -167,6 +162,36 @@ func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int
 	}
 	return nil
 }
+
+// apart moves the start of a record by a ms while it looks like another one. Two flows that look the same to a router are one in its cache, with the
+// amount of both, such as all those in one tunnel. Here they are two. And a long one with the start of another would be the same flow, which goes on.
+func (x *exporter) apart(sec int64, r *record) {
+	if x.second != sec {
+		x.second, x.same = sec, map[record]bool{}
+	}
+	if sec-x.turned >= longKept || x.begun[0] == nil {
+		x.turned, x.begun = sec, [2]map[record]bool{{}, x.begun[0]}
+	}
+	long := x.starts == nil && r.end-r.start >= longFlow
+	flow := func() record {
+		return record{src: r.src, dst: r.dst, srcPort: r.srcPort, dstPort: r.dstPort, protocol: r.protocol, tos: r.tos, in: r.in, out: r.out, start: r.start}
+	}
+	for x.same[*r] || long && (x.begun[0][flow()] || x.begun[1][flow()]) {
+		if r.start--; long {
+			r.start += 2 // later, or it would last longer than the active timeout
+		}
+	}
+	x.same[*r] = true
+	if long {
+		x.begun[0][flow()] = true
+	}
+}
+
+// As in internal/exporter: from which length on flod looks for the record before, in ms, and for how many seconds at most.
+const (
+	longFlow = 30_000
+	longKept = 2400
+)
 
 func (x *exporter) put(sec int64, s *stream, r *record, a model.Amount, counted bool) error {
 	f := b2i(r.src.Is6())

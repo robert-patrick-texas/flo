@@ -109,10 +109,10 @@ func (r *Router) uncounted(d *domain, c *counts, sampling uint32, at int64, over
 	return c.Records
 }
 
-// slow reports an active timeout that is longer than flo asks for. It waits until goesOn knows whether the router names the start of the whole
-// flow in each record: that looks the same at first.
+// slow reports an active timeout that is longer than flo asks for. A router that names the start of the whole flow in each record looks the
+// same at first (goesOn). So it waits for some minutes, in which such a router has named a start again.
 func (r *Router) slow(d *domain, activeMs, at int64) {
-	if activeMs > onTime && d.times.begun > 0 && at-d.times.begun >= 2*stateEvery*minute {
+	if activeMs > onTime && d.Same == 0 && d.times.begun > 0 && at-d.times.begun >= stateEvery*minute {
 		r.lacks(d, at, lackTimeout, "The router reports a long transfer only every "+format.Plural((activeMs+minute/2)/minute, "minute")+". Until then it is missing from the totals: set the active timeout to 60 seconds.")
 	}
 }
