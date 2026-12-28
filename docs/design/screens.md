@@ -79,7 +79,7 @@ never draws a gap as zero.
 
 ## Look
 
-- **The nine shared themes,** as in vakr (P-04). Match system is the default.
+- **The nine shared themes,** as in vakr (D-47). Match system is the default.
 - **One font for all of them,** Overpass (OFL-1.1). Federal loses its serif headings, and
   Military its narrow ones.
 - **A color belongs to an application.** Bars that are not one are a neutral blue: solid is in,

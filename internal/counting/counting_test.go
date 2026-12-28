@@ -144,3 +144,32 @@ func TestPeerRouter(t *testing.T) {
 		}
 	}
 }
+
+// A site edge can have the WAN, the Internet and a cloud security service at once. The interface decides, and not the router.
+func TestASiteWithSeveralWaysToTheInternet(t *testing.T) {
+	c := New(&model.Settings{Routers: []model.Router{{ID: 301, Site: 101}}, Interfaces: []model.Interface{
+		{ID: 501, Router: 301, Name: "the user LAN", Role: model.RoleHosts, Indexes: always(1)},
+		{ID: 502, Router: 301, Name: "a tunnel to the data center", Role: model.RoleTunnel, Indexes: always(2)},
+		{ID: 503, Router: 301, Name: "a tunnel to a cloud security service", Role: model.RoleFirewall, Indexes: always(3)},
+		{ID: 504, Router: 301, Name: "the line to the Internet", Role: model.RoleFirewall, Indexes: always(4)},
+	}})
+	for _, x := range []struct {
+		what string
+		in   uint32
+		src  model.Scope
+		want model.Mark
+	}{
+		{"a person sends, whichever way it leaves", 1, model.ScopePrivate, model.Counted},
+		{"the data center answers: it counted where it entered", 2, model.ScopePrivate, model.Kept},
+		{"the Internet answers through the service", 3, model.ScopeInternet, model.Counted},
+		{"a remote person comes through the service: not counted yet (O-16)", 3, model.ScopePrivate, model.Kept},
+		{"the Internet answers on the line", 4, model.ScopeInternet, model.Counted},
+		{"the outer packet of a tunnel, whose far end has a range", 4, model.ScopeRegisteredRaw, model.Kept},
+		{"the same without that range counts twice", 4, model.ScopeInternet, model.Counted},
+	} {
+		r := &model.Record{Router: 301, InIf: x.in, OutIf: 1, Exported: at}
+		if _, role := c.Input(r); c.Mark(r, role, x.src) != x.want {
+			t.Errorf("%s: %s, want %s", x.what, c.Mark(r, role, x.src), x.want)
+		}
+	}
+}

@@ -160,7 +160,7 @@ func TestANameWithAComma(t *testing.T) {
 	}
 }
 
-// A network with many routers is seldom complete: only what is missing in a mass that matters makes a change unsure (P-20).
+// A network with many routers is seldom complete: only what is missing in a mass that matters makes a change unsure (D-61).
 func TestAChangeIsSureWhenLittleIsMissing(t *testing.T) {
 	const incomplete, unsure = apitypes.CoverageStatusIncomplete, "The changes are not sure"
 	whole := apitypes.Coverage{Status: apitypes.CoverageStatusComplete, Share: new(1.0)}

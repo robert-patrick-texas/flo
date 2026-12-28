@@ -112,7 +112,7 @@ export const slight = (...all: readonly (Schema['Info'] | undefined)[]): boolean
 		return c.share != null && c.share >= SLIGHT && c.share < 1 && c.lost <= 1 - SLIGHT;
 	});
 
-/** Why a change is not sure, or nothing: enough is missing in one of the two periods to matter (docs/DECISIONS.md, P-20). */
+/** Why a change is not sure, or nothing: enough is missing in one of the two periods to matter (docs/DECISIONS.md, D-61). */
 export const unsure = (
 	now: Schema['Info'] | undefined,
 	before: Schema['Info'] | undefined

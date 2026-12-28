@@ -207,7 +207,7 @@ comes from the range around it, and a note says so.
   were below `minimum` in both periods.
 - **`before` says of the other period what `info` says of the first.** When either one is
   incomplete, a page says beside the change how much is covered. It calls the change not sure when less than 99% is covered, when more than
-  1% of the records was lost, or when the share is not known (P-20). A row for a site that had a gap says so.
+  1% of the records was lost, or when the share is not known (D-61). A row for a site that had a gap says so.
 - **Questions over a limit wait in line,** up to `query.timeout`. A page sends all of its questions at once, and never tries
   again by itself. Only when 50 of one account wait does it get 429.
 - **What several panels or people ask at the same time, flo reads once,** and it gives that answer again for a minute at most. Not when

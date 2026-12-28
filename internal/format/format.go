@@ -176,7 +176,7 @@ func Covered(c apitypes.Coverage) string {
 }
 
 // Unsure says that enough is missing in one of two periods to matter: less than 99% of it is covered, or nobody knows how much
-// (docs/DECISIONS.md, P-20). The pages have the same rule in web/src/lib/frame/states.ts.
+// (docs/DECISIONS.md, D-61). The pages have the same rule in web/src/lib/frame/states.ts.
 func Unsure(now, before apitypes.Coverage) bool {
 	const enough = 0.99
 	return slices.ContainsFunc([]apitypes.Coverage{now, before}, func(c apitypes.Coverage) bool {

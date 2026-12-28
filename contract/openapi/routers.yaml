@@ -505,7 +505,7 @@ components:
         interfaces_from:
           type: string
           enum: [vakr, snmp, router, csv]
-          description: 'Who names its interfaces (P-06). router: the table that it sends with its flows'
+          description: 'Who names its interfaces (D-49). router: the table that it sends with its flows'
           example: router
         snmp_address:
           type: string

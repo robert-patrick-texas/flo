@@ -7336,7 +7336,7 @@ type Router struct {
 	// Interfaces Example: 6
 	Interfaces int64 `json:"interfaces"`
 
-	// InterfacesFrom Who names its interfaces (P-06). router: the table that it sends with its flows
+	// InterfacesFrom Who names its interfaces (D-49). router: the table that it sends with its flows
 	//
 	// Example: router
 	InterfacesFrom RouterInterfacesFrom `json:"interfaces_from"`
@@ -7387,7 +7387,7 @@ type Router struct {
 	WithoutRole int64 `json:"without_role"`
 }
 
-// RouterInterfacesFrom Who names its interfaces (P-06). router: the table that it sends with its flows
+// RouterInterfacesFrom Who names its interfaces (D-49). router: the table that it sends with its flows
 //
 // Example: router
 type RouterInterfacesFrom string
@@ -7604,7 +7604,7 @@ type RouterInput struct {
 	// Example: true
 	Enabled bool `json:"enabled"`
 
-	// InterfacesFrom Who names its interfaces (P-06). router: the table that it sends with its flows
+	// InterfacesFrom Who names its interfaces (D-49). router: the table that it sends with its flows
 	//
 	// Example: router
 	InterfacesFrom RouterInputInterfacesFrom `json:"interfaces_from"`
@@ -7631,7 +7631,7 @@ type RouterInput struct {
 	SnmpCredentialId *int64 `json:"snmp_credential_id"`
 }
 
-// RouterInputInterfacesFrom Who names its interfaces (P-06). router: the table that it sends with its flows
+// RouterInputInterfacesFrom Who names its interfaces (D-49). router: the table that it sends with its flows
 //
 // Example: router
 type RouterInputInterfacesFrom string

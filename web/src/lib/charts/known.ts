@@ -110,7 +110,7 @@ export const UNSEEN = 'none seen';
 /** What stands in the place of a row that is not there. undefined: `UNSEEN`. null: not known. */
 export type Absent = 0 | null | undefined;
 const SITE = /^((near|far|src|dst)\.)?site$|^data_center$/;
-/** A site or a router that was silent keeps its hatch: what it sent then is not known (docs/DECISIONS.md, P-20). */
+/** A site or a router that was silent keeps its hatch: what it sent then is not known (docs/DECISIONS.md, D-61). */
 export function absent(
 	answer: Seen,
 	fields: readonly string[]

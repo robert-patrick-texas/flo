@@ -135,7 +135,7 @@ export const POSITIONS: readonly Choice[] = [
 	{ value: 'internet-edge', name: 'Internet edge' }
 ];
 
-/** Who names the interfaces of a router (P-06). */
+/** Who names the interfaces of a router (D-49). */
 export const NAMERS: readonly Choice[] = [
 	{ value: 'vakr', name: 'vakr' },
 	{ value: 'snmp', name: 'SNMP, asked by flo' },

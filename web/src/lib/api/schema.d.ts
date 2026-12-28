@@ -7289,7 +7289,7 @@ export interface components {
              */
             enabled: boolean;
             /**
-             * @description Who names its interfaces (P-06). router: the table that it sends with its flows
+             * @description Who names its interfaces (D-49). router: the table that it sends with its flows
              * @example router
              * @enum {string}
              */

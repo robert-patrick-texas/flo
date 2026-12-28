@@ -11,7 +11,7 @@ flo has five components: a flow collector, a CLI with a TUI, a web API, a web in
 | Flow store | ClickHouse, one table of records plus narrow summaries ([data model](data-model.md)) | A batch is sent again safely because the collector asks first. ClickHouse's own [deduplication](https://clickhouse.com/docs/concepts/features/operations/insert/deduplicating-inserts-on-retries) lost batches in a trial ([data model](data-model.md#written-once)) |
 | Metadata | PostgreSQL | Sites, prefixes, interface roles, users, saved views, audit |
 | API | Go, one query layer for web, CLI and TUI | Operators never write SQL |
-| Web | TypeScript, SvelteKit, charts drawn by flo (P-03) | The map is drawn by flo from site coordinates. No map service |
+| Web | TypeScript, SvelteKit, charts drawn by flo (D-46) | The map is drawn by flo from site coordinates. No map service |
 | Service control | systemd | No Kubernetes |
 
 Python fits test data and offline analysis. Rust has no clear job here until profiling finds one.

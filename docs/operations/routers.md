@@ -219,6 +219,22 @@ Three mistakes make totals wrong:
   `interfaces_from` = `router` they do not come,** because a router does not send them: put them in the column `addresses` of `interfaces.csv`. Data quality says where they
   are missing.
 
+### A site with several ways out
+
+One router can carry the WAN and the Internet at once. That is no problem, because each interface has a role of its own:
+
+| Interface | Role | Why |
+|---|---|---|
+| The user LAN | `hosts` | All that people send counts here, whichever way it leaves |
+| A tunnel to your own network, such as IPsec to a data center | `tunnel` | What arrives has counted where it entered |
+| A tunnel to a cloud security service, such as Cloudflare, Zscaler or Prisma Access | `firewall`, and not `tunnel` | The answers of the Internet enter your network here |
+| The line to the Internet, with NAT on the router | `firewall` | The same |
+
+- **flo suggests `tunnel` for each interface with a name such as `Tunnel1`.** Change it for a cloud security service, or what people there get from the Internet counts nowhere.
+- **Give the far end of each tunnel a range,** with the scope `registered-no-nat` and a site. Else its encrypted packets count too, beside what is in them.
+- **Give the public address of the router a range** of the same kind, with the site. Answers on this line can carry that address and not that of the person: then they count for the site, and for no single host.
+- **The outside totals do not have this traffic.** They come from Internet edge routers only, whose interfaces all have the role `outside`.
+
 [Counting](../design/counting.md) has the whole rule. The names of the interfaces come from vakr, from SNMP, from the router or from a CSV: `interfaces_from`
 says it for each router.
 

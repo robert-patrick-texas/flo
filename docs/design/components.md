@@ -136,7 +136,7 @@ and nothing typed reaches the database. `search` takes text in the words of the 
 `view` is required to be one of three values: `counted` for enterprise totals, `interface` for what a chosen set of routers or interfaces saw, or `outside` for the Internet edge. This stops a chart from adding router observations together by accident.
 
 - **Protection.** Each query has a row, memory and time limit. Long ranges use summaries automatically, and the response says which resolution was used.
-- **Access rules apply here,** not in the browser, so an account has the same limits on the command line. No account is limited to one site yet (P-10).
+- **Access rules apply here,** not in the browser, so an account has the same limits on the command line. No account is limited to one site yet (D-53).
 - **Every response carries coverage.** If a router was silent during the period, the result says so.
 - **OpenAPI contract.** The TypeScript client is generated from it, and other tools can use the same contract.
 
@@ -382,7 +382,7 @@ A dashboard is a saved set of panels. A panel is one API query plus a visual, so
 
 - Built-in pages load in under 2 seconds at the 95th percentile, using summaries.
 - Every chart shows data age, resolution and coverage.
-- An application has the same color on all pages. Sites, routers and providers have none of their own: two neutral colors take turns, and their names tell them apart (P-19).
+- An application has the same color on all pages. Sites, routers and providers have none of their own: two neutral colors take turns, and their names tell them apart (D-60).
 - Heatmaps run from blue for low volume through green and yellow to red for high volume. Cells show their value where it fits, numbers 1 to 5 mark the highest cells, and rows are ranked by volume. An operator can compare colors across the whole table or within each row. Light-cb and Dark-cb, the themes for color blindness, use a blue and yellow scale instead.
 - Themes named Light, Dark, Light-cb and Dark-cb, keyboard navigation and dense tables are included from the start. The standard themes use the strongest colors for operators with full color vision.
 - Test two pages with real operators before building the rest: Explore, which covers sites, routers and search, and the dashboard builder.
@@ -418,4 +418,4 @@ Nothing from Akvorado itself is worth adopting. Its useful internals are separat
 | Interface classification rules | Its own code, AGPL | Write flo’s own; the idea is common and the code is not needed |
 | Web console and Kafka pipeline | Its own code, AGPL | Skip |
 
-For the interface, use [SvelteKit](https://github.com/sveltejs/kit) (MIT), as vakr does. flo draws its charts itself, as SVG or HTML. Only the graph of relationships, and a scatter plot if one comes, load [ECharts](https://github.com/apache/echarts) (Apache 2.0) (P-03). vakr's custom pages show how to arrange panels without a grid library. Use [Bubble Tea](https://github.com/charmbracelet/bubbletea) (MIT) for the TUI.
+For the interface, use [SvelteKit](https://github.com/sveltejs/kit) (MIT), as vakr does. flo draws its charts itself, as SVG or HTML. Only the graph of relationships, and a scatter plot if one comes, load [ECharts](https://github.com/apache/echarts) (Apache 2.0) (D-46). vakr's custom pages show how to arrange panels without a grid library. Use [Bubble Tea](https://github.com/charmbracelet/bubbletea) (MIT) for the TUI.

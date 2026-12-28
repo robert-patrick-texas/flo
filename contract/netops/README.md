@@ -5,7 +5,7 @@ This folder is a copy, word for word, of three things from
 `tools/contract.py` and `LICENSE.md`.
 
 **The copy is contract 1.4.1, tag `v1.4.1`, commit `7b43bb6`.** It is still a draft there.
-hirdir writes its inventory in this format, and `flo-worker` reads it (P-02).
+hirdir writes its inventory in this format, and `flo-worker` reads it (D-45).
 
 - **Don't edit the copy.** Change the format in netops-contract, then copy all three again
   and write the new commit here.

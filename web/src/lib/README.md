@@ -58,7 +58,7 @@ those that are not chosen. What was excluded, such as `-app:backup`, is out of e
 | `entity/`                                                  | The pages of a host, a server, an application, a router, an interface and a site. `open.ts` has `pageOf`, `pageAt` and `toHost`: from a name to its page, with the period |
 | `help/`                                                    | The help of each page (`texts.ts`), the note of the demo, and links to the other tools                                                                                    |
 | `wall/`                                                    | A dashboard that fills a screen                                                                                                                                           |
-| `charts/graph/`                                            | The graph of hosts, the only chart that loads ECharts (P-03). `place.ts` keeps each host where it was                                                                     |
+| `charts/graph/`                                            | The graph of hosts, the only chart that loads ECharts (D-46). `place.ts` keeps each host where it was                                                                     |
 | `charts/series.ts`                                         | From an answer to what a chart draws: `seriesOf`, `ranked`, `grid`. `sankey.ts` has `flowsOf`, `map.ts` `mapSites`, `change.ts` `changeOf`                                |
 | `table/`                                                   | `DataTable` for every list. `numbers.ts` makes the numbers behind a chart: `ofRanking`, `ofSeries`, `ofGrid`                                                              |
 | `forms/`                                                   | `Field`, `Check`, `Buttons`, `Dialog`, and `Wrong`, which puts each mistake of the API beside its field. `file.ts` reads a chosen file                                    |
@@ -83,7 +83,7 @@ numbers in an investigation, as that of a chart does.
 - **A cell that a silent router could have filled is not 0.** `grid` gives null there (`charts/known.ts`). Give it the answer of
   `useAnswer` as it is: its `asked` says the view, and so which router counted. When 99% or more is covered, it gives `undefined`
   for a cell that names no silent site or router: "none seen", and no hatch.
-- **A change is not sure when less than 99% of one of the two periods is covered** (P-20). Give `Changed` both: `info={a.info}
+- **A change is not sure when less than 99% of one of the two periods is covered** (D-61). Give `Changed` both: `info={a.info}
 before={a.before}`. `unsure(...)` says why, and `sure(...)` how much there is.
 - **An old answer stays while the next one loads,** so the question of now is not that of the numbers. `answer.asked` is.
 - **No address of a host stands in the address of a page.** `state/own.ts` keeps it in the tab, and Share sends it. A link to

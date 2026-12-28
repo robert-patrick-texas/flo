@@ -91,7 +91,7 @@ time, provider by site, and record loss by router over time.
 | R-23 | **Health also shows:** spool length, time to write to the database, time from arrival to searchable, days until the disk is full, and traffic from unknown ranges and unknown interfaces. | 1 |
 | R-24 | **Commands also give JSON Lines,** one record a line, for long lists. | 1 |
 | R-25 | **flo reports nothing to the outside about itself or its use.** It works with no Internet connection. | 1 |
-| R-26 | **Retention has a setting for each kind of data:** flow records, summaries by the minute, summaries by the hour, range pairs by the hour, and health (P-13). Keep about 30% of the disk free. | 1 |
+| R-26 | **Retention has a setting for each kind of data:** flow records, summaries by the minute, summaries by the hour, range pairs by the hour, and health (D-56). Keep about 30% of the disk free. | 1 |
 | R-27 | **Test the restore.** Settings and roles come back from a backup, and a spool that is read again counts nothing twice. | 1 |
 
 ## Targets for acceptance

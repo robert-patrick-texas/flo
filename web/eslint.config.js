@@ -45,7 +45,7 @@ export default ts.config(
 						{
 							group: ['echarts', 'echarts/*'],
 							message:
-								'ECharts is only for src/lib/charts/graph: flo draws the other charts itself (P-03).'
+								'ECharts is only for src/lib/charts/graph: flo draws the other charts itself (D-46).'
 						}
 					]
 				}

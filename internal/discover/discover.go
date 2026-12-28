@@ -1,5 +1,5 @@
 // Package discover keeps what flo knows of the interfaces of its routers, by asking them over SNMP. It is a part of
-// flo-worker, and asks only routers whose interfaces come from SNMP and that have a credential (P-06).
+// flo-worker, and asks only routers whose interfaces come from SNMP and that have a credential (D-49).
 //
 // Each router is asked once a day, spread over 30 minutes, and again when it restarted, when its flows name an interface that
 // flo does not know, and when a person says so. Every question is a job of the kind discover, so the page of the jobs shows it.

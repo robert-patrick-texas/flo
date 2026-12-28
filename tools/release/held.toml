@@ -3,4 +3,4 @@
 
 [[exception]]
 item = "typescript"
-reason = "The tools of Svelte do not take TypeScript 7 yet (docs/DECISIONS.md, P-03)."
+reason = "The tools of Svelte do not take TypeScript 7 yet (docs/DECISIONS.md, D-46)."

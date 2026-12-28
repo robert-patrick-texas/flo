@@ -18,7 +18,7 @@ The cost is a second installation, and a second set of users until all the tools
 | --- | --- | --- | --- |
 | Regions, sites, routers | hirdir | flo or CSV | hirdir can write the file now |
 | Locations in a site | hirdir | flo or CSV | vakr leaves locations out on purpose |
-| Interface names, descriptions, speeds, numbers and addresses | vakr | flo's own SNMP, the router's own table, or CSV (P-06) | Readable now with a read-only kiosk token. The raw port speed needs one call for each interface |
+| Interface names, descriptions, speeds, numbers and addresses | vakr | flo's own SNMP, the router's own table, or CSV (D-49) | Readable now with a read-only kiosk token. The raw port speed needs one call for each interface |
 | Circuits and their rates | hirdir | Entered in flo | Included in the hirdir file |
 | Address each router sends flows from | flo | None | The shared format carries only management addresses. For a router that vakr polls, vakr lists every interface address, so flo can propose the match |
 | SNMP credentials | flo | None | No tool shares them, which is right |
