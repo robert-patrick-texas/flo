@@ -39,6 +39,15 @@ For each router (sending address and observation domain):
 - at a site with two routers on one LAN: what each one reports for a multicast packet, above all
   the output interface. Both may count it today ([why](../contract/flows.md))
 
+**In the first capture of a Juniper router,** look at these. flo rests on them, and so far they come from documents and users alone. Take ten minutes, with a transfer that runs all the time:
+
+- **Does the start repeat?** The records of one long flow have the same start, a new end, and only the bytes since the last record. When the bytes add up instead, flo cannot count them.
+- **How far are two reports of one flow apart?** One active timeout is right. The first one can take up to a minute longer.
+- **Do parts of one flow come twice?** Two records with the same ends in the same minute, with other bytes. See whether they have the same start, the same observation domain and the same source port.
+- **Does each record say why it was sent** (field 136)? 2 is the active timeout. Without it, flo can take a second part with the same start for the next report of the first one.
+- **Does it take every packet?** The option data says the rate, and the bytes of one interface agree with its counter.
+- **Does the clock of the start move** when NTP corrects the clock of the router? Compare the start of one flow before and after.
+
 For the collector: packets the kernel dropped on the socket, receive buffer size asked for
 and granted, CPU and memory.
 
