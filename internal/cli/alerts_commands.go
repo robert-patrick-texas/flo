@@ -54,7 +54,7 @@ func alertsList(a *App) *cobra.Command {
 			for _, x := range found.Items {
 				t.Rows = append(t.Rows, []any{x.Id, x.OpenedAt, moment(x.ClosedAt), string(x.Severity), x.Title, x.Why, x.SeenBy, x.Kind, x.Rule.Name, moment(x.LastAt), x.Page})
 			}
-			if len(found.Items) == 0 { // the same words for each role: alerts about watched ranges are not for everybody (P-18)
+			if len(found.Items) == 0 { // the same words for each role: alerts about watched ranges are not for everybody (D-33)
 				t.Notes = []string{map[string]string{"open": "No open alert", "closed": "No closed alert", "all": "No alert"}[state] + " to show here."}
 			}
 			if state == "open" {

@@ -1,6 +1,6 @@
 package decode
 
-// Lack is what a record does not show and flo needs, or what flo cannot believe. flo does not repair it (P-23 in docs/DECISIONS.md): the
+// Lack is what a record does not show and flo needs, or what flo cannot believe. flo does not repair it (D-34 in docs/DECISIONS.md): the
 // coverage of the router falls, and its page names what to change. A record has one lack at most, and one that arrived.
 type Lack uint8
 

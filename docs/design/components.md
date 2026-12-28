@@ -340,7 +340,7 @@ The list is kept in flo, or synced from hirdir. vakr supplies interfaces only (D
 Every filter, traffic group, time range, direction and chart choice fits in one link. Opening it shows the same view.
 
 - **Two forms.** A readable link suits scripts and bookmarks. A short code, stored on the server, suits tickets and email. Prefer the short code when a filter holds an address, because links end up in browser history, mail and proxy logs.
-- **A link never grants access.** The reader signs in and sees only what their own role allows. A link about watched or threat ranges is not there for a read-only account, as if nobody had made it (P-17).
+- **A link never grants access.** The reader signs in and sees only what their own role allows. A link about watched or threat ranges is not there for a read-only account, as if nobody had made it (D-32).
 - **Exact or moving time.** The sender chooses these exact times, for an incident, or the last few hours, for a daily check.
 - **Links outlive the data.** After the 10 to 30 day limit, an old link opens on summaries, or says that the detail is gone.
 - **Groups can change.** A link records the version of each group it uses. If the definition has changed since, the page says so and leads to its history. It shows the current one.

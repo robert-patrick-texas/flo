@@ -8,7 +8,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
-// Here stands all that flo cannot count as a router sends it (P-23 in docs/DECISIONS.md). For each case flo does the same three things: the
+// Here stands all that flo cannot count as a router sends it (D-34 in docs/DECISIONS.md). For each case flo does the same three things: the
 // records count as Broken, so that no total looks complete; the page of the router gets one event; and that says what to change.
 // docs/operations/routers.md has the list for people. The first ones are those of the decoder, which sees them in one record. The others show
 // in what a router does over some minutes. When two of them hold for a minute, the later one takes more.

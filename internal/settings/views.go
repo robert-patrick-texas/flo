@@ -30,7 +30,7 @@ func viewsOf(s model.SettingsSource) *views {
 var everything = model.Viewer{Role: model.Operator}
 
 // restricted says that a view names what no read-only account knows: the class watched or threat, a group made of them, or a
-// range that only the list of those ranges names (P-17). Any other range that is watched shows as if it were not.
+// range that only the list of those ranges names (D-32). Any other range that is watched shows as if it were not.
 func (v *views) restricted(search string, selection []apitypes.Term) bool {
 	now := v.of.Current()
 	read, err := v.search.Parse(context.Background(), everything, search)

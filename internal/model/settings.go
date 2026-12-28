@@ -123,7 +123,7 @@ type Range struct {
 	Function     string            `json:"function"`
 	Tags         map[string]string `json:"tags,omitempty"` // address tags, looked up when a query runs
 	// WatchOnly says that nothing but the list of watched and threat ranges names the prefix. A read-only account sees the
-	// range around it in its place (P-17). It stays on a range that has ended.
+	// range around it in its place (D-32). It stays on a range that has ended.
 	WatchOnly bool `json:"watch_only,omitempty"`
 }
 

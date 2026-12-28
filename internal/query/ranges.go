@@ -170,7 +170,7 @@ func (b *builder) number(side string) string {
 func bits6(p netip.Prefix) int { return p.Bits() + 128 - p.Addr().BitLen() }
 
 // visible gives for each range that a reader does not see (Range.WatchOnly) the one that shows in its place. Every other one
-// shows to it as any range does, without the class watched or threat: to hide it would tell (P-17).
+// shows to it as any range does, without the class watched or threat: to hide it would tell (D-32).
 func (ix *index) visible() pairs {
 	var p pairs
 	for i := range ix.s.Ranges {

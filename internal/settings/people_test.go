@@ -129,7 +129,7 @@ func TestWhoSeesADashboard(t *testing.T) {
 	b.wants(err, "not_possible")
 }
 
-// Each way to the content of another person's personal dashboard leaves a line in the audit (O-07), and the audit is no such way.
+// Each way to the content of another person's personal dashboard leaves a line in the audit (D-35), and the audit is no such way.
 func TestAnAdminReadsAPersonalDashboard(t *testing.T) {
 	b := newBench(t)
 	in := apitypes.DashboardInput{Name: "Mine", Enabled: true, Content: apitypes.DashboardContent{Focus: apitypes.Focus{Search: "host:198.18.1.77"}, Panels: []apitypes.Panel{}}}

@@ -35,7 +35,7 @@ func investigated(t *testing.T) (*Querier, *model.Settings) {
 }
 
 // TestNothingTellsAReader: a read-only account gets the total of an operator for every label, organization and group. A range
-// that only the watch list names shows as the one around it, and any other one as if it were not watched (P-17).
+// that only the watch list names shows as the one around it, and any other one as if it were not watched (D-32).
 func TestNothingTellsAReader(t *testing.T) {
 	q, _ := investigated(t)
 	ask := func(v model.Viewer, in model.Query) *model.Answer {

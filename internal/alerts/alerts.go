@@ -3,7 +3,7 @@
 //
 // Three things hold everywhere here:
 //   - what is not known opens nothing and closes nothing. A router that is silent has not less traffic;
-//   - a rule that everyone sees is judged as a read-only account, so its alerts cannot tell what is watched (D-26, P-17);
+//   - a rule that everyone sees is judged as a read-only account, so its alerts cannot tell what is watched (D-26, D-32);
 //   - a message that leaves the server about any other alert says only that there is one.
 package alerts
 

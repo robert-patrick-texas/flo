@@ -226,7 +226,7 @@ func TestWatchedRangesOfAFile(t *testing.T) {
 	if b.count("SELECT count(*) FROM job WHERE kind = 'backward-search'") != 1 {
 		t.Error("nobody looks for earlier contact")
 	}
-	// With another fact the range is known from elsewhere, and everybody sees it (P-17). The import says so.
+	// With another fact the range is known from elsewhere, and everybody sees it (D-32). The import says so.
 	hidden := func(prefix string) bool {
 		return slices.ContainsFunc(b.published().Ranges, func(r model.Range) bool { return r.Prefix == netip.MustParsePrefix(prefix) && r.WatchOnly })
 	}

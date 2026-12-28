@@ -179,7 +179,7 @@ func TestAReaderWhoLeaves(t *testing.T) {
 }
 
 // TestTheUnknownTrafficOfAWatchedAddress: a watched range says nothing about whose an address is. So the traffic stays unknown, and
-// no reader learns from this list that somebody watches it (P-17).
+// no reader learns from this list that somebody watches it (D-32).
 func TestTheUnknownTrafficOfAWatchedAddress(t *testing.T) {
 	w := newWorld(t)
 	_, _, err := w.store.Watched.Create(t.Context(), w.actor(w.operator), apitypes.WatchRangeInput{Prefix: "198.18.200.9/32", Class: "threat", Owner: "Example", Reason: "Ticket 1234", Confirm: true, Enabled: true}, false)

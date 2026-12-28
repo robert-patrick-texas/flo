@@ -60,7 +60,7 @@ func (m *Model) state(w, most int) []string {
 		return wrap(words, w)[:1]
 	}
 	facts := []string{fmt.Sprintf("%s of %s routers report", format.Count(float64(s.RoutersReporting)), format.Count(float64(s.RoutersExpected))), rate(s.RecordsPerSecond) + " records/s"}
-	if s.AlertsOpen > 0 { // "0 open alerts" could be false: see P-18
+	if s.AlertsOpen > 0 { // "0 open alerts" could be false: see D-33
 		facts = append(facts, format.Plural(s.AlertsOpen, "open alert"))
 	}
 	if s.SpoolRecords > 0 {

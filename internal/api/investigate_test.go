@@ -132,7 +132,7 @@ func (w *world) tellsNothing(id int64, number string) {
 }
 
 // TestAPinAboutAWatchedRange: an operator pins charts that name a range which only the watch list knows. A read-only account
-// sees none of them, and no word about it. An admin sees all (D-26, P-17).
+// sees none of them, and no word about it. An admin sees all (D-26, D-32).
 func TestAPinAboutAWatchedRange(t *testing.T) {
 	w := newWorld(t)
 	w.watch()
