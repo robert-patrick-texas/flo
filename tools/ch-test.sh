@@ -24,6 +24,7 @@ start)
     port=${3:-} memory=${4:-8g} cpus=${5:-8}
     [[ $port =~ ^[0-9]+$ ]] && [ "$port" -ge 19100 ] && [ "$port" -le 22999 ] ||
         fail "give a port from 19100 to 22999"
+    [ "$cpus" -le "$(nproc --all)" ] || cpus=$(nproc --all) # Docker refuses more than the host has
     docker container inspect "$name" >/dev/null 2>&1 && fail "$name exists: run \"$0 stop $run\" first"
     [ -z "$(ss -Hltn "sport = :$port")" ] || fail "port $port is in use on this host"
     docker run -d --name "$name" --network host --memory "$memory" --cpus "$cpus" \
