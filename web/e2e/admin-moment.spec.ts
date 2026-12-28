@@ -123,6 +123,39 @@ test('the mark keeps its time when newer points come', async ({ page }) => {
 	await unmarked(page, 'one');
 });
 
+test('another period marks the step that holds the moment, and none when it ends before it', async ({
+	page
+}) => {
+	await two(page);
+	await changes<Schema['CollectorSeries']>(page, '/collectors/*/series*', (s, asked) => {
+		Object.assign(s, VALUES);
+		const last = asked.searchParams.get('last');
+		if (last === '24h') return;
+		// Five points: the newest begins at 10:00 with steps of 30 minutes, and at 08:00 with steps of 2 hours.
+		const [step, newest] = last === '7d' ? [1800, 0] : [7200, -7_200_000];
+		const start = new Date(Date.parse(s.start) + newest - 4 * step * 1000).toISOString();
+		const five = Object.entries(VALUES).map(([line, all]) => [line, all.slice(0, 5)]);
+		Object.assign(s, { start, step }, Object.fromEntries(five));
+	});
+	const cpu = graph(page, 'one', 'Processor');
+	const marks = collector(page, 'one').locator('path.at');
+	const period = page.getByLabel('Graphs');
+	await cpu.focus();
+	await page.keyboard.press('End');
+	await page.keyboard.press('ArrowLeft');
+	await marked(page, 'one', 4);
+	// 10:20 is in the second half of the step from 10:00 to 10:30.
+	await period.selectOption({ label: 'Last 7 days' });
+	await expect(cpu).toHaveAttribute('aria-valuetext', /10:00.*: 14%$/);
+	await expect(marks).toHaveCount(5);
+	// The newest step ends at 10:00: the words say it, and no mark stands where no point is.
+	await period.selectOption({ label: 'Last 30 days' });
+	await expect(cpu).toHaveAttribute('aria-valuetext', /08:00.*: 14%$/);
+	await expect(marks).toHaveCount(0);
+	await period.selectOption({ label: 'Last 24 hours' });
+	await marked(page, 'one', 4);
+});
+
 test.describe('with a finger', () => {
 	test.use({ hasTouch: true, isMobile: true, viewport: { width: 412, height: 839 } });
 	test('a touch marks the moment in all five graphs, and it stays', async ({ page }) => {

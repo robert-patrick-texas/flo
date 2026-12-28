@@ -53,7 +53,8 @@
 	const marks = $derived(
 		n > 1 ? ticks(start, time(n - 1), Math.max(2, Math.floor((width - left) / 110))) : []
 	);
-	const near = $derived(at === null ? -1 : Math.round((at - start) / (step * 1000)));
+	/** A point stands for the time from its start to the next one, also when another period has longer steps. */
+	const near = $derived(at === null ? -1 : Math.floor((at - start) / (step * 1000)));
 	/** null: nobody points at a moment, or it is not in this period. */
 	const spot = $derived(near >= 0 && near < n ? near : null);
 	/** The newest point that is known, while nobody points at one. */

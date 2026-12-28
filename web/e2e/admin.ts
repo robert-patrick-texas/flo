@@ -39,11 +39,11 @@ export const says = (page: Page, path: string, json: unknown, status = 200) =>
 		})
 	);
 /** Changes the answer of a route on its way to the page. */
-export const changes = <T>(page: Page, path: string, change: (answer: T) => void) =>
+export const changes = <T>(page: Page, path: string, change: (answer: T, asked: URL) => void) =>
 	page.route(`**/api/v1${path}`, async (route) => {
 		const response = await route.fetch();
 		const json = (await response.json()) as T;
-		change(json);
+		change(json, new URL(route.request().url()));
 		await route.fulfill({ response, json });
 	});
 
