@@ -88,7 +88,7 @@ type domain struct {
 	News      bool                  `json:"-"`
 
 	times      timeouts
-	missed     int // long records in a row without one before them, of a router that repeats the start
+	missed     int // records in a row without the one that must be before them: see miss
 	missedFrom int64
 	sent       map[int64]model.RouterMinute
 }

@@ -283,6 +283,9 @@ func (r *Router) state(d *domain, at int64) model.RouterState {
 	if d.times.young(at, d.Timeouts[0]) { // the values from before hold
 		s.ActiveMs, s.IdleMs = max(s.ActiveMs, d.Timeouts[0]), cmp.Or(s.IdleMs, d.Timeouts[1])
 	}
+	if d.repeats() { // it has no long flow now, and nothing else tells its timeout
+		s.ActiveMs = cmp.Or(s.ActiveMs, d.Timeouts[0])
+	}
 	d.Timeouts = [2]int64{s.ActiveMs, s.IdleMs}
 	var mine []*decode.Template
 	every := int64(math.MaxInt64)

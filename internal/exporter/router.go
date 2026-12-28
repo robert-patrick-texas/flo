@@ -286,7 +286,7 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 			// It can have the times of two clocks. So it ends with its arrival, and an active timeout before that is the earliest that it can begin.
 			rec.ClockShift, bad = at-max(rec.Start, rec.End), true
 			rec.Before, c.Lack = max(rec.Before, rec.End-rec.Start-d.active()), max(c.Lack, lackClock)
-		} else if rec.ClockShift, bad = rec.ShiftFor(d.Behind, d.ClockOff); tells > 0 {
+		} else if rec.ClockShift, bad = rec.ShiftFor(d.Behind, d.ClockOff); tells >= 0 {
 			d.times.see(rec, tells)
 			if tells > onTime && !d.repeats() {
 				d.News = d.Longest.see(tells, at) || d.News

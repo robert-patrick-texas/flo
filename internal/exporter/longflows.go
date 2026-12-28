@@ -75,8 +75,8 @@ func (d *domain) repeats() bool { return d.Repeats >= sureRepeat }
 func (d *domain) active() int64 { return max(minute, d.Timeouts[0]) }
 
 // goesOn sets where a record of a long flow begins. h is its flow. It gives the time that the record tells about the timeouts of the router, in
-// ms: how long it lasted, or how long after the one before it came. 0: it tells nothing.
-func (r *Router) goesOn(d *domain, c *counts, rec *model.Record, note *decode.Note, h uint64, at int64) (tells int64) {
+// ms: how long it lasted, or how long after the one before it came. Below 0: it tells nothing.
+func (r *Router) goesOn(d *domain, c *counts, rec *model.Record, note *decode.Note, h uint64, at int64) int64 {
 	lasted, active := rec.End-rec.Start, d.active()
 	if rec.Start == 0 || lasted < longFlow {
 		return lasted
@@ -84,14 +84,15 @@ func (r *Router) goesOn(d *domain, c *counts, rec *model.Record, note *decode.No
 	h = maphash.Comparable(r.copies.seed, [2]uint64{h, uint64(d.ID)})
 	was, again := r.long.flows[h]
 	after, ends := lasted-int64(was.to), ended(rec, note)
-	from, most := int64(0), active+minute // the first record comes with the next full minute after the timeout
-	switch {
+	from, most, tells := int64(0), active+minute, int64(-1) // the first record comes with the next full minute after the timeout
+	switch old := !again && lasted > most; {
 	case !again && !d.repeats():
-		tells = lasted
-		c.Old = c.Old || lasted > most // if the router repeats the start after all, most of its bytes stand in the wrong minutes
-		most = lasted
+		c.Old = c.Old || old // if the router repeats the start after all, most of its bytes stand in the wrong minutes
+		tells, most = lasted, lasted
 	case !again:
-		d.miss(at)
+		if old {
+			d.miss(at)
+		}
 	case after <= 0 || was.ended || note.Ended == decode.ActiveTimeout && after < longFlow:
 		// It is of another chip, with a part of the same flow, or it came late: the same time once more.
 		from = int64(was.from)
@@ -146,21 +147,21 @@ func (d *domain) hit() {
 	}
 }
 
-// miss notes a long record without one before it, of a router that repeats the start. When only such records come for ten minutes, it is another
-// router now, or somebody changed it.
+// miss notes a record that must have one before it, and has none. After a gap there are such records. When only they come for ten minutes, it is
+// another router now, or somebody changed it.
 func (d *domain) miss(at int64) {
 	if d.missed++; d.missed == 1 {
 		d.missedFrom = at
 	}
-	if d.missed >= 10 && at-d.missedFrom > max(10*minute, 3*d.active()) {
+	if d.missed >= 3 && at-d.missedFrom > max(10*minute, 3*d.active()) {
 		d.Repeats = 0
 	}
 }
 
 // growth looks for a router that sends the amounts of the whole flow in each record, against the standard: they only grow, and flo would count
 // them again and again. In a record with right amounts they are larger than in the one before in half of the cases at most, and a fall sets the
-// count back to 0. So 40 in a row come by chance once in 10^12 times, and a flow of its own has to grow in each of them for five timeouts: with ten
-// such records a minute, that is once in 200,000 years for a router. A router with thousands of them a second would need a million in a row.
+// count back to 0. So 40 in a row come by chance once in 10^12 times. With ten such records a minute, that is once in 200,000 years for a router.
+// The 40 also have to come over five timeouts: a router with thousands of such records a second would need a million in a row.
 func (d *domain) growth(grew bool, after, at int64) {
 	if !grew {
 		d.Grown, d.Totals = 0, false
