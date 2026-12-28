@@ -196,7 +196,7 @@ func (s *Server) createRebuild(c *call) (any, error) {
 			return err
 		}
 		if running {
-			return apitypes.Problem{Code: "busy", Status: http.StatusConflict, Title: "Another rebuild is not done yet.", Next: "Wait for its end. flo jobs shows it."}
+			return apitypes.Problem{Code: "busy", Status: http.StatusConflict, Title: "Another rebuild is not done yet.", Next: "Wait for its end. The page Admin, Jobs shows it."}
 		}
 		if err := tx.QueryRow(c.ctx(), "INSERT INTO job (kind, input, created_by, actor) VALUES ('rebuild', $1, $2, $3) RETURNING id", in, c.actor().ID(), c.actor().Shown()).Scan(&id); err != nil {
 			return err
