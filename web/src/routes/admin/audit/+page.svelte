@@ -73,11 +73,7 @@
 		{ value: '', name: 'Anything' },
 		...Object.entries(ACTIONS).map(([value, name]) => ({ value, name }))
 	];
-	const kinds = [
-		{ value: '', name: 'Anything' },
-		...KINDS_AUDIT,
-		{ value: 'audit', name: 'The audit' }
-	];
+	const kinds = [{ value: '', name: 'Anything' }, ...KINDS_AUDIT];
 	const cols: Col<Row>[] = [
 		{ id: 'at', name: 'When', whole: true, text: (r) => at(r.at) },
 		{ id: 'by', name: 'Who', cell: who },

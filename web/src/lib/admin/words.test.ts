@@ -113,12 +113,13 @@ test('the filter of the audit has every kind that the server writes', () => {
 			const text = readFileSync(new URL(f, root), 'utf8');
 			// What is written by hand, and the lists of the settings with their kind.
 			return [
-				...text.matchAll(/audit\.Entry\{[^}]*\bKind: "([\w-]+)"/g),
+				...text.matchAll(/\bEntry\{[^}]*\bKind: "([\w-]+)"/g),
 				...text.matchAll(/&Set\[.*\bkind: "([\w-]+)"/g)
 			].map((m) => m[1]);
 		});
 	expect(written).toContain('sender');
 	expect(written).toContain('label');
+	expect(written).toContain('audit');
 	const known = KINDS_AUDIT.map((k) => k.value);
 	expect([...new Set(written)].filter((k) => !known.includes(k ?? ''))).toEqual([]);
 });

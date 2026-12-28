@@ -265,14 +265,15 @@ export const KINDS_AUDIT: readonly Choice[] = [
 	{ value: 'flows', name: 'Stored flows, counted again' },
 	{ value: 'investigation', name: 'Investigations' },
 	{ value: 'export', name: 'Exports' },
-	{ value: 'csv', name: 'Saved CSV files' },
+	{ value: 'csv', name: 'Saved files' },
 	{ value: 'settings', name: 'Settings' },
 	{ value: 'tool-links', name: 'Links to other tools' },
 	{ value: 'alert', name: 'Alerts, marked as seen' },
 	{ value: 'alert-channels', name: 'Where alerts go' },
 	{ value: 'demo', name: 'Demo network' },
 	{ value: 'token', name: 'Tokens' },
-	{ value: 'job', name: 'Jobs' }
+	{ value: 'job', name: 'Jobs' },
+	{ value: 'audit', name: 'The audit' }
 ];
 
 const FIELDS = ['site', 'organization', 'scope', 'class', 'function'];
