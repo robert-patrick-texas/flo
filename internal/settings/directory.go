@@ -59,7 +59,7 @@ func (s *Store) ASNames(ctx context.Context, numbers []uint32) (map[uint32]strin
 // Covering gives what each source, and the watch list, say of the ranges that hold an address. Values that an overruling
 // row masks, and the watch list, are for some eyes only: see ranges.Unmasked and model.Class.ForReader.
 func (s *Store) Covering(ctx context.Context, a netip.Addr) ([]model.SourceRange, error) {
-	return said(ctx, s.db, " AND prefix >>= $1", model.PlainAddress(a))
+	return s.said(ctx, s.db, " AND prefix >>= $1", model.PlainAddress(a))
 }
 
 // Around gives what each source, and the watch list, say of the ranges that hold any one of a list: for a page of the merged
@@ -76,5 +76,5 @@ func (s *Store) Around(ctx context.Context, list []netip.Prefix) ([]model.Source
 			seen[around], could = true, append(could, around)
 		}
 	}
-	return said(ctx, s.db, " AND prefix = ANY($1::cidr[])", could)
+	return s.said(ctx, s.db, " AND prefix = ANY($1::cidr[])", could)
 }

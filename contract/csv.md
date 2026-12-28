@@ -37,7 +37,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | `class` | `extranet`, `watched`, `threat` or `internal`, with `;` between them. A row with `watched` or `threat` also goes to the list of the page Security, with the name of the file as its owner. There an operator sees it |
 | `tags` | `key=value`, with `;` between them |
 | `overrule` | `fields` or `all`: [what it does](../docs/design/addresses.md#overruling-smaller-ranges) |
-| `expires` | `2027-06-30` |
+| `expires` | `2027-06-30`: the last day. It ends at midnight in the time zone of flo (`time.zone`) |
 | `protocol` | `tcp`, `udp` or a number |
 
 In `ranges`, the word `none` clears a value on purpose.

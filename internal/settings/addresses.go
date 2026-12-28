@@ -138,15 +138,10 @@ func WrongWords(in apitypes.RangeEntryInput) ([]apitypes.FieldProblem, error) {
 	return m, nil
 }
 
-// Expired says that a last day is over, as notExpired does.
-func Expired(day time.Time) bool {
-	return !day.IsZero() && day.Before(time.Now().UTC().Truncate(24*time.Hour))
-}
-
 // warnExpired says that a range has no effect any more.
 func (tx *Tx) warnExpired(expires string) {
-	if day, err := time.Parse(time.DateOnly, expires); err == nil && Expired(day) {
-		tx.Warn("A range whose last day is over has no effect. Look at the day in expires: it ends at midnight UTC.")
+	if day, err := time.Parse(time.DateOnly, expires); err == nil && tx.s.Expired(day) {
+		tx.Warn("A range whose last day is over has no effect. Look at the day in expires: it ends at midnight in %s.", tx.s.o.Zone)
 	}
 }
 
@@ -216,7 +211,7 @@ func entryColumns(in *apitypes.RangeEntryInput) map[string]any {
 func (tx *Tx) EditEntry(ctx context.Context, prefix string, edit func(*apitypes.RangeEntryInput)) error {
 	var id int64
 	var valid bool
-	err := tx.QueryRow(ctx, "SELECT id, "+notExpired+" FROM range_entry WHERE prefix = $1::cidr AND source_id = "+csvSource, prefix).Scan(&id, &valid)
+	err := tx.QueryRow(ctx, "SELECT id, "+tx.s.notExpired()+" FROM range_entry WHERE prefix = $1::cidr AND source_id = "+csvSource, prefix).Scan(&id, &valid)
 	if errors.Is(err, pgx.ErrNoRows) {
 		in := apitypes.RangeEntryInput{Prefix: prefix}
 		edit(&in)

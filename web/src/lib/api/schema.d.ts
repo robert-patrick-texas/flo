@@ -6802,7 +6802,10 @@ export interface components {
              * @example
              */
             class?: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description The last day. It ends at midnight in the time zone of flo
+             */
             expires?: string;
             /** @example user */
             function?: string;
@@ -9332,7 +9335,7 @@ export interface components {
             enabled: boolean;
             /**
              * Format: date
-             * @description null: never. Old threat addresses pass to innocent users
+             * @description The last day, which ends at midnight in the time zone of flo. null: never. Old threat addresses pass to innocent users
              * @example 2027-03-31
              */
             expires: string | null;

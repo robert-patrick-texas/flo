@@ -120,10 +120,10 @@ type watched struct {
 	prefix netip.Prefix
 }
 
-// inForce reads the ranges that are watched now. One ends with its day in UTC, as for alerts and in the published settings. However
+// inForce reads the ranges that are watched now. One ends with its day in the zone of flo, as for alerts and in the published settings. However
 // many pages the list has, it is one look at it.
 func (p *Page) inForce(ctx context.Context, who audit.Actor) (out []watched, err error) {
-	today := p.Now().UTC().Format(time.DateOnly)
+	today := p.Now().In(p.Questions.Zone()).Format(time.DateOnly)
 	f := settings.Filter{State: "on", Limit: 1000}
 	for {
 		page, err := p.Settings.Watched.List(ctx, who, f)

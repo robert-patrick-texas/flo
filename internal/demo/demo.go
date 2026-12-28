@@ -133,7 +133,7 @@ func Open(ctx context.Context, p Place) (*World, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := &World{DB: db, Store: settings.New(db, settings.Options{Directory: p.Folder})}
+	w := &World{DB: db, Store: settings.New(db, settings.Options{Directory: p.Folder, Zone: p.Zone})}
 	if err := w.open(ctx, p); err != nil {
 		w.Close()
 		return nil, err

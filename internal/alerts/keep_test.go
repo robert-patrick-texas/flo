@@ -220,3 +220,19 @@ func TestPages(t *testing.T) {
 		t.Errorf("since 12:02 only those that are still open: %+v %v", l, err)
 	}
 }
+
+// A watched range ends with its last day in the zone of flo: at 03:00 UTC that day still goes on in New York.
+func TestAWatchedRangeEndsInTheZoneOfFlo(t *testing.T) {
+	b := newBench(t)
+	_, err := b.pg.Exec(t.Context(), "INSERT INTO watch_range (prefix, class, owner, reason, source, expires) VALUES ('203.0.113.200/32', 'threat', 'example', '', 'flo', '2026-12-14')")
+	must(t, err)
+	for zone, want := range map[string]int{"UTC": 0, "America/New_York": 1} {
+		at, err := time.LoadLocation(zone)
+		must(t, err)
+		b.o.Zone = func() *time.Location { return at }
+		list, err := b.watchedRanges(t.Context(), &rule{}, &found{to: time.Date(2026, 12, 15, 3, 0, 0, 0, time.UTC)})
+		if err != nil || len(list) != want {
+			t.Errorf("%s: %d ranges, want %d (%v)", zone, len(list), want, err)
+		}
+	}
+}

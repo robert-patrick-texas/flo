@@ -590,7 +590,7 @@ components:
           enum: ['no', fields, all]
           description: Win over smaller ranges of other sources
           example: 'no'
-        expires: {type: string, format: date}
+        expires: {type: string, format: date, description: The last day. It ends at midnight in the time zone of flo}
         reason: {type: string, maxLength: 500}
       required: [prefix]
 

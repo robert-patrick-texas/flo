@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Schema } from '#lib/api/client.ts';
 import { missing } from '#lib/frame/states.ts';
+import { setZone } from '#lib/time.ts';
 import { contactNumbers, fanNumbers } from './numbers.ts';
 import {
 	ending,
@@ -142,4 +143,9 @@ test('a contact both ways is one, and the words of a range and of an amount', ()
 		{ text: '2027-03-31' },
 		{ text: 'No end' }
 	]);
+	// The 26th goes on in New York when it is over in UTC.
+	setZone('America/New_York');
+	expect(ending('2026-12-26', Date.parse('2026-12-27T04:59:00Z')).text).toBe('2026-12-26, soon');
+	expect(ending('2026-12-26', Date.parse('2026-12-27T05:00:00Z')).text).toBe('Ended 2026-12-26');
+	setZone('UTC');
 });

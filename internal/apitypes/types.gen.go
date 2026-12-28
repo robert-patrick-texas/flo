@@ -6963,7 +6963,9 @@ type RangeEntry struct {
 
 	// DisabledBy Who did it
 	DisabledBy string `json:"disabled_by,omitempty,omitzero"`
-	Expires    string `json:"expires,omitempty,omitzero"`
+
+	// Expires The last day. It ends at midnight in the time zone of flo
+	Expires string `json:"expires,omitempty,omitzero"`
 
 	// Function Example: user
 	Function string `json:"function,omitempty,omitzero"`
@@ -7034,7 +7036,9 @@ type RangeEntryInput struct {
 	// Class extranet or internal, none, or "". watched and threat are refused here. POST /watch-ranges takes them
 	//
 	// Example:
-	Class   string `json:"class,omitempty,omitzero"`
+	Class string `json:"class,omitempty,omitzero"`
+
+	// Expires The last day. It ends at midnight in the time zone of flo
 	Expires string `json:"expires,omitempty,omitzero"`
 
 	// Function Example: user
@@ -9429,7 +9433,7 @@ type WatchRange struct {
 	// Example: true
 	Enabled bool `json:"enabled"`
 
-	// Expires null: never. Old threat addresses pass to innocent users
+	// Expires The last day, which ends at midnight in the time zone of flo. null: never. Old threat addresses pass to innocent users
 	//
 	// Example: 2027-03-31
 	Expires *string `json:"expires"`
@@ -9499,7 +9503,7 @@ type WatchRangeInput struct {
 	// Example: true
 	Enabled bool `json:"enabled"`
 
-	// Expires null: never. Old threat addresses pass to innocent users
+	// Expires The last day, which ends at midnight in the time zone of flo. null: never. Old threat addresses pass to innocent users
 	//
 	// Example: 2027-03-31
 	Expires *string `json:"expires"`

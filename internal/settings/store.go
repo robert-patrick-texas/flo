@@ -31,6 +31,7 @@ type Options struct {
 	Directory string               // settings.directory
 	Sealer    *secret.Sealer       // nil: a secret is refused, with the reason
 	Keep      func() time.Duration // how long an ended range stays: retention.hour_days, or longer
+	Zone      *time.Location       // time.zone: the last day of a range ends at its midnight. nil: UTC
 }
 
 // Store is safe for several goroutines.
@@ -68,6 +69,9 @@ type Store struct {
 func New(db *pgxpool.Pool, o Options) *Store {
 	if o.Keep == nil {
 		o.Keep = func() time.Duration { return 400 * 24 * time.Hour }
+	}
+	if o.Zone == nil {
+		o.Zone = time.UTC
 	}
 	s := &Store{db: db, o: o}
 	s.current.Store(&model.Settings{Format: model.SettingsFormat})

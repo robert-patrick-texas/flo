@@ -126,11 +126,11 @@ func (e *Engine) prefixes(of map[string]float64) map[string]netip.Prefix {
 	return out
 }
 
-// watchedRanges reads the entries in force that a rule is about. An entry ends with its day in UTC, as in the published settings.
+// watchedRanges reads the entries in force that a rule is about. An entry ends with its day in the zone of flo, as in the published settings.
 func (e *Engine) watchedRanges(ctx context.Context, r *rule, f *found) (list []*watched, err error) {
 	rows, err := e.o.DB.Query(ctx, `SELECT id, prefix, class, reason FROM watch_range
 		WHERE deleted_at IS NULL AND disabled_at IS NULL AND (expires IS NULL OR expires >= $1::date) AND ($2::bigint[] IS NULL OR id = ANY($2)) ORDER BY id`,
-		f.to.UTC().Format(time.DateOnly), r.c.Ranges)
+		f.to.In(e.o.Zone()).Format(time.DateOnly), r.c.Ranges)
 	if err != nil {
 		return nil, away(err)
 	}

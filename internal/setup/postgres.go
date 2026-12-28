@@ -246,7 +246,7 @@ func Work(ctx context.Context, c *config.Config, t Task) (*Result, error) {
 	if t.Copy != "" {
 		return r, nil
 	}
-	s := settings.New(db, settings.Options{Directory: c.Text("settings.directory")})
+	s := settings.New(db, settings.Options{Directory: c.Text("settings.directory"), Zone: c.Zone()})
 	if r.Did, err = s.Finish(ctx); err != nil {
 		return nil, err
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
@@ -306,5 +307,42 @@ func TestABrowserGoesAwayBeforeTheCommit(t *testing.T) {
 	})
 	if err != nil || b.published().Version != p.Version || b.count("SELECT max(version) FROM settings_version") != int(p.Version) {
 		t.Errorf("the file has version %d, and the change says %v", b.published().Version, err)
+	}
+}
+
+// The last day of a range ends at midnight in the zone of flo. The two zones here are 26 hours apart, so at any time the day
+// that has begun in the west is over in the east.
+func TestTheLastDayEndsInTheZoneOfFlo(t *testing.T) {
+	b := newBench(t)
+	in := func(zone string) *Store {
+		at, err := time.LoadLocation(zone)
+		must(t, err)
+		o := b.o
+		o.Zone = at
+		return New(b.db, o)
+	}
+	west, east := in("Etc/GMT+12"), in("Pacific/Kiritimati")
+	last := west.today()
+	entry := apitypes.RangeEntryInput{Prefix: "198.18.1.0/24", Function: "ends", Expires: last}
+	watch := threat("203.0.113.7/32")
+	watch.Expires = &last
+	for s, warnings := range map[*Store]int{west: 0, east: 1} {
+		_, p, err := s.Entries.Create(b.ctx, b.admin, entry, true)
+		must(t, err)
+		if len(p.Warnings) != warnings || warnings == 1 && !strings.Contains(p.Warnings[0], "midnight in Pacific/Kiritimati") {
+			t.Errorf("%s: %q", s.o.Zone, p.Warnings)
+		}
+	}
+	b.entry(entry)
+	_, _, err := b.Watched.Create(b.ctx, b.operator, watch, false)
+	must(t, err)
+	for s, want := range map[*Store]int{west: 1, east: 0} {
+		for _, address := range []string{"198.18.1.7", "203.0.113.7"} {
+			said, err := s.Covering(b.ctx, netip.MustParseAddr(address))
+			must(t, err)
+			if len(said) != want {
+				t.Errorf("%s: %d ranges hold %s, want %d", s.o.Zone, len(said), address, want)
+			}
+		}
 	}
 }

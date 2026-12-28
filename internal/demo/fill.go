@@ -88,7 +88,7 @@ func fill(ctx context.Context, p Place, h How, db *pgxpool.Pool, flows *chpool.P
 	if err := room(ctx, flows, p.Fullest, needs); err != nil {
 		return err
 	}
-	store := settings.New(db, settings.Options{Directory: p.Folder})
+	store := settings.New(db, settings.Options{Directory: p.Folder, Zone: p.Zone})
 	now := h.Now().UTC()
 	begin := now.Truncate(time.Hour).AddDate(0, 0, -h.Days)
 	s := &story{begin: begin, zone: p.Zone, rate: h.Rate, plan: network}

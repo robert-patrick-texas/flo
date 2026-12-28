@@ -2,6 +2,7 @@
 import type { Schema } from '#lib/api/client.ts';
 import type { Tone } from '#lib/admin/words.ts';
 import { count, plural, words } from '#lib/format.ts';
+import { toInput } from '#lib/time.ts';
 
 export type Contact = Schema['Contact'];
 export type Verdict = Contact['verdict'];
@@ -162,10 +163,12 @@ export const tens = (most: number): number[] =>
 	Array.from({ length: Math.round(Math.log10(most)) + 1 }, (_, i) => 10 ** i);
 
 const NO_END = 'No end';
-/** The day on which a range is no longer watched, and whether that is soon. Days are those of UTC, as in the API. */
+/** The day on which a range is no longer watched, and whether that is soon. A day ends at midnight in the zone of flo. */
 export function ending(expires: string | null, now: number): { text: string; tone?: Tone } {
 	if (expires === null) return { text: NO_END };
-	const left = Math.floor((Date.parse(`${expires}T00:00:00Z`) - now) / 86_400_000) + 1;
+	const left = Math.round(
+		(Date.parse(expires) - Date.parse(toInput(now).slice(0, 10))) / 86_400_000
+	);
 	if (left < 0) return { text: `Ended ${expires}`, tone: 'attention' };
 	return left <= 14 ? { text: `${expires}, soon`, tone: 'attention' } : { text: expires };
 }

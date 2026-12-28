@@ -44,7 +44,7 @@ func run(ctx context.Context, env *service.Env) error {
 		env.Log.Warn("no secret can be stored: run flo setup, which makes the keys", "error", err)
 		sealer = nil
 	}
-	store := settings.New(db, settings.Options{Directory: c.Text("settings.directory"), Sealer: sealer, Keep: func() time.Duration { return env.Config().LongestKept() }})
+	store := settings.New(db, settings.Options{Directory: c.Text("settings.directory"), Sealer: sealer, Keep: func() time.Duration { return env.Config().LongestKept() }, Zone: c.Zone()})
 	if err := store.Refresh(ctx); err != nil {
 		return fmt.Errorf("the settings cannot be read. flo setup makes the tables: %w", err)
 	}

@@ -16,24 +16,32 @@ import (
 // WatchList is the name of the source of watched and threat ranges, where flo explains an address.
 const WatchList = "Watch list"
 
-// notExpired is a condition: the day in expires, in UTC, is not over.
-const notExpired = "(expires IS NULL OR expires >= (now() AT TIME ZONE 'UTC')::date)"
+// today is the day of now in the zone of flo.
+func (s *Store) today() string { return time.Now().In(s.o.Zone).Format(time.DateOnly) }
+
+// notExpired is a condition: the day in expires is not over.
+func (s *Store) notExpired() string { return "(expires IS NULL OR expires >= '" + s.today() + "')" }
+
+// Expired says that a last day is over, as notExpired does.
+func (s *Store) Expired(day time.Time) bool {
+	return !day.IsZero() && day.Format(time.DateOnly) < s.today()
+}
 
 // entryRows has what each source says of each prefix. A source that is gone says nothing.
 const entryRows = `SELECT o.name, o.kind, e.prefix, coalesce(s.code, e.site), e.scope, e.class, coalesce(g.code, e.organization), e.function, e.tags, coalesce(e.overrule, ''), e.expires
 	FROM range_entry e JOIN source o ON o.id = e.source_id AND o.deleted_at IS NULL
 	LEFT JOIN site s ON upper(s.code) = upper(e.site) AND s.deleted_at IS NULL
-	LEFT JOIN organization g ON lower(g.code) = lower(e.organization) AND g.deleted_at IS NULL WHERE ` + notExpired
+	LEFT JOIN organization g ON lower(g.code) = lower(e.organization) AND g.deleted_at IS NULL WHERE `
 
-const watchRows = "SELECT prefix, class, expires FROM watch_range WHERE deleted_at IS NULL AND disabled_at IS NULL AND " + notExpired
+const watchRows = "SELECT prefix, class, expires FROM watch_range WHERE deleted_at IS NULL AND disabled_at IS NULL AND "
 
 // said reads what the sources and the watch list say. more narrows both, such as to the ranges that hold an address.
-func said(ctx context.Context, db querier, more string, args ...any) ([]model.SourceRange, error) {
+func (s *Store) said(ctx context.Context, db querier, more string, args ...any) ([]model.SourceRange, error) {
 	order, err := ranking(ctx, db)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := db.Query(ctx, entryRows+more+" ORDER BY e.source_id, e.prefix", args...)
+	rows, err := db.Query(ctx, entryRows+s.notExpired()+more+" ORDER BY e.source_id, e.prefix", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -74,12 +82,12 @@ func said(ctx context.Context, db querier, more string, args ...any) ([]model.So
 	if err != nil {
 		return nil, err
 	}
-	watched, err := watchedRanges(ctx, db, more, args...)
+	watched, err := s.watchedRanges(ctx, db, more, args...)
 	return append(out, watched...), err
 }
 
-func watchedRanges(ctx context.Context, db querier, more string, args ...any) ([]model.SourceRange, error) {
-	rows, err := db.Query(ctx, watchRows+more+" ORDER BY prefix, class", args...)
+func (s *Store) watchedRanges(ctx context.Context, db querier, more string, args ...any) ([]model.SourceRange, error) {
+	rows, err := db.Query(ctx, watchRows+s.notExpired()+more+" ORDER BY prefix, class", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +116,7 @@ func cleared(s *string) *string {
 // mergeAll makes the merged table, each range with its number. New prefixes get a number, and those that nothing names any
 // more end.
 func (tx *Tx) mergeAll(ctx context.Context, n *model.Settings, since time.Time) ([]model.RangeConflict, error) {
-	rows, err := said(ctx, tx, "")
+	rows, err := tx.s.said(ctx, tx, "")
 	if err != nil {
 		return nil, err
 	}

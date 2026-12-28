@@ -171,8 +171,8 @@ func (c *change) ranges(ctx context.Context, list []entry) error {
 		if old == nil || len(after) > 0 {
 			e.Origin = text(e.Origin, c.from.name)
 			rows = append(rows, e.Entry)
-			if settings.Expired(e.Expires) {
-				c.note("The last day of these ranges is over in UTC, so they have no effect: %s.", object)
+			if c.store.Expired(e.Expires) {
+				c.note("The last day of these ranges is over, so they have no effect: %s.", object)
 			}
 		}
 	}
@@ -342,7 +342,7 @@ func (c *change) watch(ctx context.Context, w watched, old *watch) error {
 }
 
 // shown names the watched and threat ranges of a file of which it says something else too: such a range is known from elsewhere than the
-// list of those ranges, so a read-only account sees it, without the class (P-17).
+// list of those ranges, so a read-only account sees it, without the class (D-32).
 func shown(d *data) string {
 	secret := make(map[string]bool, len(d.watched))
 	for _, w := range d.watched {

@@ -44,7 +44,7 @@ func work(ctx context.Context, env *service.Env, socket string) error {
 	if keyless != nil {
 		env.Log.Warn("flo-worker cannot open the stored secrets, so it asks no other system. flo setup makes the key", "error", keyless)
 	}
-	store := settings.New(db, settings.Options{Directory: c.Text("settings.directory"), Keep: func() time.Duration { return env.Config().LongestKept() }})
+	store := settings.New(db, settings.Options{Directory: c.Text("settings.directory"), Keep: func() time.Duration { return env.Config().LongestKept() }, Zone: c.Zone()})
 	w := &worker{env: env, db: db, store: store, opener: opener, keyless: keyless, collector: flod, flows: stored}
 	o, routers, done, err := w.parts(ctx)
 	if err != nil {

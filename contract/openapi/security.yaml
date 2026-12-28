@@ -205,7 +205,7 @@ components:
           type: string
           format: date
           nullable: true
-          description: 'null: never. Old threat addresses pass to innocent users'
+          description: 'The last day, which ends at midnight in the time zone of flo. null: never. Old threat addresses pass to innocent users'
           example: '2027-03-31'
         confirm:
           type: boolean
