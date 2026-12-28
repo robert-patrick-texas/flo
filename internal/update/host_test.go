@@ -37,6 +37,7 @@ type host struct {
 	before  func(program string, args []string) error // to break a command
 	broken  string                                    // what the installed version does wrong
 	half    bool                                      // dpkg was stopped in the middle
+	locked  int                                       // so many times another program has the lock of dpkg
 	edited  bool                                      // a file of the package was changed by hand
 	crashes string                                    // this service ends again and again
 	health  int                                       // what flo check health of a good version gives
@@ -292,6 +293,10 @@ func (h *host) dpkg(do []string) (string, error) {
 		return "", nil
 	}
 	if slices.Contains(do, "--configure") {
+		if h.locked > 0 {
+			h.locked--
+			return "", fmt.Errorf("dpkg: %w\n  dpkg: error: dpkg frontend lock was locked by another process with pid 7", exit(2))
+		}
 		if h.edited && !slices.Contains(do, "--force-confold") {
 			return "", exit(1)
 		}

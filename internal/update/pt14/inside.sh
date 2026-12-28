@@ -134,9 +134,12 @@ systemd-run --quiet --unit cut flo self-update --yes --version 90.2.0
 for _ in $(seq 6000); do pgrep -f 'dpkg .*--configure' >/dev/null && break; sleep 0.01; done
 systemctl kill -s KILL cut
 note "dpkg says: $(dpkg --audit | head -1)"
+# On a slow disk the killed dpkg still has its lock when flo goes back. So here it is always taken for a while.
+python3 -Ic 'import fcntl, time; f = open("/var/lib/dpkg/lock", "a"); fcntl.lockf(f, fcntl.LOCK_EX); time.sleep(15)' &
 refused "no other update begins" update --yes --version 90.2.0
 check "and it says what to do" grep -q 'flo self-update --rollback' /root/update.log
 update --rollback --yes; code=$?
+check "the way back waits for the lock of dpkg" grep -q 'Waiting for it' /root/update.log
 check "the way back ends well" is "$code" 0
 check "flo is 90.1.0" installed 90.1.0
 check "dpkg has no open work" is "$(dpkg --audit)" ''

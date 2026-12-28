@@ -38,7 +38,8 @@ type Updater struct {
 
 	github   *github
 	database database
-	remarks  []string // what the result says beside how it ended
+	remarks  []string      // what the result says beside how it ended
+	lockWait time.Duration // for another program that installs, such as the nightly updates
 }
 
 // New makes the updater of this server. current is the version of the program that runs.
@@ -50,7 +51,7 @@ func New(c *config.Config, configFolder, current string, http *http.Client) (*Up
 	return &Updater{
 		Config: c, ConfigFolder: configFolder, Folder: Folder, Program: "/opt/flo/bin/flo", Signers: "/opt/flo/share/release-signers",
 		Current: v, Run: Exec, Now: time.Now, Say: func(string) {}, Confirm: func(string) (bool, error) { return false, nil },
-		github: &github{api: GitHub, repository: c.Text("update.repository"), http: http, zone: c.Zone()},
+		github: &github{api: GitHub, repository: c.Text("update.repository"), http: http, zone: c.Zone()}, lockWait: 10 * time.Minute,
 	}, nil
 }
 
