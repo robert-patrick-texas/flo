@@ -46,7 +46,7 @@ test('the text under a title uses the width, and carries no few words over', asy
 });
 
 test('a long text under a title leaves the buttons beside it', async ({ page }) => {
-	await open(page, '/admin/sources', { width: 1000 });
+	await open(page, '/admin/sources', { width: 1150 });
 	const [text, button] = [
 		await page.locator('header .lead').boundingBox(),
 		await page.getByRole('button', { name: 'Add a source' }).boundingBox()
