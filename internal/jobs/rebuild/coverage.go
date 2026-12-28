@@ -10,6 +10,7 @@ import (
 	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/proto"
 
+	"github.com/robert-patrick-texas/flo/internal/counting"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -135,7 +136,7 @@ func (w *work) cover(ctx context.Context, h *held, begin, end time.Time) error {
 	if err != nil {
 		return err
 	}
-	parts := w.partsOf()
+	rules := counting.New(w.settings)  // the roles of now
 	rows := map[uint32]*coverageRows{} // by partition
 	covered := map[int64]bool{}
 	for at, all := range routers {
@@ -147,7 +148,7 @@ func (w *work) cover(ctx context.Context, h *held, begin, end time.Time) error {
 		var there []model.RouterRows
 		for _, id := range slices.Sorted(maps.Keys(all)) {
 			if first[id] < at.minute { // else it was registered in this minute, and not from its start
-				there = append(there, model.RouterRows{RouterPart: parts(id, all[id][0].Site, at.minute), Rows: all[id]})
+				there = append(there, model.RouterRows{RouterPart: rules.Part(id, all[id][0].Site, at.minute), Rows: all[id]})
 			}
 		}
 		for _, c := range model.SiteCoverage(at.minute*60, w.settings.Sites, there, seen[at.minute]) {
@@ -178,35 +179,6 @@ func (w *work) cover(ctx context.Context, h *held, begin, end time.Time) error {
 		}
 	}
 	return nil
-}
-
-// partsOf says what a router counts in a minute, by the roles of now.
-func (w *work) partsOf() func(router, site uint32, minute int64) model.RouterPart {
-	entries, kinds := map[uint32][]model.Interface{}, map[uint32]model.SiteKind{}
-	for _, x := range w.settings.Interfaces {
-		if x.Role.Entry() {
-			entries[x.Router] = append(entries[x.Router], x)
-		}
-	}
-	for _, s := range w.settings.Sites {
-		kinds[s.ID] = s.Kind
-	}
-	holds := func(p model.IndexPeriod, at time.Time) bool {
-		return !p.From.After(at) && (p.To == nil || at.Before(*p.To))
-	}
-	covers := func(x model.Interface, minute int64) bool {
-		first, last := time.Unix(minute*60, 0), time.UnixMilli(minute*60_000+59_999)
-		return len(x.Indexes) == 0 || slices.ContainsFunc(x.Indexes, func(p model.IndexPeriod) bool { return holds(p, first) || holds(p, last) })
-	}
-	return func(router, site uint32, minute int64) model.RouterPart {
-		counts, line := false, false
-		for _, x := range entries[router] {
-			if covers(x, minute) {
-				counts, line = true, line || x.Role == model.RoleFirewall
-			}
-		}
-		return model.PartOf(site, kinds[site], counts, line)
-	}
 }
 
 // firstMinutes says since when flod has measured each router: then it was registered.

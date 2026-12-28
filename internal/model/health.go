@@ -66,7 +66,8 @@ func RouterCoverage(domains []RouterMinute) float64 {
 // Outbound traffic of a site is counted by the site's own counting routers (a router with an interface
 // whose role is an entry). Inbound traffic is counted where it entered: nearly all of it at the data
 // centers and Internet gateways. So Share is the mean of RouterCoverage over
-//   - Out: the counting routers of the site itself;
+//   - Out: the counting routers of the site itself. For a site that lies behind the firewall of another one (D-64): the routers of
+//     that one with an interface of the role firewall, as long as no router of the site itself faces its hosts;
 //   - In: the counting routers of every data center and gateway, the site's own too: the inside router of a
 //     data center counts what comes to it from the Internet. For a field site with a line of its own to the Internet,
 //     also those of its routers that have an interface with the role firewall: number 17 of contract/flows.md.
@@ -98,6 +99,9 @@ type RouterPart struct {
 	Out  bool   `json:"out,omitempty"`  // it counts what its site sends
 	In   bool   `json:"in,omitempty"`   // and what all sites get: it stands at a data center or a gateway
 	Line bool   `json:"line,omitempty"` // and what its own site gets from the Internet: a field site with a line of its own
+	// Behind are the sites whose traffic it counts as it comes from the firewall: they lie behind that of its site. counting.Rules.Part
+	// fills it, so that a minute keeps the sites that it had.
+	Behind []uint32 `json:"behind,omitempty"`
 }
 
 // PartOf gives the part of a router at a site. counts says that it has an interface where traffic enters, and line that one of
@@ -121,6 +125,9 @@ func SiteCoverage(at int64, sites []Site, routers []RouterRows, sent map[uint32]
 		s := shareOf(r.Rows)
 		if r.Out {
 			own[r.Site] = own[r.Site].plus(s)
+		}
+		for _, site := range r.Behind {
+			own[site] = own[site].plus(s)
 		}
 		if r.In {
 			centers = centers.plus(s)

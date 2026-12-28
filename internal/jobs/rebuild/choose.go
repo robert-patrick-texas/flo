@@ -28,6 +28,8 @@ func (r *Rebuilder) choose(ctx context.Context, w *work, in settings.RoleRebuild
 		return w.roles(append(slices.Clone(in.Interfaces), in.Id))
 	case apitypes.RebuildKindRange:
 		return r.oneRange(w, uint32(in.Id))
+	case apitypes.RebuildKindSite:
+		return w.oneSite(uint32(in.Id))
 	case apitypes.RebuildKindCategory:
 		return w.categories()
 	case apitypes.RebuildKindTag:
@@ -52,7 +54,7 @@ func (r *Rebuilder) choose(ctx context.Context, w *work, in settings.RoleRebuild
 	case apitypes.RebuildKindTagAdd:
 		return r.matching(ctx, w, in)
 	}
-	return errInput(fmt.Sprintf("flo cannot rebuild %q.", in.Kind), "Choose role, range, category, tag, tag-add or tag-remove.")
+	return errInput(fmt.Sprintf("flo cannot rebuild %q.", in.Kind), "Choose role, range, site, category, tag, tag-add or tag-remove.")
 }
 
 // record gives the fields of a record that a rule can test.
@@ -79,8 +81,9 @@ func (b *block) setFacts(end string, i int, f model.Facts) {
 	b.u8(end + "_scope")[i], b.u8(end + "_class")[i] = uint8(f.Scope), uint8(f.Class)
 }
 
-// roles gives the marks again. A role of one router changes what the other routers of its site count (the peer router rule), so all
-// records of those sites are held against the roles of now. Without an interface it is every router.
+// roles gives the marks again. A role of one router changes what the other routers of its site count (the peer router rule), and what the
+// routers of the site count whose firewall this one lies behind. So all records of those sites are held against the roles of now. Without
+// an interface it is every router.
 func (w *work) roles(interfaces []int64) error {
 	named, router, site := map[int64]bool{}, map[uint32]bool{}, map[uint32]bool{} // an import names thousands
 	for _, id := range interfaces {
@@ -94,6 +97,11 @@ func (w *work) roles(interfaces []int64) error {
 	for _, x := range w.settings.Routers {
 		if router[x.ID] {
 			site[x.Site] = true
+		}
+	}
+	for _, x := range w.settings.Sites {
+		if site[x.ID] && x.Behind != 0 {
+			site[x.Behind] = true // nothing lies behind that one's firewall in turn, so this is the end of it
 		}
 	}
 	if len(site) > 0 {
@@ -114,7 +122,7 @@ func (w *work) roles(interfaces []int64) error {
 		for i := range b.rows {
 			r := b.record(i)
 			in, role := rules.Input(&r)
-			mark := rules.Mark(&r, role, model.Scope(scopes[i]))
+			mark := rules.Mark(&r, role, b.facts("src", i))
 			class := model.Class(classes[i])
 			if now := table.Find(r.Src); !now.ClassGiven {
 				class = classBehind(in, class, now.Class, model.Scope(scopes[i]))
@@ -196,7 +204,7 @@ func (r *Rebuilder) oneRange(w *work, number uint32) error {
 					differs = true
 				}
 			}
-			if mark := rules.Mark(&r, model.Role(roles[i]), b.facts("src", i).Scope); uint8(mark) != marks[i] {
+			if mark := rules.Mark(&r, model.Role(roles[i]), b.facts("src", i)); uint8(mark) != marks[i] {
 				marks[i], differs = uint8(mark), true
 			}
 			if differs {
@@ -210,6 +218,29 @@ func (r *Rebuilder) oneRange(w *work, number uint32) error {
 			return nil // flows between the end of the period and the first ones with the number still have the old one
 		}
 		return r.o.Store.NoteRebuilt(ctx, number, from.Add(2*hour-time.Second).Truncate(hour)) // a flow from before can last into the first hour
+	}
+	return nil
+}
+
+// oneSite gives the marks again of what came from the addresses of a site through a firewall: it can lie behind another one now, or behind
+// none (D-64). Nothing else counts by that.
+func (w *work) oneSite(id uint32) error {
+	if !slices.ContainsFunc(w.settings.Sites, func(x model.Site) bool { return x.ID == id }) {
+		return apitypes.NotFound("site")
+	}
+	rules := counting.New(w.settings)
+	w.where = fmt.Sprintf("src_site = %d AND in_role = %d", id, model.RoleFirewall)
+	w.sums, w.coverage = true, true
+	w.change = func(b *block) (n int) {
+		marks := b.u8("mark")
+		for i := range b.rows {
+			r := b.record(i)
+			if mark := rules.Mark(&r, model.RoleFirewall, b.facts("src", i)); uint8(mark) != marks[i] {
+				marks[i] = uint8(mark)
+				n++
+			}
+		}
+		return n
 	}
 	return nil
 }

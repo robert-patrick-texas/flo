@@ -131,17 +131,19 @@ func TestCoverageOfARouter(t *testing.T) {
 
 // TestCoverageOfTheSites: a data center counts for all sites, a line of its own to the Internet for its own site only. Two routers of a
 // field site weigh the same, a lost record in a hundred million is not complete although 32 bits would round it to 1, and a site
-// without a counting router has a row for Out only when it sent. The places that are no site have none.
+// without a counting router has a row for Out only when it sent. What a site behind a firewall sends is measured by the routers there, and
+// what it gets as for any other site. The places that are no site have none.
 func TestCoverageOfTheSites(t *testing.T) {
-	const center, own, bare, quiet = FirstNumber, FirstNumber + 1, FirstNumber + 2, FirstNumber + 3
+	const center, own, bare, quiet, dmz = FirstNumber, FirstNumber + 1, FirstNumber + 2, FirstNumber + 3, FirstNumber + 4
 	good, silent := []RouterMinute{{Reporting: true, Records: 10}, {Reporting: true}}, []RouterMinute{{}}
 	nearly := []RouterMinute{{Reporting: true, Records: 100_000_000, LostRecords: 1}}
-	got := SiteCoverage(600, []Site{{ID: SiteOutside}, {ID: center}, {ID: own}, {ID: bare}, {ID: quiet}}, []RouterRows{
-		{PartOf(center, DataCenter, true, true), nearly}, {PartOf(own, FieldSite, true, true), good}, {PartOf(own, FieldSite, true, false), silent}, {PartOf(bare, FieldSite, false, true), good},
+	got := SiteCoverage(600, []Site{{ID: SiteOutside}, {ID: center}, {ID: own}, {ID: bare}, {ID: quiet}, {ID: dmz, Behind: center}}, []RouterRows{
+		{RouterPart{Site: center, Out: true, In: true, Behind: []uint32{dmz}}, nearly}, {PartOf(center, DataCenter, false, false), silent}, {PartOf(own, FieldSite, true, true), good}, {PartOf(own, FieldSite, true, false), silent}, {PartOf(bare, FieldSite, false, true), good},
 	}, map[uint32]bool{SiteOutside: true, bare: true})
 	most := math.Nextafter32(1, 0)
 	want := []CoverageMinute{{600, center, In, 1, 1, most}, {600, center, Out, 1, 1, most}, {600, own, In, 2, 2, most}, {600, own, Out, 2, 1, 0.5},
-		{600, bare, In, 1, 1, most}, {600, bare, Out, 0, 0, 0}, {600, quiet, In, 1, 1, most}}
+		{600, bare, In, 1, 1, most}, {600, bare, Out, 0, 0, 0}, {600, quiet, In, 1, 1, most},
+		{600, dmz, In, 1, 1, most}, {600, dmz, Out, 1, 1, most}}
 	if !slices.Equal(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}

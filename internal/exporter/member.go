@@ -25,8 +25,10 @@ func (r *Router) mark(p *plan, from, to int64) {
 		if _, had := r.parts[w]; had {
 			continue
 		}
-		counts, line := p.counting(r.id, w)
-		r.parts[w] = model.PartOf(m.Site, p.kinds[m.Site], counts && r.since <= w*minute, line)
+		r.parts[w] = model.RouterPart{Site: m.Site}
+		if r.since <= w*minute {
+			r.parts[w] = p.rules.Part(r.id, m.Site, w)
+		}
 	}
 }
 

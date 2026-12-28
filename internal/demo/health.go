@@ -4,6 +4,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/counting"
 	"github.com/robert-patrick-texas/flo/internal/enrich"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -28,18 +29,11 @@ type crew struct {
 // newCrew makes it. planned are the names of package flogen, by the numbers of the database.
 func newCrew(s *model.Settings, e *enrich.Enricher, routers map[uint32]uint32, planned map[uint32]string) *crew {
 	c := &crew{settings: s, enricher: e, routers: routers, names: map[uint32]string{}, parts: map[uint32]model.RouterPart{}}
-	kinds, counts, line := map[uint32]model.SiteKind{}, map[uint32]bool{}, map[uint32]bool{}
-	for _, x := range s.Sites {
-		kinds[x.ID] = x.Kind
-	}
-	for _, f := range s.Interfaces {
-		counts[f.Router] = counts[f.Router] || f.Role.Entry()
-		line[f.Router] = line[f.Router] || f.Role == model.RoleFirewall
-	}
+	rules := counting.New(s)
 	for _, r := range s.Routers {
 		if name := planned[r.ID]; name != "" && !r.Retired {
 			c.names[r.ID] = name
-			c.parts[r.ID] = model.PartOf(r.Site, kinds[r.Site], counts[r.ID], line[r.ID])
+			c.parts[r.ID] = rules.Part(r.ID, r.Site, s.PublishedAt.Unix()/60)
 			c.reporting = append(c.reporting, r)
 		}
 	}

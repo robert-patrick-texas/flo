@@ -11,6 +11,8 @@ import (
 
 const at = 1_798_279_200_000 // 2026-12-26 10:00:00 UTC
 
+var outside = model.Facts{Site: model.SiteOutside, Scope: model.ScopeInternet}
+
 func addresses(texts ...string) (out []netip.Addr) {
 	for _, t := range texts {
 		out = append(out, netip.MustParseAddr(t))
@@ -24,7 +26,7 @@ func always(index uint32) []model.IndexPeriod {
 
 // Each role, from a source inside and from one outside: the table "Interface roles" of data-model.md.
 func TestRoles(t *testing.T) {
-	for role, want := range map[model.Role]struct{ inside, outside model.Mark }{
+	for role, want := range map[model.Role]struct{ inside, outer model.Mark }{
 		model.RoleHosts:    {model.Counted, model.Counted},
 		model.RoleCloud:    {model.Counted, model.Counted},
 		model.RoleFirewall: {model.Kept, model.Counted},
@@ -44,18 +46,18 @@ func TestRoles(t *testing.T) {
 		for scope := model.ScopePrivate; scope <= model.ScopeNone; scope++ {
 			mark := want.inside
 			if scope == model.ScopeInternet {
-				mark = want.outside
+				mark = want.outer
 			}
-			if got := c.Mark(r, role, scope); got != mark {
+			if got := c.Mark(r, role, model.Facts{Scope: scope}); got != mark {
 				t.Errorf("%s from an address with the scope %s: %s, want %s", role, scope, got, mark)
 			}
 		}
 		leaving := *r
 		leaving.Leaving = true
-		if got := c.Mark(&leaving, role, model.ScopeInternet); got != model.Extra {
+		if got := c.Mark(&leaving, role, outside); got != model.Extra {
 			t.Errorf("%s, metered on leaving: %s", role, got)
 		}
-		if got := c.Mark(&model.Record{Bytes: 1<<64 - 1500, Packets: 3}, role, model.ScopeInternet); got != model.Extra {
+		if got := c.Mark(&model.Record{Bytes: 1<<64 - 1500, Packets: 3}, role, outside); got != model.Extra {
 			t.Errorf("%s, with more bytes than its packets can have: %s", role, got)
 		}
 	}
@@ -89,7 +91,7 @@ func TestInputWithoutARole(t *testing.T) {
 		if role != x.role || (in == nil) != (x.id == 0) || in != nil && in.ID != x.id {
 			t.Errorf("%s: %v with the role %s, want %d with %s", x.name, in, role, x.id, x.role)
 		}
-		if x.id == 0 && c.Mark(&x.r, role, model.ScopeInternet) != model.Kept {
+		if x.id == 0 && c.Mark(&x.r, role, outside) != model.Kept {
 			t.Errorf("%s: it counts", x.name)
 		}
 	}
@@ -139,7 +141,7 @@ func TestPeerRouter(t *testing.T) {
 		if x.next != "" {
 			r.NextHop = netip.MustParseAddr(x.next)
 		}
-		if got := c.Mark(r, x.role, model.ScopeInternet); got != x.want {
+		if got := c.Mark(r, x.role, outside); got != x.want {
 			t.Errorf("%s: %s, want %s", x.name, got, x.want)
 		}
 	}
@@ -168,8 +170,8 @@ func TestASiteWithSeveralWaysToTheInternet(t *testing.T) {
 		{"the same without that range counts twice", 4, model.ScopeInternet, model.Counted},
 	} {
 		r := &model.Record{Router: 301, InIf: x.in, OutIf: 1, Exported: at}
-		if _, role := c.Input(r); c.Mark(r, role, x.src) != x.want {
-			t.Errorf("%s: %s, want %s", x.what, c.Mark(r, role, x.src), x.want)
+		if _, role := c.Input(r); c.Mark(r, role, model.Facts{Scope: x.src}) != x.want {
+			t.Errorf("%s: %s, want %s", x.what, c.Mark(r, role, model.Facts{Scope: x.src}), x.want)
 		}
 	}
 }
