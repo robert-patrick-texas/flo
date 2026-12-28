@@ -87,23 +87,21 @@ export const status = (page: Page, facts: Partial<Schema['Status']>) =>
 /** A line to GET /live that stays open. An answer of page.route would end, and the page asks all again after each break. */
 export async function live(page: Page): Promise<(event: string, data?: object) => Promise<void>> {
 	await page.addInitScript(() => {
-		class Line extends EventTarget {
-			static CLOSED = 2;
-			close = (): void => undefined;
-			constructor() {
-				super();
-				Object.assign(window, { line: this });
-			}
-		}
-		Object.assign(window, { EventSource: Line });
+		const usual = window.fetch;
+		window.fetch = (asked, more) => {
+			const { pathname } = new URL(asked instanceof Request ? asked.url : asked, location.href);
+			if (!pathname.endsWith('/api/v1/live')) return usual(asked, more);
+			const body = new ReadableStream({ start: (line) => void Object.assign(window, { line }) });
+			return Promise.resolve(new Response(body));
+		};
 	});
 	return (event, data = {}) =>
 		page.evaluate(
-			([name, text]) => {
-				const { line } = window as unknown as { line: EventTarget };
-				line.dispatchEvent(new MessageEvent(name, { data: text }));
+			(text) => {
+				const { line } = window as unknown as { line: ReadableStreamDefaultController };
+				line.enqueue(new TextEncoder().encode(text));
 			},
-			[event, JSON.stringify(data)] as const
+			`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
 		);
 }
 

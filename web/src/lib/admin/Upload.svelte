@@ -2,6 +2,7 @@
 	/** Takes a file and lets the API check it. Nothing changes before a person has seen the plan. */
 	import { goto } from '$app/navigation';
 	import type { Schema } from '../api/client.ts';
+	import { saveCsv } from '../api/file.ts';
 	import Buttons from '../forms/Buttons.svelte';
 	import Check from '../forms/Check.svelte';
 	import Field from '../forms/Field.svelte';
@@ -43,7 +44,9 @@
 	<Field label="What is in the file" bind:value={kind} options={KINDS} error={wrong.of('kind')} />
 	{#if about?.columns}<p>
 			Columns: <code>{about.columns}</code>
-			<a href={rooted(`/api/v1/csv/${kind}`)} download="{kind}.csv"> Save what flo has now </a>
+			<button type="button" class="quiet" onclick={() => saveCsv(kind)}>
+				Save what flo has now
+			</button>
 		</p>{/if}
 	<div>
 		<label

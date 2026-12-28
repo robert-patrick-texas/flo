@@ -2030,7 +2030,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in
-         * @description Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5 failures in a row each try waits twice as long, up to 30 seconds: for the name over all addresses, and after 50 for one address over all names (auth.wait_after, auth.longest_wait). A source in auth.trusted_sources never waits. A password check costs memory and time, so only 4 run at once: 429 for more. While must_change is true, every other route answers 403 with the code must_change.
+         * @description Gives the secret of a new session. Each request then sends it as Authorization: Bearer. flo sets no cookie. A sign-in that sends the secret of an older session ends that one. After 5 failures in a row each try waits twice as long, up to 30 seconds: for the name over all addresses, and after 50 for one address over all names (auth.wait_after, auth.longest_wait). A source in auth.trusted_sources never waits. A password check costs memory and time, so only 4 run at once: 429 for more. While must_change is true, every other route answers 403 with the code must_change.
          */
         post: operations["signIn"];
         /** Sign out */
@@ -5836,11 +5836,6 @@ export interface components {
         };
         Me: {
             /**
-             * @description Send it as X-CSRF-Token with every change
-             * @example made-up-token
-             */
-            csrf_token: string;
-            /**
              * Format: int64
              * @description The one dashboard that a display token opens
              */
@@ -7956,6 +7951,14 @@ export interface components {
             password: string;
             /** @example example-admin */
             sign_in: string;
+        };
+        SignedIn: {
+            me: components["schemas"]["Me"];
+            /**
+             * @description The secret of the session. Only this answer has it
+             * @example made-up-secret
+             */
+            secret: string;
         };
         /** @description A router that sent nothing for a time. */
         Silence: {
@@ -14669,7 +14672,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Me"];
+                    "application/json": components["schemas"]["SignedIn"];
                 };
             };
             400: components["responses"]["Error400"];
@@ -14718,7 +14721,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Me"];
+                    "application/json": components["schemas"]["SignedIn"];
                 };
             };
             400: components["responses"]["Error400"];

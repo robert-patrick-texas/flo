@@ -62,7 +62,7 @@ func TestTheLogHasNoSecret(t *testing.T) {
 	var log bytes.Buffer
 	s := b.server(b.flows)
 	s.Log = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	r := b.request(person{cookie: "made-up-session", csrf: "made-up-word", token: "made-up-token"}, "GET", "/sites", nil)
+	r := b.request(person{secret: "flo-session_made-up"}, "GET", "/sites", nil)
 	s.refuse(httptest.NewRecorder(), r, errors.New("nobody foresaw this"))
 	w := httptest.NewRecorder()
 	s.guard(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("it breaks here") })).ServeHTTP(w, r)

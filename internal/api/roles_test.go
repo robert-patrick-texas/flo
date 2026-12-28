@@ -14,8 +14,8 @@ import (
 func TestEachRouteWithEachRole(t *testing.T) {
 	b := newBench(t)
 	board := made[listOf[apitypes.Dashboard]](b, b.admin, "GET", "/dashboards", nil).Items[0]
-	screen := person{token: made[apitypes.NewToken](b, b.admin, "POST", "/tokens", apitypes.TokenInput{Kind: "display", Name: "Wall", Role: "read-only", Days: 1, DashboardId: board.Id}).Secret}
-	program := person{token: made[apitypes.NewToken](b, b.admin, "POST", "/tokens", apitypes.TokenInput{Kind: "service", Name: "Script", Role: "operator", Days: 1}).Secret}
+	screen := person{secret: made[apitypes.NewToken](b, b.admin, "POST", "/tokens", apitypes.TokenInput{Kind: "display", Name: "Wall", Role: "read-only", Days: 1, DashboardId: board.Id}).Secret}
+	program := person{secret: made[apitypes.NewToken](b, b.admin, "POST", "/tokens", apitypes.TokenInput{Kind: "service", Name: "Script", Role: "operator", Days: 1}).Secret}
 	for _, route := range b.routes {
 		if route.Operation == "getLive" || route.Operation == "signOut" {
 			continue // they have tests of their own

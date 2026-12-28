@@ -9,7 +9,10 @@
 			<p>
 				{#if n.bad}<span aria-hidden="true">▲</span>{/if}
 				{n.text}
-				{#if n.link}<a href={n.link.href} data-sveltekit-reload>{n.link.text}</a>{/if}
+				{#if n.link && 'run' in n.link}<button class="quiet" onclick={n.link.run}>
+						{n.link.text}
+					</button>
+				{:else if n.link}<a href={n.link.href} data-sveltekit-reload>{n.link.text}</a>{/if}
 			</p>
 			<button class="icon-button" onclick={() => notices.close(n.id)}>
 				<Icon name="close" size={15} /><span class="sr-only">Close this message</span>

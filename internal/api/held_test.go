@@ -138,7 +138,7 @@ func TestOneRebuildAtATime(t *testing.T) {
 	to := b.clock.Now().UTC().Truncate(time.Hour)
 	in := apitypes.Rebuild{Kind: "category", From: to.Add(-time.Hour), To: to, Reason: "A test"}
 	token := made[apitypes.NewToken](b, b.admin, "POST", "/tokens", apitypes.TokenInput{Name: "night", Role: "admin", Kind: "service", Days: 1})
-	program := person{token: token.Secret}
+	program := person{secret: token.Secret}
 	for name, begin := range map[string]func() reply{
 		"root":        func() reply { return b.do(b.overSocket(), b.request(b.nobody, "POST", "/rebuilds", in)) },
 		"token night": func() reply { return b.send(program, "POST", "/rebuilds", in) },

@@ -12,15 +12,17 @@ const THEMES = ['light', 'darkcb', 'federal'] as const;
 const SHOTS = 'test-results/demo-shots';
 
 const get = <T>(page: Page, path: string): Promise<T> =>
-	page.evaluate(
-		async (at) => (await (await fetch('/api/v1' + at)).json()) as unknown,
-		path
-	) as Promise<T>;
+	page.evaluate(async (at) => {
+		const headers = { Authorization: `Bearer ${localStorage.getItem('flo.session')}` };
+		return (await (await fetch('/api/v1' + at, { headers })).json()) as unknown;
+	}, path) as Promise<T>;
 const post = <T>(page: Page, path: string, body: unknown): Promise<T> =>
 	page.evaluate(
 		async ([at, text]) => {
-			const me = (await (await fetch('/api/v1/session')).json()) as { csrf_token: string };
-			const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrf_token };
+			const headers = {
+				'Content-Type': 'application/json',
+				Authorization: `Bearer ${localStorage.getItem('flo.session')}`
+			};
 			return (await (
 				await fetch('/api/v1' + at, { method: 'POST', headers, body: text ?? '' })
 			).json()) as unknown;

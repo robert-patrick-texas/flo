@@ -9,6 +9,7 @@ test('the API hears when nobody has touched the page for a while', async () => {
 	vi.useFakeTimers();
 	const page = new EventTarget();
 	vi.stubGlobal('document', page);
+	vi.stubGlobal('localStorage', { getItem: () => null });
 	const sent: (string | null)[] = [];
 	vi.stubGlobal('fetch', (r: Request) => {
 		sent.push(r.headers.get('X-Flo-Unattended'));

@@ -1,14 +1,16 @@
 /** Listens to GET /live. An event only says that something is new: what is on the page is then asked again. */
 import type { QueryClient } from '@tanstack/svelte-query';
-import { rooted } from '../root.ts';
+import { follow } from '../api/events.ts';
 import { due } from './ask.ts';
 
+/** After a break, and after a refusal such as 429 or 503. */
+const SOON = 3000;
 const AGAIN = 30_000;
 const ALL = '';
 
 /** Gives the function that ends it. */
 export function listen(client: QueryClient): () => void {
-	let source: EventSource | undefined;
+	const end = new AbortController();
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	/** The end of the newest data. */
 	let newest = 0;
@@ -31,38 +33,39 @@ export function listen(client: QueryClient): () => void {
 		void client.invalidateQueries({ predicate: (q) => due(q.queryKey, q.state.data, newest) });
 	}
 	const shown = (): void => (again(), fresh());
-	function heard(e: MessageEvent<string>): void {
-		const at = Date.parse((JSON.parse(e.data) as { newest?: string }).newest ?? '');
-		if (Number.isNaN(at)) return;
-		newest = at;
-		fresh();
+	function heard(event: string, data: string): void {
+		if (event === 'alerts') again('status', 'alerts');
+		else if (event === 'settings') again(ALL);
+		else if (event === 'job') again('jobs', 'exports');
+		else if (event === 'newest') {
+			const at = Date.parse((JSON.parse(data) as { newest?: string }).newest ?? '');
+			if (Number.isNaN(at)) return;
+			newest = at;
+			fresh();
+		}
 	}
-	function open(): void {
-		source = new EventSource(rooted('/api/v1/live'));
-		source.addEventListener('newest', heard);
-		source.addEventListener('alerts', () => again('status', 'alerts'));
-		source.addEventListener('settings', () => again(ALL));
-		source.addEventListener('job', () => again('jobs', 'exports'));
-		source.onopen = () => {
-			if (cut) again(ALL);
-			cut = false;
-		};
-		// The browser tries again after a break by itself, but not after an answer such as 429 or 503.
-		source.onerror = () => {
-			cut = true;
-			if (source?.readyState !== EventSource.CLOSED) return;
-			// It does not say why. When the session has ended, the answer to this one does, and leads to signing in. A question
-			// that is on its way was asked before that, so its answer would not say it.
-			void client.cancelQueries({ queryKey: ['status'] }).then(() => again('status'));
-			clearTimeout(timer);
-			timer = setTimeout(open, AGAIN);
-		};
+	function opened(): void {
+		if (cut) again(ALL);
+		cut = false;
+	}
+	async function open(): Promise<void> {
+		const { refused } = await follow('/api/v1/live', end.signal, opened, heard).catch(() => ({
+			refused: false // the line broke, or the server is away
+		}));
+		if (end.signal.aborted) return;
+		cut = true;
+		timer = setTimeout(() => void open(), refused ? AGAIN : SOON);
+		if (!refused) return;
+		// When the session has ended, the answer to this question says so, and leads to signing in. A question that is on its way was
+		// asked before that, so its answer would not say it.
+		await client.cancelQueries({ queryKey: ['status'] });
+		again('status');
 	}
 	document.addEventListener('visibilitychange', shown);
-	open();
+	void open();
 	return () => {
 		clearTimeout(timer);
-		source?.close();
+		end.abort();
 		document.removeEventListener('visibilitychange', shown);
 	};
 }

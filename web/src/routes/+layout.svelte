@@ -57,6 +57,7 @@
 	});
 </script>
 
+<svelte:window onstorage={(e) => session.elsewhere(e)} />
 <QueryClientProvider {client}>
 	{#if session.trouble && !open}
 		<main>

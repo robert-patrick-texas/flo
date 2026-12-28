@@ -38,8 +38,8 @@ const password = "four words not together"
 
 // person is somebody at a browser, a program with a token, or nobody.
 type person struct {
-	cookie, csrf, token string
-	id                  int64
+	secret string // of a session, or a token
+	id     int64
 }
 
 // bench is a whole flo-api with databases of its own, which listens on 127.0.0.1 and on a socket. Every answer that it gives is
@@ -167,7 +167,7 @@ func (b *bench) signIn(name string) person {
 	if r.status != 200 {
 		b.t.Fatalf("%s cannot sign in: %s", name, r.body)
 	}
-	return person{cookie: r.cookie(), csrf: into[apitypes.Me](b.t, r).CsrfToken}
+	return person{secret: into[apitypes.SignedIn](b.t, r).Secret}
 }
 
 type reply struct {
@@ -180,15 +180,6 @@ func (r reply) code() string {
 	var p apitypes.Problem
 	_ = json.Unmarshal(r.body, &p)
 	return p.Code
-}
-
-func (r reply) cookie() string {
-	for _, c := range (&http.Response{Header: r.header}).Cookies() {
-		if c.Name == cookieName {
-			return c.Value
-		}
-	}
-	return ""
 }
 
 func into[T any](t testing.TB, r reply) T {
@@ -214,12 +205,8 @@ func (b *bench) request(who person, method, path string, body any) *http.Request
 	if body != nil {
 		r.Header.Set("Content-Type", "application/json")
 	}
-	if who.cookie != "" {
-		r.AddCookie(&http.Cookie{Name: cookieName, Value: who.cookie})
-		r.Header.Set("X-CSRF-Token", who.csrf)
-	}
-	if who.token != "" {
-		r.Header.Set("Authorization", "Bearer "+who.token)
+	if who.secret != "" {
+		r.Header.Set("Authorization", "Bearer "+who.secret)
 	}
 	return r
 }

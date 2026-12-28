@@ -95,39 +95,50 @@ func TestAForgedTrustedSource(t *testing.T) {
 	}
 }
 
-func TestTheCookie(t *testing.T) {
+// TestTheSecretOfASession: flo sets no cookie. So a browser says who it is only when a page of flo itself does, and no other site can use it.
+func TestTheSecretOfASession(t *testing.T) {
 	b := newBench(t)
 	in := apitypes.SignIn{SignIn: "example-operator", Password: password}
-	for proto, secure := range map[string]bool{"https": true, "http": false, "": false, "http, https": true} {
-		r := b.from(b.nobody, "POST", "/session", in, map[string]string{"X-Forwarded-Proto": proto})
-		c := r.header.Get("Set-Cookie")
-		if r.status != 200 || !strings.Contains(c, "HttpOnly") || !strings.Contains(c, "SameSite=Strict") || !strings.Contains(c, "Path=/;") || strings.Contains(c, "; Secure") != secure {
-			t.Errorf("%q: %d, the cookie is %s", proto, r.status, strings.ReplaceAll(c, r.cookie(), "..."))
-		}
+	r := b.send(b.nobody, "POST", "/session", in)
+	who := person{secret: into[apitypes.SignedIn](t, r).Secret}
+	if len(r.header.Values("Set-Cookie")) != 0 || len(who.secret) < 40 {
+		t.Errorf("the answer has %v and a secret of %d characters", r.header, len(who.secret))
 	}
-	who := b.signIn("example-operator")
-	for name, change := range map[string]func(*http.Request){
-		"no token":         func(r *http.Request) { r.Header.Del("X-CSRF-Token") },
-		"a wrong token":    func(r *http.Request) { r.Header.Set("X-CSRF-Token", b.operator.csrf) },
-		"another site":     func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "cross-site") },
-		"another old site": func(r *http.Request) { r.Header.Set("Origin", "https://bad.example.net") },
-		"a site beside it": func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "same-site") },
+	if r := b.send(who, "GET", "/session", nil); r.status != 200 || strings.Contains(string(r.body), who.secret) || len(r.header.Values("Set-Cookie")) != 0 {
+		t.Errorf("who am I: %d %s", r.status, r.body)
+	}
+	label := apitypes.LabelInput{Name: "Forged", Ranges: []string{}, Enabled: true}
+	for name, x := range map[string]struct {
+		change func(*http.Request)
+		status int
+		code   string
+	}{
+		"as a cookie": {func(r *http.Request) {
+			r.Header.Del("Authorization")
+			r.AddCookie(&http.Cookie{Name: "flo_session", Value: who.secret})
+		}, 401, "not_signed_in"},
+		"another word":     {func(r *http.Request) { r.Header.Set("Authorization", "Basic "+who.secret) }, 401, "not_signed_in"},
+		"a cut secret":     {func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+who.secret[:30]) }, 401, "not_signed_in"},
+		"nothing":          {func(r *http.Request) { r.Header.Set("Authorization", "Bearer ") }, 401, "not_signed_in"},
+		"another site":     {func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "cross-site") }, 403, "bad_origin"},
+		"another old site": {func(r *http.Request) { r.Header.Set("Origin", "https://bad.example.net") }, 403, "bad_origin"},
+		"a site beside it": {func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "same-site") }, 403, "bad_origin"},
 	} {
-		r := b.request(who, "POST", "/labels", apitypes.LabelInput{Name: "Forged", Ranges: []string{}, Enabled: true})
-		change(r)
-		if got := b.do(http.DefaultClient, r); got.status != http.StatusForbidden || got.code() != "bad_csrf_token" && got.code() != "bad_origin" {
+		r := b.request(who, "POST", "/labels", label)
+		x.change(r)
+		if got := b.do(http.DefaultClient, r); got.status != x.status || got.code() != x.code {
 			t.Errorf("%s: %d %s", name, got.status, got.body)
 		}
 	}
-	r := b.request(b.nobody, "POST", "/session", in)
-	r.Header.Set("Sec-Fetch-Site", "cross-site")
-	if got := b.do(http.DefaultClient, r); got.code() != "bad_origin" || got.cookie() != "" {
+	other := b.request(b.nobody, "POST", "/session", in)
+	other.Header.Set("Sec-Fetch-Site", "cross-site")
+	if got := b.do(http.DefaultClient, other); got.code() != "bad_origin" {
 		t.Errorf("another site signs a person in: %d %s", got.status, got.body)
 	}
-	if r := b.send(who, "DELETE", "/session", nil); r.status != 204 || !strings.Contains(r.header.Get("Set-Cookie"), cookieName+"=;") {
-		t.Errorf("signing out: %d %v", r.status, r.header)
-	}
-	b.wants(who, "GET", "/session", nil, 401, "not_signed_in")
+	again := person{secret: into[apitypes.SignedIn](t, b.send(who, "POST", "/session", in)).Secret}
+	b.wants(who, "GET", "/session", nil, 401, "not_signed_in") // the browser signed in anew, and its old session ended
+	b.wants(again, "DELETE", "/session", nil, 204, "")
+	b.wants(again, "GET", "/session", nil, 401, "not_signed_in")
 }
 
 // TestADeskThatSomebodyLeft: a page that nobody touches asks for new data each minute. That is no use of the session, and it ends. The same
@@ -168,9 +179,9 @@ func TestAPasswordThatMustChange(t *testing.T) {
 	}
 	b.wants(b.reader, "GET", "/session", nil, 401, "not_signed_in") // its sessions ended
 	r := b.send(b.nobody, "POST", "/session", apitypes.SignIn{SignIn: "example-read-only", Password: "words from an admin"})
-	me := into[apitypes.Me](t, r)
-	who := person{cookie: r.cookie(), csrf: me.CsrfToken}
-	if !me.MustChange {
+	in := into[apitypes.SignedIn](t, r)
+	who := person{secret: in.Secret}
+	if !in.Me.MustChange {
 		t.Error("the page does not learn that the password must change")
 	}
 	b.wants(who, "GET", "/labels", nil, 403, "must_change")

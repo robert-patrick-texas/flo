@@ -359,12 +359,11 @@ components:
             next: "New flows wait in the spool while it has room: flo status on the server says so. Try again in a minute."
             status: 503
   securitySchemes:
-    cookie:
-      type: apiKey
-      in: cookie
-      name: flo_session
+    session:
+      type: http
+      scheme: bearer
       description: >-
-        A signed-in browser. A request that changes something also sends X-CSRF-Token. A page that nobody has touched for two minutes
+        A signed-in browser, with the secret that signing in gave. A page that nobody has touched for two minutes
         sends X-Flo-Unattended: 1 with what it asks by itself, and such a request does not keep the session alive.
     token: {type: http, scheme: bearer, description: A service token or a display token.}
   parameters:

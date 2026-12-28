@@ -98,7 +98,7 @@ func TestPinsThatAreRefused(t *testing.T) {
 	if got := made[apitypes.Investigation](w.bench, w.operator, "GET", "/investigations/"+text(x.Id), nil); len(got.Pins) != 0 || got.Revision != 1 {
 		t.Errorf("after requests that failed: %+v", got)
 	}
-	token := person{token: made[apitypes.NewToken](w.bench, w.admin, "POST", "/tokens", apitypes.TokenInput{Kind: "service", Name: "Script", Role: "operator", Days: 1}).Secret}
+	token := person{secret: made[apitypes.NewToken](w.bench, w.admin, "POST", "/tokens", apitypes.TokenInput{Kind: "service", Name: "Script", Role: "operator", Days: 1}).Secret}
 	w.wants(token, "POST", "/investigations", apitypes.InvestigationInput{Title: "Of nobody", Open: true}, 422, "not_possible")
 	made[apitypes.Investigation](w.bench, token, "POST", path, pinOf("query", pinAsk(nil))) // a token may pin: the investigation is of a person
 }

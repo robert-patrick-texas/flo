@@ -52,7 +52,7 @@ func (s scene) allows(r *http.Request, route contract.Route) bool {
 
 // me is who is signed in.
 func (s scene) me() apitypes.Me {
-	me := apitypes.Me{Id: 100, SignIn: "example-" + string(s.role), Name: "Example " + string(s.role), Role: s.role, CsrfToken: "made-up-token", ExpiresAt: Now.Add(12 * time.Hour)}
+	me := apitypes.Me{Id: 100, SignIn: "example-" + string(s.role), Name: "Example " + string(s.role), Role: s.role, ExpiresAt: Now.Add(12 * time.Hour)}
 	if s.display != "" {
 		me.Id, me.SignIn, me.Name, me.Display = 0, "", "Example wall", true
 		me.DashboardId, _ = strconv.ParseInt(s.display, 10, 64) // a scene of the test's own making

@@ -14,7 +14,7 @@
 | Settings | `flo config edit`, `validate`, `show-effective`, `upgrade` and `new-options`. A file with a mistake is never saved, and no service restarts on one | 1 |
 | First run and checks | `flo setup` makes the first admin; `flo doctor` checks the host and the path to GitHub | 1 |
 | Monitoring flo itself | `flo check health` for CheckMK or Nagios, and Prometheus metrics | 1 |
-| Accounts | Local accounts, passwords of 15 or more characters, sessions that end after 30 idle minutes or 12 hours (what an open page asks by itself while nobody touches it is no use), an audit record of every change. Failed sign-ins in a row count for a name over all addresses, and each further try then waits. Networks in `auth.trusted_sources` never wait | 1 |
+| Accounts | Local accounts, passwords of 15 or more characters, sessions that end after 30 idle minutes or 12 hours (what an open page asks by itself while nobody touches it is no use), no cookie: the browser keeps the sign-in in its local storage (D-29), an audit record of every change. Failed sign-ins in a row count for a name over all addresses, and each further try then waits. Networks in `auth.trusted_sources` never wait | 1 |
 | API | JSON with an OpenAPI document. The web pages, `flo` and the TUI all use it. nginx or another proxy provides TLS | 1 |
 | Wall displays | Read-only display tokens that expire after 30 days, so a wall screen needs no signed-in person | 2 |
 | Two nodes | `flo node promote` and `demote`, and a status that shows delay | 3 |

@@ -30,7 +30,7 @@
 	function signIn(e: SubmitEvent): void {
 		e.preventDefault();
 		void wrong.during(async () => {
-			session.enter(await answer(api.POST('/session', { body: { sign_in: name, password } })));
+			session.signIn(await answer(api.POST('/session', { body: { sign_in: name, password } })));
 			// The next form asks for it again: whoever changes a password must know it.
 			password = '';
 		});

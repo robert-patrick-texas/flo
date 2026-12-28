@@ -22,6 +22,7 @@ export const fileName = (title: string): string =>
 		.replace(/^-|-$/g, '')
 		.slice(0, 60);
 
+/** Gives the person a file. */
 export function save(data: Blob, name: string): void {
 	const url = URL.createObjectURL(data);
 	const link = document.createElement('a');

@@ -29,7 +29,7 @@ func TestServiceTokens(t *testing.T) {
 	}
 	b.wantToken(made.Secret+"x", "not_signed_in", "another text")
 	b.wantToken("", "not_signed_in", "no text")
-	b.wantCookie(made.Secret, "not_signed_in", "a token as a cookie")
+	b.wantSession(made.Secret, "not_signed_in", "a token as a secret")
 	if _, _, err := b.SignInDisplay(t.Context(), apitypes.DisplaySignIn{Token: made.Secret}, desk); word(err) != "wrong_token" {
 		t.Errorf("a service token opens a wall screen: %v", err)
 	}
@@ -112,18 +112,18 @@ func TestWallScreens(t *testing.T) {
 	if made.Token.Role != model.ReadOnly || made.Token.Dashboard.Name == "" {
 		t.Errorf("a wall screen got %+v", made.Token)
 	}
-	cookie, who, err := b.SignInDisplay(t.Context(), apitypes.DisplaySignIn{Token: made.Secret}, desk)
+	secret, who, err := b.SignInDisplay(t.Context(), apitypes.DisplaySignIn{Token: made.Secret}, desk)
 	must(t, err)
 	if !who.Me.Display || who.Me.DashboardId != board || who.Role != model.ReadOnly || who.Me.Id != 0 {
 		t.Errorf("the wall screen is %+v", who)
 	}
 	b.clock.Add(20 * 24 * time.Hour)
-	b.wantCookie(cookie, "", "after 20 days in which nobody touched it")
+	b.wantSession(secret, "", "after 20 days in which nobody touched it")
 	if err := b.store.Dashboards.Delete(t.Context(), root, board, 1); word(err) != "in_use" {
 		t.Errorf("the dashboard of a wall screen can be deleted: %v", err)
 	}
 	must(t, b.EndToken(t.Context(), root, made.Token.Id))
-	b.wantCookie(cookie, "not_signed_in", "after its token was ended")
+	b.wantSession(secret, "not_signed_in", "after its token was ended")
 	if _, err := b.NewToken(t.Context(), root, apitypes.TokenInput{Kind: "display", Name: "Hall", Role: model.ReadOnly, Days: 30, DashboardId: 1}); word(err) != "not_possible" {
 		t.Errorf("a wall screen without a dashboard: %v", err)
 	}

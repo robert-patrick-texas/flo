@@ -80,14 +80,14 @@ func (b *bench) try(name, password string, from netip.Addr) (string, *Identity, 
 
 func (b *bench) signedIn() (string, *Identity) {
 	b.t.Helper()
-	cookie, who, err := b.try("example-operator", password, desk)
+	secret, who, err := b.try("example-operator", password, desk)
 	must(b.t, err)
-	return cookie, who
+	return secret, who
 }
 
-func (b *bench) wantCookie(cookie, code, when string) *Identity {
+func (b *bench) wantSession(secret, code, when string) *Identity {
 	b.t.Helper()
-	who, err := b.Cookie(b.t.Context(), cookie, true)
+	who, err := b.Session(b.t.Context(), secret, true)
 	if word(err) != code {
 		b.t.Errorf("%s: %v, want %q", when, err, code)
 	}
@@ -102,13 +102,10 @@ func (b *bench) count(sql string, args ...any) (n int) {
 
 func TestSignIn(t *testing.T) {
 	b := newBench(t)
-	cookie, who, err := b.try(" Example-Operator ", password, desk)
+	_, who, err := b.try(" Example-Operator ", password, desk)
 	must(t, err)
-	if who.Role != model.Operator || who.Account != b.id || who.Me.SignIn != "example-operator" || !who.Session() || who.Me.Display || who.Me.MustChange || CheckCSRF(cookie, who.Me.CsrfToken) != nil {
+	if who.Role != model.Operator || who.Account != b.id || who.Me.SignIn != "example-operator" || !who.Session() || who.Me.Display || who.Me.MustChange {
 		t.Errorf("signed in as %+v", who)
-	}
-	if CheckCSRF(cookie, "") == nil || CheckCSRF(secretText(""), who.Me.CsrfToken) == nil {
-		t.Error("a forged request passes")
 	}
 	b.account("example-none", model.ReadOnly)
 	_, err = b.db.Exec(t.Context(), "UPDATE account SET password_hash = '!' WHERE sign_in = 'example-none'")
@@ -133,21 +130,21 @@ func TestSignIn(t *testing.T) {
 	}
 }
 
-// A password or a cookie is in no table. People type a password as the name by mistake, too.
+// A password or a secret is in no table. People type a password as the name by mistake, too.
 func TestNoSecretIsStored(t *testing.T) {
 	b := newBench(t)
-	cookie, _ := b.signedIn()
+	secret, _ := b.signedIn()
 	_, _, _ = b.try("a typed passphrase", "x", desk) // it fails
 	made, err := b.NewToken(t.Context(), root, apitypes.TokenInput{Kind: "service", Name: "Report script", Role: model.ReadOnly, Days: 30})
 	must(t, err)
 	for _, table := range []string{"account", "session", "token", "audit", "sign_in_failure"} {
-		for _, secret := range []string{password, cookie, "typed passphrase", made.Secret} {
+		for _, secret := range []string{password, secret, "typed passphrase", made.Secret} {
 			if b.count("SELECT count(*) FROM "+table+" t WHERE strpos(to_jsonb(t)::text, $1) > 0", secret) > 0 {
 				t.Errorf("the table %s holds a secret", table)
 			}
 		}
 	}
-	for table, secret := range map[string]string{"session": cookie, "token": made.Secret} { // above, a bytea is written in hexadecimal
+	for table, secret := range map[string]string{"session": secret, "token": made.Secret} { // above, a bytea is written in hexadecimal
 		if b.count("SELECT count(*) FROM "+table+" WHERE position(convert_to($1, 'UTF8') IN token_hash) > 0", secret) > 0 {
 			t.Errorf("the table %s holds a secret as it is", table)
 		}
@@ -181,38 +178,38 @@ func TestAnAccountChangesDuringItsSignIn(t *testing.T) {
 
 func TestTheEndOfASession(t *testing.T) {
 	b := newBench(t)
-	cookie, _ := b.signedIn()
+	secret, _ := b.signedIn()
 	for range 5 {
 		b.clock.Add(29 * time.Minute)
-		b.wantCookie(cookie, "", "used each 29 minutes")
+		b.wantSession(secret, "", "used each 29 minutes")
 	}
 	b.clock.Add(30*time.Minute + time.Second)
-	b.wantCookie(cookie, "not_signed_in", "idle for 30 minutes")
+	b.wantSession(secret, "not_signed_in", "idle for 30 minutes")
 
-	cookie, _ = b.signedIn()
+	secret, _ = b.signedIn()
 	b.clock.Add(29 * time.Minute)
-	_, err := b.Cookie(t.Context(), cookie, false)
+	_, err := b.Session(t.Context(), secret, false)
 	must(t, err)
 	b.clock.Add(2 * time.Minute)
-	b.wantCookie(cookie, "not_signed_in", "only looked at by flo")
+	b.wantSession(secret, "not_signed_in", "only looked at by flo")
 
-	cookie, _ = b.signedIn()
+	secret, _ = b.signedIn()
 	for range 24 {
 		b.clock.Add(29 * time.Minute)
-		b.wantCookie(cookie, "", "within 12 hours")
+		b.wantSession(secret, "", "within 12 hours")
 	}
 	b.clock.Add(29 * time.Minute)
-	b.wantCookie(cookie, "not_signed_in", "after 12 hours")
+	b.wantSession(secret, "not_signed_in", "after 12 hours")
 
-	cookie, who := b.signedIn()
+	secret, who := b.signedIn()
 	must(t, b.SignOut(t.Context(), who))
-	b.wantCookie(cookie, "not_signed_in", "signed out")
-	b.wantCookie("", "not_signed_in", "no cookie")
+	b.wantSession(secret, "not_signed_in", "signed out")
+	b.wantSession("", "not_signed_in", "no secret")
 
 	first, _ := b.signedIn()
 	_, _, err = b.SignIn(t.Context(), apitypes.SignIn{SignIn: "example-operator", Password: password}, desk, first)
 	must(t, err)
-	b.wantCookie(first, "not_signed_in", "signed in again in the same browser")
+	b.wantSession(first, "not_signed_in", "signed in again in the same browser")
 	for range maxSessions {
 		b.clock.Add(time.Second)
 		b.signedIn()
@@ -226,7 +223,7 @@ func TestTheEndOfASession(t *testing.T) {
 // PostgreSQL answers and takes no changes, as a standby after a failover. Only the time of the last use is not kept.
 func TestASessionLivesWhileNothingCanBeWritten(t *testing.T) {
 	b := newBench(t)
-	cookie, _ := b.signedIn()
+	secret, _ := b.signedIn()
 	made, err := b.NewToken(t.Context(), root, apitypes.TokenInput{Kind: "service", Name: "Script", Role: model.ReadOnly, Days: 30})
 	must(t, err)
 	c := b.db.Config().Copy()
@@ -238,32 +235,32 @@ func TestASessionLivesWhileNothingCanBeWritten(t *testing.T) {
 	must(t, err)
 	t.Cleanup(b.db.Close)
 	b.clock.Add(2 * time.Minute)
-	b.wantCookie(cookie, "", "two minutes later")
+	b.wantSession(secret, "", "two minutes later")
 	b.wantToken(made.Secret, "", "a token")
 	b.clock.Add(time.Hour)
-	b.wantCookie(cookie, "not_signed_in", "after the idle time")
+	b.wantSession(secret, "not_signed_in", "after the idle time")
 }
 
 func TestAnAccountChangesDuringItsSession(t *testing.T) {
 	b := newBench(t)
-	cookie, _ := b.signedIn()
+	secret, _ := b.signedIn()
 	in := apitypes.AccountInput{SignIn: "example-operator", Name: "Example", Role: model.ReadOnly, Enabled: true}
 	_, _, err := b.store.Accounts.Update(t.Context(), root, b.id, 1, in, false)
 	must(t, err)
-	if who := b.wantCookie(cookie, "", "another role"); who.Role != model.ReadOnly {
+	if who := b.wantSession(secret, "", "another role"); who.Role != model.ReadOnly {
 		t.Errorf("the role is still %s", who.Role)
 	}
 	in.Enabled = false
 	_, _, err = b.store.Accounts.Update(t.Context(), root, b.id, 2, in, false)
 	must(t, err)
-	b.wantCookie(cookie, "not_signed_in", "disabled")
+	b.wantSession(secret, "not_signed_in", "disabled")
 	in.Enabled = true
 	_, _, err = b.store.Accounts.Update(t.Context(), root, b.id, 3, in, false)
 	must(t, err)
-	b.wantCookie(cookie, "not_signed_in", "enabled again: the old session stays ended")
-	cookie, _ = b.signedIn()
+	b.wantSession(secret, "not_signed_in", "enabled again: the old session stays ended")
+	secret, _ = b.signedIn()
 	must(t, b.store.Accounts.Delete(t.Context(), root, b.id, 4))
-	b.wantCookie(cookie, "not_signed_in", "deleted")
+	b.wantSession(secret, "not_signed_in", "deleted")
 	if _, _, err := b.try("example-operator", password, desk); word(err) != "wrong_sign_in" {
 		t.Errorf("a deleted account signs in: %v", err)
 	}
@@ -294,20 +291,20 @@ func TestChangeAPassword(t *testing.T) {
 	}
 	b.clock.Add(time.Minute)
 	must(t, change(password, "five other words of mine"))
-	b.wantCookie(mine, "", "the session that changed it")
-	b.wantCookie(others, "not_signed_in", "another session of the person")
+	b.wantSession(mine, "", "the session that changed it")
+	b.wantSession(others, "not_signed_in", "another session of the person")
 	if _, _, err := b.try("example-operator", password, other); word(err) != "wrong_sign_in" {
 		t.Errorf("the old password still works: %v", err)
 	}
 	must(t, b.SetPassword(t.Context(), root, b.id, apitypes.NewPassword{Password: password, MustChange: true}))
-	b.wantCookie(mine, "not_signed_in", "an admin set the password")
+	b.wantSession(mine, "not_signed_in", "an admin set the password")
 	_, who = b.signedIn()
 	if !who.Me.MustChange {
 		t.Error("the person need not choose another password")
 	}
 	must(t, change(password, "six words and none of them old"))
-	if who, err := b.Cookie(t.Context(), "", true); err == nil {
-		t.Errorf("no cookie is %+v", who)
+	if who, err := b.Session(t.Context(), "", true); err == nil {
+		t.Errorf("no secret is %+v", who)
 	}
 	for _, role := range []apitypes.AccountRole{model.ReadOnly, model.Operator} {
 		if err := b.SetPassword(t.Context(), audit.Actor{Viewer: model.Viewer{Role: role}}, b.id, apitypes.NewPassword{Password: password}); word(err) != "refused" {

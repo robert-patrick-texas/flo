@@ -23,7 +23,6 @@ import (
 )
 
 const (
-	cookieName = "flo_session"
 	unattended = "X-Flo-Unattended" // a page that nobody touches asks for new data by itself: that is no use of the session either
 	usualBody  = 1 << 20            // contract/README.md
 	readTime   = 2 * time.Minute
@@ -129,21 +128,17 @@ func (s *Server) admit(c *call) error {
 	if c.op.Public {
 		return nil
 	}
-	secret, bearer := strings.CutPrefix(c.r.Header.Get("Authorization"), "Bearer ")
-	cookie := cookieOf(c.r)
+	secret := secretOf(c.r)
 	var err error
 	switch {
-	case bearer:
-		c.who, err = s.Auth.Bearer(c.ctx(), strings.TrimSpace(secret))
+	case secret != "":
+		c.who, err = s.Auth.Who(c.ctx(), secret, c.r.Header.Get(unattended) == "" && c.op.Operation != "getLive") // a page listens also while nobody is there
 	case c.from.root:
 		c.who = &auth.Identity{Viewer: auth.Root, Me: apitypes.Me{Name: auth.Root.Name, Role: auth.Root.Role, ExpiresAt: s.Now().UTC().AddDate(0, 0, 1)}}
-	case c.op.Operation == "getMetrics" && cookie == "" && s.mayMeasure(c.from):
+	case c.op.Operation == "getMetrics" && s.mayMeasure(c.from):
 		return nil
 	default:
-		used := c.r.Header.Get(unattended) == "" && c.op.Operation != "getLive" // no header fits in the request for a stream
-		if c.who, err = s.Auth.Cookie(c.ctx(), cookie, used); err == nil && c.r.Method != http.MethodGet && c.r.Method != http.MethodHead {
-			err = auth.CheckCSRF(cookie, c.r.Header.Get("X-CSRF-Token"))
-		}
+		c.who, err = s.Auth.Who(c.ctx(), "", false) // nobody
 	}
 	if err != nil {
 		return err
@@ -151,12 +146,13 @@ func (s *Server) admit(c *call) error {
 	return allowed(c)
 }
 
-func cookieOf(r *http.Request) string {
-	c, err := r.Cookie(cookieName)
-	if err != nil {
+// secretOf gives what the request says who it is with. flo sets no cookie, so no other site can make a browser send it.
+func secretOf(r *http.Request) string {
+	secret, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok {
 		return ""
 	}
-	return c.Value
+	return strings.TrimSpace(secret)
 }
 
 // allowed holds a request against the role, the token of a wall screen, and a password that must change first.

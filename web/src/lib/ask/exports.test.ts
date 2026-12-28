@@ -34,8 +34,8 @@ test('a file that is ready is offered', async () => {
 	const done = exportAll(ask);
 	await vi.advanceTimersByTimeAsync(5000);
 	await done;
-	expect(notices.list.map((n) => [n.text, n.link?.href])).toEqual([
-		['flo-flows.csv is ready: 1,200 rows.', '/api/v1/exports/7/file']
+	expect(notices.list).toMatchObject([
+		{ text: 'flo-flows.csv is ready: 1,200 rows.', link: { text: 'Download' } }
 	]);
 });
 

@@ -3,7 +3,8 @@ export interface Notice {
 	id: number;
 	text: string;
 	bad: boolean;
-	link?: { href: string; text: string };
+	/** Where to go, or what to do. */
+	link?: { text: string } & ({ href: string } | { run: () => unknown });
 }
 const MOST = 4;
 const SHOWN_FOR = 8000;

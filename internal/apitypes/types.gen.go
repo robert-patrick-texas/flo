@@ -5955,11 +5955,6 @@ type LossRow struct {
 
 // Me defines model for Me.
 type Me struct {
-	// CsrfToken Send it as X-CSRF-Token with every change
-	//
-	// Example: made-up-token
-	CsrfToken string `json:"csrf_token"`
-
 	// DashboardId The one dashboard that a display token opens
 	DashboardId int64 `json:"dashboard_id,omitempty,omitzero"`
 
@@ -8191,6 +8186,16 @@ type SignIn struct {
 
 	// SignIn Example: example-admin
 	SignIn string `json:"sign_in"`
+}
+
+// SignedIn defines model for SignedIn.
+type SignedIn struct {
+	Me Me `json:"me"`
+
+	// Secret The secret of the session. Only this answer has it
+	//
+	// Example: made-up-secret
+	Secret string `json:"secret"`
 }
 
 // Silence A router that sent nothing for a time.

@@ -23,10 +23,10 @@ func (m *mock) own(operation string, s scene) func(*http.Request) (any, error) {
 		return asked(s, viewer, q.Flows, func(p *model.FlowPage) { p.Items, p.Next = nil, "" })
 	case "listConversations":
 		return asked(s, viewer, q.Conversations, func(p *model.ConversationPage) { p.Items, p.Next, p.OneWay = nil, "", 0 })
-	case "getMe", "signIn", "signInDisplay":
-		return func(*http.Request) (any, error) {
-			return s.me(), nil
-		}
+	case "getMe":
+		return func(*http.Request) (any, error) { return s.me(), nil }
+	case "signIn", "signInDisplay":
+		return func(*http.Request) (any, error) { return apitypes.SignedIn{Me: s.me(), Secret: "made-up-secret"}, nil }
 	case "parseSearch", "suggest":
 		return func(r *http.Request) (any, error) {
 			in, err := read[apitypes.SearchText](r)

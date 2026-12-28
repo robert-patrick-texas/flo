@@ -116,11 +116,14 @@ test('all rows come as a file of the server', async ({ page }) => {
 	await open(page, '/parts');
 	await expect(panel(page, 'Busiest sites').locator('ol')).toBeVisible();
 	await menu(page, 'Busiest sites', 'Save all rows as CSV');
-	await expect(page.getByRole('link', { name: 'Download' })).toHaveAttribute(
-		'href',
-		/\/api\/v1\/exports\/\d+\/file$/
-	);
+	const button = page.getByRole('button', { name: 'Download' });
+	await expect(button).toBeVisible();
 	await accessible(page);
+	const file = page.waitForEvent('download');
+	const asked = page.waitForRequest(/\/api\/v1\/exports\/\d+\/file$/);
+	await button.click();
+	expect((await asked).method()).toBe('GET');
+	expect((await file).suggestedFilename()).toMatch(/\.csv$/);
 });
 
 for (const title of ['Traffic by application', 'Networks by application'])

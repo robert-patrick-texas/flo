@@ -6028,11 +6028,6 @@
    "Me": {
     "description": "",
     "properties": {
-     "csrf_token": {
-      "description": "Send it as X-CSRF-Token with every change",
-      "example": "made-up-token",
-      "type": "string"
-     },
      "dashboard_id": {
       "description": "The one dashboard that a display token opens",
       "format": "int64",
@@ -6078,7 +6073,6 @@
      "role",
      "display",
      "must_change",
-     "csrf_token",
      "expires_at"
     ],
     "type": "object"
@@ -9963,6 +9957,24 @@
     ],
     "type": "object"
    },
+   "SignedIn": {
+    "description": "",
+    "properties": {
+     "me": {
+      "$ref": "#/components/schemas/Me"
+     },
+     "secret": {
+      "description": "The secret of the session. Only this answer has it",
+      "example": "made-up-secret",
+      "type": "string"
+     }
+    },
+    "required": [
+     "me",
+     "secret"
+    ],
+    "type": "object"
+   },
    "Silence": {
     "description": "A router that sent nothing for a time.",
     "properties": {
@@ -12198,11 +12210,10 @@
    }
   },
   "securitySchemes": {
-   "cookie": {
-    "description": "A signed-in browser. A request that changes something also sends X-CSRF-Token. A page that nobody has touched for two minutes sends X-Flo-Unattended: 1 with what it asks by itself, and such a request does not keep the session alive.",
-    "in": "cookie",
-    "name": "flo_session",
-    "type": "apiKey"
+   "session": {
+    "description": "A signed-in browser, with the secret that signing in gave. A page that nobody has touched for two minutes sends X-Flo-Unattended: 1 with what it asks by itself, and such a request does not keep the session alive.",
+    "scheme": "bearer",
+    "type": "http"
    },
    "token": {
     "description": "A service token or a display token.",
@@ -20619,7 +20630,7 @@
     "x-role": "read-only"
    },
    "post": {
-    "description": "Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5 failures in a row each try waits twice as long, up to 30 seconds: for the name over all addresses, and after 50 for one address over all names (auth.wait_after, auth.longest_wait). A source in auth.trusted_sources never waits. A password check costs memory and time, so only 4 run at once: 429 for more. While must_change is true, every other route answers 403 with the code must_change.",
+    "description": "Gives the secret of a new session. Each request then sends it as Authorization: Bearer. flo sets no cookie. A sign-in that sends the secret of an older session ends that one. After 5 failures in a row each try waits twice as long, up to 30 seconds: for the name over all addresses, and after 50 for one address over all names (auth.wait_after, auth.longest_wait). A source in auth.trusted_sources never waits. A password check costs memory and time, so only 4 run at once: 429 for more. While must_change is true, every other route answers 403 with the code must_change.",
     "operationId": "signIn",
     "requestBody": {
      "content": {
@@ -20636,7 +20647,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Me"
+         "$ref": "#/components/schemas/SignedIn"
         }
        }
       },
@@ -20683,7 +20694,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Me"
+         "$ref": "#/components/schemas/SignedIn"
         }
        }
       },
@@ -22843,7 +22854,7 @@
  },
  "security": [
   {
-   "cookie": []
+   "session": []
   },
   {
    "token": []

@@ -5,7 +5,8 @@ paths:
       operationId: signIn
       summary: Sign in
       description: >-
-        Sets the cookie flo_session: HttpOnly, SameSite=Strict, and Secure behind TLS. After 5
+        Gives the secret of a new session. Each request then sends it as Authorization: Bearer. flo sets no cookie. A sign-in that
+        sends the secret of an older session ends that one. After 5
         failures in a row each try waits twice as long, up to 30 seconds: for the name over all addresses,
         and after 50 for one address over all names (auth.wait_after, auth.longest_wait). A source in
         auth.trusted_sources never waits. A password check costs memory and time, so only 4 run at
@@ -16,7 +17,7 @@ paths:
       x-limits: {password_checks_at_once: 4}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SignIn'}}}}
       responses:
-        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Me'}}}}
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/SignedIn'}}}}
         '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '429': {$ref: '#/components/responses/Error429'}
@@ -54,7 +55,7 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/DisplaySignIn'}}}
       responses:
-        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Me'}}}}
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/SignedIn'}}}}
         '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '429': {$ref: '#/components/responses/Error429'}
@@ -100,9 +101,16 @@ components:
         display: {type: boolean, description: true for a wall screen, example: false}
         dashboard_id: {type: integer, format: int64, description: The one dashboard that a display token opens}
         must_change: {type: boolean, description: The password must be changed before anything else, example: false}
-        csrf_token: {type: string, description: Send it as X-CSRF-Token with every change, example: made-up-token}
         expires_at: {type: string, format: date-time, example: '2026-12-26T23:00:00Z'}
-      required: [id, sign_in, name, role, display, must_change, csrf_token, expires_at]
+      required: [id, sign_in, name, role, display, must_change, expires_at]
+
+    SignedIn:
+      type: object
+      description: ''
+      properties:
+        me: {$ref: '#/components/schemas/Me'}
+        secret: {type: string, description: 'The secret of the session. Only this answer has it', example: made-up-secret}
+      required: [me, secret]
 
     PasswordChange:
       type: object

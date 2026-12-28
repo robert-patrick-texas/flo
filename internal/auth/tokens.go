@@ -161,14 +161,14 @@ func (a *Auth) token(ctx context.Context, secret, kind string) (*Identity, int64
 		return nil, 0, fmt.Errorf("the settings database does not answer: %w", err)
 	}
 	if used == nil || now.Sub(*used) > seenEvery {
-		_, _ = a.db.Exec(ctx, "UPDATE token SET last_used_at = $2 WHERE id = $1", id, now) // as in Cookie
+		_, _ = a.db.Exec(ctx, "UPDATE token SET last_used_at = $2 WHERE id = $1", id, now) // as in Session
 	}
 	who.Me.Display = is == "display"
 	who.finish(&id, dashboard)
 	return who, id, nil
 }
 
-// SignInDisplay opens a wall screen with its token, and gives a cookie that lasts as long as the token. A wall screen has
+// SignInDisplay opens a wall screen with its token, and gives the secret of a session that lasts as long as the token. A wall screen has
 // nobody who could sign in again, so it does not end when nothing happens.
 func (a *Auth) SignInDisplay(ctx context.Context, in apitypes.DisplaySignIn, address netip.Addr) (string, *Identity, error) {
 	who, id, err := a.token(ctx, in.Token, "display")
@@ -178,12 +178,12 @@ func (a *Auth) SignInDisplay(ctx context.Context, in apitypes.DisplaySignIn, add
 	if err != nil {
 		return "", nil, err
 	}
-	cookie, now := secretText(""), a.now()
+	secret, now := secretText(sessionPrefix), a.now()
 	err = pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "DELETE FROM session WHERE display_token_id = $1 AND token_hash IN (SELECT token_hash FROM session WHERE display_token_id = $1 ORDER BY seen_at DESC OFFSET $2)", id, maxSessions-1); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "INSERT INTO session (token_hash, display_token_id, created_at, seen_at, expires_at) VALUES ($1, $2, $3, $3, $4)", hashOf(cookie), id, now, who.Me.ExpiresAt); err != nil {
+		if _, err := tx.Exec(ctx, "INSERT INTO session (token_hash, display_token_id, created_at, seen_at, expires_at) VALUES ($1, $2, $3, $3, $4)", hashOf(secret), id, now, who.Me.ExpiresAt); err != nil {
 			return err
 		}
 		return audit.Write(ctx, tx, audit.Entry{Who: audit.Actor{Viewer: who.Viewer, Address: address}, Action: audit.SignedIn, Kind: "token", ObjectID: objectID(id), Name: who.Name})
@@ -191,6 +191,6 @@ func (a *Auth) SignInDisplay(ctx context.Context, in apitypes.DisplaySignIn, add
 	if err != nil {
 		return "", nil, err
 	}
-	who, err = a.Cookie(ctx, cookie, true)
-	return cookie, who, err
+	who, err = a.Session(ctx, secret, true)
+	return secret, who, err
 }

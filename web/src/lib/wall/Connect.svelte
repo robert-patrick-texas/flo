@@ -13,9 +13,9 @@
 	function connect(e: SubmitEvent): void {
 		e.preventDefault();
 		void wrong.during(async () => {
-			const me = await answer(api.POST('/session/display', { body: { token: token.trim() } }));
+			const made = await answer(api.POST('/session/display', { body: { token: token.trim() } }));
 			token = '';
-			session.enter(me);
+			session.signIn(made);
 		});
 	}
 </script>

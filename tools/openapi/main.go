@@ -52,7 +52,7 @@ func run(dir, out, forGo string) error {
 			"description": "The API of flo. The web pages, the command line and the text interface use it too. Times are in UTC. x-role is the least role that a route needs, and x-display says that a wall screen may use it.",
 		},
 		"servers":    []any{object{"url": "/api/v1"}},
-		"security":   []any{object{"cookie": []any{}}, object{"token": []any{}}},
+		"security":   []any{object{"session": []any{}}, object{"token": []any{}}},
 		"paths":      paths,
 		"components": components,
 	}

@@ -19,7 +19,7 @@ func (b *bench) screen(board int64) person {
 	b.t.Helper()
 	token := made[apitypes.NewToken](b, b.admin, "POST", "/tokens", apitypes.TokenInput{Kind: "display", Name: "Wall", Role: "read-only", Days: 30, DashboardId: board})
 	r := b.wants(b.nobody, "POST", "/session/display", apitypes.DisplaySignIn{Token: token.Secret}, http.StatusOK, "")
-	return person{cookie: r.cookie(), csrf: into[apitypes.Me](b.t, r).CsrfToken}
+	return person{secret: into[apitypes.SignedIn](b.t, r).Secret}
 }
 
 // TestWhatNeedsALook: critical alerts come first, then the newest. Nobody's role shows an alert about a watched range on a

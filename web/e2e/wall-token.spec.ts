@@ -28,8 +28,8 @@ test('a screen connects with its token, and shows its own dashboard and nothing 
 		await page
 			.context()
 			.addCookies([{ name: 'flo_mock', value: 'display%3D101', url: 'http://127.0.0.1:8480' }]);
-		const me = await page.request.get('/api/v1/session');
-		return route.fulfill({ response: me });
+		const me = (await (await page.request.get('/api/v1/session')).json()) as object;
+		return route.fulfill({ json: { me, secret: 'made-up-secret' } });
 	});
 	await open(page, '/wall/100', { scene: 'state=signed-out' });
 	const field = page.getByRole('textbox', { name: 'Token' }).or(page.getByLabel('Token'));

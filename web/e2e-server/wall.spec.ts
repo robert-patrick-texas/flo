@@ -12,13 +12,14 @@ test('a screen connects with its token, and draws every page of its dashboard', 
 	await page.setViewportSize({ width: 1920, height: 1080 });
 	await signIn(page, '/dashboards');
 	const { id, secret } = await page.evaluate(async () => {
-		const get = async (path: string): Promise<unknown> => (await fetch('/api/v1' + path)).json();
-		const me = (await get('/session')) as Schema['Me'];
+		const Authorization = `Bearer ${localStorage.getItem('flo.session')}`;
+		const get = async (path: string): Promise<unknown> =>
+			(await fetch('/api/v1' + path, { headers: { Authorization } })).json();
 		const { items } = (await get('/dashboards?limit=1000')) as Schema['DashboardList'];
 		const board = items.find((d) => d.key === 'network-today');
 		const made = await fetch('/api/v1/tokens', {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrf_token },
+			headers: { 'Content-Type': 'application/json', Authorization },
 			body: JSON.stringify({
 				kind: 'display',
 				name: 'Wall',
@@ -29,7 +30,8 @@ test('a screen connects with its token, and draws every page of its dashboard', 
 		});
 		return { id: board?.id, secret: ((await made.json()) as Schema['NewToken']).secret };
 	});
-	await page.context().clearCookies();
+	expect(await page.context().cookies()).toEqual([]);
+	await page.evaluate(() => localStorage.removeItem('flo.session'));
 	await page.goto('/wall');
 	await page.getByLabel('Token').fill(secret);
 	const { wrong, quiet } = watch(page);

@@ -1,9 +1,9 @@
 <script lang="ts">
 	/** What each source says about a range, before the ranking picks one. Only those of flo itself can be changed here. */
 	import { api, type Schema } from '../api/client.ts';
-	import { rooted } from '../root.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import type { Col } from '../table/DataTable.svelte';
+	import { saveCsv } from '../api/file.ts';
 	import Acts from './Acts.svelte';
 	import EntryForm from './EntryForm.svelte';
 	import Filter from './Filter.svelte';
@@ -104,7 +104,7 @@
 				{ value: '1', name: 'Those that win over smaller ranges' }
 			]}
 		/>
-		<a class="quiet" href={rooted('/api/v1/csv/ranges')} download="ranges.csv">Save as CSV</a>
+		<button class="quiet" onclick={() => saveCsv('ranges')}>Save as CSV</button>
 	{/snippet}
 </Listing>
 {#if adding || asked}<EntryForm prefix={asked} onclose={added} />{/if}

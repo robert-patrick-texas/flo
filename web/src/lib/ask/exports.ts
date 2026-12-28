@@ -1,7 +1,7 @@
 /** All rows behind a chart, as a file that the server makes. The page looks how far it is, and offers the file. */
 import { answer, api, ApiProblem, type Schema } from '../api/client.ts';
+import { take } from '../api/file.ts';
 import { count } from '../format.ts';
-import { rooted } from '../root.ts';
 import { notices } from '../state/notices.svelte.ts';
 
 const FIRST = 500;
@@ -21,6 +21,9 @@ async function look(id: number): Promise<Schema['Export'] | null> {
 		throw e;
 	}
 }
+
+const fileOf = ({ id, file_name }: Schema['Export']): Promise<void> =>
+	take(api.GET('/exports/{id}/file', { params: { path: { id } }, parseAs: 'blob' }), file_name);
 
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
@@ -43,7 +46,7 @@ export async function exportAll(
 		}
 		if (job.state === 'failed') throw new Error(job.error ?? 'The file was not made. Try again.');
 		notices.say(`${job.file_name} is ready: ${count(job.rows)} rows.`, {
-			link: { href: rooted(`/api/v1/exports/${job.id}/file`), text: 'Download' }
+			link: { text: 'Download', run: () => fileOf(job) }
 		});
 	} catch (e) {
 		notices.say(e instanceof Error ? e.message : 'The file was not made. Try again.', {

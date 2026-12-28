@@ -59,7 +59,8 @@ function strays(page: Page): string[] {
 	});
 	return all;
 }
-const settled = (page: Page): Promise<void> => page.waitForLoadState('networkidle');
+const settled = (page: Page): Promise<void> =>
+	expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 
 for (const path of PAGES)
 	test(`${path} stays below the path`, async ({ page }) => {

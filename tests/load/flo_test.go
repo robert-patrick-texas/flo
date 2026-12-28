@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/http/cookiejar"
 	"os"
 	"path/filepath"
 	"testing"
@@ -128,7 +127,7 @@ func (h *history) serve(t *testing.T, n *network) *flo {
 type person struct {
 	web     *http.Client
 	address string
-	csrf    string
+	secret  string
 }
 
 const password = "an example password 42"
@@ -142,21 +141,17 @@ func (f *flo) person(t *testing.T, i int) *person {
 	}{}
 	f.must(t, http.MethodPost, "/accounts", map[string]any{"sign_in": name, "name": "Example Person", "role": "admin", "enabled": true}, &made)
 	f.must(t, http.MethodPut, fmt.Sprintf("/accounts/%d/password", made.ID), map[string]any{"password": password, "must_change": false}, nil)
-	jar, err := cookiejar.New(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
 	// A browser has six connections to one server.
-	p := &person{address: f.address, web: &http.Client{Jar: jar, Transport: &http.Transport{MaxConnsPerHost: 6, MaxIdleConnsPerHost: 6}}}
-	me := struct {
-		CSRF string `json:"csrf_token"`
+	p := &person{address: f.address, web: &http.Client{Transport: &http.Transport{MaxConnsPerHost: 6, MaxIdleConnsPerHost: 6}}}
+	in := struct {
+		Secret string `json:"secret"`
 	}{}
 	if status, text, err := p.ask(t.Context(), http.MethodPost, "/session", map[string]any{"sign_in": name, "password": password}); err != nil || status != http.StatusOK {
 		t.Fatalf("%s cannot sign in: %d %s %v", name, status, text, err)
-	} else if err := json.Unmarshal(text, &me); err != nil {
+	} else if err := json.Unmarshal(text, &in); err != nil {
 		t.Fatal(err)
 	}
-	p.csrf = me.CSRF
+	p.secret = in.Secret
 	return p
 }
 
@@ -173,10 +168,10 @@ func (f *flo) must(t *testing.T, method, path string, body, into any) {
 }
 
 func (p *person) ask(ctx context.Context, method, path string, body any) (int, []byte, error) {
-	return do(ctx, p.web, method, p.address+"/api/v1"+path, p.csrf, body)
+	return do(ctx, p.web, method, p.address+"/api/v1"+path, p.secret, body)
 }
 
-func do(ctx context.Context, web *http.Client, method, url, csrf string, body any) (int, []byte, error) {
+func do(ctx context.Context, web *http.Client, method, url, secret string, body any) (int, []byte, error) {
 	var in io.Reader
 	if body != nil {
 		text, err := json.Marshal(body)
@@ -190,7 +185,9 @@ func do(ctx context.Context, web *http.Client, method, url, csrf string, body an
 		return 0, nil, err
 	}
 	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("X-CSRF-Token", csrf)
+	if secret != "" {
+		r.Header.Set("Authorization", "Bearer "+secret)
+	}
 	resp, err := web.Do(r)
 	if err != nil {
 		return 0, nil, err

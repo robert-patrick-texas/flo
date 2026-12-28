@@ -1,5 +1,6 @@
 /** Who is signed in, and what flo says about itself. The root layout starts it before any page is shown. */
-import { answer, api, ApiProblem, setCsrfToken, type Schema } from '../api/client.ts';
+import { answer, api, ApiProblem, type Schema } from '../api/client.ts';
+import { dropSecret, isSecret, keepSecret } from '../api/secret.ts';
 import { setZone } from '../time.ts';
 import { forgetNames } from './names.svelte.ts';
 import { belongTo, forget } from './own.ts';
@@ -33,20 +34,32 @@ class Session {
 			this.enter(await answer(api.GET('/session')));
 		} catch (e) {
 			if (!(e instanceof ApiProblem)) throw e;
-			if (e.problem.status !== 401) this.trouble = e;
+			if (e.problem.status === 401) this.leave();
+			else this.trouble = e;
 		}
 		this.ready = true;
 	}
 
+	signIn({ me, secret }: Schema['SignedIn']): void {
+		keepSecret(secret);
+		this.enter(me);
+	}
+
+	/** Another tab signed in or out. This one is then the same person, or nobody, and shows nothing of the one before. */
+	elsewhere(e: StorageEvent): void {
+		if (!isSecret(e)) return;
+		this.ready = false;
+		this.leave();
+		void this.start();
+	}
+
 	enter(me: Schema['Me']): void {
 		if (belongTo(me.sign_in)) forgetNames();
-		setCsrfToken(me.csrf_token);
 		this.me = me;
 	}
 
 	/** The session ended on the server. */
 	leave(): void {
-		setCsrfToken('');
 		this.me = null;
 	}
 
@@ -57,6 +70,7 @@ class Session {
 			// The session has already ended, and that is what the person wants.
 			if (!(e instanceof ApiProblem) || e.problem.status !== 401) throw e;
 		}
+		dropSecret();
 		forget();
 		forgetNames();
 		this.leave();
