@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"syscall"
 	"testing"
@@ -186,7 +187,10 @@ func TestRestartUnderLoad(t *testing.T) {
 		{"killed", os.Kill, 10, 64, 100 * time.Millisecond},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
+			// Four loads at once are more than a small machine reads, and then the buffer overflows without any restart.
+			if runtime.GOMAXPROCS(0) >= 8 {
+				t.Parallel()
+			}
 			h := newHeld(t, c.routers, c.buffer)
 			h.run(t)
 			stop := load(t, h.conn.LocalAddr().String(), c.routers, 50_000)
