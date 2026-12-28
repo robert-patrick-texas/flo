@@ -55,12 +55,13 @@ func (c *copies) record(r *model.Record, domain uint32, port uint16, boot, at in
 	h := maphash.Comparable(c.seed, struct {
 		src, dst         netip.Addr
 		srcPort, dstPort uint16
-		protocol         uint8
+		protocol, dscp   uint8
+		vrf              uint32
 		leaving          bool
 		in, out          uint32
 		bytes, packets   uint64
 		lasted           int64
-	}{r.Src, r.Dst, r.SrcPort, r.DstPort, r.Protocol, r.Leaving, r.InIf, r.OutIf, r.Bytes, r.Packets, r.End - r.Start})
+	}{r.Src, r.Dst, r.SrcPort, r.DstPort, r.Protocol, r.DSCP, r.VRF, r.Leaving, r.InIf, r.OutIf, r.Bytes, r.Packets, r.End - r.Start})
 	if had, is := c.records.get(h); is {
 		apart := int32(x.start - had.start)
 		if had.domain == domain && had.port == port {

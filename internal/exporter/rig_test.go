@@ -62,10 +62,11 @@ type rig struct {
 	dir   string
 	seq   map[uint32]uint32
 	calls uint16 // of flows: no two of them give the same record
+	up    int64  // ms for which the routers run already at the start
 }
 
 func newRig(t *testing.T) *rig {
-	r := &rig{T: t, clock: new(model.TestClock), sink: new(fake.Sink), dir: t.TempDir(), seq: map[uint32]uint32{}}
+	r := &rig{T: t, clock: new(model.TestClock), sink: new(fake.Sink), dir: t.TempDir(), seq: map[uint32]uint32{}, up: 100_000}
 	r.clock.Set(time.UnixMilli(start))
 	r.open()
 	return r
@@ -106,7 +107,7 @@ func (r *rig) from(a netip.Addr, b []byte) {
 // head is that of the next packet of a router, with its clock right.
 func (r *rig) head(router uint32) wire.Head {
 	now := r.clock.Now().UnixMilli()
-	return wire.Head{Uptime: uint32(now - start + 100_000), Time: uint32(now / 1000), Sequence: r.seq[router]}
+	return wire.Head{Uptime: uint32(now - start + r.up), Time: uint32(now / 1000), Sequence: r.seq[router]}
 }
 
 // flows makes n records from a site that came in by an interface, over the last 10 seconds.
@@ -121,7 +122,7 @@ func (r *rig) flows(n int, site uint32, in uint32, change ...func(*wire.Flow)) (
 	}
 	for i := range n {
 		f.SrcPort = uint16(i)
-		body = f.Record(body, start-100_000)
+		body = f.Record(body, start-r.up)
 	}
 	return body
 }

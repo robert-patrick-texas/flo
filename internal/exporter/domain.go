@@ -69,6 +69,7 @@ type domain struct {
 	Away     bool               `json:"away"`     // it was silent before flod began to measure
 	Silent   bool               `json:"silent"`   // while others of the router send
 	Twice    int64              `json:"twice_ms"` // when another domain of the router last had the same record
+	Same     int                `json:"same"`     // how many records of long flows named the start of the one before, less those with a new one
 	Grown    int                `json:"grown"`    // how many records of long flows in a row had more than the one before, in proportion to their time
 	Told     int64              `json:"-"`        // minute in which its state was last given out
 	News     bool               `json:"-"`

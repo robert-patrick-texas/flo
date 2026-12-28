@@ -10,8 +10,9 @@ import (
 const (
 	longFlow  = 30_000      // ms: no active timeout in use is shorter
 	longKept  = 20 * minute // a flow goes on with a record each active timeout
-	mostLong  = 1 << 14
-	sureTotal = 16 // records in a row
+	mostLong  = 1 << 17     // as for copies: some 15 MB for the busiest router
+	sureTotal = 16          // records in a row
+	sureSame  = 16          // records that name the start of the one before, more than those with a new one
 )
 
 // longRecord is the last record of a flow that can go on. Times are ms after the start of the router, or absolute when nobody knows it.
@@ -41,12 +42,21 @@ func (r *Router) goesOn(d *domain, rec *model.Record, boot, at int64) {
 	now := longRecord{rec.Start - boot, rec.End - boot, rec.Bytes, rec.Packets}
 	was, is := r.long.get(h)
 	r.long.put(h, now, at)
-	if !is || now.end <= was.end {
+	switch active := d.Timeouts[0]; {
+	case !is:
+		// flod started a moment ago, or did not know the router yet. From such a router the record has what came since the active timeout.
+		if d.Same >= sureSame && active > 0 {
+			rec.Before = max(0, now.end-now.start-active)
+		}
+		return
+	case now.end <= was.end:
+		return
+	case max(now.start-was.start, was.start-now.start) > 1000: // a new start, as in the usual record
+		d.Grown, d.Same = 0, max(d.Same-1, 0)
 		return
 	}
-	if max(now.start-was.start, was.start-now.start) > 1000 { // a new start, as in the usual record
-		d.Grown = 0
-		return
+	if d.Same = min(d.Same+1, 4*sureSame); d.Same == sureSame { // until now its long transfers looked like a long active timeout
+		d.times, d.Timeouts = timeouts{}, [2]int64{}
 	}
 	rec.Before = was.end - now.start
 	if now.bytes < was.bytes || now.packets < was.packets {

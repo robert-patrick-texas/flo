@@ -3,6 +3,7 @@ package exporter
 import (
 	"math"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/decode/wire"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -96,5 +97,47 @@ func TestTheTimeoutOfARouterThatRepeatsTheStart(t *testing.T) {
 	}
 	if last.ActiveMs > 61_000 || len(r.details(r01)) > 0 {
 		t.Errorf("the active timeout is %d ms: %q", last.ActiveMs, r.details(r01))
+	}
+}
+
+// Transfers that run for 40 minutes already when flo hears of the router, and flod starts again in between. flo knows the router by then: so
+// each record goes into its own minute, also the first one after the start, and nobody hears of a long active timeout.
+func TestARouterThatRepeatsTheStartAfterARestartOfFlod(t *testing.T) {
+	const transfers, minutes = 8, 16
+	r := newRig(t)
+	begun := r.clock.Now().Add(-40 * time.Minute).UnixMilli()
+	r.up = 3_000_000
+	for m := range minutes {
+		if r.at(float64(60*m) + 60.4); m == 9 {
+			r.restart()
+		}
+		end := r.clock.Now().UnixMilli() - 900
+		var body []byte
+		for i := range transfers {
+			body = append(body, r.flows(1, s01, 1, func(f *wire.Flow) {
+				f.DstPort, f.Start, f.End, f.Bytes, f.Packets = uint16(9000+i), begun, end, uint64(600_000+100_000*((m+i)%4)), 1000
+			})...)
+		}
+		r.v9(r01, template, wire.Set(256, body))
+	}
+	r.at(60*minutes + 62.5)
+	_ = r.group.Close()
+	if words := r.details(r01); len(words) > 0 {
+		t.Errorf("flo tells a person to change the router: %q", words)
+	}
+	last := model.RouterState{}
+	for _, h := range r.sink.Health() {
+		for _, s := range h.States {
+			last = s
+		}
+	}
+	if last.ActiveMs == 0 || last.ActiveMs > 62_000 {
+		t.Errorf("the active timeout is %d ms", last.ActiveMs)
+	}
+	got := r.perMinute()
+	for m := int64(1); m < minutes-1; m++ {
+		if want := transfers * 750_000.0; math.Abs(got[m]-want) > 0.03*want {
+			t.Errorf("minute %d has %.0f bytes, want %.0f", m, got[m], want)
+		}
 	}
 }
