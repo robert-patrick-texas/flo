@@ -5,6 +5,7 @@ package chores
 import (
 	"context"
 	"net/netip"
+	"sync/atomic"
 	"time"
 
 	"github.com/ClickHouse/ch-go/chpool"
@@ -25,7 +26,7 @@ type Options struct {
 	Clock   model.Clock
 	Zone    func() *time.Location // of the times in a result. nil: UTC
 	ByName  func() bool           // worker.reverse_dns
-	Servers func() []string       // worker.dns_servers. Empty: those of this server
+	Servers func() []string       // worker.dns_servers. Empty: the first one of this server
 	lookup  func(context.Context, netip.Addr) ([]string, error)
 }
 
@@ -36,6 +37,7 @@ type Chores struct {
 	told map[string]taken
 	// failed has the hosts whose name server failed, and when. Only the job of the names uses it, and one of those runs at a time.
 	failed map[netip.Addr]time.Time
+	turn   atomic.Uint32 // of the name servers: with one question for each host, one that is gone must not get all of them
 }
 
 // taken is what a router said of an index, and the interface that got it. When the index leaves that interface, the same words are news.

@@ -13,6 +13,9 @@
   supplies is changed there.
 - **SNMP credentials:** flo asks routers for the names and the counters of their interfaces with these. It needs
   one before a router with `snmp` in its file has names.
+- **Names of hosts:** off as shipped, so the pages show addresses. With `reverse_dns = true` under `[worker]` in
+  `/etc/flo/config.toml`, flo looks up the names of your own hosts in the background, and never one from outside. A host is one
+  question to one name server, with one second for the answer.
 - **Users and Tokens:** three roles. Everybody can look, operators change definitions and dashboards, and
   admins do all. A token is for a program, or for [a screen on a wall](dashboards.md#put-one-on-a-wall).
 - **Settings:** where vakr, hirdir and sunstone are. Then the page of a router or a site has a link to

@@ -128,8 +128,8 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `secret_key_file` | `"/etc/flo/worker.key"` | a path | The private key that opens the stored secrets of SNMP, of other systems and of the webhook. Only flo-worker can read it. flo setup makes it. Back it up: without it they must be typed again. *Needs a restart.* |
 | `public_key_file` | `"/etc/flo/worker.pub"` | a path | The public key of that pair. flo-api seals a new secret with it, and cannot open one. *Needs a restart.* |
 | `stop_percent` | `5` | 1 to 100 | An import that would remove more than this share of what a source supplies waits for an admin. |
-| `reverse_dns` | `true` | bool | Look up the names of enterprise addresses. flo never asks about an outside address: its owner could see that. |
-| `dns_servers` | `[]` | address:port | Name servers for that, such as 192.0.2.53:53. Empty: those of this server. |
+| `reverse_dns` | `false` | bool | Look up the names of enterprise addresses, in the background. One host is one question to one name server, with one second for the answer. flo never asks about an outside address: its owner could see that. |
+| `dns_servers` | `[]` | address:port | Name servers for that, such as 192.0.2.53:53. flo asks them in turn. Empty: the first one of this server. |
 
 ## [snmp]
 

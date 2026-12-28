@@ -29,7 +29,7 @@ func TestDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.Size("collector.receive_buffer") != 128<<20 || c.Duration("auth.lifetime") != 12*time.Hour || c.Zone().String() != "America/New_York" ||
-		len(c.List("collector.listen")) != 2 || !c.Bool("worker.reverse_dns") || c.Int("retention.flow_days") != 10 {
+		len(c.List("collector.listen")) != 2 || c.Bool("worker.reverse_dns") || c.Int("retention.flow_days") != 10 {
 		t.Error("a default has another value than options.toml")
 	}
 	for _, o := range Options() {

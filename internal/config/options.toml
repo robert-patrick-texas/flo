@@ -545,10 +545,10 @@ description = "An import that would remove more than this share of what a source
 [[options]]
 key = "worker.reverse_dns"
 type = "bool"
-default = true
+default = false
 since = "0.1.0"
 reload = "live"
-description = "Look up the names of enterprise addresses. flo never asks about an outside address: its owner could see that."
+description = "Look up the names of enterprise addresses, in the background. One host is one question to one name server, with one second for the answer. flo never asks about an outside address: its owner could see that."
 
 [[options]]
 key = "worker.dns_servers"
@@ -557,7 +557,7 @@ form = "address"
 default = []
 since = "0.1.0"
 reload = "live"
-description = "Name servers for that, such as 192.0.2.53:53. Empty: those of this server."
+description = "Name servers for that, such as 192.0.2.53:53. flo asks them in turn. Empty: the first one of this server."
 
 [[options]]
 key = "snmp.discover_at"
