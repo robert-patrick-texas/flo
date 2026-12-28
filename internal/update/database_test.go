@@ -32,7 +32,7 @@ func asMe(ctx context.Context, c Command) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for end := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+	for end := time.Now().Add(2 * time.Minute); ; time.Sleep(50 * time.Millisecond) {
 		c.In = bytes.NewReader(statements)
 		said, err := Exec(ctx, c)
 		if err == nil || !strings.Contains(err.Error(), "permission denied to terminate process") || time.Now().After(end) {

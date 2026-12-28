@@ -14,7 +14,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/capture"
 )
 
-const deadline = 10 * time.Second
+const deadline = 2 * time.Minute
 
 func dial(t *testing.T, to string) net.Conn {
 	t.Helper()

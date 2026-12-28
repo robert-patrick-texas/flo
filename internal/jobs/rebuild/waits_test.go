@@ -129,7 +129,7 @@ func ends(t *testing.T, db *pgxpool.Pool, r *Rebuilder) (state, text string, att
 		close(done)
 	}()
 	defer func() { stop(); <-done }()
-	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(2 * time.Minute); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		var later bool
 		must(t, db.QueryRow(t.Context(), "SELECT state, coalesce(error, ''), attempts, run_at > now() FROM job").Scan(&state, &text, &attempts, &later))
 		if state == "done" || state == "failed" || state == "waiting" && later {

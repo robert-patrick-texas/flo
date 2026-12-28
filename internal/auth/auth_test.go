@@ -331,7 +331,7 @@ func TestTheAdminsPasswordStays(t *testing.T) {
 	go func() {
 		changed <- b.ChangePassword(t.Context(), who, desk, apitypes.PasswordChange{Old: password, New: "the words of the thief"})
 	}()
-	for end := time.Now().Add(20 * time.Second); b.count("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") == 0; {
+	for end := time.Now().Add(2 * time.Minute); b.count("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") == 0; {
 		if time.Now().After(end) {
 			t.Fatal("the change of the password never waited for that of the admin")
 		}

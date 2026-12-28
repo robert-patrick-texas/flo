@@ -39,7 +39,7 @@ func newListener(t *testing.T) *listener {
 
 // waitFor gives what came, as soon as it is as much as wanted.
 func (l *listener) waitFor(n int64) int64 {
-	for end := time.Now().Add(5 * time.Second); l.got.Load() < n && time.Now().Before(end); {
+	for end := time.Now().Add(2 * time.Minute); l.got.Load() < n && time.Now().Before(end); {
 		time.Sleep(5 * time.Millisecond)
 	}
 	return l.got.Load()

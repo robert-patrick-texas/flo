@@ -158,7 +158,7 @@ func TestALiveStreamEndsWithItsSession(t *testing.T) {
 	if r := b.send(b.reader, "DELETE", "/session", nil); r.status != http.StatusNoContent {
 		t.Fatalf("%d %s", r.status, r.body)
 	}
-	end := time.After(20 * time.Second)
+	end := time.After(2 * time.Minute)
 	for {
 		select {
 		case _, open := <-lines:

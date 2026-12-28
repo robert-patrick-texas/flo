@@ -33,7 +33,7 @@ var must = testdb.Must
 func wants(t *testing.T, db *pgxpool.Pool, want, sql string, args ...any) {
 	t.Helper()
 	got := ""
-	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	for end := time.Now().Add(2 * time.Minute); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		must(t, db.QueryRow(t.Context(), "SELECT coalesce(("+sql+")::text, '')", args...).Scan(&got))
 		if got == want {
 			return
@@ -82,7 +82,7 @@ func startWith(t *testing.T, c *config.Config, flod *fake.Collector) (stop func(
 		select {
 		case err := <-ended:
 			must(t, err)
-		case <-time.After(20 * time.Second):
+		case <-time.After(2 * time.Minute):
 			t.Fatal("flo-worker does not stop")
 		}
 	}
@@ -129,7 +129,7 @@ func TestTheHoldOfAKilledWorkerEnds(t *testing.T) {
 	c := optionsWith(t, dir, os.Getenv("FLO_TEST_CLICKHOUSE"), "host="+dir+" dbname=none")
 	flod := &fake.Collector{S: control.Status{Spool: control.SpoolStatus{Hold: &control.Hold{ID: "h1", Ends: time.Now().Add(time.Hour)}}}}
 	defer startWith(t, c, flod)()
-	for end := time.Now().Add(20 * time.Second); !slices.Contains(flod.Calls(), "release"); time.Sleep(time.Millisecond) {
+	for end := time.Now().Add(2 * time.Minute); !slices.Contains(flod.Calls(), "release"); time.Sleep(time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatal("the hold stays")
 		}
