@@ -53,7 +53,7 @@
 	nothing="Nothing is published yet."
 	{above}
 	note={(r) =>
-		r.version === end ? '"Go back" ends here. Of the older versions flo keeps only this line.' : ''}
+		r.version === end ? '"Go back" ends here. The versions below are only a record.' : ''}
 />
 {#if going}
 	{const r = $derived(going)}

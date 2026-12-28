@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { capacity } from './capacity.ts';
-import { answers, open } from './open.ts';
+import { answers, noSidewaysScroll, open } from './open.ts';
 
 type Schema = components['schemas'];
 const panel = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
@@ -13,6 +13,48 @@ const hidden = (page: Page, name: string) =>
 	panel(page, name)
 		.locator('.body')
 		.evaluate((e) => e.scrollHeight - e.clientHeight);
+
+/** How many lines a text takes. */
+const linesOf = (page: Page, text: string | RegExp) =>
+	page.getByText(text).evaluate((e) => {
+		const range = document.createRange();
+		range.selectNodeContents(e);
+		const all = [...range.getClientRects()].filter((r) => r.width > 1);
+		return new Set(all.map((r) => Math.round(r.y))).size;
+	});
+
+test('the text under a title uses the width, and carries no few words over', async ({ page }) => {
+	for (const width of [1440, 1920]) {
+		for (const path of [
+			'/admin/interfaces',
+			'/admin/addresses',
+			'/admin/sources',
+			'/admin/conflicts',
+			'/admin/tokens',
+			'/applications',
+			'/tags',
+			'/organizations'
+		]) {
+			await open(page, path, { width });
+			await quiet(page);
+			const lead = page.locator('.lead');
+			const { height } = (await lead.boundingBox()) ?? { height: 0 };
+			expect(Math.round(height / 21), `${path} at ${width}`).toBe(1);
+		}
+		expect(await linesOf(page, /^The traffic of an organization includes/)).toBe(1);
+	}
+});
+
+test('a long text under a title leaves the buttons beside it', async ({ page }) => {
+	await open(page, '/admin/sources', { width: 1000 });
+	const [text, button] = [
+		await page.locator('header .lead').boundingBox(),
+		await page.getByRole('button', { name: 'Add a source' }).boundingBox()
+	];
+	expect(button?.x).toBeGreaterThan((text?.x ?? 0) + (text?.width ?? 0));
+	expect(button?.y).toBeLessThan((text?.y ?? 0) + (text?.height ?? 0));
+	await noSidewaysScroll(page);
+});
 
 test('the first chart begins on the first screen of a phone', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });

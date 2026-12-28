@@ -10,6 +10,7 @@
 	import Title from '#lib/admin/Title.svelte';
 	import { hasPorts, PROTOCOL } from '#lib/admin/words.ts';
 	import { toHost } from '#lib/entity/open.ts';
+	import { phone } from '#lib/explore/screen.ts';
 	import { rooted } from '#lib/root.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
@@ -57,8 +58,15 @@
 	];
 </script>
 
-{#snippet outside(r: Row)}{end(r, r.public_address, r.public_port)}
-	<small>{PROTOCOL[r.protocol] ?? `protocol ${r.protocol}`}</small>{/snippet}
+<!-- A phone has no room for the column of the server: there it stands below its public address. -->
+{#snippet outside(r: Row)}<div class="ends">
+		{end(r, r.public_address, r.public_port)}
+		<small>{PROTOCOL[r.protocol] ?? `protocol ${r.protocol}`}</small>
+		{#if phone.current}<div>
+				<span aria-hidden="true">→</span><span class="sr-only">leads to</span>
+				{@render inside(r)}
+			</div>{/if}
+	</div>{/snippet}
 {#snippet inside(r: Row)}<button
 		class="quiet inside"
 		title="Open its page in Insight"
@@ -119,5 +127,12 @@
 		white-space: normal;
 		overflow-wrap: anywhere;
 		text-align: left;
+	}
+	@media (max-width: 760px) {
+		/* Without a least width, an address that can break anywhere takes one letter a line. */
+		.ends {
+			min-width: 120px;
+			overflow-wrap: anywhere;
+		}
 	}
 </style>

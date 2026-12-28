@@ -95,6 +95,15 @@ test('the root leads to the first page, and the menu to the others', async ({ pa
 	expect(out).toEqual([]);
 });
 
+test('a published server leads to its page below the path', async ({ page }) => {
+	const out = strays(page);
+	await open(page, '/flo/admin/servers');
+	await page.getByTitle('Open its page in Insight').first().click();
+	await expect(page).toHaveURL(/\/flo\/servers\?/);
+	await settled(page);
+	expect(out).toEqual([]);
+});
+
 test('what flo stores has no path in it, and the link that a person gets has', async ({ page }) => {
 	const out = strays(page);
 	await open(page, '/flo/explore/map');
