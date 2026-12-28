@@ -30,7 +30,8 @@ func (s *Spool) lookBack(ctx context.Context, f *feed) error {
 		return err
 	}
 	s.mu.Lock()
-	var stored []entry // batches with flows: the others leave no number in the database
+	var stored []entry                                  // batches with flows: the others leave no number in the database
+	all := len(s.sealed) > 0 && s.sealed[0].number == 1 // nothing is older than what the spool holds
 	for _, e := range s.sealed {
 		if e.records > 0 && e.number <= f.stored {
 			stored = append(stored, e)
@@ -47,7 +48,7 @@ func (s *Spool) lookBack(ctx context.Context, f *feed) error {
 		many = "1 batch"
 	}
 	text := fmt.Sprintf("The flow database %s lost %s that it had. The spool sends them again, and the corrections of these flows begin again too: look at flo jobs.", f.db.Name(), many)
-	if missing == 0 {
+	if missing == 0 && !all {
 		has, err := f.db.Has(ctx, stored[0].collector(s.o.Directory, s.o.Collector), number-1)
 		if err != nil {
 			return err

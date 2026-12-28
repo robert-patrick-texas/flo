@@ -81,7 +81,8 @@ func (m *memory) Begin(context.Context, uint16) error {
 func (m *memory) Has(_ context.Context, _ uint16, batch uint64) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.highest() >= batch, nil
+	h := m.highest()
+	return h > 0 && h >= batch, nil
 }
 
 func (m *memory) Ends(_ context.Context, _ uint16, from uint64) ([]uint64, error) {

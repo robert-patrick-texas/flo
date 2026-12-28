@@ -35,15 +35,20 @@ func (w *world) asked(run *flogen.Run) (bytes uint64, c model.Coverage) {
 	q := query.New(query.Options{Pool: w.db, Settings: fake.Settings{S: run.Network.Settings}, Clock: clock, Limits: func() query.Limits {
 		return query.Limits{Timeout: time.Minute, Memory: 16 << 30, ReadRecords: 1e10, AtOnce: 8, PerAccount: 8, Cores: 8, ExportRows: 1e6, ExportSize: 1 << 30}
 	}})
-	out, err := q.Query(w.t.Context(), model.Viewer{Key: "account:1", Account: 1, Name: "Example Admin", Role: model.Admin},
-		model.Query{Kind: "total", View: "counted", Measure: "bytes", Time: model.TimeRange{From: run.Scenario.From, To: run.Scenario.From.Add(4 * time.Minute)}})
-	must(w.t, err)
+	ask := func(length time.Duration) *model.Answer {
+		out, err := q.Query(w.t.Context(), model.Viewer{Key: "account:1", Account: 1, Name: "Example Admin", Role: model.Admin},
+			model.Query{Kind: "total", View: "counted", Measure: "bytes", Time: model.TimeRange{From: run.Scenario.From, To: run.Scenario.From.Add(length)}})
+		must(w.t, err)
+		return out
+	}
+	out := ask(4 * time.Minute)
 	for _, x := range []*float64{out.Total.In, out.Total.Out} {
 		if x != nil {
 			bytes += uint64(*x)
 		}
 	}
-	return bytes, out.Info.Coverage
+	// The routers are silent after the scenario. So nobody knows whether the last reports of its last 15 seconds came: contract/query.md.
+	return bytes, ask(4*time.Minute - 15*time.Second).Info.Coverage
 }
 
 const countedBytes = "SELECT toUInt64(sum(bytes)) AS n FROM flow WHERE mark = 1"

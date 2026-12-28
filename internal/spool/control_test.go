@@ -232,6 +232,7 @@ func TestADatabaseThatForgot(t *testing.T) {
 		{"one, of a summary", func(m *memory) { lose(m.sums, 6) }, 0, 700, 700, "lost 1 batch ", 1},
 		{"one, and two of a summary", func(m *memory) { lose(m.flows, 6); lose(m.sums, 5) }, 0, 700, 700, "lost 2 batches", 1},
 		{"all that the spool holds", func(m *memory) { lose(m.flows, 4); lose(m.sums, 4) }, 3, 700, 700, "lost 3 batches", 1},
+		{"all, and the spool holds all", func(m *memory) { lose(m.flows, 1); lose(m.sums, 1) }, 0, 700, 700, "lost 6 batches", 1},
 		{"more than the spool holds", func(m *memory) { lose(m.flows, 1); lose(m.sums, 1) }, 3, 400, 400, "It does not hold older ones", 0},
 	} {
 		synctest.Test(t, func(t *testing.T) {
