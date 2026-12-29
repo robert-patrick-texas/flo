@@ -114,6 +114,43 @@ for (const width of [390, 1440])
 		expect(twice(await key.allInnerTexts())).toEqual([]);
 	});
 
+for (const width of [390, 1440])
+	test(`the words of a gap at the left stand clear of the name of the direction at ${width}`, async ({
+		page
+	}) => {
+		let from = 0;
+		await answers(page, (a, q) => {
+			if (q.kind !== 'series') return;
+			for (const r of [...a.rows, a.rest?.row, a.total])
+				for (const way of ['points_in', 'points_out'] as const)
+					if (r?.[way]) r[way] = r[way].map((v, i) => (i >= from && i < from + 4 ? null : v));
+			delete a.peak;
+		});
+		// From the left edge to past the name: at each place the words are there, and touch nothing.
+		for (from of width < 520 ? [2, 20, 50, 70] : [1, 6, 14, 18, 24]) {
+			await open(page, '/parts?t=24h', { scene: 'state=partial', width });
+			const chart = block(page, TRAFFIC);
+			await expect(chart.locator('rect[data-gap="out"]').first()).toBeVisible();
+			const words = await chart.locator('text.side').evaluateAll((all) =>
+				all.map((t) => {
+					const { left, right, top, bottom } = t.getBoundingClientRect();
+					return { text: t.textContent.trim(), left, right, top, bottom };
+				})
+			);
+			for (const name of ['↑ Inbound', '↓ Outbound']) {
+				const head = words.find((w) => w.text === name);
+				const gap = words.find(
+					(w) =>
+						w.text.startsWith('No data from') &&
+						w.top < (head?.bottom ?? 0) &&
+						w.bottom > (head?.top ?? 0)
+				);
+				const room = (gap?.left ?? NaN) - (head?.right ?? NaN);
+				expect(room, `${name}, a gap at ${from}`).toBeGreaterThan(6);
+			}
+		}
+	});
+
 test('names in the time chart do not run about after a click', async ({ page }) => {
 	// A site has quite other traffic than all of them.
 	await answers(page, (a, q) => {

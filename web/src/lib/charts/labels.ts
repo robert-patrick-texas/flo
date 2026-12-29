@@ -145,18 +145,36 @@ function covered(side: Side, box: Box, x: (i: number) => number): number {
 	return n;
 }
 
-/** Beside the first gap, on the side where the words cover the least of the bands. */
-export function gapSpot(side: Side, text: string, f: Frame, keep: readonly Box[]): Words | null {
+/** The least room between two words on one line. */
+const ROOM = 8;
+
+/**
+ * Beside the first gap, on the side where the words cover the least of the bands. Near the name of the direction they stand just past
+ * it. They never go past the words in keep.
+ */
+export function gapSpot(
+	side: Side,
+	text: string,
+	f: Frame,
+	keep: readonly Box[],
+	head?: Box
+): Words | null {
 	const gap = side.gaps[0];
 	if (!gap || text === '') return null;
 	const wide = text.length * 12 * f.size * LETTER;
 	const y = side.up ? side.top + 12 * f.size : side.bottom - 8 * f.size;
+	const room = ROOM * f.size;
 	let best: (Words & { cost: number }) | null = null;
 	for (const anchor of ['end', 'start'] as const) {
-		const x = anchor === 'end' ? f.x(Math.max(0, gap[0] - 1)) - 6 : f.x(gap[1] + 1) + 6;
-		const x0 = anchor === 'end' ? x - wide : x;
-		const box = { x0, x1: x0 + wide, y0: y - 12 * f.size, y1: y + 4 * f.size };
-		if (box.x0 < f.x0 || box.x1 > f.x1 || keep.some((k) => meet(k, box))) continue;
+		const at = (x: number): Box => {
+			const x0 = anchor === 'end' ? x - wide : x;
+			return { x0, x1: x0 + wide, y0: y - 12 * f.size, y1: y + 4 * f.size };
+		};
+		const near = (k: Box, b: Box) => meet(k, { ...b, x0: b.x0 - room, x1: b.x1 + room });
+		let x = anchor === 'end' ? f.x(Math.max(0, gap[0] - 1)) - 6 : f.x(gap[1] + 1) + 6;
+		if (head && near(head, at(x))) x = anchor === 'end' ? head.x0 - room : head.x1 + room;
+		const box = at(x);
+		if (box.x0 < f.x0 || box.x1 > f.x1 || keep.some((k) => near(k, box))) continue;
 		const cost = covered(side, box, f.x);
 		if (!best || cost < best.cost) best = { x, y, anchor, box, cost };
 	}

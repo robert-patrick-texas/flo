@@ -85,6 +85,28 @@ test('the words of a gap stand beside it, and not on the peak', () => {
 	expect(gapSpot({ ...all[0]!, gaps: [] }, 'no data', frame, [])).toBeNull();
 });
 
+test('the words of a gap near an edge stand clear of the name of the direction', () => {
+	const words = 'No data from s03-wan-r01';
+	const [, down] = all;
+	const left = headSpot(down!, '↓ Outbound', frame, null).box;
+	const right = headSpot(down!, '↓ Outbound', frame, left).box;
+	for (let a = 1; a < 60; a++) {
+		// The same distance from the left edge, and from the right one, where the name stands when the peak is at its left.
+		const near = { ...down!, gaps: [[a, a + 4]] as const };
+		const far = { ...down!, gaps: [[n - 5 - a, n - 1 - a]] as const };
+		const after = gapSpot(near as never, words, frame, [], left);
+		const before = gapSpot(far as never, words, frame, [], right);
+		expect(after, `a gap at ${a}`).not.toBeNull();
+		expect(before, `a gap at ${a} from the end`).not.toBeNull();
+		if (after!.anchor === 'start') expect(after!.box.x0 - left.x1).toBeGreaterThanOrEqual(8);
+		if (before!.anchor === 'end') expect(right.x0 - before!.box.x1).toBeGreaterThanOrEqual(8);
+	}
+	// They do not go past the peak: there they would be too far from their gap.
+	const near = { ...down!, gaps: [[12, 16]] as const };
+	const peak = { x0: left.x1 + 20, x1: left.x1 + 120, y0: left.y0, y1: left.y1 };
+	expect(gapSpot(near as never, words, frame, [peak], left)).toBeNull();
+});
+
 test('the words of a gap go where they cover no band', () => {
 	const rise = Array.from({ length: n }, (_, i) => (i < 100 ? 50e6 : 5e6));
 	const one = {

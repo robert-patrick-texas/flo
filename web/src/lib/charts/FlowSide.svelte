@@ -66,7 +66,7 @@
 	const frame = $derived({ x, x0, x1, size });
 	const head = $derived(headSpot(side, HEADS[side.dir], frame, keep));
 	const taken = $derived(keep ? [keep, head.box] : [head.box]);
-	const missing = $derived(gapSpot(side, gap, frame, taken));
+	const missing = $derived(gapSpot(side, gap, frame, keep ? [keep] : [], head.box));
 	const names = $derived(
 		namesOf(series.bands, rest, { ...frame, n, most }, missing ? [...taken, missing.box] : taken)
 	);
