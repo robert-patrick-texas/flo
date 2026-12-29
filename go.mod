@@ -7,14 +7,14 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/ClickHouse/ch-go v0.76.0
 	github.com/charmbracelet/x/term v0.2.2
-	github.com/gaissmai/bart v0.32.0
+	github.com/gaissmai/bart v0.32.2
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/gosnmp/gosnmp v1.47.0
-	github.com/jackc/pgx/v5 v5.14.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/netsampler/goflow2/v2 v2.2.7
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/pflag v1.0.9
+	github.com/spf13/pflag v1.1.0
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/crypto v0.62.0
 	golang.org/x/text v0.45.0
