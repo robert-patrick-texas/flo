@@ -46,7 +46,7 @@
 		},
 		{
 			id: 'behind',
-			name: 'Behind the firewall of',
+			name: 'DMZ or VPN at',
 			text: (r) => r.behind?.name ?? '',
 			sort: (r) => r.behind?.name,
 			minor: true

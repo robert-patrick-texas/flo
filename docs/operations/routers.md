@@ -321,7 +321,7 @@ alone does not count it, because the firewall also turns back traffic that has c
 1. **Give the interface at the firewall the role `firewall`,** on the router inside of it. Until a router of the gateway has one, nothing counts what these sites send, and
    each total says so.
 2. **Make a site for each network,** such as `DMZ-EAST` and `VPN-EAST`. People on a VPN are the kind `field`, and servers in a DMZ `data-center`. Say in the same form
-   whose firewall it lies behind: "Behind the firewall of", under Admin, Places. Or use the column `behind` of [`sites.csv`](organizations.md#a-dmz-and-a-vpn).
+   whose firewall it lies behind: "DMZ or VPN at the firewall of", under Admin, Places. Leave that empty for every ordinary site, however it reaches the Internet. Or use the column `behind` of [`sites.csv`](organizations.md#a-dmz-and-a-vpn).
 3. **Give each site its address ranges,** in IPv4 and IPv6.
 4. **Count the past again,** when all of this is there, and if you want it: "Count stored flows again too" in the form of the site, or
    `sudo flo site rebuild DMZ-EAST --from 2026-12-14 --to 2026-12-15 --reason "Behind DC1"`. Stored flows of its addresses get this site too.

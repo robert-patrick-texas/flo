@@ -13,7 +13,7 @@
 | Metered on arrival too | A router reports the same traffic at both ends. flo counts it once | Take the monitor off that interface |
 | Interfaces with no role | What arrives there may count nowhere | Set the role. The list begins with the busiest one |
 | Unknown ranges | An address of yours is in no range | Add the range |
-| From a firewall, not counted | A DMZ or a VPN whose site does not say where it lies, or traffic that the firewall sent back | Tell an admin: **Admin, Places**, "Behind the firewall of". What was sent back has counted already |
+| From a firewall, not counted | A DMZ or a VPN whose site does not say where it lies, or traffic that the firewall sent back | Tell an admin: **Admin, Places**, "DMZ or VPN at the firewall of". What was sent back has counted already |
 | Around its firewall, not counted | A site lies behind a firewall, and its traffic also reaches a router another way | If a router sees all of it, tell an admin to take the firewall away from the site. Else nothing |
 | No category | No rule fits | Add a rule under **Definitions, Applications** |
 

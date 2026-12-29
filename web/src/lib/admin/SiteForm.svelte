@@ -104,16 +104,16 @@
 			help={old ? 'The past traffic of the site moves with it.' : ''}
 		/>
 		<Field
-			label="Behind the firewall of"
+			label="DMZ or VPN at the firewall of"
 			bind:value={behind}
 			options={choices(
 				gateways,
 				siteName,
-				'No other site',
+				'None: an ordinary site',
 				old?.behind && { id: Number(old.behind.id), name: old.behind.name }
 			)}
 			error={wrong.of('behind_id')}
-			help="For a DMZ, or for people on a VPN: the site that has the firewall. What they send then counts only as it arrives from there."
+			help="Only for a DMZ, or for people on a VPN, on the far side of a firewall. What they send then counts only as it arrives from there. It does not say how a site reaches the Internet."
 		/>
 		{#if walled}<CountAgain {again} error={wrong.of('rebuild_from')} />{/if}
 		<Field

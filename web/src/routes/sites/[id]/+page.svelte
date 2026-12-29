@@ -55,7 +55,7 @@
 		facts={[
 			{ text: s?.region?.name ?? '' },
 			...(s?.behind
-				? [{ text: `Behind the firewall of ${s.behind.name}`, href: pageOf(s.behind) }]
+				? [{ text: `DMZ or VPN at the firewall of ${s.behind.name}`, href: pageOf(s.behind) }]
 				: []),
 			...(site.data?.facts ?? []).map((text) => ({ text }))
 		]}

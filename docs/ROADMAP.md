@@ -61,6 +61,7 @@ From the maintainer, 2026-12-28. Each needs its design first.
 | F-20 | Pass summaries on to long-term storage (D-43) | Alerts go out by webhook and syslog. Flows and summaries stay in flo | Send summaries by syslog or HTTP to a system such as Splunk. Off as shipped. A receiver that is slow or away never costs a flow | Middle |
 | F-21 | Accounts that see chosen sites only | Every account sees all sites (D-53). The API decides what a role may do, and every question to the flow database carries who asks | An account has a list of sites. The API adds it to each question, and closes each route that is not made for such an account yet. The far end shows with the name of its site (D-65) | Large |
 | F-22 | A second, simple web interface for customers and executives | One web interface, for technical staff. It has no way to the data but the API | A few pages that only read, with the same charts, at an address of its own. It comes after F-21, because a page protects nothing: the API does. Customers also need single sign-on | Large |
+| F-24 | A second firewall location for a DMZ or a VPN pool | A site names one gateway (D-64). While its traffic comes in at another one, as in an outage, it is in no total, and Data quality says so | A site can name a second gateway | Middle |
 
 **A good order:** F-20 and F-16 first. F-17 before a guest or tenant network is counted. F-21 before F-22, and both after the first use.
 
