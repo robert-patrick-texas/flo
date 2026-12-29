@@ -14,7 +14,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 |---|---|
 | `sites` | **`code`**, `name`, `region`, `kind`, `latitude`, `longitude`, `behind` |
 | `routers` | **`name`**, **`address`**, **`site`**, `location`, `position`, `interfaces_from` |
-| `interfaces` | **`router`**, **`name`**, `index`, `description`, `speed`, `role`, `class`, `addresses` |
+| `interfaces` | **`router`**, **`name`**, `index`, `description`, `speed`, `role`, `class`, `addresses`, `measured` |
 | `circuits` | **`name`**, **`router`**, **`interface`**, **`rate_in`**, **`rate_out`**, `carrier`, `backup`, `internet` |
 | `ranges` | **`prefix`**, `site`, `scope`, `class`, `organization`, `function`, `tags`, `overrule`, `expires`, `reason` |
 | `organizations` | **`code`**, **`name`**, `parent` |
@@ -30,6 +30,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | `position` | `site-core`, `site-edge`, `hub`, `cloud-edge`, `inside` or `internet-edge` |
 | `interfaces_from` | `vakr`, `snmp`, `router` or `csv`. `snmp` takes the default credential |
 | `role` | `hosts`, `cloud`, `firewall`, `wan`, `router`, `tunnel`, `outside`, `unused`: [what each one means](../docs/design/data-model.md#interface-roles) |
+| `measured` | `arriving` (the default) or `leaving`: whether the router measures what arrives on the interface as it arrives, or [where it leaves, on the LANs](../docs/operations/routers.md#both-directions-on-the-lans) |
 | `speed`, `rate_in`, `rate_out` | Bits a second: a number, or `100M`, `1G`, `10G`. In is toward the site |
 | `backup`, `internet` | `yes` or `no` |
 | `addresses` | The interface's own, with `;` between them: IPv4, IPv6, link-local (`fe80::1`), and those that it shares with another router (HSRP, VRRP). A site with two routers needs them, or [traffic between the two counts twice](flows.md). A router that names its interfaces itself does not send them |

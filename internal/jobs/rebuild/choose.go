@@ -164,7 +164,7 @@ func (b *block) arrives(i int, r *model.Record, rules *counting.Rules, src *rang
 	if !src.ClassGiven {
 		f.Class = classBehind(in, f.Class, src.Class, f.Scope)
 	}
-	counts := rules.Mark(r, now, f)
+	counts := rules.Mark(r, in, now, f)
 	differs := f != was || uint8(now) != *role || uint8(counts) != *mark
 	b.setFacts("src", i, f)
 	*role, *mark = uint8(now), uint8(counts)

@@ -96,7 +96,7 @@ func (e *Enricher) Enrich(r *model.Record, f *model.Flow) {
 	}
 	f.Record = *r
 	f.SrcFacts, f.DstFacts = src.Facts, dst.Facts
-	f.InRole, f.Mark = role, now.counting.Mark(r, role, src.Facts)
+	f.InRole, f.Mark = role, now.counting.Mark(r, in, role, src.Facts)
 	f.Category, f.Rule = now.category.Category(r, &src, &dst)
 	f.Initiator = e.recent.initiator(r, dst.Scope)
 	f.Tags = now.category.Tags(r, &src, &dst)

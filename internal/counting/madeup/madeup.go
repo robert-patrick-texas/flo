@@ -1,5 +1,5 @@
-// Package madeup gives the tests of the counting and of the rebuild networks of random size with sites behind firewalls, the way of packets
-// through them, and what people change later. The way of a packet is known without any role: so a test can hold the marks against what the
+// Package madeup gives the tests of the counting and of the rebuild networks of random size, with sites behind firewalls and with routers that
+// measure both directions on their LANs only, the way of packets through them, and what people change later. The way of a packet is known without any role: so a test can hold the marks against what the
 // packet did. The same seed gives the same network.
 package madeup
 
@@ -22,12 +22,17 @@ type World struct {
 	fields  []*place
 	behind  []*place
 	inside  map[*place]uint32 // the router at the firewall
+	meters  map[uint32]*meter // by the ID of the interface
 }
+
+// meter says which records a router makes at an interface.
+type meter struct{ arriving, leaving bool }
 
 type place struct {
 	id      uint32
 	routers []uint32 // the first is the hub, the edge or the own router. A field site can have a second one on the user LAN
 	line    bool     // a field site with a line of its own
+	lans    bool     // its router measures both directions on its LANs, and nothing on its other interfaces (D-66)
 	gateway *place   // whose firewall it lies behind
 	told    bool     // and its site says so
 	beside  bool     // the gateway has an interface to it that does not cross the firewall
@@ -36,11 +41,12 @@ type place struct {
 const (
 	firstSite = 101
 	roles     = 16 // more than there are: the ID of an interface is that of its router, times this, and its first role
+	secondLAN = 15 // stands for that role of a second interface with hosts
 )
 
 // New makes a network.
 func New(r *rand.Rand) *World {
-	w := &World{r: r, inside: map[*place]uint32{}}
+	w := &World{r: r, inside: map[*place]uint32{}, meters: map[uint32]*meter{}}
 	w.Settings.Format, w.Settings.Version = model.SettingsFormat, 1
 	for range 1 + r.IntN(3) {
 		p := w.place(model.Gateway, 0)
@@ -50,10 +56,15 @@ func New(r *rand.Rand) *World {
 	}
 	for range 1 + r.IntN(4) {
 		p := w.place(model.FieldSite, 0)
-		p.line = r.IntN(3) == 0
-		p.routers = []uint32{w.router(p.id, model.RoleHosts, model.RoleWAN, model.RoleFirewall)}
+		p.line, p.lans = r.IntN(3) == 0, r.IntN(2) == 0
+		p.routers = []uint32{w.router(p.id, model.RoleHosts, secondLAN, model.RoleWAN, model.RoleFirewall)}
 		if r.IntN(3) == 0 {
 			p.routers = append(p.routers, w.router(p.id, model.RoleHosts, model.RoleWAN))
+		}
+		for _, id := range p.routers {
+			if p.lans {
+				w.onLANs(id)
+			}
 		}
 		w.fields = append(w.fields, p)
 	}
@@ -90,9 +101,56 @@ func (w *World) router(site uint32, role ...model.Role) uint32 {
 	id := uint32(len(w.Settings.Routers)) + 1
 	w.Settings.Routers = append(w.Settings.Routers, model.Router{ID: id, Name: fmt.Sprintf("r%d", id), Address: address(id, 0), Site: site})
 	for _, x := range role {
-		w.Settings.Interfaces = append(w.Settings.Interfaces, model.Interface{ID: id*roles + uint32(x), Router: id, Role: x, Addresses: []netip.Addr{address(id, x)}, Indexes: []model.IndexPeriod{{Index: uint32(x), From: time.UnixMilli(0)}}})
+		is := x
+		if x == secondLAN {
+			is = model.RoleHosts
+		}
+		w.Settings.Interfaces = append(w.Settings.Interfaces, model.Interface{ID: id*roles + uint32(x), Router: id, Role: is, Addresses: []netip.Addr{address(id, x)}, Indexes: []model.IndexPeriod{{Index: uint32(x), From: time.UnixMilli(0)}}})
+		w.meters[id*roles+uint32(x)] = &meter{arriving: true}
 	}
 	return id
+}
+
+// onLANs gives a router the other form: a monitor for both directions on each LAN, and none elsewhere. The settings say so.
+func (w *World) onLANs(router uint32) {
+	for i := range w.Settings.Interfaces {
+		if x := &w.Settings.Interfaces[i]; x.Router == router {
+			lan := x.Role == model.RoleHosts
+			if *w.meters[x.ID] = (meter{lan, lan}); !lan {
+				x.Measured = model.MeasuredLeaving
+			}
+		}
+	}
+}
+
+// Remeasure changes what a router at a field site measures, or what the settings say of it: rarely both at once. So people see the way of
+// before with the settings of now, a monitor that is there twice, and one that is missing.
+func (w *World) Remeasure() {
+	r := w.r
+	for range 1 + r.IntN(4) {
+		p := w.fields[r.IntN(len(w.fields))]
+		router := p.routers[r.IntN(len(p.routers))]
+		var own []*model.Interface
+		for i := range w.Settings.Interfaces {
+			if x := &w.Settings.Interfaces[i]; x.Router == router {
+				own = append(own, x)
+			}
+		}
+		switch x := own[r.IntN(len(own))]; r.IntN(6) {
+		case 0:
+			w.onLANs(router)
+		case 1, 2:
+			x.Measured = []string{"", model.MeasuredLeaving}[r.IntN(2)]
+		case 3:
+			w.meters[x.ID].arriving = !w.meters[x.ID].arriving
+		case 4:
+			w.meters[x.ID].leaving = !w.meters[x.ID].leaving
+		case 5:
+			for _, x := range own { // as every router should
+				x.Measured, *w.meters[x.ID] = "", meter{arriving: true}
+			}
+		}
+	}
 }
 
 func address(router uint32, x model.Role) netip.Addr {

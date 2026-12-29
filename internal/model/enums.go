@@ -37,7 +37,7 @@ const (
 	Counted Mark = 1 // adds to the totals of the enterprise
 	Kept    Mark = 2 // stored for the views of a router, an interface and a path
 	Outside Mark = 3 // seen outside the firewall: adds to the outside totals only
-	Extra   Mark = 4 // metered as it left the router, or with an amount that cannot be: in no summary at all. RouterMinute.Unmetered says when its arrival has no record
+	Extra   Mark = 4 // metered at the other end of the router than its input interface says (D-66), multicast that leaves, or an amount that cannot be: in no summary at all. RouterMinute.Unmetered says when the end that counts has no record
 )
 
 var markWords = []string{"", "counted", "kept", "outside", "extra"}

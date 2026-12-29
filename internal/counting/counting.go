@@ -137,12 +137,14 @@ func (c *Rules) Input(r *model.Record) (*model.Interface, model.Role) {
 	return nil, model.RoleNotSet
 }
 
-// Mark says how a record counts. role is that of its input interface, and src what flo knows of its source. It follows from the record and the
-// settings alone, so a rebuild gives the same mark as a new record gets.
-func (c *Rules) Mark(r *model.Record, role model.Role, src model.Facts) model.Mark {
+// Mark says how a record counts. in and role are what Input says of it, and src is what flo knows of its source. It follows from the record and
+// the settings alone, so a rebuild gives the same mark as a new record gets.
+func (c *Rules) Mark(r *model.Record, in *model.Interface, role model.Role, src model.Facts) model.Mark {
 	switch {
-	case r.Leaving || r.Impossible():
-		return model.Extra
+	case r.Leaving != in.Leaving() || r.Impossible():
+		return model.Extra // a router can make a record of a packet as it arrives and one as it leaves. One of the two counts (D-66)
+	case r.Leaving && r.Dst.IsMulticast():
+		return model.Extra // it can leave by several interfaces, with a record for each
 	case role == model.RoleOutside:
 		return model.Outside
 	}

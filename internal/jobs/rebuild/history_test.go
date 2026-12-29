@@ -37,8 +37,8 @@ func newHistory(t *testing.T, w *madeup.World) *history {
 			x := w.Packet()
 			for _, r := range x.Records(len(h.packets), h.at.UnixMilli()) {
 				src, dst := table.Find(r.Src), table.Find(r.Dst)
-				_, role := rules.Input(&r)
-				h.records = append(h.records, model.Flow{Record: r, SrcFacts: src.Facts, DstFacts: dst.Facts, InRole: role, Mark: rules.Mark(&r, role, src.Facts), Category: 1, Rule: 1, Initiator: model.BySource, Settings: 1})
+				in, role := rules.Input(&r)
+				h.records = append(h.records, model.Flow{Record: r, SrcFacts: src.Facts, DstFacts: dst.Facts, InRole: role, Mark: rules.Mark(&r, in, role, src.Facts), Category: 1, Rule: 1, Initiator: model.BySource, Settings: 1})
 			}
 			h.packets = append(h.packets, x)
 		}
@@ -129,12 +129,12 @@ func (h *history) follows(now *model.Settings, what string, before []row, here f
 // packet says whether a stored record has the role and the mark that it would get now, with the site that it has.
 func (h *history) packet(rules *counting.Rules, what string, sent model.Flow, r row) {
 	h.t.Helper()
-	_, role := rules.Input(&sent.Record)
+	in, role := rules.Input(&sent.Record)
 	scope := model.ScopePrivate
 	if r.Site == model.SiteOutside {
 		scope = model.ScopeInternet
 	}
-	if mark := rules.Mark(&sent.Record, role, model.Facts{Site: r.Site, Scope: scope}); uint8(mark) != r.Mark || uint8(role) != r.Role {
+	if mark := rules.Mark(&sent.Record, in, role, model.Facts{Site: r.Site, Scope: scope}); uint8(mark) != r.Mark || uint8(role) != r.Role {
 		h.t.Errorf("after a rebuild by %s, a record of %s at router %d has the role %s and is %s. A new one gets %s, and is %s", what, h.packets[r.Bytes-1000].About, r.Router, model.Role(r.Role), model.Mark(r.Mark), role, mark)
 	}
 }

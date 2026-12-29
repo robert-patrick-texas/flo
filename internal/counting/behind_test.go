@@ -50,8 +50,8 @@ func TestWhatArrivesFromAFirewall(t *testing.T) {
 	} {
 		in := map[model.Role]uint32{model.RoleRouter: 1, model.RoleFirewall: 2}[x.role]
 		r := &model.Record{Router: x.router, InIf: in, OutIf: 1, Exported: at}
-		if _, role := c.Input(r); role != x.role || c.Mark(r, role, model.Facts{Site: x.site, Scope: x.scope}) != x.want {
-			t.Errorf("%s: %s, want %s", x.what, c.Mark(r, role, model.Facts{Site: x.site, Scope: x.scope}), x.want)
+		if port, role := c.Input(r); role != x.role || c.Mark(r, port, role, model.Facts{Site: x.site, Scope: x.scope}) != x.want {
+			t.Errorf("%s: %s, want %s", x.what, c.Mark(r, port, role, model.Facts{Site: x.site, Scope: x.scope}), x.want)
 		}
 	}
 }
@@ -76,8 +76,8 @@ func TestARouterOfTheDMZItself(t *testing.T) {
 		c := New(s)
 		for id, want := range map[uint32]model.Mark{303: model.Kept, 301: model.Counted} {
 			r := &model.Record{Router: id, InIf: map[uint32]uint32{303: 1, 301: 2}[id], OutIf: 9, Exported: at}
-			if _, role := c.Input(r); c.Mark(r, role, inDMZ) != want {
-				t.Errorf("a router of the DMZ %s: at %d it is %s, want %s", name, id, c.Mark(r, role, inDMZ), want)
+			if in, role := c.Input(r); c.Mark(r, in, role, inDMZ) != want {
+				t.Errorf("a router of the DMZ %s: at %d it is %s, want %s", name, id, c.Mark(r, in, role, inDMZ), want)
 			}
 		}
 		if got := c.Part(301, dc1, at/minute); !slices.Equal(got.Behind, []uint32{dmz, vpn}) || !got.In || !got.Out {
@@ -119,8 +119,8 @@ func TestASecondRouterOfTheGateway(t *testing.T) {
 		src  model.Facts
 		want [2]model.Mark
 	}{"the Internet": {outside, [2]model.Mark{model.Kept, model.Counted}}, "the VPN": {model.Facts{Site: vpn, Scope: model.ScopePrivate}, [2]model.Mark{model.Counted, model.Kept}}} {
-		first := c.Mark(&model.Record{Router: 301, InIf: 2, OutIf: 1, NextHop: netip.MustParseAddr("198.18.1.2"), Exported: at}, model.RoleFirewall, x.src)
-		second := c.Mark(&model.Record{Router: 303, InIf: 1, OutIf: 9, Exported: at}, model.RoleHosts, x.src)
+		first := c.Mark(&model.Record{Router: 301, InIf: 2, OutIf: 1, NextHop: netip.MustParseAddr("198.18.1.2"), Exported: at}, nil, model.RoleFirewall, x.src)
+		second := c.Mark(&model.Record{Router: 303, InIf: 1, OutIf: 9, Exported: at}, nil, model.RoleHosts, x.src)
 		if got := [2]model.Mark{first, second}; got != x.want {
 			t.Errorf("from %s: %s, want %s", name, got, x.want)
 		}
@@ -130,7 +130,7 @@ func TestASecondRouterOfTheGateway(t *testing.T) {
 // often says how often a packet counts by some settings.
 func often(c *Rules, x madeup.Packet) (n int) {
 	for _, r := range x.Records(0, at) {
-		if _, role := c.Input(&r); c.Mark(&r, role, x.Src) == model.Counted {
+		if in, role := c.Input(&r); c.Mark(&r, in, role, x.Src) == model.Counted {
 			n++
 		}
 	}
@@ -150,7 +150,7 @@ func TestEachPacketCountsOnce(t *testing.T) {
 			if x.Told {
 				want, _ = x.Arrived(&w.Settings, x.Src.Site)
 				seen[want]++
-			} else if x.Seen {
+			} else if x.Seen && x.Measured(&w.Settings) {
 				want = 1
 			}
 			if n := often(c, x); n != want || want > 1 {
