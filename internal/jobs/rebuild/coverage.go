@@ -25,7 +25,8 @@ func (w *work) measures(ctx context.Context, h *held, begin, end time.Time) erro
 	if err := h.fresh(ctx); err != nil {
 		return err
 	}
-	missed, err := w.unmetered(ctx, begin, end)
+	rules := counting.New(w.settings) // the roles of now
+	missed, err := w.unmetered(ctx, begin, end, rules)
 	if err != nil {
 		return err
 	}
@@ -42,7 +43,7 @@ func (w *work) measures(ctx context.Context, h *held, begin, end time.Time) erro
 	if err := h.fresh(ctx); err != nil {
 		return err
 	}
-	return w.cover(ctx, h, begin, end)
+	return w.cover(ctx, h, begin, end, rules)
 }
 
 // minutesOf is a table of minutes of routers that goes along with a statement: as text it would soon be longer than a statement may be.
@@ -69,13 +70,14 @@ func (w *work) fill(ctx context.Context, h *held, table string, partition uint32
 	return h.swap(ctx, w, table, partition)
 }
 
-// unmetered gives the minutes in which a router metered traffic only as it left. That holds for a stretch without a record
-// of any arrival on the interface that it came in by, when the stretch is long enough and the interface has an entry role.
-func (w *work) unmetered(ctx context.Context, begin, end time.Time) (*minutesOf, error) {
+// unmetered gives the minutes in which a router metered traffic only at the end that does not count: as it left, as a rule. That holds for a
+// stretch without a record from the other end about the interface that it came in by, when the stretch is long enough and the interface has an
+// entry role.
+func (w *work) unmetered(ctx context.Context, begin, end time.Time, rules *counting.Rules) (*minutesOf, error) {
 	var router, port, minute proto.ColUInt32
 	var arrived, left proto.ColUInt64
 	var entry proto.ColUInt8
-	sql := fmt.Sprintf(`SELECT router, in_if, toUInt32(intDiv(toUnixTimestamp64Milli(received), 60000)) AS minute, countIf(mark != %[1]d) AS arrived, countIf(mark = %[1]d) AS gone,
+	sql := fmt.Sprintf(`SELECT router, in_if, toUInt32(intDiv(toUnixTimestamp64Milli(received), 60000)) AS minute, countIf(leaving = 0) AS arrived, countIf(leaving = 1) AS gone,
 		toUInt8(max(in_role IN (%[2]d, %[3]d, %[4]d))) AS entry FROM flow WHERE time >= %[5]d AND time < %[6]d AND (router, in_if) IN (SELECT DISTINCT router, in_if FROM flow WHERE time >= %[5]d AND time < %[6]d AND mark = %[1]d)
 		GROUP BY router, in_if, minute ORDER BY router, in_if, minute`, model.Extra, model.RoleHosts, model.RoleCloud, model.RoleFirewall, begin.Add(-hour).Unix(), end.Add(hour).Unix())
 	list := new(minutesOf)
@@ -102,7 +104,11 @@ func (w *work) unmetered(ctx context.Context, begin, end time.Time) (*minutesOf,
 					close(until)
 					now = stretch{router: router[i], port: port[i]}
 				}
-				if arrived[i] > 0 {
+				asked := arrived[i]
+				if rules.Interface(router[i], port[i], int64(minute[i])*60_000).Leaving() {
+					asked = left[i]
+				}
+				if asked > 0 {
 					close(minute[i])
 					continue
 				}
@@ -123,7 +129,7 @@ type minuteOf struct {
 }
 
 // cover makes the coverage of a time again. A minute without a router keeps its rows: flod was not running, or had no router yet.
-func (w *work) cover(ctx context.Context, h *held, begin, end time.Time) error {
+func (w *work) cover(ctx context.Context, h *held, begin, end time.Time, rules *counting.Rules) error {
 	first, err := w.firstMinutes(ctx)
 	if err != nil {
 		return err
@@ -136,7 +142,6 @@ func (w *work) cover(ctx context.Context, h *held, begin, end time.Time) error {
 	if err != nil {
 		return err
 	}
-	rules := counting.New(w.settings)  // the roles of now
 	rows := map[uint32]*coverageRows{} // by partition
 	covered := map[int64]bool{}
 	for at, all := range routers {

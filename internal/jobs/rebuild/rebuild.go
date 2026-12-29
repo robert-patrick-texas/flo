@@ -231,7 +231,10 @@ func (r *Rebuilder) work(ctx context.Context, in settings.RoleRebuild) (*work, e
 	if w.flows, err = r.o.Flows(ctx); err != nil {
 		return nil, jobs.Away(err, time.Minute)
 	}
-	return w, w.behind(ctx)
+	if err := w.behind(ctx); err != nil {
+		return nil, err
+	}
+	return w, w.ends(ctx)
 }
 
 // span is the part of one day that a rebuild changes.
@@ -290,9 +293,9 @@ func (w *work) partitions(ctx context.Context, table string) ([]uint32, error) {
 	return numbersOf(ctx, w.flows, "SELECT DISTINCT toUInt32OrZero(partition) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = '"+table+"' ORDER BY n")
 }
 
-func numbersOf(ctx context.Context, db *chpool.Pool, sql string) (out []uint32, err error) {
+func numbersOf(ctx context.Context, db *chpool.Pool, sql string, settings ...ch.Setting) (out []uint32, err error) {
 	var n proto.ColUInt32
-	err = db.Do(ctx, ch.Query{Body: sql, Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error {
+	err = db.Do(ctx, ch.Query{Body: sql, Settings: settings, Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error {
 		out = append(out, n...)
 		return nil
 	}})

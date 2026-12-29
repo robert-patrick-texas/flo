@@ -1,6 +1,7 @@
 package rebuild
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
@@ -29,7 +30,7 @@ type history struct {
 	records []model.Flow // as they are stored: the bytes less 1000 are the number of the packet
 }
 
-func newHistory(t *testing.T, w *madeup.World) *history {
+func newHistory(t *testing.T, w *madeup.World, change func()) *history {
 	h := &history{world: empty(t, model.SystemClock{}), jobs: testdb.Postgres(t), at: time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)}
 	for range 6 {
 		rules, table := counting.New(&w.Settings), ranges.TableOf(&w.Settings)
@@ -42,7 +43,7 @@ func newHistory(t *testing.T, w *madeup.World) *history {
 			}
 			h.packets = append(h.packets, x)
 		}
-		w.Change()
+		change()
 	}
 	h.waiting, h.number = []*spool.Batch{{Number: 1, Collector: 1, Flows: h.records}}, 1
 	h.deliver(0)
@@ -58,7 +59,7 @@ type row struct {
 
 func (h *history) rows() (out []row) {
 	h.t.Helper()
-	raw := h.text("SELECT toJSONString(groupArray(map('Router', toUInt64(router), 'Site', toUInt64(src_site), 'Bytes', bytes, 'Role', toUInt64(in_role), 'Mark', toUInt64(mark)))) AS n FROM (SELECT * FROM flow ORDER BY bytes, router, in_if)")
+	raw := h.text("SELECT toJSONString(groupArray(map('Router', toUInt64(router), 'Site', toUInt64(src_site), 'Bytes', bytes, 'Role', toUInt64(in_role), 'Mark', toUInt64(mark)))) AS n FROM (SELECT * FROM flow ORDER BY bytes, router, in_if, leaving, out_if)")
 	must(h.t, json.Unmarshal([]byte(raw), &out))
 	return out
 }
@@ -69,7 +70,7 @@ func (h *history) rebuilt(s *model.Settings, kind apitypes.RebuildKind, id int64
 	return h.rebuild(r, settings.RoleRebuild{Interfaces: ports, Rebuild: apitypes.Rebuild{Kind: kind, Id: id, From: h.at.Add(-time.Hour), To: h.at.Add(time.Hour)}})
 }
 
-// TestARandomPastIsCountedOnce: people changed gateways, roles, routers and ranges while the records came. A rebuild by site, by range or by
+// TestARandomPastIsCountedOnce: people changed gateways, roles, routers, ranges and what the routers measure while the records came. A rebuild by site, by range or by
 // role gives each record that it touches what a new record would get, and leaves the others. After one of all routers each packet counts once
 // at most, and one of a site behind a firewall as often as it arrived from there.
 func TestARandomPastIsCountedOnce(t *testing.T) {
@@ -77,7 +78,7 @@ func TestARandomPastIsCountedOnce(t *testing.T) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
 			w := madeup.New(rand.New(rand.NewPCG(seed, 66)))
-			h := newHistory(t, w)
+			h := newHistory(t, w, func() { w.Change(); w.Remeasure() })
 			now := &w.Settings
 			one := now.Sites[len(now.Sites)-1].ID // of one behind a firewall, where there is one
 			for _, job := range []struct {
@@ -113,8 +114,9 @@ func (h *history) follows(now *model.Settings, what string, before []row, here f
 		behind[x.ID] = x.Behind != 0
 	}
 	sent := slices.Clone(h.records)
-	slices.SortStableFunc(sent, func(a, b model.Flow) int {
-		return int(int64(a.Bytes)-int64(b.Bytes))<<20 + (int(a.Router)-int(b.Router))<<8 + int(a.InIf) - int(b.InIf)
+	left := map[bool]int{true: 1}
+	slices.SortFunc(sent, func(a, b model.Flow) int {
+		return cmp.Or(cmp.Compare(a.Bytes, b.Bytes), cmp.Compare(a.Router, b.Router), cmp.Compare(a.InIf, b.InIf), left[a.Leaving]-left[b.Leaving], cmp.Compare(a.OutIf, b.OutIf))
 	})
 	for i, r := range h.rows() {
 		if behind[r.Site] || here(before[i]) || here(r) || r != before[i] {
