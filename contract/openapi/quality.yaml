@@ -320,12 +320,13 @@ components:
         site_of_router: {allOf: [{$ref: '#/components/schemas/Ref'}], description: Where it entered}
         kind:
           type: string
-          enum: [no-range, wrong-site, nat-gap, spoofed, from-firewall]
+          enum: [no-range, wrong-site, nat-gap, spoofed, from-firewall, around-firewall]
           description: >-
             wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a
             second router that counted it again. from-firewall: enterprise addresses that came from a
             firewall that their site does not lie behind, so nothing counts them there. They are a DMZ or a VPN whose site
-            does not say so, or traffic that the firewall turned back, which has counted at its entry
+            does not say so, or traffic that the firewall turned back, which has counted at its entry. around-firewall: addresses of a
+            site behind a firewall that arrived on hosts or cloud. They count only as they arrive from that firewall
           example: no-range
         detail: {type: string, example: Private addresses that no range covers}
       required: [prefix, bytes, hosts, site_of_router, kind, detail]

@@ -20,7 +20,6 @@ type site struct {
 	kind   model.SiteKind
 	behind uint32   // the site whose firewall it lies behind. 0: none
 	others []uint32 // those that lie behind its own firewall
-	entry  []period // when its own accepted routers count what arrives, whatever its source
 }
 
 type router struct {
@@ -75,9 +74,6 @@ func New(s *model.Settings) *Rules {
 		if own.retired {
 			continue // it forwards nothing, so it counts nothing
 		}
-		if at := c.sites[own.site]; at != nil && meets(x.Role) {
-			at.entry = append(at.entry, periods(x)...)
-		}
 		for _, peer := range bySite[own.site] {
 			if peer != own {
 				peer.addPeer(x)
@@ -88,21 +84,17 @@ func New(s *model.Settings) *Rules {
 }
 
 func (r *router) addIndexes(x *model.Interface) {
-	for i, p := range periods(x) {
-		index := x.Indexes[i].Index
-		r.interfaces[index] = append(r.interfaces[index], p)
+	for _, p := range x.Indexes {
+		r.interfaces[p.Index] = append(r.interfaces[p.Index], periodOf(p, x))
 	}
 }
 
-func periods(x *model.Interface) (out []period) {
-	for _, p := range x.Indexes {
-		to := int64(math.MaxInt64)
-		if p.To != nil {
-			to = p.To.UnixMilli()
-		}
-		out = append(out, period{p.From.UnixMilli(), to, x})
+func periodOf(p model.IndexPeriod, x *model.Interface) period {
+	to := int64(math.MaxInt64)
+	if p.To != nil {
+		to = p.To.UnixMilli()
 	}
-	return out
+	return period{p.From.UnixMilli(), to, x}
 }
 
 func (p period) holds(at int64) bool { return at >= p.from && at < p.to }
@@ -145,35 +137,36 @@ func (c *Rules) Input(r *model.Record) (*model.Interface, model.Role) {
 	return nil, model.RoleNotSet
 }
 
-// Mark says how a record counts. role is that of its input interface, and src what flo knows of its source.
+// Mark says how a record counts. role is that of its input interface, and src what flo knows of its source. It follows from the record and the
+// settings alone, so a rebuild gives the same mark as a new record gets.
 func (c *Rules) Mark(r *model.Record, role model.Role, src model.Facts) model.Mark {
 	switch {
 	case r.Leaving || r.Impossible():
 		return model.Extra
 	case role == model.RoleOutside:
 		return model.Outside
-	case (meets(role) || role == model.RoleFirewall && (src.Scope.Outside() || c.entersFrom(src.Site, r))) && !c.peerCounts(r):
+	}
+	// What a site behind a firewall sends enters where it arrives from that firewall, and nowhere else (D-64): not on hosts, whichever router
+	// has them, or a router in the DMZ would count the same packet too. The peer router rule says nothing of it: the peer counts on hosts and
+	// cloud only.
+	if from := c.sites[src.Site]; from != nil && from.behind != 0 {
+		if role == model.RoleFirewall && c.siteOf(r.Router) == from.behind {
+			return model.Counted
+		}
+		return model.Kept
+	}
+	if (meets(role) || role == model.RoleFirewall && src.Scope.Outside()) && !c.peerCounts(r) {
 		return model.Counted
 	}
 	return model.Kept
 }
 
-// entersFrom says that a record from the firewall enters the network here: its source is at a site that lies behind the firewall of the
-// site of this router (D-64). Any other enterprise address there is traffic that the firewall turned back. It has counted at its entry.
-// So has what crossed a router of the site itself, such as one in a DMZ, where people or servers are on its far side.
-func (c *Rules) entersFrom(source uint32, r *model.Record) bool {
-	from, own := c.sites[source], c.routers[r.Router]
-	return from != nil && from.behind != 0 && own != nil && own.site == from.behind && !from.counts(r.Sent())
-}
-
-// counts says that a router of the site itself counted what the site sent at a time, in ms.
-func (s *site) counts(at int64) bool {
-	for _, p := range s.entry {
-		if p.holds(at) {
-			return true
-		}
+// siteOf gives the site of a router. 0: the settings do not have it.
+func (c *Rules) siteOf(id uint32) uint32 {
+	if r := c.routers[id]; r != nil {
+		return r.site
 	}
-	return false
+	return 0
 }
 
 // peerCounts is the peer router rule: the next hop is another accepted router of the site, on an interface where that

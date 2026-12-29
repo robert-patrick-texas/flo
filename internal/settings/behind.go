@@ -6,6 +6,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/counting"
 	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
@@ -36,13 +37,14 @@ func (m *mistakes) checkBehind(ctx context.Context, tx *Tx, old *apitypes.Site, 
 		tx.Warn("No router of %s has an interface with the role firewall. Until one has it, nothing counts what %s sends.", gateway, in.Code)
 	}
 	if old == nil {
+		tx.Warn("%s", counting.OnlyFrom(in.Code, gateway))
 		return nil
 	}
-	return m.checkGateway(ctx, tx, old, in.Code, gateway)
+	return m.checkGateway(ctx, tx, old, in, gateway)
 }
 
-// checkGateway looks at what the site has already: others behind it, or a router of its own.
-func (m *mistakes) checkGateway(ctx context.Context, tx *Tx, old *apitypes.Site, code, gateway string) error {
+// checkGateway looks at what the site had before: others behind it, another gateway, or a router of its own.
+func (m *mistakes) checkGateway(ctx context.Context, tx *Tx, old *apitypes.Site, in *apitypes.SiteInput, gateway string) error {
 	others, err := list[string](ctx, tx, "SELECT to_jsonb(code) FROM site WHERE behind_id = $1 AND deleted_at IS NULL ORDER BY code", old.Id)
 	if err != nil {
 		return err
@@ -54,8 +56,12 @@ func (m *mistakes) checkGateway(ctx context.Context, tx *Tx, old *apitypes.Site,
 	var own bool
 	err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM router r JOIN interface i ON i.router_id = r.id WHERE r.site_id = $1 AND r.state = 'accepted' AND r.deleted_at IS NULL
 		AND i.deleted_at IS NULL AND i.role IN ('hosts', 'cloud'))`, old.Id).Scan(&own)
-	if own {
-		tx.Warn("%s has a router of its own that counts what it sends. So the routers of %s do not count it again. What reaches %s without that router is in no total.", code, gateway, gateway)
+	moves := old.BehindId == nil || *old.BehindId != *in.BehindId
+	if own || moves {
+		tx.Warn("%s", counting.OnlyFrom(in.Code, gateway))
+	}
+	if moves && old.BehindId != nil {
+		tx.Warn("%s goes from the firewall of %s to that of %s, and flo keeps no date of that. If it really moved, make a new site for the new place, and do not count the past again: its older flows would be in no total.", in.Code, old.Behind.Name, gateway)
 	}
 	return err
 }

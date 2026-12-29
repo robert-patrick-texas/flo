@@ -231,7 +231,7 @@ func (r *Rebuilder) work(ctx context.Context, in settings.RoleRebuild) (*work, e
 	if w.flows, err = r.o.Flows(ctx); err != nil {
 		return nil, jobs.Away(err, time.Minute)
 	}
-	return w, nil
+	return w, w.behind(ctx)
 }
 
 // span is the part of one day that a rebuild changes.

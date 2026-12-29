@@ -33,6 +33,24 @@ func (tx *Tx) warnGone(ctx context.Context, old map[string]json.RawMessage) erro
 	return nil
 }
 
+// warnGateways names the sites that lie behind another firewall, or behind none, after the way back: what they send counts by that.
+func (tx *Tx) warnGateways(ctx context.Context, old json.RawMessage) error {
+	for _, x := range []struct{ was, one, more, then string }{
+		{"IS NULL", "site lies behind no firewall any more", "sites lie behind no firewall any more", " New flows that come from there through a firewall are in no total until someone says again where it lies."},
+		{"IS NOT NULL", "site lies behind its older firewall again", "sites lie behind their older firewalls again", ""},
+	} {
+		codes, err := list[string](ctx, tx, `SELECT to_jsonb(s.code) FROM site s JOIN jsonb_populate_recordset(NULL::site, $1) o ON o.id = s.id AND o.behind_id IS DISTINCT FROM s.behind_id AND o.behind_id `+x.was+
+			" WHERE s.deleted_at IS NULL", old)
+		if err != nil {
+			return err
+		}
+		if len(codes) > 0 {
+			tx.Warn("%s: %s.%s", many(len(codes), x.one, x.more), refsOf(codes), x.then)
+		}
+	}
+	return nil
+}
+
 // warnRoles names the interfaces that get another role: without one, their traffic is in no total.
 func (tx *Tx) warnRoles(ctx context.Context, old json.RawMessage) error {
 	for _, x := range []struct{ role, one, more, then string }{

@@ -27,7 +27,12 @@ func (p *Pages) Site(ctx context.Context, v model.Viewer, site apitypes.Site, f 
 	if err != nil {
 		return nil, err
 	}
-	out := &apitypes.SitePage{Site: site, Hosts: ifKnown(active.Info, int64(len(active.Rows))+active.Rest.Count), DependsOn: needed(depends), Info: active.Info}
+	out := &apitypes.SitePage{Site: site, Hosts: ifKnown(active.Info, int64(len(active.Rows))+active.Rest.Count), DependsOn: needed(depends), CountedBy: []apitypes.Ref{}, Info: active.Info}
+	for _, id := range p.Questions.RoutersThatCount()[uint32(site.Id)] {
+		if len(out.CountedBy) < maxCounters {
+			out.CountedBy = append(out.CountedBy, p.Questions.Ref("router", id))
+		}
+	}
 	out.Facts = p.facts(uint32(site.Id), !v.Role.Allows(model.Operator))
 	if out.Hosts != nil {
 		out.Facts = append(out.Facts, format.Plural(*out.Hosts, "active host"))
@@ -35,6 +40,9 @@ func (p *Pages) Site(ctx context.Context, v model.Viewer, site apitypes.Site, f 
 	join(&out.Info, whoUses, depends.Info)
 	return out, nil
 }
+
+// maxCounters is how many routers the page of a site names.
+const maxCounters = 100
 
 // facts counts what a site has. A range that a read-only account does not see is not counted for it either.
 func (p *Pages) facts(site uint32, reader bool) []string {

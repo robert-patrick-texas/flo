@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/robert-patrick-texas/flo/internal/counting"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
 )
@@ -30,6 +31,7 @@ type index struct {
 
 	circuitOf map[uint32]*model.Circuit // by interface
 	centers   []uint32                  // data centers and gateways
+	inlets    []uint32                  // those whose routers count what comes in for all sites: one behind a firewall sends as a field site does
 	counters  map[uint32][]uint32       // by site: the routers that count what it sends
 	carriers  []string                  // each one once; a carrier's number is its place, from 1
 	entries   []entry
@@ -81,6 +83,9 @@ func newIndex(s *model.Settings) *index {
 	for i := range s.Sites {
 		if s.Sites[i].Kind != model.FieldSite {
 			ix.centers = append(ix.centers, s.Sites[i].ID)
+			if s.Sites[i].Behind == 0 {
+				ix.inlets = append(ix.inlets, s.Sites[i].ID)
+			}
 		}
 	}
 	seen := map[string]bool{}
@@ -100,44 +105,8 @@ func newIndex(s *model.Settings) *index {
 		}
 	}
 	ix.entries = entriesOf(s)
-	ix.counters = countersOf(s)
+	ix.counters = counting.Counters(s)
 	return ix
-}
-
-// countersOf gives the routers that count what each site sends: its own, and for a site behind the firewall of another one those there
-// that face it, as long as none of its own has hosts on its far side. It is the rule of package counting, by the roles of now.
-func countersOf(s *model.Settings) map[uint32][]uint32 {
-	entry, wall, at := map[uint32]bool{}, map[uint32]bool{}, map[uint32]uint32{}
-	for i := range s.Routers {
-		if r := &s.Routers[i]; !r.Retired {
-			at[r.ID] = r.Site
-		}
-	}
-	hosts := map[uint32]bool{} // by site
-	for i := range s.Interfaces {
-		x := &s.Interfaces[i]
-		entry[x.Router] = entry[x.Router] || x.Role.Entry()
-		wall[x.Router] = wall[x.Router] || x.Role == model.RoleFirewall
-		if x.Role == model.RoleHosts || x.Role == model.RoleCloud {
-			hosts[at[x.Router]] = true
-		}
-	}
-	out, walls := map[uint32][]uint32{}, map[uint32][]uint32{}
-	for i := range s.Routers {
-		id := s.Routers[i].ID
-		if site, there := at[id]; there && entry[id] {
-			out[site] = append(out[site], id)
-			if wall[id] {
-				walls[site] = append(walls[site], id)
-			}
-		}
-	}
-	for i := range s.Sites {
-		if x := &s.Sites[i]; x.Behind != 0 && !hosts[x.ID] {
-			out[x.ID] = append(out[x.ID], walls[x.Behind]...)
-		}
-	}
-	return out
 }
 
 // siteOf leads from a site to its region or its kind.

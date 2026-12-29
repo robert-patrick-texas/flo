@@ -67,28 +67,57 @@ func TestASiteBehindAFirewall(t *testing.T) {
 	must(t, b.Sites.Delete(b.ctx, b.admin, dc1, gateway.Revision))
 }
 
-// What makes the totals of such a site too low is said before it is saved.
+// What a person should know of such a site is said before it is saved, and nothing of it is refused.
 func TestWarningsOfASiteBehindAFirewall(t *testing.T) {
 	b := newBench(t)
-	dc1, dmz := b.site("DC1"), b.site("DMZ-EAST")
+	dc1, dc2, dmz := b.site("DC1"), b.site("DC2"), b.site("DMZ-EAST")
 	inside, own := b.router("dc1-inside-r01", "192.0.2.1", dc1), b.router("dmz-r01", "192.0.2.2", dmz)
 	b.observe(inside.Id, "csv", model.ImportedInterface{Name: "Te0/0/1", Index: 2, Role: model.RoleFirewall})
-	_, p, err := b.behind(dmz, &dc1)
-	must(t, err)
-	if len(p.Warnings) != 0 {
-		t.Errorf("nothing is wrong, and it warns: %q", p.Warnings)
-	}
 	b.observe(own.Id, "csv", model.ImportedInterface{Name: "Te0/0/0", Index: 1})
+	const only = "DMZ-EAST lies behind the firewall of DC1, so it counts only as it arrives from there. If it reaches your routers another way, take the firewall away from the site."
+	warns := func(what string, p *Preview, err error, want ...string) {
+		t.Helper()
+		if err != nil || len(p.Warnings) != len(want) {
+			t.Errorf("%s: %v, %q", what, err, p.Warnings)
+			return
+		}
+		for i := range want {
+			if !strings.HasPrefix(p.Warnings[i], want[i]) {
+				t.Errorf("%s warns %q, want %q", what, p.Warnings[i], want[i])
+			}
+		}
+	}
+	_, p, err := b.behind(dmz, &dc1)
+	warns("the gateway", p, err, only)
+	x, err := b.Sites.Get(b.ctx, b.admin, dmz)
+	must(t, err)
+	rename := apitypes.SiteInput{Code: "DMZ-EAST", Name: "Another name", Kind: "field", BehindId: &dc1, Enabled: true}
+	x, p, err = b.Sites.Update(b.ctx, b.admin, dmz, x.Revision, rename, false)
+	warns("another name", p, err)
 	page, err := b.Interfaces.List(b.ctx, b.admin, Filter{By: map[string]any{"router": own.Id}})
 	must(t, err)
 	p, err = b.SetRoles(b.ctx, b.admin, apitypes.RoleChange{Interfaces: []int64{page.Items[0].Id}, Role: "hosts"}, false)
-	if err != nil || len(p.Warnings) != 1 || !strings.HasPrefix(p.Warnings[0], "DMZ-EAST lies behind the firewall of DC1.") || strings.Contains(p.Warnings[0], "%") {
-		t.Errorf("the role hosts at the DMZ: %v, %q", err, p.Warnings)
-	}
-	_, _, err = b.behind(dmz, nil)
+	warns("the role hosts at the DMZ", p, err, only)
+	rename.Name = "A third name"
+	_, p, err = b.Sites.Update(b.ctx, b.admin, dmz, x.Revision, rename, false)
+	warns("another name, with a router that has hosts", p, err, only)
+	_, p, err = b.behind(dmz, &dc2)
+	warns("another gateway", p, err, "No router of DC2", "DMZ-EAST lies behind the firewall of DC2", "DMZ-EAST goes from the firewall of DC1 to that of DC2, and flo keeps no date of that. If it really moved, make a new site")
+	_, p, err = b.behind(dmz, nil)
+	warns("no gateway", p, err)
+}
+
+// A site that is gone keeps its gateway in the published settings, so that a rebuild counts its old flows as before. It says that it is gone.
+func TestADeletedSiteBehindAFirewall(t *testing.T) {
+	b := newBench(t)
+	dc1, dmz := b.site("DC1"), b.site("DMZ-EAST")
+	x, _, err := b.behind(dmz, &dc1)
 	must(t, err)
-	if _, p, err = b.behind(dmz, &dc1); err != nil || len(p.Warnings) != 1 || !strings.HasPrefix(p.Warnings[0], "DMZ-EAST has a router of its own") {
-		t.Errorf("a router of its own: %v, %q", err, p.Warnings)
+	must(t, b.Sites.Delete(b.ctx, b.admin, dmz, x.Revision))
+	for _, s := range b.published().Sites {
+		if gone := s.ID == uint32(dmz); s.Deleted != gone || gone && s.Behind != uint32(dc1) {
+			t.Errorf("%+v", s)
+		}
 	}
 }
 
@@ -110,18 +139,27 @@ func TestTheFirewallOfASuppliedSite(t *testing.T) {
 func TestTheWayBackKeepsTheFirewallOfASite(t *testing.T) {
 	b := newBench(t)
 	dc1, dc2, dmz := b.site("DC1"), b.site("DC2"), b.site("DMZ-EAST")
+	none := b.published().Version
 	_, p, err := b.behind(dmz, &dc1)
 	must(t, err)
 	_, _, err = b.behind(dmz, &dc2)
 	must(t, err)
-	_, err = b.Restore(b.ctx, b.admin, p.Version, false)
-	must(t, err)
-	if x, err := b.Sites.Get(b.ctx, b.admin, dmz); err != nil || x.Behind.Name != "DC1" {
-		t.Errorf("after the way back it lies behind %q: %v", x.Behind.Name, err)
+	back := func(version uint32, want, warning string) {
+		t.Helper()
+		p, err := b.Restore(b.ctx, b.admin, version, false)
+		must(t, err)
+		if x, err := b.Sites.Get(b.ctx, b.admin, dmz); err != nil || x.Behind.Name != want {
+			t.Errorf("after the way back it lies behind %q: %v", x.Behind.Name, err)
+		}
+		if !slices.ContainsFunc(p.Warnings, func(w string) bool { return strings.HasPrefix(w, warning) }) {
+			t.Errorf("the way back warns %q, want %q", p.Warnings, warning)
+		}
 	}
+	back(p.Version, "DC1", "1 site lies behind its older firewall again: DMZ-EAST.")
+	back(none, "", "1 site lies behind no firewall any more: DMZ-EAST. New flows that come from there")
 }
 
-// The job begins when the collector has the new settings, and counts until then.
+// The job begins when the collector has the new settings, and counts until then. PostgreSQL keeps that moment to the microsecond.
 func TestASiteIsCountedAgain(t *testing.T) {
 	b := newBench(t)
 	dc1, dmz := b.site("DC1"), b.site("DMZ-EAST")
@@ -133,7 +171,7 @@ func TestASiteIsCountedAgain(t *testing.T) {
 	}
 	_, _, err = b.UpdateSite(b.ctx, b.admin, dmz, 1, in, from, false)
 	must(t, err)
-	if n := b.count("SELECT count(*) FROM job WHERE kind = 'rebuild' AND input->>'kind' = 'site' AND (input->>'id')::bigint = $1 AND run_at = (input->>'to')::timestamptz AND run_at > now()", dmz); n != 1 {
+	if n := b.count("SELECT count(*) FROM job WHERE kind = 'rebuild' AND input->>'kind' = 'site' AND (input->>'id')::bigint = $1 AND abs(extract(epoch FROM run_at - (input->>'to')::timestamptz)) < 0.001 AND run_at > now()", dmz); n != 1 {
 		t.Errorf("%d jobs count it again", n)
 	}
 	_, _, err = b.UpdateSite(b.ctx, audit.Actor{Viewer: model.Viewer{Role: model.Operator}}, dmz, 2, in, from, false)

@@ -67,9 +67,9 @@ func RouterCoverage(domains []RouterMinute) float64 {
 // whose role is an entry). Inbound traffic is counted where it entered: nearly all of it at the data
 // centers and Internet gateways. So Share is the mean of RouterCoverage over
 //   - Out: the counting routers of the site itself. For a site that lies behind the firewall of another one (D-64): the routers of
-//     that one with an interface of the role firewall, as long as no router of the site itself faces its hosts;
-//   - In: the counting routers of every data center and gateway, the site's own too: the inside router of a
-//     data center counts what comes to it from the Internet. For a field site with a line of its own to the Internet,
+//     that one with an interface of the role firewall, and no others;
+//   - In: the counting routers of every data center and gateway, but not of a site behind a firewall, the site's own too: the inside
+//     router of a data center counts what comes to it from the Internet. For a field site with a line of its own to the Internet,
 //     also those of its routers that have an interface with the role firewall: number 17 of contract/flows.md.
 //
 // What other field sites send is not in In: their own rows say it, and contract/query.md says when a question

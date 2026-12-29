@@ -11,7 +11,7 @@ import (
 // covRows are the rows of coverage that a question reads.
 type covRows struct {
 	sites   [3]ends  // by model.Direction
-	centers bool     // a data center or gateway is selected
+	centers bool     // a data center or gateway is selected that does not lie behind a firewall itself
 	routers []uint32 // of the views interface and outside. nil: the view is counted
 }
 
@@ -29,7 +29,7 @@ func (qu *question) covRows() covRows {
 	// The source is the near end of what goes out, and the far end of what comes in.
 	r := covRows{sites: [3]ends{model.In: {qu.sitesOf("near", "dst"), qu.sitesOf("far", "src")}, model.Out: {qu.sitesOf("near", "src"), qu.sitesOf("far", "dst")}}}
 	for _, id := range r.sites[model.In].near {
-		r.centers = r.centers || slices.Contains(qu.ix.centers, id)
+		r.centers = r.centers || slices.Contains(qu.ix.inlets, id)
 	}
 	return r
 }

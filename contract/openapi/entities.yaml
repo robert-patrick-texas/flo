@@ -411,8 +411,13 @@ components:
           items: {$ref: '#/components/schemas/ServiceNeed'}
           maxItems: 20
           description: Enterprise servers at other sites that it uses most
+        counted_by:
+          type: array
+          items: {$ref: '#/components/schemas/Ref'}
+          maxItems: 100
+          description: 'The routers that count what it sends. For a site behind a firewall they are those of its gateway. Empty: nothing counts it'
         info: {$ref: '#/components/schemas/Info'}
-      required: [site, facts, hosts, depends_on, info]
+      required: [site, facts, hosts, depends_on, counted_by, info]
 
     ApplicationPage:
       type: object

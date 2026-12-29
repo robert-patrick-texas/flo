@@ -1,13 +1,13 @@
 package counting
 
 import (
-	"fmt"
 	"math/rand/v2"
 	"net/netip"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/counting/madeup"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -56,206 +56,138 @@ func TestWhatArrivesFromAFirewall(t *testing.T) {
 	}
 }
 
-// A router of the DMZ itself counts what its servers send from the day on which its interface has its index. Until then the gateway does.
-// And the coverage follows the same rule.
+// A router of the DMZ itself, wherever flo has it, counts nothing of what the DMZ sends: the same packet arrives from the firewall. The router
+// can go, move or lose its role later, and the marks of the past stay the same. The coverage of what the DMZ sends is that of its gateway.
 func TestARouterOfTheDMZItself(t *testing.T) {
-	s, moved := twoGateways(), time.UnixMilli(at)
-	s.Routers = append(s.Routers, model.Router{ID: 303, Site: dmz}, model.Router{ID: 304, Site: vpn, Retired: true}, model.Router{ID: 305, Site: vpn})
-	s.Interfaces = append(s.Interfaces, model.Interface{ID: 521, Router: 303, Role: model.RoleHosts, Indexes: []model.IndexPeriod{{Index: 1, From: moved}}}, model.Interface{ID: 531, Router: 304, Role: model.RoleHosts, Indexes: always(1)},
-		model.Interface{ID: 541, Router: 305, Role: model.RoleFirewall, Indexes: always(1)}) // a line of its own: it counts what comes in there, and not what the site sends
-	c := New(s)
-	mark := func(when int64, site uint32) model.Mark {
-		return c.Mark(&model.Record{Router: 301, InIf: 2, Exported: when, Received: when}, model.RoleFirewall, model.Facts{Site: site, Scope: model.ScopePrivate})
-	}
-	if before, after := mark(at-1, dmz), mark(at, dmz); before != model.Counted || after != model.Kept {
-		t.Errorf("at the gateway: %s before the DMZ has a router that counts, and %s from then on", before, after)
-	}
-	if got := mark(at, vpn); got != model.Counted {
-		t.Errorf("a retired router counts nothing, and the gateway: %s", got)
-	}
-	for m, want := range map[int64][]uint32{at/minute - 1: {dmz, vpn}, at / minute: {vpn}} {
-		if got := c.Part(301, dc1, m); !slices.Equal(got.Behind, want) || !got.In || !got.Out {
-			t.Errorf("the router of the gateway counts what %d send, want %d: %+v", got.Behind, want, got)
+	inDMZ := model.Facts{Site: dmz, Scope: model.ScopePrivate}
+	for name, change := range map[string]func(*model.Router, *model.Interface){
+		"at the DMZ":                    func(*model.Router, *model.Interface) {},
+		"registered at DC1":             func(r *model.Router, _ *model.Interface) { r.Site = dc1 },
+		"moved to S01":                  func(r *model.Router, _ *model.Interface) { r.Site = s01 },
+		"retired":                       func(r *model.Router, _ *model.Interface) { r.Retired = true },
+		"with a cloud on its far side":  func(_ *model.Router, x *model.Interface) { x.Role = model.RoleCloud },
+		"with another role than before": func(_ *model.Router, x *model.Interface) { x.Role = model.RoleRouter },
+		"with an index that came late":  func(_ *model.Router, x *model.Interface) { x.Indexes[0].From = time.UnixMilli(at + 1) },
+	} {
+		s := twoGateways()
+		own, face := model.Router{ID: 303, Site: dmz}, model.Interface{ID: 521, Router: 303, Role: model.RoleHosts, Indexes: always(1)}
+		change(&own, &face)
+		s.Routers, s.Interfaces = append(s.Routers, own), append(s.Interfaces, face)
+		c := New(s)
+		for id, want := range map[uint32]model.Mark{303: model.Kept, 301: model.Counted} {
+			r := &model.Record{Router: id, InIf: map[uint32]uint32{303: 1, 301: 2}[id], OutIf: 9, Exported: at}
+			if _, role := c.Input(r); c.Mark(r, role, inDMZ) != want {
+				t.Errorf("a router of the DMZ %s: at %d it is %s, want %s", name, id, c.Mark(r, role, inDMZ), want)
+			}
+		}
+		if got := c.Part(301, dc1, at/minute); !slices.Equal(got.Behind, []uint32{dmz, vpn}) || !got.In || !got.Out {
+			t.Errorf("a router of the DMZ %s: that of the gateway counts what %d send: %+v", name, got.Behind, got)
+		}
+		if got := c.Part(303, dmz, at/minute); got.Out || got.In {
+			t.Errorf("a router of the DMZ %s measures %+v", name, got)
+		}
+		if got := Counters(s); !slices.Equal(got[dmz], []uint32{301}) || !slices.Equal(got[dc2], []uint32{302}) {
+			t.Errorf("a router of the DMZ %s: the sites are counted by %v", name, got)
 		}
 	}
-	if got := c.Part(302, dc2, at/minute); got.Behind != nil {
-		t.Errorf("nothing lies behind the firewall of DC2, and it counts what %d send", got.Behind)
+}
+
+// The coverage goes by the site that the router has now, as the marks do: it was registered at the wrong site before.
+func TestTheGatewayOfARouterThatWasCorrected(t *testing.T) {
+	c := New(twoGateways())
+	if got := c.Part(301, dc2, at/minute); got.Site != dc2 || !slices.Equal(got.Behind, []uint32{dmz, vpn}) {
+		t.Errorf("in a minute in which it stood at DC2 it counts what %d send: %+v", got.Behind, got)
 	}
+	s := twoGateways()
 	s.Interfaces[1].Role = model.RoleHosts // DC1 has no firewall any more
 	if got := New(s).Part(301, dc1, at/minute); got.Behind != nil {
 		t.Errorf("without the role firewall it counts what %d send", got.Behind)
 	}
-}
-
-// world is a made-up network of random size, and the way of each packet through it. The way is known without any role: so the test holds
-// the marks against what the packet did.
-type world struct {
-	s       model.Settings
-	r       *rand.Rand
-	centers []*place
-	fields  []*place
-	behind  []*place
-	inside  map[*place]uint32 // the router at the firewall
-	next    uint32
-}
-
-type place struct {
-	id      uint32
-	routers []uint32 // the first is the hub, the edge or the own router. A field site can have a second one on the user LAN
-	line    bool     // a field site with a line of its own
-	gateway *place   // whose firewall it lies behind
-	told    bool     // and its site says so
-}
-
-const roles = 16
-
-func (w *world) router(site uint32, role ...model.Role) uint32 {
-	w.next++
-	id := w.next
-	w.s.Routers = append(w.s.Routers, model.Router{ID: id, Site: site})
-	for _, x := range role {
-		w.s.Interfaces = append(w.s.Interfaces, model.Interface{ID: id*roles + uint32(x), Router: id, Role: x, Indexes: always(uint32(x)), Addresses: []netip.Addr{address(id, x)}})
+	if got := Counters(s)[dmz]; got != nil {
+		t.Errorf("without the role firewall the DMZ is counted by %d", got)
 	}
-	return id
 }
 
-func address(router uint32, x model.Role) netip.Addr {
-	return netip.AddrFrom4([4]byte{198, 18, byte(router), byte(x)})
-}
-
-func (w *world) place(kind model.SiteKind, behind uint32) *place {
-	p := &place{id: 101 + uint32(len(w.s.Sites))}
-	w.s.Sites = append(w.s.Sites, model.Site{ID: p.id, Kind: kind, Behind: behind})
-	return p
-}
-
-func newWorld(r *rand.Rand) *world {
-	w := &world{r: r, inside: map[*place]uint32{}}
-	for range 1 + r.IntN(3) {
-		p := w.place(model.Gateway, 0)
-		p.routers = []uint32{w.router(p.id, model.RoleHosts, model.RoleWAN, model.RoleRouter)}
-		w.inside[p] = w.router(p.id, model.RoleRouter, model.RoleFirewall)
-		w.centers = append(w.centers, p)
-	}
-	for range 1 + r.IntN(4) {
-		p := w.place(model.FieldSite, 0)
-		p.line = r.IntN(3) == 0
-		p.routers = []uint32{w.router(p.id, model.RoleHosts, model.RoleWAN, model.RoleFirewall)}
-		if r.IntN(3) == 0 {
-			p.routers = append(p.routers, w.router(p.id, model.RoleHosts, model.RoleWAN))
-		}
-		w.fields = append(w.fields, p)
-	}
-	for range r.IntN(5) {
-		gateway := w.centers[r.IntN(len(w.centers))]
-		if f := w.fields[r.IntN(len(w.fields))]; f.line && r.IntN(3) == 0 {
-			gateway = f
-		}
-		told, number := r.IntN(4) > 0, uint32(0)
-		if told {
-			number = gateway.id
-		}
-		p := w.place([]model.SiteKind{model.FieldSite, model.DataCenter}[r.IntN(2)], number)
-		p.gateway, p.told = gateway, told
-		if r.IntN(4) == 0 {
-			p.routers = []uint32{w.router(p.id, model.RoleHosts, model.RoleRouter)}
-		}
-		w.behind = append(w.behind, p)
-	}
-	return w
-}
-
-// hop is a packet at one router: the role of the side on which it arrives, and of the one by which it leaves.
-type hop struct {
-	router  uint32
-	in, out model.Role
-	next    netip.Addr
-}
-
-// way gives the routers that a packet crosses, and whether a router saw it enter the network where it counts.
-func (w *world) way() (hops []hop, src model.Facts, enters bool, about string) {
-	r := w.r
-	from := func(p *place) { // through the firewall of a gateway, toward the inside
-		if w.inside[p] != 0 {
-			hops = append(hops, hop{w.inside[p], model.RoleFirewall, model.RoleRouter, address(p.routers[0], model.RoleRouter)}, hop{p.routers[0], model.RoleRouter, model.RoleWAN, netip.Addr{}})
-		} else {
-			hops = append(hops, hop{p.routers[0], model.RoleFirewall, model.RoleWAN, netip.Addr{}})
+// The gateway passes what came from the firewall over the LAN to a second router. That one counts an answer of the Internet, by the rule of
+// the peer router, and nothing of a VPN. So the first one counts that.
+func TestASecondRouterOfTheGateway(t *testing.T) {
+	s := twoGateways()
+	s.Routers = append(s.Routers, model.Router{ID: 303, Site: dc1})
+	s.Interfaces = append(s.Interfaces, model.Interface{ID: 521, Router: 303, Role: model.RoleHosts, Indexes: always(1), Addresses: addresses("198.18.1.2")})
+	c := New(s)
+	for name, x := range map[string]struct {
+		src  model.Facts
+		want [2]model.Mark
+	}{"the Internet": {outside, [2]model.Mark{model.Kept, model.Counted}}, "the VPN": {model.Facts{Site: vpn, Scope: model.ScopePrivate}, [2]model.Mark{model.Counted, model.Kept}}} {
+		first := c.Mark(&model.Record{Router: 301, InIf: 2, OutIf: 1, NextHop: netip.MustParseAddr("198.18.1.2"), Exported: at}, model.RoleFirewall, x.src)
+		second := c.Mark(&model.Record{Router: 303, InIf: 1, OutIf: 9, Exported: at}, model.RoleHosts, x.src)
+		if got := [2]model.Mark{first, second}; got != x.want {
+			t.Errorf("from %s: %s, want %s", name, got, x.want)
 		}
 	}
-	src = model.Facts{Scope: model.ScopePrivate}
-	switch kind := r.IntN(4); {
-	case kind == 0 && len(w.behind) > 0:
-		p := w.behind[r.IntN(len(w.behind))]
-		about, src.Site, enters = fmt.Sprintf("site %d behind %d (told: %t)", p.id, p.gateway.id, p.told), p.id, p.told || len(p.routers) > 0
-		if len(p.routers) > 0 {
-			hops = append(hops, hop{p.routers[0], model.RoleHosts, model.RoleRouter, netip.Addr{}})
-		}
-		from(p.gateway)
-	case kind == 1:
-		p := w.centers[r.IntN(len(w.centers))]
-		about, src, enters = "the Internet", outside, true
-		if f := w.fields[r.IntN(len(w.fields))]; f.line && r.IntN(2) == 0 {
-			p = f
-		}
-		from(p)
-	case kind == 2:
-		p := w.centers[r.IntN(len(w.centers))]
-		about, src.Site, enters = fmt.Sprintf("servers of %d", p.id), p.id, true
-		hops = append(hops, hop{p.routers[0], model.RoleHosts, model.RoleWAN, netip.Addr{}})
-	default:
-		p := w.fields[r.IntN(len(w.fields))]
-		about, src.Site, enters = fmt.Sprintf("people of %d", p.id), p.id, true
-		if len(p.routers) > 1 && r.IntN(2) == 0 { // over the LAN to the other router
-			hops = append(hops, hop{p.routers[1], model.RoleHosts, model.RoleHosts, address(p.routers[0], model.RoleHosts)})
-		}
-		hops = append(hops, hop{p.routers[0], model.RoleHosts, model.RoleWAN, netip.Addr{}})
-	}
-	for range r.IntN(3) { // a firewall on the way turns it back
-		p := w.centers[r.IntN(len(w.centers))]
-		if src.Scope.Outside() || slices.ContainsFunc(w.behind, func(b *place) bool { return b.id == src.Site && b.gateway == p }) {
-			continue // it came in there already. Only a loop of the routes sends it there again, and then it counts again: contract/flows.md
-		}
-		about += fmt.Sprintf(", turned back at %d", p.id)
-		hops = append(hops, hop{p.routers[0], model.RoleWAN, model.RoleRouter, address(w.inside[p], model.RoleRouter)}, hop{w.inside[p], model.RoleRouter, model.RoleFirewall, netip.Addr{}})
-		from(p)
-	}
-	to := w.fields[r.IntN(len(w.fields))]
-	return append(hops, hop{to.routers[0], model.RoleWAN, model.RoleHosts, netip.Addr{}}), src, enters, about
 }
 
-// TestEachPacketCountsOnce: in networks of every kind, with sites behind the firewalls, no packet counts twice, and each one counts that a
-// counting router saw enter.
+// often says how often a packet counts by some settings.
+func often(c *Rules, x madeup.Packet) (n int) {
+	for _, r := range x.Records(0, at) {
+		if _, role := c.Input(&r); c.Mark(&r, role, x.Src) == model.Counted {
+			n++
+		}
+	}
+	return n
+}
+
+// TestEachPacketCountsOnce: in networks of every kind, with sites behind the firewalls, no packet counts twice. One of a site behind a
+// firewall counts where it arrives from there, and any other one where a counting router saw it enter.
 func TestEachPacketCountsOnce(t *testing.T) {
-	seen := map[string]int{}
+	seen := map[int]int{}
 	for seed := range uint64(400) {
-		w := newWorld(rand.New(rand.NewPCG(seed, 64)))
-		c := New(&w.s)
+		w := madeup.New(rand.New(rand.NewPCG(seed, 64)))
+		c := New(&w.Settings)
 		for range 200 {
-			hops, src, enters, about := w.way()
-			counted := 0
-			for _, h := range hops {
-				r := &model.Record{Router: h.router, InIf: uint32(h.in), OutIf: uint32(h.out), NextHop: h.next, Exported: at}
-				_, role := c.Input(r)
-				if role != h.in {
-					t.Fatalf("network %d: the role is %s, want %s", seed, role, h.in)
-				}
-				if c.Mark(r, role, src) == model.Counted {
-					counted++
-				}
-			}
+			x := w.Packet()
 			want := 0
-			if enters {
+			if x.Told {
+				want, _ = x.Arrived(&w.Settings, x.Src.Site)
+				seen[want]++
+			} else if x.Seen {
 				want = 1
 			}
-			if counted != want {
-				t.Fatalf("network %d: a packet of %s counts %d times, want %d: %+v", seed, about, counted, want, hops)
-			}
-			if src.Site >= model.FirstNumber && w.s.Sites[src.Site-101].Behind != 0 {
-				seen[fmt.Sprint("behind, with a turn back: ", len(hops) > 5)]++
+			if n := often(c, x); n != want || want > 1 {
+				t.Fatalf("network %d: a packet of %s counts %d times, want %d: %+v", seed, x.About, n, want, x)
 			}
 		}
 	}
-	if len(seen) < 2 {
+	if seen[0] == 0 || seen[1] == 0 {
 		t.Errorf("the networks lack a case: %v", seen)
+	}
+}
+
+// TestTheMarksOfNowCountOnce: whatever people changed since, the marks by the settings of now count each packet once at most. One of a site
+// behind a firewall counts as often as it arrived from there: once, or not at all.
+func TestTheMarksOfNowCountOnce(t *testing.T) {
+	seen := map[int]int{}
+	for seed := range uint64(400) {
+		w := madeup.New(rand.New(rand.NewPCG(seed, 65)))
+		var all []madeup.Packet
+		for range 100 {
+			all = append(all, w.Packet())
+		}
+		for range 5 {
+			w.Change()
+			c := New(&w.Settings)
+			for _, x := range all {
+				n := often(c, x)
+				arrived, lies := x.Arrived(&w.Settings, x.Src.Site)
+				if n > 1 || lies && n != arrived {
+					t.Fatalf("network %d: a packet of %s counts %d times, and arrived %d times from its firewall: %+v", seed, x.About, n, arrived, x)
+				} else if lies {
+					seen[n]++
+				}
+			}
+		}
+	}
+	if len(seen) != 2 {
+		t.Errorf("the changes lack a case: %v", seen)
 	}
 }

@@ -141,7 +141,7 @@ func (qu *question) countedBy(r covRows) []uint32 {
 		switch {
 		case list != nil:
 		case d == model.In && r.sites[d].near != nil && !r.centers:
-			list = qu.ix.centers
+			list = qu.ix.inlets
 		default: // any site can have sent it, and every field site sends to a data center
 			return qu.ix.countingRouters(nil)
 		}
@@ -163,7 +163,7 @@ func (qu *question) ownLines(r covRows) []uint32 {
 	found := map[uint32]bool{}
 	for i := range qu.ix.s.Interfaces {
 		x := &qu.ix.s.Interfaces[i]
-		if at := qu.ix.routers[x.Router]; x.Role == model.RoleFirewall && at != nil && !at.Retired && slices.Contains(r.sites[model.In].near, at.Site) && !slices.Contains(qu.ix.centers, at.Site) {
+		if at := qu.ix.routers[x.Router]; x.Role == model.RoleFirewall && at != nil && !at.Retired && slices.Contains(r.sites[model.In].near, at.Site) && !slices.Contains(qu.ix.inlets, at.Site) {
 			found[x.Router] = true
 		}
 	}
@@ -316,11 +316,11 @@ func (qu *question) gapSites(a *args, r covRows) string {
 	if !fields {
 		return in("site", a.ids(sites))
 	}
-	sites = slices.DeleteFunc(sites, func(id uint32) bool { return !slices.Contains(qu.ix.centers, id) })
+	sites = slices.DeleteFunc(sites, func(id uint32) bool { return !slices.Contains(qu.ix.inlets, id) })
 	if len(sites) == 0 {
-		return "site NOT IN " + a.ids(qu.ix.centers)
+		return "site NOT IN " + a.ids(qu.ix.inlets)
 	}
-	return or("site NOT IN "+a.ids(qu.ix.centers), in("site", a.ids(sites)))
+	return or("site NOT IN "+a.ids(qu.ix.inlets), in("site", a.ids(sites)))
 }
 
 // between writes two moments in the time zone of flo.

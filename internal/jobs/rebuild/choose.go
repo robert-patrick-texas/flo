@@ -81,9 +81,8 @@ func (b *block) setFacts(end string, i int, f model.Facts) {
 	b.u8(end + "_scope")[i], b.u8(end + "_class")[i] = uint8(f.Scope), uint8(f.Class)
 }
 
-// roles gives the marks again. A role of one router changes what the other routers of its site count (the peer router rule), and what the
-// routers of the site count whose firewall this one lies behind. So all records of those sites are held against the roles of now. Without
-// an interface it is every router.
+// roles gives the marks again. A role of one router changes what the other routers of its site count (the peer router rule), so all
+// records of those sites are held against the roles of now. Without an interface it is every router.
 func (w *work) roles(interfaces []int64) error {
 	named, router, site := map[int64]bool{}, map[uint32]bool{}, map[uint32]bool{} // an import names thousands
 	for _, id := range interfaces {
@@ -99,42 +98,77 @@ func (w *work) roles(interfaces []int64) error {
 			site[x.Site] = true
 		}
 	}
-	for _, x := range w.settings.Sites {
-		if site[x.ID] && x.Behind != 0 {
-			site[x.Behind] = true // nothing lies behind that one's firewall in turn, so this is the end of it
-		}
-	}
 	if len(site) > 0 {
-		var list []string
+		var list []uint32
 		for _, x := range w.settings.Routers {
 			if site[x.Site] {
-				list = append(list, strconv.FormatUint(uint64(x.ID), 10))
+				list = append(list, x.ID)
 			}
 		}
-		w.where = "router IN (" + strings.Join(list, ", ") + ")"
+		w.where = "router IN (" + listed(list) + ")"
 	} else if slices.ContainsFunc(interfaces, func(id int64) bool { return id != 0 }) {
 		return apitypes.NotFound("interface")
 	}
 	rules, table := counting.New(w.settings), ranges.TableOf(w.settings)
 	w.sums, w.coverage = true, true
 	w.change = func(b *block) (n int) {
-		roles, marks, classes, scopes := b.u8("in_role"), b.u8("mark"), b.u8("src_class"), b.u8("src_scope")
 		for i := range b.rows {
 			r := b.record(i)
-			in, role := rules.Input(&r)
-			mark := rules.Mark(&r, role, b.facts("src", i))
-			class := model.Class(classes[i])
-			if now := table.Find(r.Src); !now.ClassGiven {
-				class = classBehind(in, class, now.Class, model.Scope(scopes[i]))
-			}
-			if uint8(role) != roles[i] || uint8(mark) != marks[i] || uint8(class) != classes[i] {
-				roles[i], marks[i], classes[i] = uint8(role), uint8(mark), uint8(class)
+			src := table.Find(r.Src)
+			if b.arrives(i, &r, rules, &src) {
 				n++
 			}
 		}
 		return n
 	}
 	return nil
+}
+
+// behind adds what sites behind a firewall sent, and those that were behind one when their records came. The marks of such a packet hang
+// together: a router in the DMZ and the one at the firewall both report it. With the marks of one of them by the settings of now, and those of
+// the other by older ones, it would count twice or not at all.
+func (w *work) behind(ctx context.Context) error {
+	if !w.coverage {
+		return nil
+	}
+	sites, err := numbersOf(ctx, w.flows, fmt.Sprintf("SELECT DISTINCT src_site AS n FROM flow WHERE time >= %d AND time < %d AND in_role = %d AND mark = %d AND src_site >= %d",
+		w.from.Unix(), w.to.Unix(), model.RoleFirewall, model.Counted, model.FirstNumber))
+	if err != nil {
+		return err
+	}
+	for _, x := range w.settings.Sites {
+		if x.Behind != 0 {
+			sites = append(sites, x.ID)
+		}
+	}
+	if len(sites) > 0 {
+		w.where += " OR src_site IN (" + listed(sites) + ")"
+	}
+	return nil
+}
+
+func listed(ids []uint32) string {
+	list := make([]string, len(ids))
+	for i, id := range ids {
+		list[i] = strconv.FormatUint(uint64(id), 10)
+	}
+	return strings.Join(list, ", ")
+}
+
+// arrives gives a record the role, the mark and the class that it would get on its arrival by the settings of now. src is what they say of its
+// source. It says whether one of them differs.
+func (b *block) arrives(i int, r *model.Record, rules *counting.Rules, src *ranges.End) bool {
+	was, role, mark := b.facts("src", i), &b.u8("in_role")[i], &b.u8("mark")[i]
+	in, now := rules.Input(r)
+	f := was
+	if !src.ClassGiven {
+		f.Class = classBehind(in, f.Class, src.Class, f.Scope)
+	}
+	counts := rules.Mark(r, now, f)
+	differs := f != was || uint8(now) != *role || uint8(counts) != *mark
+	b.setFacts("src", i, f)
+	*role, *mark = uint8(now), uint8(counts)
+	return differs
 }
 
 // classBehind gives the class of an address that no source gave one: that of the interface that it arrived on, such as a partner's, else
@@ -164,8 +198,8 @@ func (w *work) table() (*ranges.Table, error) {
 	return ranges.NewTable(w.settings, as)
 }
 
-// oneRange gives the facts of now to every address of a range that is newer than some flows. A new scope can change what a firewall
-// interface counts, so the mark follows.
+// oneRange gives the facts of now to every address of a range that is newer than some flows. A new scope or site can change what a firewall
+// interface counts, so the mark follows, by the roles of now.
 func (r *Rebuilder) oneRange(w *work, number uint32) error {
 	i := slices.IndexFunc(w.settings.Ranges, func(x model.Range) bool { return x.Number == number })
 	if i < 0 || w.settings.Ranges[i].Ended != nil {
@@ -175,14 +209,14 @@ func (r *Rebuilder) oneRange(w *work, number uint32) error {
 	return r.restate(w, one, "", func(a netip.Addr, _ *ranges.End) bool { return one[0].Prefix.Contains(a) })
 }
 
-// oneSite does the same for all ranges of a site. It can also lie behind the firewall of another site now, or of none (D-64), so what came
-// from it through a firewall gets its mark again, whatever range it has.
+// oneSite does the same for all ranges of a site. It can also lie behind the firewall of another site now, or of none (D-64), so all that it
+// sent gets its mark again, whatever range it had.
 func (r *Rebuilder) oneSite(w *work, id uint32) error {
 	if !slices.ContainsFunc(w.settings.Sites, func(x model.Site) bool { return x.ID == id }) {
 		return apitypes.NotFound("site")
 	}
 	mine := slices.DeleteFunc(slices.Clone(w.settings.Ranges), func(x model.Range) bool { return x.Site != id || x.Ended != nil })
-	return r.restate(w, mine, fmt.Sprintf("src_site = %d AND in_role = %d", id, model.RoleFirewall), func(_ netip.Addr, now *ranges.End) bool { return now.Site == id })
+	return r.restate(w, mine, fmt.Sprintf("src_site = %d", id), func(_ netip.Addr, now *ranges.End) bool { return now.Site == id })
 }
 
 // mostRanges is how many ranges a statement names. With more, every record of the time is looked at.
@@ -225,33 +259,26 @@ func (r *Rebuilder) restate(w *work, list []model.Range, also string, belongs fu
 
 func restating(table *ranges.Table, rules *counting.Rules, belongs func(netip.Addr, *ranges.End) bool) func(*block) int {
 	return func(b *block) (n int) {
-		marks, roles := b.u8("mark"), b.u8("in_role")
+		roles, marks := b.u8("in_role"), b.u8("mark")
 		for i := range b.rows {
-			r, differs := b.record(i), false
+			r, src, dst := b.record(i), b.facts("src", i), b.facts("dst", i)
+			role, mark, from := roles[i], marks[i], table.Find(r.Src)
 			for _, x := range []struct {
 				end string
 				a   netip.Addr
-			}{{"src", r.Src}, {"dst", r.Dst}} {
-				was, now := b.facts(x.end, i), table.Find(x.a)
+				was model.Facts
+			}{{"src", r.Src, src}, {"dst", r.Dst, dst}} {
+				now := table.Find(x.a)
 				if !belongs(x.a, &now) {
 					continue
 				}
 				if now.AS == 0 && now.Scope.Outside() {
-					now.AS = was.AS // the router said it
+					now.AS = x.was.AS // the router said it
 				}
-				if x.end == "src" && !now.ClassGiven {
-					in, _ := rules.Input(&r)
-					now.Class = classBehind(in, now.Class, now.Class, now.Scope)
-				}
-				if now.Facts != was {
-					b.setFacts(x.end, i, now.Facts)
-					differs = true
-				}
+				b.setFacts(x.end, i, now.Facts)
 			}
-			if mark := rules.Mark(&r, model.Role(roles[i]), b.facts("src", i)); uint8(mark) != marks[i] {
-				marks[i], differs = uint8(mark), true
-			}
-			if differs {
+			b.arrives(i, &r, rules, &from)
+			if b.facts("src", i) != src || b.facts("dst", i) != dst || roles[i] != role || marks[i] != mark {
 				n++
 			}
 		}

@@ -190,7 +190,7 @@ func (qu *question) sideRows(a *args, r covRows, d model.Direction, p *period) s
 	default:
 		which = and("direction = 1", sites(r.sites[d].near))
 		if r.centers {
-			which = or(which, and("direction = 2", "site NOT IN "+a.ids(qu.ix.centers)))
+			which = or(which, and("direction = 2", "site NOT IN "+a.ids(qu.ix.inlets)))
 		}
 	}
 	known := "share > 0"
@@ -291,7 +291,7 @@ func (q *Querier) sentByOthers(ctx context.Context, qu *question, r covRows, p *
 	var sum proto.ColFloat64
 	var n proto.ColUInt64
 	// The same text for each site, so flo reads it once for all of them.
-	err = q.ask(ctx, "SELECT site, sum(toFloat64(share)) AS s, count() AS n FROM coverage_1m FINAL WHERE "+and(p.minutes(a), "direction = 2", "site NOT IN "+a.ids(qu.ix.centers))+" GROUP BY site ORDER BY site", a,
+	err = q.ask(ctx, "SELECT site, sum(toFloat64(share)) AS s, count() AS n FROM coverage_1m FINAL WHERE "+and(p.minutes(a), "direction = 2", "site NOT IN "+a.ids(qu.ix.inlets))+" GROUP BY site ORDER BY site", a,
 		proto.Results{{Name: "site", Data: &site}, {Name: "s", Data: &sum}, {Name: "n", Data: &n}}, func(count int) error {
 			for i := range count {
 				if !slices.Contains(near, site.Row(i)) {

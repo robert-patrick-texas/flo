@@ -148,6 +148,9 @@ func (tx *Tx) goBack(ctx context.Context, old map[string]json.RawMessage) error 
 	if err := tx.warnGone(ctx, old); err != nil {
 		return err
 	}
+	if err := tx.warnGateways(ctx, old["site"]); err != nil {
+		return err
+	}
 	returned, err := tx.returning(ctx, old["router"])
 	if err != nil {
 		return err

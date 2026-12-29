@@ -2061,16 +2061,19 @@ func (e TokenInputKind) Valid() bool {
 
 // Defines values for UnknownTrafficKind.
 const (
-	UnknownTrafficKindFromFirewall UnknownTrafficKind = "from-firewall"
-	UnknownTrafficKindNatGap       UnknownTrafficKind = "nat-gap"
-	UnknownTrafficKindNoRange      UnknownTrafficKind = "no-range"
-	UnknownTrafficKindSpoofed      UnknownTrafficKind = "spoofed"
-	UnknownTrafficKindWrongSite    UnknownTrafficKind = "wrong-site"
+	UnknownTrafficKindAroundFirewall UnknownTrafficKind = "around-firewall"
+	UnknownTrafficKindFromFirewall   UnknownTrafficKind = "from-firewall"
+	UnknownTrafficKindNatGap         UnknownTrafficKind = "nat-gap"
+	UnknownTrafficKindNoRange        UnknownTrafficKind = "no-range"
+	UnknownTrafficKindSpoofed        UnknownTrafficKind = "spoofed"
+	UnknownTrafficKindWrongSite      UnknownTrafficKind = "wrong-site"
 )
 
 // Valid indicates whether the value is a known member of the UnknownTrafficKind enum.
 func (e UnknownTrafficKind) Valid() bool {
 	switch e {
+	case UnknownTrafficKindAroundFirewall:
+		return true
 	case UnknownTrafficKindFromFirewall:
 		return true
 	case UnknownTrafficKindNatGap:
@@ -8506,6 +8509,9 @@ type SiteList struct {
 
 // SitePage defines model for SitePage.
 type SitePage struct {
+	// CountedBy The routers that count what it sends. For a site behind a firewall they are those of its gateway. Empty: nothing counts it
+	CountedBy []Ref `json:"counted_by"`
+
 	// DependsOn Enterprise servers at other sites that it uses most
 	DependsOn []ServiceNeed `json:"depends_on"`
 
@@ -9186,7 +9192,7 @@ type UnknownTraffic struct {
 	// Hosts Example: 12
 	Hosts int64 `json:"hosts"`
 
-	// Kind wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from a firewall that their site does not lie behind, so nothing counts them there. They are a DMZ or a VPN whose site does not say so, or traffic that the firewall turned back, which has counted at its entry
+	// Kind wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from a firewall that their site does not lie behind, so nothing counts them there. They are a DMZ or a VPN whose site does not say so, or traffic that the firewall turned back, which has counted at its entry. around-firewall: addresses of a site behind a firewall that arrived on hosts or cloud. They count only as they arrive from that firewall
 	//
 	// Example: no-range
 	Kind UnknownTrafficKind `json:"kind"`
@@ -9200,7 +9206,7 @@ type UnknownTraffic struct {
 	SiteOfRouter Ref `json:"site_of_router"`
 }
 
-// UnknownTrafficKind wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from a firewall that their site does not lie behind, so nothing counts them there. They are a DMZ or a VPN whose site does not say so, or traffic that the firewall turned back, which has counted at its entry
+// UnknownTrafficKind wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from a firewall that their site does not lie behind, so nothing counts them there. They are a DMZ or a VPN whose site does not say so, or traffic that the firewall turned back, which has counted at its entry. around-firewall: addresses of a site behind a firewall that arrived on hosts or cloud. They count only as they arrive from that firewall
 //
 // Example: no-range
 type UnknownTrafficKind string
@@ -10526,7 +10532,7 @@ type CreateSiteParams struct {
 	// DryRun Change nothing. Answer with the effect
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
 
-	// RebuildFrom Count the stored flows of this site again from here on, by its ranges and its behind_id of now, and their coverage. Without it, only new flows change
+	// RebuildFrom Count the stored flows of this site again from here on, by its ranges, its behind_id and the roles of now, and their coverage. Without it, only new flows change
 	RebuildFrom SiteRebuildFrom `form:"rebuild_from,omitempty" json:"rebuild_from,omitempty,omitzero"`
 }
 
@@ -10544,7 +10550,7 @@ type UpdateSiteParams struct {
 	// DryRun Change nothing. Answer with the effect
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
 
-	// RebuildFrom Count the stored flows of this site again from here on, by its ranges and its behind_id of now, and their coverage. Without it, only new flows change
+	// RebuildFrom Count the stored flows of this site again from here on, by its ranges, its behind_id and the roles of now, and their coverage. Without it, only new flows change
 	RebuildFrom SiteRebuildFrom `form:"rebuild_from,omitempty" json:"rebuild_from,omitempty,omitzero"`
 }
 

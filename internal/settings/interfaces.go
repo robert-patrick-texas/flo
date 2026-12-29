@@ -9,6 +9,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/counting"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -86,7 +87,7 @@ func checkInterface(ctx context.Context, tx *Tx, old *apitypes.Interface, in *ap
 	return m.problem()
 }
 
-// warnRole says where a role makes totals wrong: two mistakes count traffic twice, and one takes a site behind a firewall from its gateway.
+// warnRole says where a role makes totals wrong: two mistakes count traffic twice. At a site behind a firewall the role does less than people think.
 func (tx *Tx) warnRole(ctx context.Context, old *apitypes.Interface, role model.Role) error {
 	var position string
 	var peers int
@@ -105,7 +106,7 @@ func (tx *Tx) warnRole(ctx context.Context, old *apitypes.Interface, role model.
 		tx.Warn("%s of %s has no addresses, and another router of the site counts too. Give the addresses, or traffic between the two counts twice.", old.Name, old.Router.Name)
 	}
 	if (role == model.RoleHosts || role == model.RoleCloud) && gateway != nil {
-		tx.Warn("%s lies behind the firewall of %s. With this role its own router counts what it sends, and the routers of %[2]s do not any more. What reaches %[2]s without this router is in no total.", old.Site.Name, *gateway)
+		tx.Warn("%s", counting.OnlyFrom(old.Site.Name, *gateway))
 	}
 	return nil
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/counting"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -153,7 +154,7 @@ func flags(f uint16) string {
 
 func (ix *index) whyMark(f *model.Flow) string {
 	m, r := f.Mark, f.InRole
-	source := ix.sites[f.SrcFacts.Site]
+	source, gateway := ix.gatewayOf(f.SrcFacts.Site)
 	switch {
 	case m == model.Extra && f.Impossible():
 		return "Its bytes do not fit its packets: no router can have seen that. So it is in no total."
@@ -169,10 +170,12 @@ func (ix *index) whyMark(f *model.Flow) string {
 		return "It arrived on an interface that faces a cloud network."
 	case m == model.Counted:
 		return "It arrived on an interface that faces hosts."
+	case (r == model.RoleHosts || r == model.RoleCloud) && gateway != nil:
+		return counting.OnlyFrom(source.Code, gateway.Code)
 	case r == model.RoleHosts || r == model.RoleCloud || r == model.RoleFirewall && f.SrcFacts.Scope.Outside():
 		return "Its next hop is another router of this site, and that one counts it."
-	case r == model.RoleFirewall && source != nil && source.Behind != 0 && source.Behind == ix.siteOfRouter(f.Router):
-		return "It arrived from the firewall that " + source.Code + " lies behind, and did not count here. A router on its way counts it, or nobody had said yet where " + source.Code + " lies."
+	case r == model.RoleFirewall && gateway != nil && gateway.ID == ix.siteOfRouter(f.Router):
+		return "It arrived from the firewall that " + source.Code + " lies behind, and nobody had said so yet. To count it, count the stored flows of " + source.Code + " again."
 	case r == model.RoleFirewall:
 		return "It arrived from the firewall, but its source is inside the enterprise, at a site that does not lie behind this firewall. What a firewall turns back has counted where it entered."
 	case r == model.RoleWAN:
@@ -185,6 +188,14 @@ func (ix *index) whyMark(f *model.Flow) string {
 		return "Nobody has set the role of the interface that it arrived on. So it is not in any total."
 	}
 	return "It arrived on an interface that should carry no traffic, or it came from the router itself."
+}
+
+// gatewayOf gives a site and the one whose firewall it lies behind. nil: none.
+func (ix *index) gatewayOf(id uint32) (site, gateway *model.Site) {
+	if site = ix.sites[id]; site == nil || site.Behind == 0 {
+		return site, nil
+	}
+	return site, ix.sites[site.Behind]
 }
 
 // whyCategory says which evidence the rule used: of a list of values, the one that this record has.

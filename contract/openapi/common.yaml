@@ -398,7 +398,7 @@ components:
       name: rebuild_from
       in: query
       description: >-
-        Count the stored flows of this site again from here on, by its ranges and its behind_id of now, and their coverage. Without
+        Count the stored flows of this site again from here on, by its ranges, its behind_id and the roles of now, and their coverage. Without
         it, only new flows change
       schema: {type: string, format: date-time}
       example: '2026-12-14T00:00:00Z'

@@ -43,6 +43,8 @@ type Site struct {
 	Region uint32   `json:"region"`
 	Kind   SiteKind `json:"kind"`
 	Behind uint32   `json:"behind,omitempty"` // the site whose firewall it lies behind, such as a DMZ or a VPN (D-64). 0: none
+	// Deleted says that only old flows carry its number. It keeps Behind: a rebuild must count those flows as before.
+	Deleted bool `json:"deleted,omitempty"`
 }
 
 type Router struct {

@@ -8491,6 +8491,8 @@ export interface components {
             total: number;
         };
         SitePage: {
+            /** @description The routers that count what it sends. For a site behind a firewall they are those of its gateway. Empty: nothing counts it */
+            counted_by: components["schemas"]["Ref"][];
             /** @description Enterprise servers at other sites that it uses most */
             depends_on: components["schemas"]["ServiceNeed"][];
             /**
@@ -9074,11 +9076,11 @@ export interface components {
              */
             hosts: number;
             /**
-             * @description wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from a firewall that their site does not lie behind, so nothing counts them there. They are a DMZ or a VPN whose site does not say so, or traffic that the firewall turned back, which has counted at its entry
+             * @description wrong-site: it entered on hosts at another site than its range says, by a wrong range or by a second router that counted it again. from-firewall: enterprise addresses that came from a firewall that their site does not lie behind, so nothing counts them there. They are a DMZ or a VPN whose site does not say so, or traffic that the firewall turned back, which has counted at its entry. around-firewall: addresses of a site behind a firewall that arrived on hosts or cloud. They count only as they arrive from that firewall
              * @example no-range
              * @enum {string}
              */
-            kind: "no-range" | "wrong-site" | "nat-gap" | "spoofed" | "from-firewall";
+            kind: "no-range" | "wrong-site" | "nat-gap" | "spoofed" | "from-firewall" | "around-firewall";
             /**
              * @description A /24 or /64 that holds the addresses
              * @example 192.0.2.0/24
@@ -9594,7 +9596,7 @@ export interface components {
          */
         Revision: number;
         /**
-         * @description Count the stored flows of this site again from here on, by its ranges and its behind_id of now, and their coverage. Without it, only new flows change
+         * @description Count the stored flows of this site again from here on, by its ranges, its behind_id and the roles of now, and their coverage. Without it, only new flows change
          * @example 2026-12-14T00:00:00Z
          */
         SiteRebuildFrom: string;
@@ -15163,7 +15165,7 @@ export interface operations {
                 /** @description Change nothing. Answer with the effect */
                 dry_run?: components["parameters"]["DryRun"];
                 /**
-                 * @description Count the stored flows of this site again from here on, by its ranges and its behind_id of now, and their coverage. Without it, only new flows change
+                 * @description Count the stored flows of this site again from here on, by its ranges, its behind_id and the roles of now, and their coverage. Without it, only new flows change
                  * @example 2026-12-14T00:00:00Z
                  */
                 rebuild_from?: components["parameters"]["SiteRebuildFrom"];
@@ -15242,7 +15244,7 @@ export interface operations {
                 /** @description Change nothing. Answer with the effect */
                 dry_run?: components["parameters"]["DryRun"];
                 /**
-                 * @description Count the stored flows of this site again from here on, by its ranges and its behind_id of now, and their coverage. Without it, only new flows change
+                 * @description Count the stored flows of this site again from here on, by its ranges, its behind_id and the roles of now, and their coverage. Without it, only new flows change
                  * @example 2026-12-14T00:00:00Z
                  */
                 rebuild_from?: components["parameters"]["SiteRebuildFrom"];
