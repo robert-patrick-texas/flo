@@ -24,7 +24,7 @@ func TestTheCSVFiles(t *testing.T) {
 	for kind, want := range map[string][]string{
 		"sites":             {"code,name,region,kind,latitude,longitude,behind", "S01,Example S01,West,field,,,", "S03,Example S03,,field,33.5,-84.25,DC1"},
 		"routers":           {"name,address,site,location,position,interfaces_from", "S01-r01,192.0.2.1,S01,,,router"},
-		"interfaces":        {"router,name,index,description,speed,role,class,addresses", "S01-r01,Gi1,1,users LAN,,hosts,,"},
+		"interfaces":        {"router,name,index,description,speed,role,class,addresses,measured", "S01-r01,Gi1,1,users LAN,,hosts,,,"},
 		"circuits":          {"name,router,interface,rate_in,rate_out,carrier,backup,internet", "S01 main,S01-r01,Te2,1000000,1000000,Example carrier,no,no"},
 		"organizations":     {"code,name,parent", "ops-field,Field operations,ops", "x,'=HYPERLINK(1),"},
 		"labels":            {"label,range", "Contractors,198.18.1.128/25", "'#net,192.0.2.0/27"},

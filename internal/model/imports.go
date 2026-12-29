@@ -57,7 +57,8 @@ type ImportedInterface struct {
 	Index             uint32 // 0: not said
 	Name, Description string
 	Speed             uint64
-	Role              Role // 0: not said
+	Role              Role   // 0: not said
+	Measured          string // arriving or leaving: Interface.Measured. "": not said
 	Class             Class
 	Addresses         []netip.Addr
 	Since             time.Time // the router's restart, when it is known: the index is valid from then on, and flo-worker rebuilds the marks from there

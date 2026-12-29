@@ -51,11 +51,16 @@ func TestTheRecordsOfBeforeSayWhetherTheyLeft(t *testing.T) {
 		}
 	}
 	insert()
+	for i, r := range records {
+		if got, err := chdb.Number(t.Context(), pool, fmt.Sprintf("SELECT count() AS n FROM flow WHERE router = %d AND %s", i, model.ImpossibleSQL)); err != nil || (got == 1) != r.is.Impossible() {
+			t.Errorf("%d bytes in %d packets: impossible %d times in SQL, and %t in Go (%v)", r.is.Bytes, r.is.Packets, got, r.is.Impossible(), err)
+		}
+	}
 	ran, err := migrate.ClickHouse(t.Context(), pool, contract.ClickHouse)
 	if err != nil || len(ran) != 1 {
 		t.Fatalf("%v ran, %v", ran, err)
 	}
-	insert()                                                                                                                     // a flod of before knows no such column
+	insert()                                                                                                             // a flod of before knows no such column
 	for _, step := range []string{"", "OPTIMIZE TABLE flow FINAL", "ALTER TABLE flow MODIFY COLUMN leaving DEFAULT 7"} { // the last one: it is written down now
 		if step != "" {
 			testdb.Must(t, chdb.Exec(t.Context(), pool, step))

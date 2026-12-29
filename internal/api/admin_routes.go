@@ -219,7 +219,7 @@ func (s *Server) rebuildEffect(c *call, in apitypes.Rebuild) (any, error) {
 	}
 	for _, x := range s.Settings.Current().Interfaces {
 		if int64(x.ID) == in.Id {
-			s.otherwise(c, e, []int64{in.Id}, x.Role.String(), in.From, in.To)
+			s.otherwise(c, e, apitypes.RoleChange{Interfaces: []int64{in.Id}, Role: apitypes.InterfaceRole(x.Role.String()), RebuildFrom: in.From}, in.To)
 			return e, nil
 		}
 	}

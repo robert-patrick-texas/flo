@@ -79,19 +79,24 @@ func touching(p *settings.Preview, roles string) string {
 // wide writes an address as the flow database holds it: IPv4 as ::ffff:a.b.c.d.
 func wide(a netip.Addr) string { return netip.AddrFrom16(a.As16()).String() }
 
-// newRoles gives a condition for each interface that gets another role: its records with an older one.
+// newRoles gives a condition for each interface that gets another role: its records with an older one. When it is measured in another way, each
+// of its records counts in another way.
 func newRoles(p *settings.Preview) (out []string) {
-	was := map[uint32]model.Role{}
+	was := map[uint32]model.Interface{}
 	for _, x := range p.Before.Interfaces {
-		was[x.ID] = x.Role
+		was[x.ID] = x
 	}
 	for _, x := range p.After.Interfaces {
-		if old := was[x.ID]; x.Role == old || old == 0 && x.Role == model.RoleNotSet {
-			continue
+		old, which := was[x.ID], ""
+		if x.Leaving() == old.Leaving() {
+			if x.Role == old.Role || old.Role == 0 && x.Role == model.RoleNotSet {
+				continue
+			}
+			which = fmt.Sprintf(" AND in_role != %d", uint8(x.Role))
 		}
 		for _, n := range x.Indexes {
 			if n.To == nil {
-				out = append(out, fmt.Sprintf("(router = %d AND in_if = %d AND in_role != %d AND time >= %d)", x.Router, n.Index, uint8(x.Role), max(0, n.From.Unix())))
+				out = append(out, fmt.Sprintf("(router = %d AND in_if = %d%s AND time >= %d)", x.Router, n.Index, which, max(0, n.From.Unix())))
 			}
 		}
 	}

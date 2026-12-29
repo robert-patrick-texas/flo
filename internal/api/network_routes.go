@@ -62,7 +62,7 @@ func (s *Server) networkActions(h handlers) {
 		}
 		e := c.effect(p)
 		if c.dry() && !in.RebuildFrom.IsZero() {
-			s.otherwise(c, e, in.Interfaces, string(in.Role), in.RebuildFrom, s.Now())
+			s.otherwise(c, e, in, s.Now())
 		}
 		return e, nil
 	}

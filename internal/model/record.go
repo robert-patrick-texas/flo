@@ -47,6 +47,9 @@ func (r *Record) Impossible() bool {
 	return r.Bytes > 0 && r.Packets > 0 && (r.Bytes < r.Packets || r.Bytes/r.Packets > mostInPacket)
 }
 
+// ImpossibleSQL says the same of a row of the table flow. A test compares the two.
+const ImpossibleSQL = "(bytes > 0 AND packets > 0 AND (bytes < packets OR intDivOrZero(bytes, packets) > 131072))"
+
 // Flow is one stored record: the Record, and what flo adds on arrival. The columns of the ClickHouse table
 // flow have the same names (contract/clickhouse). src_as and dst_as are Facts.AS, not what the router sent:
 // many routers send a private number, or none.

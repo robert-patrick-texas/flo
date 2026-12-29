@@ -195,6 +195,11 @@ func TestWhatADryRunSays(t *testing.T) {
 	if e.RecordsChanged == nil || *e.RecordsChanged != 3 {
 		t.Errorf("%v records would count in another way, want 3", e.RecordsChanged)
 	}
+	for measured, want := range map[apitypes.Measured]int64{"leaving": 3, "arriving": 0} {
+		if e := made[apitypes.Effect](w.bench, w.admin, "POST", "/interfaces/roles?dry_run=true", apitypes.RoleChange{Interfaces: []int64{port}, Role: "hosts", Measured: measured, RebuildFrom: w.end.AddDate(0, 0, -1)}); e.RecordsChanged == nil || *e.RecordsChanged != want {
+			t.Errorf("measured %s, %v records would count in another way, want %d", measured, e.RecordsChanged, want)
+		}
+	}
 	rebuild := apitypes.Rebuild{Kind: "role", Id: port, From: w.end.AddDate(0, 0, -1), To: w.end, Reason: "A test"}
 	if e := made[apitypes.Effect](w.bench, w.admin, "POST", "/rebuilds?dry_run=true", rebuild); e.RecordsChanged == nil || *e.RecordsChanged != 0 {
 		t.Errorf("%v records differ from a role that did not change", e.RecordsChanged)

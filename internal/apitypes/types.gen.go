@@ -967,6 +967,24 @@ func (e Measure) Valid() bool {
 	}
 }
 
+// Defines values for Measured.
+const (
+	MeasuredArriving Measured = "arriving"
+	MeasuredLeaving  Measured = "leaving"
+)
+
+// Valid indicates whether the value is a known member of the Measured enum.
+func (e Measured) Valid() bool {
+	switch e {
+	case MeasuredArriving:
+		return true
+	case MeasuredLeaving:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PanelSource.
 const (
 	PanelSourceListCircuitUse PanelSource = "listCircuitUse"
@@ -1512,11 +1530,13 @@ func (e RouterEventKind) Valid() bool {
 
 // Defines values for RouterFaultFault.
 const (
+	RouterFaultFaultArrivalMeteredToo RouterFaultFault = "arrival-metered-too"
 	RouterFaultFaultArrivalNotMetered RouterFaultFault = "arrival-not-metered"
 	RouterFaultFaultBadTimes          RouterFaultFault = "bad-times"
 	RouterFaultFaultClock             RouterFaultFault = "clock"
 	RouterFaultFaultCopies            RouterFaultFault = "copies"
 	RouterFaultFaultEgressMetering    RouterFaultFault = "egress-metering"
+	RouterFaultFaultLeavingNotMetered RouterFaultFault = "leaving-not-metered"
 	RouterFaultFaultLosing            RouterFaultFault = "losing"
 	RouterFaultFaultMissingField      RouterFaultFault = "missing-field"
 	RouterFaultFaultNoAddresses       RouterFaultFault = "no-addresses"
@@ -1527,6 +1547,8 @@ const (
 // Valid indicates whether the value is a known member of the RouterFaultFault enum.
 func (e RouterFaultFault) Valid() bool {
 	switch e {
+	case RouterFaultFaultArrivalMeteredToo:
+		return true
 	case RouterFaultFaultArrivalNotMetered:
 		return true
 	case RouterFaultFaultBadTimes:
@@ -1536,6 +1558,8 @@ func (e RouterFaultFault) Valid() bool {
 	case RouterFaultFaultCopies:
 		return true
 	case RouterFaultFaultEgressMetering:
+		return true
+	case RouterFaultFaultLeavingNotMetered:
 		return true
 	case RouterFaultFaultLosing:
 		return true
@@ -5476,6 +5500,9 @@ type Interface struct {
 	// Indexes All of them, newest first
 	Indexes []IndexPeriod `json:"indexes"`
 
+	// Measured Where the router measures what arrives on an interface. arriving, as a rule: as it arrives. leaving: as it leaves the router, such as on the LANs. The records that it makes then count, by the role of the interface that the traffic arrived on, and those of the arrival do not
+	Measured Measured `json:"measured"`
+
 	// Name Example: Te0/0/0
 	Name string `json:"name"`
 
@@ -5567,6 +5594,9 @@ type InterfaceInput struct {
 
 	// Description Only where the source of the router is csv
 	Description string `json:"description,omitempty,omitzero"`
+
+	// Measured Where the router measures what arrives on an interface. arriving, as a rule: as it arrives. leaving: as it leaves the router, such as on the LANs. The records that it makes then count, by the role of the interface that the traffic arrived on, and those of the arrival do not
+	Measured Measured `json:"measured,omitempty,omitzero"`
 
 	// Role What is on the far side. docs/design/data-model.md says which ones count.
 	Role InterfaceRole `json:"role,omitempty,omitzero"`
@@ -6038,6 +6068,9 @@ type Me struct {
 
 // Measure hosts: how many different hosts at the other end. Two such numbers cannot be added.
 type Measure string
+
+// Measured Where the router measures what arrives on an interface. arriving, as a rule: as it arrives. leaving: as it leaves the router, such as on the LANs. The records that it makes then count, by the role of the interface that the traffic arrived on, and those of the arrival do not
+type Measured string
 
 // NewContact One enterprise host and one network that it had not begun a conversation with before.
 type NewContact struct {
@@ -7297,6 +7330,9 @@ type RoleChange struct {
 	// Interfaces Example: [201,202]
 	Interfaces []int64 `json:"interfaces"`
 
+	// Measured Without it nothing changes
+	Measured Measured `json:"measured,omitempty,omitzero"`
+
 	// RebuildFrom Count stored flows again from here on, and their coverage. Without it, only new flows change
 	RebuildFrom time.Time `json:"rebuild_from,omitempty,omitzero"`
 
@@ -7408,7 +7444,7 @@ type RouterDomain struct {
 	// Domain Example: 0
 	Domain int64 `json:"domain"`
 
-	// Egress It also meters leaving traffic: a fault
+	// Egress It also meters leaving traffic. That is a fault, unless measured_leaving of the report names an interface
 	//
 	// Example: false
 	Egress bool `json:"egress"`
@@ -7501,7 +7537,7 @@ type RouterFault struct {
 	// Detail Example: Nothing came for 12 minutes. It usually sends every 15 seconds.
 	Detail string `json:"detail"`
 
-	// Fault arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came twice, or two exporters of the router send the same flows. flo counts each flow once
+	// Fault arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. arrival-metered-too: what enters by an interface is measured where it leaves, and the router also meters it as it arrives. flo leaves those records out. leaving-not-metered: an interface of the router is measured where its traffic leaves, and a LAN sends no records of that, so what goes there from it counts nowhere. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came twice, or two exporters of the router send the same flows. flo counts each flow once
 	//
 	// Example: silent
 	Fault RouterFaultFault `json:"fault"`
@@ -7519,7 +7555,7 @@ type RouterFault struct {
 	Site Ref `json:"site"`
 }
 
-// RouterFaultFault arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came twice, or two exporters of the router send the same flows. flo counts each flow once
+// RouterFaultFault arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. arrival-metered-too: what enters by an interface is measured where it leaves, and the router also meters it as it arrives. flo leaves those records out. leaving-not-metered: an interface of the router is measured where its traffic leaves, and a LAN sends no records of that, so what goes there from it counts nowhere. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came twice, or two exporters of the router send the same flows. flo counts each flow once
 //
 // Example: silent
 type RouterFaultFault string
@@ -7684,6 +7720,11 @@ type RouterPage struct {
 // RouterReport What flod learned from the router: the questions of Phase 0.
 type RouterReport struct {
 	Domains []RouterDomain `json:"domains"`
+
+	// MeasuredLeaving The interfaces whose arriving traffic is measured where it leaves
+	//
+	// Example: []
+	MeasuredLeaving []Ref `json:"measured_leaving"`
 
 	// Router A thing with its name, so that a page can link to it.
 	Router Ref `json:"router"`

@@ -39,6 +39,7 @@ func TestThePlanMeasuresTheTraffic(t *testing.T) {
 		{"a range that moves", "ranges", "prefix,site\n198.18.1.0/24,S02\n", 300, 0.3, -1},
 		{"a new range inside it", "ranges", "prefix,site\n198.18.1.128/25,S02\n", 200, 0.2, -1},
 		{"a new role", "interfaces", "router,name,role\ns01-wan-r01,Te0/0/1,wan\n", 5300, -1, 4},
+		{"another way of measuring", "interfaces", "router,name,measured\ns01-wan-r01,Te0/0/1,leaving\n", 5300, -1, 4},
 		{"places only", "sites", "code\nS07\n", -1, -1, -1},
 	} {
 		i := b.planOf(b.admin, x.kind, x.file, false)

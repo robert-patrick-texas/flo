@@ -286,13 +286,17 @@ components:
             - sampled
             - egress-metering
             - arrival-not-metered
+            - arrival-metered-too
+            - leaving-not-metered
             - no-addresses
             - missing-field
             - bad-times
             - copies
           description: >-
             arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not
-            metered. no-addresses: the site has two routers or more, and an interface with the role
+            metered. arrival-metered-too: what enters by an interface is measured where it leaves, and the router also
+            meters it as it arrives. flo leaves those records out. leaving-not-metered: an interface of the router is measured where its traffic
+            leaves, and a LAN sends no records of that, so what goes there from it counts nowhere. no-addresses: the site has two routers or more, and an interface with the role
             hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came
             twice, or two exporters of the router send the same flows. flo counts each flow once
           example: silent

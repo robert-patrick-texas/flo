@@ -93,7 +93,7 @@ func (n *Network) tables() map[string][][]string {
 		if f.Role != model.RoleNotSet {
 			role = f.Role.String()
 		}
-		add("interfaces", router[f.Router], f.Name, strconv.Itoa(int(f.Indexes[0].Index)), f.Description, amount(f.Speed), role, f.Class.String(), join(f.Addresses))
+		add("interfaces", router[f.Router], f.Name, strconv.Itoa(int(f.Indexes[0].Index)), f.Description, amount(f.Speed), role, f.Class.String(), join(f.Addresses), f.Measured)
 	}
 	for _, c := range s.Circuits {
 		f := port[c.Interface]

@@ -6,7 +6,7 @@ package model
 var CSVColumns = map[string][]string{
 	"sites":             {"code", "name", "region", "kind", "latitude", "longitude", "behind"},
 	"routers":           {"name", "address", "site", "location", "position", "interfaces_from"},
-	"interfaces":        {"router", "name", "index", "description", "speed", "role", "class", "addresses"},
+	"interfaces":        {"router", "name", "index", "description", "speed", "role", "class", "addresses", "measured"},
 	"circuits":          {"name", "router", "interface", "rate_in", "rate_out", "carrier", "backup", "internet"},
 	"ranges":            {"prefix", "site", "scope", "class", "organization", "function", "tags", "overrule", "expires", "reason"},
 	"organizations":     {"code", "name", "parent"},

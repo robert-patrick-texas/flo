@@ -65,10 +65,17 @@ type Interface struct {
 	Description string        `json:"description"`
 	Speed       uint64        `json:"speed"` // bit/s; 0: not known
 	Role        Role          `json:"role"`
-	Class       Class         `json:"class"`     // default class of addresses that arrive on it; 0: none
-	Addresses   []netip.Addr  `json:"addresses"` // its own, for the peer router rule: IPv4, IPv6, link-local, and shared ones (HSRP, VRRP)
-	Indexes     []IndexPeriod `json:"indexes"`   // oldest first; two periods of a router never share an index
+	Measured    string        `json:"measured,omitempty"` // MeasuredLeaving, or "": as it arrives, which is the default
+	Class       Class         `json:"class"`              // default class of addresses that arrive on it; 0: none
+	Addresses   []netip.Addr  `json:"addresses"`          // its own, for the peer router rule: IPv4, IPv6, link-local, and shared ones (HSRP, VRRP)
+	Indexes     []IndexPeriod `json:"indexes"`            // oldest first; two periods of a router never share an index
 }
+
+// MeasuredLeaving says that the router measures what arrives on an interface where it leaves, such as on the LANs (D-66).
+const MeasuredLeaving = "leaving"
+
+// Leaving says whether what arrives here counts by the records that the router makes as it leaves. Then those of its arrival do not count.
+func (x *Interface) Leaving() bool { return x != nil && x.Measured == MeasuredLeaving }
 
 // IndexPeriod says when an index meant this interface. A record belongs to the period that holds the time when the
 // router sent it: Record.Sent. A period that is published late began in the past, so flo-worker

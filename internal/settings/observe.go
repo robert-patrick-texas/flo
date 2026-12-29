@@ -175,10 +175,10 @@ func (o *observer) one(ctx context.Context, i model.ImportedInterface) error {
 	if (changed || moved) && !added {
 		o.found.Changed++
 	}
-	if i.Role == 0 && i.Class == 0 {
+	if i.Role == 0 && i.Class == 0 && i.Measured == "" {
 		return nil
 	}
-	in := apitypes.InterfaceInput{}
+	in := apitypes.InterfaceInput{Measured: apitypes.Measured(i.Measured)}
 	if i.Role != 0 {
 		in.Role = apitypes.InterfaceRole(i.Role.String())
 	}

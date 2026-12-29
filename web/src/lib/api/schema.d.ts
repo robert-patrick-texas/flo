@@ -5519,6 +5519,7 @@ export interface components {
             index: number | null;
             /** @description All of them, newest first */
             indexes: components["schemas"]["IndexPeriod"][];
+            measured: components["schemas"]["Measured"];
             /** @example Te0/0/0 */
             name: string;
             /**
@@ -5596,6 +5597,7 @@ export interface components {
             class?: string;
             /** @description Only where the source of the router is csv */
             description?: string;
+            measured?: components["schemas"]["Measured"];
             role?: components["schemas"]["InterfaceRole"];
         };
         /** @description A page of interfaces. */
@@ -5982,6 +5984,11 @@ export interface components {
          * @enum {string}
          */
         Measure: "bytes" | "bits_per_second" | "packets" | "packets_per_second" | "flows" | "hosts";
+        /**
+         * @description Where the router measures what arrives on an interface. arriving, as a rule: as it arrives. leaving: as it leaves the router, such as on the LANs. The records that it makes then count, by the role of the interface that the traffic arrived on, and those of the arrival do not
+         * @enum {string}
+         */
+        Measured: "arriving" | "leaving";
         /** @description One enterprise host and one network that it had not begun a conversation with before. */
         NewContact: {
             /**
@@ -7029,6 +7036,8 @@ export interface components {
              *     ]
              */
             interfaces: number[];
+            /** @description Without it nothing changes */
+            measured?: components["schemas"]["Measured"];
             /**
              * Format: date-time
              * @description Count stored flows again from here on, and their coverage. Without it, only new flows change
@@ -7079,7 +7088,7 @@ export interface components {
              */
             domain: number;
             /**
-             * @description It also meters leaving traffic: a fault
+             * @description It also meters leaving traffic. That is a fault, unless measured_leaving of the report names an interface
              * @example false
              */
             egress: boolean;
@@ -7179,11 +7188,11 @@ export interface components {
             /** @example Nothing came for 12 minutes. It usually sends every 15 seconds. */
             detail: string;
             /**
-             * @description arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came twice, or two exporters of the router send the same flows. flo counts each flow once
+             * @description arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. arrival-metered-too: what enters by an interface is measured where it leaves, and the router also meters it as it arrives. flo leaves those records out. leaving-not-metered: an interface of the router is measured where its traffic leaves, and a LAN sends no records of that, so what goes there from it counts nowhere. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came twice, or two exporters of the router send the same flows. flo counts each flow once
              * @example silent
              * @enum {string}
              */
-            fault: "silent" | "losing" | "clock" | "sampled" | "egress-metering" | "arrival-not-metered" | "no-addresses" | "missing-field" | "bad-times" | "copies";
+            fault: "silent" | "losing" | "clock" | "sampled" | "egress-metering" | "arrival-not-metered" | "arrival-metered-too" | "leaving-not-metered" | "no-addresses" | "missing-field" | "bad-times" | "copies";
             /** @example Look at the router and at the way to flo. */
             next: string;
             router: components["schemas"]["Ref"];
@@ -7353,6 +7362,11 @@ export interface components {
         /** @description What flod learned from the router: the questions of Phase 0. */
         RouterReport: {
             domains: components["schemas"]["RouterDomain"][];
+            /**
+             * @description The interfaces whose arriving traffic is measured where it leaves
+             * @example []
+             */
+            measured_leaving: components["schemas"]["Ref"][];
             router: components["schemas"]["Ref"];
         };
         /** @description One line. In a series, a point without data is null. It is never 0. */

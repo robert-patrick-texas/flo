@@ -51,14 +51,15 @@ func (tx *Tx) warnGateways(ctx context.Context, old json.RawMessage) error {
 	return nil
 }
 
-// warnRoles names the interfaces that get another role: without one, their traffic is in no total.
+// warnRoles names the interfaces that get another role, or that are measured in another way: without the right one, their traffic is in no total.
 func (tx *Tx) warnRoles(ctx context.Context, old json.RawMessage) error {
-	for _, x := range []struct{ role, one, more, then string }{
-		{"= 'not-set'", "interface loses its role", "interfaces lose their roles", " New flows that come in there are in no total until someone sets a role again."},
-		{"<> 'not-set'", "interface gets its older role back", "interfaces get their older roles back", ""},
+	for _, x := range []struct{ was, one, more, then string }{
+		{"o.role <> i.role AND o.role = 'not-set'", "interface loses its role", "interfaces lose their roles", " New flows that come in there are in no total until someone sets a role again."},
+		{"o.role <> i.role AND o.role <> 'not-set'", "interface gets its older role back", "interfaces get their older roles back", ""},
+		{"coalesce(o.measured, 'arriving') <> i.measured", "interface is measured in its older way again", "interfaces are measured in their older ways again", " Where the router does not measure so, what comes in there is in no total."},
 	} {
 		names, err := list[string](ctx, tx, `SELECT to_jsonb(r.name || ' ' || i.name) FROM interface i JOIN router r ON r.id = i.router_id AND r.deleted_at IS NULL
-			JOIN jsonb_populate_recordset(NULL::interface, $1) o ON o.id = i.id AND o.role <> i.role AND o.role `+x.role+" WHERE i.deleted_at IS NULL", old)
+			JOIN jsonb_populate_recordset(NULL::interface, $1) o ON o.id = i.id AND `+x.was+" WHERE i.deleted_at IS NULL", old)
 		if err != nil {
 			return err
 		}

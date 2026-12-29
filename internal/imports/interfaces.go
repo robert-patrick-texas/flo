@@ -26,6 +26,7 @@ type port struct {
 	Description string
 	Speed       int64
 	Role        string
+	Measured    string
 	Class       string
 	Addresses   []netip.Addr
 }
@@ -33,7 +34,7 @@ type port struct {
 func portKey(router, name string) string { return strings.ToLower(router) + "\x00" + nameKey(name) }
 
 func (c *change) allPorts(ctx context.Context) (map[string]*port, error) {
-	return all(ctx, c.tx, func(p *port) string { return portKey(p.Router, p.Name) }, `SELECT i.id, r.name, i.name, coalesce(p.index, 0), i.description, coalesce(i.speed, 0), i.role, i.class, i.addresses
+	return all(ctx, c.tx, func(p *port) string { return portKey(p.Router, p.Name) }, `SELECT i.id, r.name, i.name, coalesce(p.index, 0), i.description, coalesce(i.speed, 0), i.role, i.measured, i.class, i.addresses
 		FROM interface i JOIN router r ON r.id = i.router_id AND r.deleted_at IS NULL LEFT JOIN interface_index p ON p.interface_id = i.id AND upper_inf(p.valid) WHERE i.deleted_at IS NULL ORDER BY i.id`)
 }
 
@@ -58,13 +59,13 @@ func (p *port) values() values {
 	if role == model.RoleNotSet.String() {
 		role = ""
 	}
-	return values{"index": number(p.Index), "description": p.Description, "speed": number(p.Speed), "role": role, "class": p.Class, "addresses": joined(p.Addresses)}
+	return values{"index": number(p.Index), "description": p.Description, "speed": number(p.Speed), "role": role, "measured": p.Measured, "class": p.Class, "addresses": joined(p.Addresses)}
 }
 
 // saidOf gives what a source says of an interface. What it does not say is not in it.
 func saidOf(i *model.ImportedInterface) values {
 	out := values{}
-	for field, said := range map[string]string{"index": number(i.Index), "description": i.Description, "speed": number(i.Speed), "class": i.Class.String(), "addresses": joined(i.Addresses)} {
+	for field, said := range map[string]string{"index": number(i.Index), "description": i.Description, "speed": number(i.Speed), "measured": i.Measured, "class": i.Class.String(), "addresses": joined(i.Addresses)} {
 		if said != "" {
 			out[field] = said
 		}
@@ -101,8 +102,8 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 			i.Name = old.Name // Gi0/0/1 and GigabitEthernet0/0/1 are one interface, and the router's own word stays
 			before, after = differ(old.values(), after)
 		}
-		if old != nil && after["role"] != "" && after["index"] == "" {
-			c.note("A new role is for the flows from now on. To count the stored ones again, start a rebuild of the role: %s.", r.Name+" "+i.Name)
+		if old != nil && after["role"]+after["measured"] != "" && after["index"] == "" {
+			c.note("A new role, or another way of measuring, is for the flows from now on. To count the stored ones again, start a rebuild of the role: %s.", r.Name+" "+i.Name)
 		}
 		row := func() { c.row(i.Line, r.Name+" "+i.Name, old != nil, before, after) }
 		if old != nil && len(after) == 0 {
@@ -155,13 +156,15 @@ func (c *change) observe(ctx context.Context, l *look) error {
 	if err != nil {
 		return err
 	}
-	if len(c.plan.Mistakes) > before && !c.from.file {
-		c.leftBehind = append(c.leftBehind, c.plan.Mistakes[before].Message)
-		c.plan.Mistakes, l.late = c.plan.Mistakes[:before], time.Time{}
+	if len(c.plan.Mistakes) > before {
+		if l.late = (time.Time{}); !c.from.file {
+			c.leftBehind = append(c.leftBehind, c.plan.Mistakes[before].Message)
+			c.plan.Mistakes = c.plan.Mistakes[:before]
+		}
 		return nil
 	}
 	l.late = model.Earlier(l.late, seen.RebuildFrom)
-	if seen.Added+seen.Changed == 0 && !slices.ContainsFunc(l.list, func(i model.ImportedInterface) bool { return i.Role != 0 || i.Class != 0 }) {
+	if seen.Added+seen.Changed == 0 && !slices.ContainsFunc(l.list, func(i model.ImportedInterface) bool { return i.Role != 0 || i.Class != 0 || i.Measured != "" }) {
 		c.plan.Same += int64(len(l.list)) // flo keeps the text in another form, such as without a space at its end
 		return nil
 	}

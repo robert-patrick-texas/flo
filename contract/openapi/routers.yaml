@@ -587,7 +587,13 @@ components:
       properties:
         router: {$ref: '#/components/schemas/Ref'}
         domains: {type: array, items: {$ref: '#/components/schemas/RouterDomain'}, maxItems: 64}
-      required: [router, domains]
+        measured_leaving:
+          type: array
+          items: {$ref: '#/components/schemas/Ref'}
+          maxItems: 100
+          description: The interfaces whose arriving traffic is measured where it leaves
+          example: []
+      required: [router, domains, measured_leaving]
 
     RouterDomain:
       type: object
@@ -630,7 +636,7 @@ components:
           nullable: true
           description: Time between two templates
           example: 60
-        egress: {type: boolean, description: 'It also meters leaving traffic: a fault', example: false}
+        egress: {type: boolean, description: 'It also meters leaving traffic. That is a fault, unless measured_leaving of the report names an interface', example: false}
         options:
           type: array
           items: {type: string}
@@ -756,6 +762,14 @@ components:
       description: What is on the far side. docs/design/data-model.md says which ones count.
       enum: [not-set, hosts, cloud, firewall, wan, router, outside, unused, tunnel]
 
+    Measured:
+      type: string
+      description: >-
+        Where the router measures what arrives on an interface. arriving, as a rule: as it arrives. leaving: as it leaves the router, such
+        as on the LANs. The records that it makes then count, by the role of the interface that the traffic arrived on, and those of the
+        arrival do not
+      enum: [arriving, leaving]
+
     Interface:
       description: An interface keeps its ID when its index changes.
       allOf:
@@ -779,6 +793,7 @@ components:
               description: bit/s of the port
               example: 10000000000
             role: {$ref: '#/components/schemas/InterfaceRole'}
+            measured: {$ref: '#/components/schemas/Measured'}
             suggested_role: {allOf: [{$ref: '#/components/schemas/InterfaceRole'}], description: From the description}
             suggested_why: {type: string, example: The description holds the word WAN}
             class: {type: string, description: 'Default class of what arrives, or ""', example: ''}
@@ -807,6 +822,7 @@ components:
             - indexes
             - speed
             - role
+            - measured
             - class
             - source
             - bytes_day
@@ -836,6 +852,7 @@ components:
       description: An empty field is not changed.
       properties:
         role: {$ref: '#/components/schemas/InterfaceRole'}
+        measured: {$ref: '#/components/schemas/Measured'}
         class:
           type: string
           maxLength: 100
@@ -857,6 +874,7 @@ components:
       properties:
         interfaces: {type: array, items: {type: integer, format: int64}, maxItems: 1000, example: [201, 202]}
         role: {$ref: '#/components/schemas/InterfaceRole'}
+        measured: {allOf: [{$ref: '#/components/schemas/Measured'}], description: Without it nothing changes}
         rebuild_from:
           type: string
           format: date-time

@@ -47,6 +47,12 @@ func interfaceRow(d *data, r *row) {
 			r.bad("role", "%s", err)
 		}
 	}
+	switch x.Measured = r.text("measured"); x.Measured {
+	case "", "arriving", model.MeasuredLeaving:
+	default:
+		r.bad("measured", "%q is not arriving or leaving", x.Measured)
+		x.Measured = ""
+	}
 	switch class := r.text("class"); class {
 	case "":
 	case "extranet":

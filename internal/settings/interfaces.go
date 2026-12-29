@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/netip"
@@ -15,7 +16,7 @@ import (
 
 func (s *Store) interfaces() *Set[apitypes.InterfaceInput, apitypes.Interface] {
 	return &Set[apitypes.InterfaceInput, apitypes.Interface]{s: s, kind: "interface", op: "Interface", table: "interface", publishes: true,
-		fields: storedFields + `, x.name, x.description, x.speed, x.role, x.class, to_jsonb(x.addresses) AS addresses, x.source,
+		fields: storedFields + `, x.name, x.description, x.speed, x.role, x.measured, x.class, to_jsonb(x.addresses) AS addresses, x.source,
 			(SELECT p.index FROM interface_index p WHERE p.interface_id = x.id AND upper_inf(p.valid) ORDER BY lower(p.valid) DESC LIMIT 1) AS index,
 			coalesce((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('index', p.index, 'from', lower(p.valid), 'to', upper(p.valid))) ORDER BY lower(p.valid) DESC) FROM interface_index p WHERE p.interface_id = x.id), '[]') AS indexes,
 			(SELECT ` + ref("circuit", "c.id", "c.name", "NULL") + ` FROM circuit c WHERE c.interface_id = x.id AND c.deleted_at IS NULL ORDER BY c.backup, c.id LIMIT 1) AS circuit,
@@ -26,7 +27,7 @@ func (s *Store) interfaces() *Set[apitypes.InterfaceInput, apitypes.Interface] {
 		uses:    used("circuit", "circuit", "name", "o.interface_id = {id}"),
 		check:   checkInterface,
 		columns: func(in *apitypes.InterfaceInput) map[string]any {
-			return map[string]any{"role": string(in.Role), "class": in.Class, "description": in.Description, "addresses": addresses(in.Addresses)}
+			return map[string]any{"role": string(in.Role), "measured": string(in.Measured), "class": in.Class, "description": in.Description, "addresses": addresses(in.Addresses)}
 		},
 		fix: func(_ model.Viewer, out *apitypes.Interface) {
 			if out.Role == "not-set" {
@@ -52,6 +53,11 @@ func checkInterface(ctx context.Context, tx *Tx, old *apitypes.Interface, in *ap
 		in.Role = old.Role
 	} else if role.UnmarshalText([]byte(in.Role)) != nil {
 		m.add("role", "is not one that flo knows")
+	}
+	if in.Measured == "" {
+		in.Measured = old.Measured
+	} else if !in.Measured.Valid() {
+		m.add("measured", "is arriving or leaving")
 	}
 	switch in.Class {
 	case "":
@@ -84,7 +90,18 @@ func checkInterface(ctx context.Context, tx *Tx, old *apitypes.Interface, in *ap
 			return err
 		}
 	}
+	if in.Measured == model.MeasuredLeaving && old.Measured != in.Measured {
+		tx.warnLeaving(old, cmp.Or(in.Role, old.Role))
+	}
 	return m.problem()
+}
+
+// warnLeaving says what the router must do now, or nothing that comes in there counts.
+func (tx *Tx) warnLeaving(old *apitypes.Interface, role apitypes.InterfaceRole) {
+	tx.Warn("What arrives on %s of %s counts only where the router measures it as it leaves: on every LAN it needs a monitor with output, with the input interface and the direction in its records.", old.Name, old.Router.Name)
+	if role == "hosts" || role == "cloud" {
+		tx.Warn("%s of %s has the role %s. Measure such an interface as traffic arrives: people there also use the lines and tunnels of the router, which have no monitor with output.", old.Name, old.Router.Name, role)
+	}
 }
 
 // warnRole says where a role makes totals wrong: two mistakes count traffic twice. At a site behind a firewall the role does less than people think.
@@ -117,22 +134,26 @@ type RoleRebuild struct {
 	Interfaces []int64 `json:"interfaces"`
 }
 
-// SetRoles gives several interfaces one role. With RebuildFrom, the stored flows are counted again from there on.
+// SetRoles gives several interfaces one role, and one way of measuring when it says one. With RebuildFrom, the stored flows are counted again from there on.
 func (s *Store) SetRoles(ctx context.Context, who audit.Actor, in apitypes.RoleChange, dry bool) (*Preview, error) {
 	if err := Check(who.Viewer, "setRoles"); err != nil {
 		return nil, err
 	}
 	return s.Change(ctx, who, dry, func(ctx context.Context, tx *Tx) error {
 		tx.Say("%s the role %s.", many(len(in.Interfaces), "interface gets", "interfaces get"), in.Role)
+		reason := "New role: " + string(in.Role)
+		if in.Measured != "" {
+			reason += ", measured as traffic is " + string(in.Measured)
+		}
 		for _, id := range in.Interfaces {
-			if _, err := s.Interfaces.UpdateIn(ctx, tx, id, Newest, apitypes.InterfaceInput{Role: in.Role}); err != nil {
+			if _, err := s.Interfaces.UpdateIn(ctx, tx, id, Newest, apitypes.InterfaceInput{Role: in.Role, Measured: in.Measured}); err != nil {
 				return err
 			}
 		}
 		if in.RebuildFrom.IsZero() {
 			return nil
 		}
-		tx.countAgain(RoleRebuild{Interfaces: in.Interfaces, Rebuild: apitypes.Rebuild{Kind: apitypes.RebuildKindRole, From: in.RebuildFrom, Reason: "New role: " + string(in.Role)}})
+		tx.countAgain(RoleRebuild{Interfaces: in.Interfaces, Rebuild: apitypes.Rebuild{Kind: apitypes.RebuildKindRole, From: in.RebuildFrom, Reason: reason}})
 		return nil
 	})
 }
