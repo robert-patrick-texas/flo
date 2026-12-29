@@ -10,6 +10,8 @@ PORT ?= 19100
 # Which tests: make test RUN=TestSpan PKG=./internal/model
 PKG ?= ./...
 RUN ?=
+# The race detector makes the Go tests up to six times slower. RACE= leaves it out, as GitHub does for a push. Each night it is on there too.
+RACE ?= -race
 # Arguments of playwright test: make web-e2e E2E=start
 E2E ?=
 
@@ -24,8 +26,10 @@ WITH_CLICKHOUSE := tools/with-clickhouse.sh
 help: ## This list
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  %-14s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-.PHONY: check fmt-check vet staticcheck vuln size shellcheck openapi-check
-check: fmt-check vet staticcheck size shellcheck openapi-check vuln test ## All checks of the Go code. vuln needs the Internet
+.PHONY: check lint fmt-check vet staticcheck vuln size shellcheck openapi-check
+check: lint test ## All checks of the Go code
+
+lint: fmt-check vet staticcheck size shellcheck openapi-check vuln ## The same without the tests. vuln needs the Internet
 
 fmt-check:
 	@files=$$(gofmt -l $$(git ls-files -co --exclude-standard '*.go')); [ -z "$$files" ] || { echo "run gofmt -w on: $$files" >&2; exit 1; }
@@ -55,10 +59,10 @@ openapi-check:
 
 .PHONY: test test-db e2e outage load load-small load-pages
 test: ## Go tests with the race detector, without a database. PKG= and RUN= choose some
-	CGO_ENABLED=1 $(GOTEST) -race $(PKG)
+	CGO_ENABLED=1 $(GOTEST) $(RACE) $(PKG)
 
 test-db: ## The same with PostgreSQL and a ClickHouse of its own. For two runs at once, give each a name and a port: LANE=store PORT=19110
-	CGO_ENABLED=1 $(WITH_CLICKHOUSE) $(LANE) $(PORT) 8g 8 $(GOTEST) -race -timeout 50m $(PKG)
+	CGO_ENABLED=1 $(WITH_CLICKHOUSE) $(LANE) $(PORT) 8g 8 $(GOTEST) $(RACE) -timeout 50m $(PKG)
 
 e2e: build ## The whole of flo with generated flows: PT-01, PT-02, PT-04, PT-05, PT-11, PT-12. FLO_TEST_SLOW=1 adds the case that takes 9 minutes
 	FLO_TEST_CONTAINER=flo-$(LANE)-e2e-ch $(WITH_CLICKHOUSE) $(LANE)-e2e $(PORT) 32g 16 $(GOTEST) -tags e2e -timeout 60m -count 1 -v ./tests/e2e/

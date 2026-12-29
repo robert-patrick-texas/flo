@@ -5,6 +5,8 @@ name: Package
 on:
   push:
     branches: [main]
+    # Texts that no test reads start nothing. The guides and the design files do: tests take their commands from there.
+    paths: ['**', '!*.md', '!docs/*.md', '!docs/development/**']
   pull_request:
   workflow_dispatch:
 
@@ -18,7 +20,7 @@ concurrency:
 jobs:
   deb:
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -36,11 +38,47 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y lintian
           lintian --fail-on error dist/flo_*_amd64.deb
-      - run: sudo sysctl -w net.core.rmem_max=134217728
-      - name: Install, update, back up and remove in clean containers
-        run: FLO_SKIP_WEB=1 make package-test
       - uses: actions/upload-artifact@v7
         with:
           name: package-${{ github.sha }}
           path: dist/flo_*_amd64.deb
           retention-days: 7
+
+  # Each machine builds its own packages: a package with the number of a later release, and those of PT-14, are for one test only.
+  containers:
+    name: containers (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: install, trouble
+            run: packaging/tests/run.sh install trouble
+          - part: backup, databases, update
+            run: packaging/tests/run.sh backup databases update
+          - part: pilot
+            run: packaging/tests/run.sh pilot
+          - part: demo
+            run: packaging/tests/run.sh demo
+          - part: self-update
+            run: internal/update/pt14/run.sh
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: sudo sysctl -w net.core.rmem_max=134217728
+      - run: make web-build
+        env:
+          VITE_PACKAGE: 1
+      - run: ${{ matrix.run }}
+        env:
+          FLO_SKIP_WEB: 1

@@ -1,21 +1,36 @@
-# The checks that people run before they hand over: make check, make web-check, make test-db and make web-e2e.
+# The checks that people run before they hand over: make check, make web-check, make test-db and make web-e2e. Many machines
+# share them: a public repository has 20 at once for free.
+#
+# A push runs the Go tests without the race detector, which makes them up to six times slower. Each night they run with it.
 name: CI
 
 on:
   push:
     branches: [main]
+    # Texts that no test reads start nothing. The guides and the design files do: tests take their commands from there.
+    paths: ['**', '!*.md', '!docs/*.md', '!docs/development/**']
   pull_request:
+  schedule:
+    - cron: '17 8 * * *'
   workflow_dispatch:
+    inputs:
+      race:
+        description: With the race detector
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  RACE: ${{ (github.event_name == 'schedule' || inputs.race) && '-race' || '' }}
+
 jobs:
-  go:
+  lint:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -30,21 +45,28 @@ jobs:
             tools/build.sum
       - name: ShellCheck
         run: command -v shellcheck || { sudo apt-get update && sudo apt-get install -y shellcheck; }
+      - run: make lint
+
+  go:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
       # As flo setup does it on a server: without it the kernel drops flows of the tests.
       - run: sudo sysctl -w net.core.rmem_max=134217728
-      - run: make check
+      - run: make test
 
-  # In two halves at the same time: in one piece it took 43 minutes. The four packages of the first half are the slow ones.
   databases:
-    name: databases (${{ matrix.half }})
+    name: databases (${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - half: slow packages
-            take: -E
-          - half: all others
-            take: -vE
+        part: [demo, api, questions, others] # tools/db-part.sh
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
@@ -65,12 +87,30 @@ jobs:
           sudo apt-get install -y postgresql-19
           sudo systemctl start postgresql@19-main # the service is switched off in the image
           sudo -u postgres createuser --superuser "$USER"
-      # Without cmd/flod: it needs no database, the job go tests it, and its tests under load want the processors for themselves.
-      - run: make test-db PKG="$(go list ./... | grep -v '/cmd/flod$' | grep ${{ matrix.take }} '/internal/(api|demo|flogen|setup)$' | tr '\n' ' ')"
+      - run: make test-db PKG="$(tools/db-part.sh ${{ matrix.part }})"
 
   web:
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: make web-check
+
+  browser:
+    name: browser (${{ matrix.part }} of 6)
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -83,12 +123,11 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
-      - run: make web-check
-      - run: make web-e2e
+      - run: make web-e2e E2E=--shard=${{ matrix.part }}/6
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report-${{ github.sha }}
+          name: playwright-report-${{ matrix.part }}-${{ github.sha }}
           path: |
             web/playwright-report
             web/test-results

@@ -5,6 +5,7 @@ changed.
 
 | Command | Runs | Needs |
 |---|---|---|
+| `make lint` | `make check` without the tests | Go, shellcheck, the Internet |
 | `make check` | Format, vet, staticcheck, sizes, shell scripts, the contract, known faults, tests with the race detector | Go, shellcheck, the Internet for the list of known faults |
 | `make test-db` | The same tests with both databases. `PKG=./internal/spool` and `RUN=TestName` choose. For two runs at once, give each a name and a port: `LANE=store PORT=19110` | PostgreSQL 19 on this host, Docker |
 | `make web-check` | Types, lint, unit tests and the build of the web pages | Node.js |
@@ -20,6 +21,17 @@ changed.
 | `make release-test` | The release tool | uv |
 
 A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fails instead.
+
+## On GitHub
+
+A push to `main` starts two workflows, and 19 machines share the work. `CI` has the checks, the tests with databases and the
+browser tests. `Package` has `make package-test`.
+
+- **The race detector is off for a push,** because it makes the Go tests up to six times slower. Each night `CI` runs with it. `make check` and `make test-db`
+  on your own machine have it always. `RACE=` leaves it out, and `gh workflow run ci.yml -f race=true` turns it on.
+- **A commit that changes only texts that no test reads starts nothing:** those in the first folder, in `docs/` itself and in `docs/development/`. The guides and the design start
+  everything, because tests take their commands from there.
+- **`tools/db-part.sh` splits the packages with databases into four parts.** A new package is in the part `others` until somebody names it elsewhere.
 
 ## Where the tests of the pilot live
 

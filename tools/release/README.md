@@ -17,7 +17,14 @@ each key and step. The names in its comments, such as QG-011, are those of vakr.
    uv run tools/release/release.py --dry-run
    ```
 
-4. Push the commit and wait until its checks pass. Then:
+4. Push the commit and wait until its checks pass. A change of `VERSION` starts all of them. When the last commit
+   changed only texts that no test reads, GitHub starts none, and the release stops. Then start them by hand:
+
+   ```sh
+   gh workflow run ci.yml && gh workflow run package.yml
+   ```
+
+   When they have passed:
 
    ```sh
    uv run tools/release/release.py
