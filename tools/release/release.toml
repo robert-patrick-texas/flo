@@ -28,8 +28,8 @@ artifacts = [
 optional_artifacts = []
 output_dir = "dist/release/{tag}"
 
-# Every 0.x release is a preview: the option update.channel says "stable" for the others.
-prerelease = "rc-or-major-zero"
+# Only a release candidate, such as 1.2.3-rc.1, is a preview. The option update.channel leaves those out as shipped.
+prerelease = "rc"
 
 # What the package must hold. The migrations, the pages and the options are inside the programs.
 [contents]

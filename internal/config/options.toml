@@ -635,10 +635,10 @@ description = "GitHub repository that flo self-update reads."
 key = "update.channel"
 type = "text"
 choices = ["stable", "prerelease"]
-default = "prerelease"
+default = "stable"
 since = "0.1.0"
 reload = "live"
-description = "stable leaves out releases that are marked as a preview. The pilot is one."
+description = "prerelease takes release candidates too, such as 1.2.3-rc.1. stable leaves them out."
 
 [[options]]
 key = "update.hold_version"

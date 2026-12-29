@@ -4,7 +4,7 @@ What comes after the pilot. [PILOT.md](PILOT.md) says what the pilot has, and
 [DECISIONS.md](DECISIONS.md) holds the open questions (O-) and the proposals (P-).
 What the pilot teaches in a real network comes first, and changes this list.
 
-## Known limits of the pilot
+## Known limits
 
 | Limit | Until then |
 |---|---|

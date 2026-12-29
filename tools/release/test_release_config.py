@@ -45,7 +45,9 @@ def test_shipped_config_is_valid_and_uses_flo_release_namespace() -> None:
     assert (cfg.namespace, cfg.identity) == ("flo-release", "flo-release")
     assert cfg.allowed_signers == root / "packaging/release-signers"
     assert cfg.signing_key == Path("~/.config/flo-release/release_ed25519").expanduser()
-    assert cfg.prerelease == "rc-or-major-zero"
+    assert cfg.prerelease == "rc"  # the maintainer, 2026-12-29: a 0.x release is a full one
+    previews = [v for v in ("0.1.0", "0.2.0-rc.1") if ReleaseVersion.parse(v).is_prerelease("rc")]
+    assert previews == ["0.2.0-rc.1"]
     assert cfg.build_command == ("tools/release/build.sh",)
     assert cfg.ci_ignore_checks == ("Dependabot",)
     assert ReleaseConfig.from_mapping(EXAMPLE, root).ci_ignore_checks == ()

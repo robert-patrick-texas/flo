@@ -25,8 +25,8 @@ The first command only says whether there is a newer release. The second one:
 4. installs the release, and brings the databases to its form;
 5. checks that flo works. **If it does not, the release before comes back by itself.**
 
-As shipped, `update.channel` is `prerelease`. flo then takes release candidates too, such as 1.2.3-rc.1. With `stable` it leaves out what GitHub marks
-as a preview, and each 0.x release is one.
+As shipped, `update.channel` is `stable`: flo takes full releases only. With `prerelease` it takes release candidates too, such as 1.2.3-rc.1. Use that on a
+test server.
 
 Each day at 04:00 in your time zone, by itself: `sudo systemctl enable --now flo-update.timer`. It is off as shipped.
 `flo check health` warns when an update failed, and when the timer has reached no GitHub for two days.

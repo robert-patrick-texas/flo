@@ -4,7 +4,7 @@ What changed for the people who run and use flo. The newest version comes first.
 
 ## 0.1.0 - 2026-12-29
 
-The first version of flo: a collector for NetFlow v9 and IPFIX, the web pages and the command line, in one package for one server. It is a pilot, made to be tried on a few real routers beside the tools that you have.
+The first release of flo: a collector for NetFlow v9 and IPFIX, the web pages and the command line, in one package for one server. Everybody can install it. Begin with a few of your routers, beside the tools that you have.
 
 ### New
 

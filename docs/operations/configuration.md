@@ -153,7 +153,7 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | Option | Default | Allowed | Meaning |
 |---|---|---|---|
 | `repository` | `"robert-patrick-texas/flo"` | text | GitHub repository that flo self-update reads. |
-| `channel` | `"prerelease"` | stable, prerelease | stable leaves out releases that are marked as a preview. The pilot is one. |
+| `channel` | `"stable"` | stable, prerelease | prerelease takes release candidates too, such as 1.2.3-rc.1. stable leaves them out. |
 | `hold_version` | `""` | a version | Never go past this version. Empty: no hold. |
 | `settle` | `"30s"` | 0s to 10m | How long an update waits before it checks the health of the new version. |
 
