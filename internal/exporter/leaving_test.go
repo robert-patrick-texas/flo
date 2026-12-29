@@ -267,6 +267,12 @@ func TestTenMinutesWithoutAnAnswer(t *testing.T) {
 			}
 			return r.flows(5, s01, 1)
 		}, "111111110000000000000011111111"},
+		{"the first answer comes a minute after the first packet", func(r *rig, m int) []byte {
+			if m == 0 {
+				return r.flows(30, s01, 1)
+			}
+			return append(r.flows(5, s01, 1), r.flows(1, s01, 2, left(1), answers)...)
+		}, "111111111111111111111111111111"},
 		{"to the data center only", func(r *rig, _ int) []byte { return r.flows(5, s01, 1, func(f *wire.Flow) { f.Out = 9 }) }, "111111111111111111111111111111"},
 		{"dropped, or for the router itself", func(r *rig, _ int) []byte { return r.flows(5, s01, 1, func(f *wire.Flow) { f.Out = 0 }) }, "111111111111111111111111111111"},
 		{"multicast", func(r *rig, _ int) []byte {
