@@ -17,11 +17,12 @@ type plan struct {
 	senders map[netip.Addr]uint32 // the router that sends from an address
 	ignored map[netip.Addr]bool
 	periods map[uint32]map[uint32][]model.IndexPeriod // by router and index
+	leaving map[uint32]bool                           // the routers with an interface whose arriving traffic is measured where it leaves (D-66)
 }
 
 func newPlan(s *model.Settings) *plan {
 	p := &plan{version: s.Version, sites: s.Sites, rules: counting.New(s), routers: map[uint32]*model.Router{}, senders: map[netip.Addr]uint32{}, ignored: map[netip.Addr]bool{},
-		periods: map[uint32]map[uint32][]model.IndexPeriod{}}
+		periods: map[uint32]map[uint32][]model.IndexPeriod{}, leaving: map[uint32]bool{}}
 	for i := range s.Routers {
 		if r := &s.Routers[i]; !r.Retired {
 			p.routers[r.ID], p.senders[model.PlainAddress(r.Address)] = r, r.ID
@@ -35,6 +36,9 @@ func newPlan(s *model.Settings) *plan {
 		f := &s.Interfaces[i]
 		if p.routers[f.Router] == nil {
 			continue
+		}
+		if f.Leaving() {
+			p.leaving[f.Router] = true
 		}
 		for _, x := range f.Indexes {
 			p.periods[f.Router][x.Index] = append(p.periods[f.Router][x.Index], x)
@@ -55,4 +59,10 @@ func covers(periods []model.IndexPeriod, at time.Time) bool {
 // knows says whether the settings name an interface of a router at a time.
 func (p *plan) knows(router, index uint32, at int64) bool {
 	return covers(p.periods[router][index], time.UnixMilli(at))
+}
+
+// asks says whether the settings ask for a record. A router can make one of the arrival of a packet and one as it leaves. The interface that the
+// packet came in by says which one counts.
+func (p *plan) asks(r *model.Record) bool {
+	return r.Leaving == (p.leaving[r.Router] && p.rules.Interface(r.Router, r.InIf, r.Sent()).Leaving())
 }

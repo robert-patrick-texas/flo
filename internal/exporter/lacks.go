@@ -14,6 +14,7 @@ import (
 // in what a router does over some minutes. When two of them hold for a minute, the later one takes more.
 const (
 	lackInputs   = decode.LackBack + 1 + iota // most records have the input interface 0
+	lackOrigins                               // most records of what leaves have it, and the settings ask for those
 	lackStart                                 // each record has the start of the whole flow, and flo did not know it yet. That is no fault of the router
 	lackClock                                 // the clock of the router jumped
 	lackTotals                                // each record of a long flow has the amounts of all of it
@@ -21,6 +22,8 @@ const (
 	lackRate                                  // records name a sampler, and nothing says its rate
 	lackTimeout                               // long transfers come too late. The query layer says of each period whether that matters
 	sentTwice                                 // no lack: flo counts each record once
+	arrivesToo                                // nor this one: see compare
+	muteLAN                                   // nor this: nobody can say how much is missing, or whether anything is
 	allLacks
 )
 
@@ -33,6 +36,7 @@ var lackWords = [allLacks]string{
 	decode.LackSense:   "A record of the router says an amount that no router can have seen. flo stores such a record and does not count it: look for a newer version of its software.",
 	decode.LackBack:    "A record of the router holds both ways of a conversation. flo reads only the way out, so the way back is missing from the totals: have the router send a record for each way.",
 	lackInputs:         "Most records of the router have the input interface 0, so flo cannot count them: have it send the interface that the traffic arrived on.",
+	lackOrigins:        "Records that the router makes as traffic leaves do not say where it came in, or have the input interface 0. So flo cannot tell which of them count, and counts none: add match interface input to the flow record of each monitor with output.",
 	lackClock:          "The clock of the router jumped by more than 5 seconds against that of this server, or this server stood still for so long. Nobody knows the times of its flows around that moment, so those minutes are incomplete. When it happens again to this router alone, look at its NTP.",
 	lackTotals:         "Each record of a long transfer has the bytes of all of it, and not those since the last record. So flo counts them again and again: have the router send the amounts of each record (field 1, octetDeltaCount).",
 	lackIdentity:       "Two routers send from one address, and flo cannot tell them apart. Give each one a sending address of its own: look for address translation (NAT) between them and flo.",
@@ -113,13 +117,30 @@ func (d *domain) changes(m int64) (n int) {
 	return n
 }
 
-// noInputs says that most records of a minute have the input interface 0. One with few records takes the word of the minutes around it.
-func (d *domain) noInputs(m int64) bool {
+// ends counts a record that is stored by the end of the router that made it. both: the settings ask for some of each end.
+func (c *counts) ends(f *model.Flow, both bool) {
+	switch {
+	case !f.Leaving && f.InIf == 0:
+		c.NoInput++
+	case f.Leaving:
+		if c.Extra++; f.InIf == 0 && both {
+			c.NoOrigin++
+		}
+	}
+}
+
+// arrived and left give the records of one end of the router, and those of them with the input interface 0.
+func (c *counts) arrived() (zero, all uint64) { return c.NoInput, c.Records - c.Extra }
+func (c *counts) left() (zero, all uint64)    { return c.NoOrigin, c.Extra }
+
+// noInputs says that most records of one end in a minute have the input interface 0. One with few records takes the word of the minutes around it.
+func (d *domain) noInputs(m int64, end func(*counts) (zero, all uint64)) bool {
 	zero, all := uint64(0), uint64(0)
 	for k := int64(0); k < kept && all < enough; k++ {
 		for _, x := range slices.Compact([]int64{m - k, m + k}) {
 			if c := d.Minutes[x]; c != nil {
-				zero, all = zero+c.NoInput, all+c.Records
+				some, of := end(c)
+				zero, all = zero+some, all+of
 			}
 		}
 	}
@@ -133,8 +154,10 @@ func (r *Router) uncounted(d *domain, m int64, c *counts, rated map[uint64]bool,
 	switch {
 	case c.Both && d.changes(m) >= fewBoots:
 		l = lackIdentity
-	case l == decode.None && d.noInputs(m):
+	case l == decode.None && d.noInputs(m, (*counts).arrived):
 		l = lackInputs
+	case l == decode.None && d.noInputs(m, (*counts).left):
+		l = lackOrigins
 	}
 	if c.Lack = l; !rated[0] && slices.ContainsFunc(c.Unrated, func(id uint64) bool { return !rated[id] }) {
 		l = lackRate
@@ -146,11 +169,21 @@ func (r *Router) uncounted(d *domain, m int64, c *counts, rated map[uint64]bool,
 	case decode.None:
 		return 0
 	case lackInputs:
-		return min(c.NoInput, c.Records)
+		return min(c.NoInput+c.NoOrigin, c.Records)
+	case lackOrigins:
+		return min(c.NoOrigin, c.Records)
 	case lackStart, lackClock: // its bytes come with records of other minutes, so it lacks something also when it has none
 		return max(c.Records, 1)
 	}
 	return c.Records
+}
+
+// notStored counts the records of a packet that flo needs and cannot store.
+func (r *Router) notStored(p *decode.Packet) int {
+	if r.group.plan.Load().leaving[r.id] {
+		return p.NoAddress + p.NoneLeft
+	}
+	return p.NoAddress
 }
 
 // slow reports an active timeout that is longer than flo asks for. A router that repeats the start of its flows looks the same at first. So the

@@ -34,15 +34,16 @@ type counts struct {
 	NotStored   uint64      `json:"not_stored,omitempty"`
 	NotSet      uint64      `json:"not_set,omitempty"`
 	Extra       uint64      `json:"extra,omitempty"`
-	NoInput     uint64      `json:"no_input,omitempty"` // of Records: with the input interface 0
-	Old         bool        `json:"old,omitempty"`      // a flow began long before, and flo did not know yet whether the router repeats the start
-	Twice       uint64      `json:"twice,omitempty"`    // records that came before, and are left out
-	Shared      uint64      `json:"shared,omitempty"`   // records that another domain of the router had too
-	Boots       int         `json:"boots,omitempty"`    // how often the start time before the last one came back
-	Both        bool        `json:"both,omitempty"`     // packets of this minute have more than one start time
-	Unrated     []uint64    `json:"unrated,omitempty"`  // samplers that records named without a rate
-	Lack        decode.Lack `json:"lack,omitempty"`     // what flo cannot count of the minute
-	Tens        [6]uint32   `json:"tens"`               // records in each 10 seconds
+	NoInput     uint64      `json:"no_input,omitempty"`  // of Records without Extra: with the input interface 0
+	NoOrigin    uint64      `json:"no_origin,omitempty"` // the same of Extra, where the settings ask for such records
+	Old         bool        `json:"old,omitempty"`       // a flow began long before, and flo did not know yet whether the router repeats the start
+	Twice       uint64      `json:"twice,omitempty"`     // records that came before, and are left out
+	Shared      uint64      `json:"shared,omitempty"`    // records that another domain of the router had too
+	Boots       int         `json:"boots,omitempty"`     // how often the start time before the last one came back
+	Both        bool        `json:"both,omitempty"`      // packets of this minute have more than one start time
+	Unrated     []uint64    `json:"unrated,omitempty"`   // samplers that records named without a rate
+	Lack        decode.Lack `json:"lack,omitempty"`      // what flo cannot count of the minute
+	Tens        [6]uint32   `json:"tens"`                // records in each 10 seconds
 	Clock       int64       `json:"clock,omitempty"`
 	Sampling    uint32      `json:"sampling,omitempty"`
 }

@@ -105,6 +105,7 @@ type Packet struct {
 	Unrated   []uint64 // the numbers of samplers that flow records named without a rate
 	Refused   []Refusal
 	NoAddress int  // records with bytes that are not in Flows, for they do not have both full addresses: LackAddress
+	NoneLeft  int  // the same of traffic that left the router. That is a lack only where the settings ask for such records
 	Booted    bool // option data said when the router started
 	ByBoot    bool // IPFIX: times of flow records rest on what option data said of that
 }

@@ -42,6 +42,7 @@ type Router struct {
 	interfaces map[uint32]decode.Interface
 	news       []model.RouterInterface
 	events     []model.RouterEvent
+	too, mute  []uint32 // interfaces that the router does not measure as the settings say: see compare
 	silent     bool
 	stopped    int64                        // the minute in which the flod before this one stopped, until it went out
 	sent       map[int64]model.RouterMinute // while it has no domain
@@ -180,7 +181,7 @@ func (r *Router) read(q *queued) {
 	c.Broken += broken
 	w, bytes := r.hold(d, s, at)
 	if w == nil {
-		d.count(len(p.Flows) + p.NoAddress)
+		d.count(len(p.Flows) + r.notStored(p))
 	}
 	if p.Version == decode.IPFIX && (broken > 0 || w != nil) {
 		if order != late {
@@ -308,8 +309,8 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 			c.Unrated = append(c.Unrated, id)
 		}
 	}
-	if p.NoAddress > 0 {
-		c.Broken += uint64(p.NoAddress)
+	if n := r.notStored(p); n > 0 {
+		c.Broken += uint64(n)
 		r.once(d, at, decode.LackAddress)
 	}
 	n := len(r.batch) - before
@@ -325,22 +326,34 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 
 // look counts what a stored flow says about the router and its settings.
 func (r *Router) look(d *domain, c *counts, f *model.Flow, lack decode.Lack, at int64) {
+	p := r.group.plan.Load()
+	asked, both := p.asks(&f.Record), p.leaving[r.id]
+	switch {
+	case asked:
+	case both && f.Leaving && lack == decode.LackInput: // nobody can say whether it is one of those that count
+		lack = lackOrigins
+	default:
+		lack = decode.None // it counts nowhere, so nothing is missing without what it lacks
+	}
 	r.lack(d, c, lack, at)
-	if f.Leaving {
-		c.Extra++
-		if !d.Egress {
-			d.Egress, d.News = true, true
-			r.event(d, at, model.EventEgress, "The router also reports traffic as it leaves. flo stores these records and counts none of them: meter arriving traffic only.")
+	if f.Leaving && !d.Egress {
+		if d.Egress, d.News = true, true; !both {
+			r.event(d, at, model.EventEgress, "The router also reports traffic as it leaves. flo stores these records and counts none of them: meter arriving traffic only. Or say of the interface that the traffic comes in by that it is measured where it leaves.")
 		}
-		r.ports.leave(f.InIf, f.InRole.Entry(), at)
+	}
+	if lack.Counts() {
+		c.ends(f, both)
+	}
+	if f.InRole == model.RoleNotSet && f.Mark != model.Extra {
+		c.NotSet++
+	}
+	if asked {
+		r.ports.asked(f.InIf, at)
 	} else {
-		if f.InRole == model.RoleNotSet {
-			c.NotSet++
-		}
-		if f.InIf == 0 && lack.Counts() {
-			c.NoInput++
-		}
-		r.ports.arrive(f.InIf, at)
+		r.ports.other(f.InIf, f.InRole.Entry(), at)
+	}
+	if both {
+		r.ports.both(f, asked, at)
 	}
 	r.port(d, f.InIf, at)
 	r.port(d, f.OutIf, at)

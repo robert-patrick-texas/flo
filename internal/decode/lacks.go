@@ -1,7 +1,8 @@
 package decode
 
 // Lack is what a record does not show and flo needs, or what flo cannot believe. flo does not repair it (D-34 in docs/DECISIONS.md): the
-// coverage of the router falls, and its page names what to change. A record has one lack at most, and one that arrived.
+// coverage of the router falls, and its page names what to change. A record has one lack at most. It takes nothing away where the record counts
+// nowhere anyway: the settings say whether a record of traffic that left is one of those.
 type Lack uint8
 
 // A record with one of them does not count, but for LackBack: half of what it reports is missing.
@@ -28,7 +29,6 @@ const (
 // lack says what a finished record lacks.
 func (w *work) lack(t *Template) Lack {
 	switch r := w.r; {
-	case r.Leaving:
 	case t.lack != None:
 		return t.lack
 	case r.Impossible():

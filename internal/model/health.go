@@ -27,8 +27,8 @@ type RouterMinute struct {
 	Broken           uint64 // records in packets or sets that could not be read: the usual number for each. Never in LostRecords too. Also those that flo cannot count as the router sends them: internal/exporter/lacks.go
 	NotStored        uint64 // of Records: given up because the spool was full, or lost with a damaged file of it
 	NotSet           uint64 // of Records: arrived on an interface whose role nobody has set, so a total may miss them
-	Extra            uint64 // of Records: metered on leaving
-	Unmetered        bool   // traffic left that came in by an entry interface, and that interface sent no record of it for 10 minutes
+	Extra            uint64 // of Records: metered on leaving. They count only where the interface that the traffic came in by says so (Interface.Leaving)
+	Unmetered        bool   // traffic crossed the router that came in by an entry interface, and for 10 minutes no record of it came from the end that the settings ask for: that of its arrival, as a rule
 	Peak10s          uint32 // records in the busiest 10 seconds
 	ClockMs          int64  // how far the router's clock is behind the collector's
 	Sampling         uint32 // 1: every packet is metered. 0: the router did not say. 100: one in 100
@@ -228,9 +228,13 @@ type RouterState struct {
 	ActiveMs  int64          `json:"active_ms"`
 	IdleMs    int64          `json:"idle_ms"`
 	TemplateS int64          `json:"template_seconds"` // time between two templates
-	Egress    bool           `json:"egress"`           // it also meters leaving traffic: totals would double
-	Repeats   bool           `json:"repeats"`          // each record of a long flow has the start of the whole flow. Such a router reports with the next full minute after a timeout
-	Options   []string       `json:"options"`          // option data that it sends: "interfaces", "applications", "sampling"
+	Egress    bool           `json:"egress"`           // it also meters leaving traffic
+	// The interfaces, by their ID in the settings, that the router does not measure as those say: the ones that are measured where their traffic
+	// leaves and send records of the arrival too, and the LANs of such a router that send none of what leaves.
+	ArrivesToo []uint32 `json:"arrives_too,omitempty"`
+	NotLeaving []uint32 `json:"not_leaving,omitempty"`
+	Repeats    bool     `json:"repeats"` // each record of a long flow has the start of the whole flow. Such a router reports with the next full minute after a timeout
+	Options    []string `json:"options"` // option data that it sends: "interfaces", "applications", "sampling"
 }
 
 type TemplateSeen struct {

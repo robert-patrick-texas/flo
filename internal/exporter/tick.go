@@ -138,6 +138,9 @@ func (r *Router) collect(t *round) {
 		sampling = max(sampling, d.Sampling)
 	}
 	rated := r.rated()
+	if len(ids) > 0 {
+		r.compare(t.plan, now)
+	}
 	for _, w := range t.window {
 		if _, there := r.parts[w]; !there {
 			continue
@@ -218,17 +221,23 @@ func (t *round) add(to *model.RouterRows, row model.RouterMinute, sent *map[int6
 	}
 }
 
-// silence reports a router that went silent, or came back.
-func (r *Router) silence(m int64, reporting bool) {
-	if reporting != r.silent {
-		return
-	}
+// newest gives the domain that sent last.
+func (r *Router) newest() *domain {
 	last := &domain{}
 	for _, d := range r.domains {
 		if d.Last > last.Last {
 			last = d
 		}
 	}
+	return last
+}
+
+// silence reports a router that went silent, or came back.
+func (r *Router) silence(m int64, reporting bool) {
+	if reporting != r.silent {
+		return
+	}
+	last := r.newest()
 	r.silent = !reporting
 	if r.silent {
 		r.event(last, (m-silent+1)*minute, model.EventSilent, "No packet came from this time on. What the router counts is missing from the totals.")
@@ -279,7 +288,7 @@ func drop[V any](m map[int64]V, oldest int64) {
 // state says what flo learned about one domain until a time.
 func (r *Router) state(d *domain, at int64) model.RouterState {
 	s := model.RouterState{Router: r.id, Domain: d.ID, Format: decode.FormatName(d.Version), First: time.UnixMilli(d.First).UTC(), Last: time.UnixMilli(d.Last).UTC(),
-		Templates: []model.TemplateSeen{}, Unknown: []model.FieldSeen{}, Sampling: d.Sampling, Egress: d.Egress, Repeats: d.repeats(), Options: append([]string{}, d.Options...)}
+		Templates: []model.TemplateSeen{}, Unknown: []model.FieldSeen{}, Sampling: d.Sampling, Egress: d.Egress, ArrivesToo: r.too, NotLeaving: r.mute, Repeats: d.repeats(), Options: append([]string{}, d.Options...)}
 	s.ActiveMs, s.IdleMs = d.times.seen(d.repeats())
 	if d.times.young(at, d.Timeouts[0]) { // the values from before hold
 		s.ActiveMs, s.IdleMs = max(s.ActiveMs, d.Timeouts[0]), cmp.Or(s.IdleMs, d.Timeouts[1])

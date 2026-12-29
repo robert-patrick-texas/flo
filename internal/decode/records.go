@@ -68,7 +68,11 @@ func (d *Decoder) records(p *Packet, t *Template, b []byte) (fits bool) {
 		}
 		p.Records++
 		if !t.flow {
-			if t.bytes && !w.r.Leaving {
+			switch {
+			case !t.bytes:
+			case w.r.Leaving:
+				p.NoneLeft++
+			default:
 				p.NoAddress++
 			}
 			p.Flows = p.Flows[:len(p.Flows)-1] // such as a table of NAT events: no flow between two addresses
