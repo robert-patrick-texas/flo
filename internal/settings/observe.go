@@ -126,10 +126,10 @@ type known struct {
 	speed       *int64
 	addresses   []netip.Addr
 	source      string
-	counts      bool // it has a role or a class, so its index decides how flows count
+	counts      bool // it has a role or a class, or is measured where its traffic leaves, so its index decides how flows count
 }
 
-const knownFields = "SELECT x.id, x.name, x.description, x.speed, x.addresses, x.source, x.role <> 'not-set' OR coalesce(x.class, '') <> '' FROM interface x"
+const knownFields = "SELECT x.id, x.name, x.description, x.speed, x.addresses, x.source, x.role <> 'not-set' OR coalesce(x.class, '') <> '' OR x.measured <> 'arriving' FROM interface x"
 
 func (o *observer) find(ctx context.Context, sql string, args ...any) (*known, error) {
 	k := new(known)
@@ -265,7 +265,7 @@ func (o *observer) index(ctx context.Context, have *known, i model.ImportedInter
 		return false, err
 	}
 	// Flows since then had another role only when the index was that of another interface, or when this one has a role or gets one.
-	if marks := used > 0 || i.Role != 0 || i.Class != 0 || have.counts; marks && from.Before(o.now) && (o.found.RebuildFrom.IsZero() || from.Before(o.found.RebuildFrom)) {
+	if marks := used > 0 || i.Role != 0 || i.Class != 0 || i.Measured != "" || have.counts; marks && from.Before(o.now) && (o.found.RebuildFrom.IsZero() || from.Before(o.found.RebuildFrom)) {
 		o.found.RebuildFrom = from
 	}
 	return true, nil
