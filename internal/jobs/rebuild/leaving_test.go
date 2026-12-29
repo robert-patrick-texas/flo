@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/counting/madeup"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
@@ -83,11 +84,13 @@ func TestTheCoverageOfAMeasuringThatWasSaidLate(t *testing.T) {
 	for name, x := range map[string]struct {
 		leaving, says bool // the records that the line has, and what the settings say now
 		want          uint64
+		ends          bool // the traffic ends at the router: it has no output interface
 	}{
-		"both ends of the LANs, said late":    {true, true, 0},
-		"both ends of the LANs, never said":   {true, false, 60},
-		"arrivals, and the settings are off":  {false, true, 60},
-		"arrivals, as every router should do": {false, false, 0},
+		"both ends of the LANs, said late":    {true, true, 0, false},
+		"both ends of the LANs, never said":   {true, false, 60, false},
+		"arrivals, and the settings are off":  {false, true, 60, false},
+		"arrivals of a tunnel that ends here": {false, true, 0, true},
+		"arrivals, as every router should do": {false, false, 0, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -97,6 +100,9 @@ func TestTheCoverageOfAMeasuringThatWasSaidLate(t *testing.T) {
 				mark = model.Extra // as flod stored it before anybody said more
 			}
 			w, s := metered(t, at, 60, 1, func(int) []model.Mark { return []model.Mark{mark} })
+			if x.ends {
+				must(t, chdb.Exec(t.Context(), w.db, "ALTER TABLE flow UPDATE out_if = 0 WHERE true SETTINGS mutations_sync = 2"))
+			}
 			if x.says {
 				s.Interfaces[0].Measured = model.MeasuredLeaving
 			}
@@ -104,7 +110,7 @@ func TestTheCoverageOfAMeasuringThatWasSaidLate(t *testing.T) {
 			if n := w.count("SELECT count() AS n FROM router_1m FINAL WHERE unmetered"); n != x.want {
 				t.Errorf("%d minutes are not metered, want %d", n, x.want)
 			}
-			if n, counts := w.count("SELECT count() AS n FROM flow WHERE mark != 4"), x.want == 0; (n > 0) != counts {
+			if n, counts := w.count("SELECT count() AS n FROM flow WHERE mark != 4"), x.want == 0 && !x.ends; (n > 0) != counts {
 				t.Errorf("%d records count or are kept", n)
 			}
 		})

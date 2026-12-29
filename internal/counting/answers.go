@@ -9,12 +9,16 @@ const (
 )
 
 // NoAnswers says whether a router leaves out all that the Internet answers, in the ten minutes from one on. The settings ask for its records of
-// leaving traffic: 20 records or more of an arrival went out by an interface that is measured where its traffic leaves, the first of them in the
-// first minute, and the router made no record of leaving traffic at all. of gives the number of both in a minute.
+// leaving traffic: 20 records or more of an arrival went out by an interface that is measured where its traffic leaves, and the router made no record
+// of leaving traffic at all. of gives the number of both in a minute.
+//
+// The first of them comes in the first two minutes: a router reports a transfer after a minute. Else ten minutes that end just before the first
+// answer would do, such as when the router is new or was silent.
 //
 // flod asks this while the minutes go by, and a rebuild from the stored records. Both give the same: it looks at these ten minutes alone.
 func NoAnswers(from int64, of func(minute int64) (sent, left uint64)) bool {
-	if sent, _ := of(from); sent == 0 {
+	first, _ := of(from)
+	if second, _ := of(from + 1); first+second == 0 {
 		return false
 	}
 	all := uint64(0)

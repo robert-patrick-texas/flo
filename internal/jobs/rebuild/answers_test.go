@@ -50,10 +50,15 @@ func TestTheCoverageLiveAndRebuilt(t *testing.T) {
 		spoil  func(*model.Interface)
 		back   bool // the spoiled settings are those of now
 	}{
-		"nobody had said it":                          {nil, none, false},
-		"it is taken back":                            {nil, none, true},
-		"the LANs said it too":                        {nil, all, false},
-		"the LANs say it too now":                     {nil, all, true},
+		"nobody had said it":      {nil, none, false},
+		"it is taken back":        {nil, none, true},
+		"the LANs said it too":    {nil, all, false},
+		"the LANs say it too now": {nil, all, true},
+		"the line has no role now": {nil, func(x *model.Interface) {
+			if x.Description == "To the Internet" {
+				x.Role, x.Measured = model.RoleNotSet, ""
+			}
+		}, true},
 		"no monitor for what leaves, said late":       {[]flogen.Fault{silent("s06-wan-r01", 0, 0)}, none, false},
 		"none from minute 7 to 23, and one at S16":    {[]flogen.Fault{silent("s06-wan-r01", 420, 1380), silent("s16-wan-r01", 900, 1440)}, none, false},
 		"none from minute 7 to 23, and it is no more": {[]flogen.Fault{silent("s06-wan-r01", 420, 1380)}, none, true},
@@ -105,8 +110,8 @@ func TestAnAnswerWithoutWhatTheInternetSends(t *testing.T) {
 			t.Errorf("%s: %s, %q", site, c.Status, notes)
 		}
 	}
-	// A flow is reported after a minute, so the first minute has no record at all.
-	if got := w.text("SELECT toString(groupUniqArray(share)) AS n FROM coverage_1m FINAL WHERE direction = 2 AND site = " + listed([]uint32{numbered(s, "S06")}) + " AND time >= '2026-12-14 10:01:00' AND time < '2026-12-14 10:24:00'"); got != "[0]" {
+	// Also of the first minute, in which nothing was reported yet.
+	if got := w.text("SELECT toString(groupUniqArray(share)) AS n FROM coverage_1m FINAL WHERE direction = 2 AND site = " + listed([]uint32{numbered(s, "S06")}) + " AND time >= '2026-12-14 10:00:00' AND time < '2026-12-14 10:24:00'"); got != "[0]" {
 		t.Errorf("the coverage of S06 is %s", got)
 	}
 }

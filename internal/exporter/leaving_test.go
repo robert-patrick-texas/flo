@@ -280,7 +280,7 @@ func TestTenMinutesWithoutAnAnswer(t *testing.T) {
 			return b
 		}, "111111111111111111111111111111"},
 	} {
-		for _, again := range []int{-1, 14} { // flod starts again in between, or not
+		for _, again := range []int{-1, 14, 24} { // flod starts again in between, or not
 			r := lanRig(t, "leaving")
 			for m := range 30 {
 				r.at(float64(m*60 + 10))
