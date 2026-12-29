@@ -9,6 +9,7 @@ A NetFlow monitoring and analytics tool.
 These pages are also [a website](https://robert-patrick-texas.github.io/flo/).
 
 - [Install flo](docs/operations/install.md) on an Ubuntu server. Then tell it about [your sites](docs/operations/organizations.md) and [your routers](docs/operations/routers.md).
+- [See it](docs/screenshots/README.md): screenshots of the main pages and dashboards, in three themes.
 - [Use flo](docs/guide/README.md): the first steps, each page, and a demo network to try it with.
 - [Update it](docs/operations/update.md), and [back it up](docs/operations/backup.md).
 
