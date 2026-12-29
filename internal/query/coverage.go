@@ -66,20 +66,11 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 	}
 	cov.out.Silent, cov.out.Lost = gone.silent, gone.lost
 	cov.thin(p, c, gone)
-	gaps, err := q.gaps(ctx, qu, r, p)
+	gaps, more, err := q.missing(ctx, qu, r, p, &gone, seen.perfect, now)
 	if err != nil {
 		return nil, err
 	}
-	k, err := q.horizon(ctx)
-	if err != nil {
-		return nil, err
-	}
-	lines, mute, err := q.lines(ctx, qu, r, p, seen.perfect)
-	if err != nil {
-		return nil, err
-	}
-	gaps = slices.Concat(qu.half(k, p), qu.lineGaps(r, p, gone.silent), lines, gaps, gone.before(qu), gone.late(qu, p, now))
-	cov.out.Notes = slices.Concat(p.notes, qu.notes, seen.notes(), gaps, mute, qu.doubles(r))
+	cov.out.Notes = slices.Concat(p.notes, qu.notes, seen.notes(), gaps, more, qu.doubles(r))
 	cov.out.Notes = cov.out.Notes[:min(len(cov.out.Notes), maxNotes)]
 	switch {
 	case !seen.any:
@@ -94,6 +85,19 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 		cov.out.Notes = append([]string{"flo could not read two periods of the same length, so their amounts do not compare. Choose whole hours, or compare a rate."}, cov.out.Notes...)
 	}
 	return cov, nil
+}
+
+// missing gives the notes about what a period lacks, and those that leave the coverage as it is.
+func (q *Querier) missing(ctx context.Context, qu *question, r covRows, p *period, g *gone, perfect bool, now int64) (gaps, more []string, err error) {
+	if gaps, err = q.gaps(ctx, qu, r, p); err != nil {
+		return nil, nil, err
+	}
+	k, err := q.horizon(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	lines, mute, err := q.lines(ctx, qu, r, p, perfect)
+	return slices.Concat(qu.half(k, p), qu.lineGaps(r, p, g.silent), lines, gaps, g.before(qu), g.late(qu, p, now)), mute, err
 }
 
 // half names the times of a period in which the totals do not agree with the records.

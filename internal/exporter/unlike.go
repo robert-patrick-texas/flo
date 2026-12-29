@@ -43,6 +43,14 @@ func (r *Router) both(p *plan, c *counts, f *model.Flow, asked bool, at int64) {
 	}
 }
 
+// watch looks at each minute whether the router still measures as the settings say.
+func (r *Router) watch(t *round) {
+	if len(r.domains) > 0 {
+		r.compare(t.plan, (t.minute+1)*minute)
+		r.listen(t.minute)
+	}
+}
+
 // listen looks for ten minutes without any record of what the Internet answers: those that end with the newest closed minute, and the two before
 // that, because a packet can come late or wait for its template.
 func (r *Router) listen(m int64) {

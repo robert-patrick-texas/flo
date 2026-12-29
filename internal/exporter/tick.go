@@ -139,10 +139,7 @@ func (r *Router) collect(t *round) {
 		sampling = max(sampling, d.Sampling)
 	}
 	rated := r.rated()
-	if len(ids) > 0 {
-		r.compare(t.plan, now)
-		r.listen(t.minute)
-	}
+	r.watch(t)
 	for _, w := range t.window {
 		if _, there := r.parts[w]; !there {
 			continue

@@ -154,12 +154,12 @@ func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int
 			counted = false
 		}
 	}
-	return x.ends(sec, s, h, r, a, counted)
+	return x.both(sec, s, h, r, a, counted)
 }
 
-// ends sends the records of the two ends of the router that have a monitor. Of these two, the input interface says which one the network of the
+// both sends the records of the two ends of the router that have a monitor. Of these two, the input interface says which one the network of the
 // scenario counts.
-func (x *exporter) ends(sec int64, s *stream, h *Hop, r record, a model.Amount, counted bool) error {
+func (x *exporter) both(sec int64, s *stream, h *Hop, r record, a model.Amount, counted bool) error {
 	arrives, leaves := h.In.meters.arriving || x.fault("line-too", sec) != nil, h.Out != nil && h.Out.meters.leaving
 	if leaves && x.fault("no-output", sec) != nil {
 		if leaves = false; counted && h.In.Leaving() {
