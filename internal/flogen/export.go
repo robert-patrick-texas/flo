@@ -148,20 +148,26 @@ func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int
 		}
 	}
 	x.apart(sec, &r)
+	// Of the two records that the router can make, the input interface says which one the network of the scenario counts.
+	arrives, leaves := h.In.meters.arriving || x.fault("line-too", sec) != nil, h.Out != nil && h.Out.meters.leaving
 	for _, f := range x.faults {
 		if counted && takes(f.Kind) && f.at(sec-x.from) {
 			s.lack(a)
 			counted = false
 		}
 	}
-	if x.fault("egress-only", sec) == nil {
-		if err := x.put(sec, s, &r, a, counted); err != nil {
+	if arrives && x.fault("egress-only", sec) == nil {
+		came := r
+		if h.Before != nil {
+			came.dst = h.Before.Address
+		}
+		if err := x.put(sec, s, &came, a, counted && !h.In.Leaving()); err != nil {
 			return err
 		}
 	}
-	if h.Out != nil && (x.fault("egress", sec) != nil || x.fault("egress-only", sec) != nil) {
+	if leaves || h.Out != nil && (x.fault("egress", sec) != nil || x.fault("egress-only", sec) != nil) {
 		r.leaving = 1
-		return x.put(sec, s, &r, a, false)
+		return x.put(sec, s, &r, a, counted && h.In.Leaving())
 	}
 	return nil
 }

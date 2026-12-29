@@ -14,6 +14,7 @@ type Hop struct {
 	In, Out  *Interface // Out nil: the router itself
 	Next     netip.Addr
 	Src, Dst *End // as this router sees them: the firewall translates
+	Before   *End // the destination in a record of the arrival, where this router itself translates it before the packet leaves. nil: the same
 	Mark     model.Mark
 	Outer    bool // the outer packet of a tunnel
 }
@@ -72,9 +73,13 @@ func (n *Network) path(src, dst *End, via Via) []Hop {
 	from, to := src.at, dst.at
 	switch {
 	case from == nil && via.Direct: // the router of the site translates, and meters before that
-		w.dst = n.end(to.zones["public"][w.f], 0)
+		public := n.end(to.zones["public"][w.f], 0)
+		if w.dst = public; to.edge.ifs["line"].Leaving() {
+			w.dst = dst
+		}
 		w.enter(to.edge.ifs["line"], model.Counted)
-		w.leave(to.edge.ifs["hosts"], nil)
+		w.hops[0].Before = public
+		w.leave(to.edge.lan(dst), nil)
 		return w.hops
 	case from == nil:
 		w.fromOutside(to)
@@ -202,11 +207,11 @@ func (w *walk) fromField(s, to *Site) (done bool) {
 	case s.second != nil && w.via.Second:
 		w.enter(s.second.ifs["hosts"], model.Counted)
 	default:
-		w.enter(s.edge.ifs["hosts"], model.Counted)
+		w.enter(s.edge.lan(w.src), model.Counted)
 	}
 	r := w.hops[len(w.hops)-1].In.r
 	if to == s {
-		w.leave(r.ifs["hosts"], nil)
+		w.leave(r.lan(w.dst), nil)
 		return true
 	}
 	if to == nil && w.via.Direct && r.ifs["line"] != nil {
@@ -243,7 +248,7 @@ func (w *walk) arrive(s *Site) {
 		w.leave(s.core.ifs["hosts"], nil)
 		return
 	}
-	w.leave(in.r.ifs["hosts"], nil)
+	w.leave(in.r.lan(w.dst), nil)
 }
 
 // clock gives each router its own view of the time: a bit later than the one before it.

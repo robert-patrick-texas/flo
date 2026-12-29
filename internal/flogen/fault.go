@@ -33,10 +33,11 @@ var faultKinds = map[string]model.EventKind{
 	"same-start":      "",                 // each record of a long flow has the start of the whole flow, and in IPFIX says whether the flow goes on
 	"sent-twice":      model.EventTwice,   // a second monitor of the same exporter sends each flow again
 	"clock":           model.EventClock,
-	"egress":          model.EventEgress, // it meters what leaves too
-	"egress-only":     model.EventEgress, // it meters only what leaves
-	"not-set":         "",                // nobody has set the role of its entry interfaces
-	"unregistered":    "",                // flo does not know it: it waits in the list
+	"egress":          model.EventEgress,  // it meters what leaves too
+	"egress-only":     model.EventEgress,  // it meters only what leaves
+	"line-too":        model.EventSetting, // of a router that measures on its LANs: it meters what arrives everywhere too
+	"not-set":         "",                 // nobody has set the role of its entry interfaces
+	"unregistered":    "",                 // flo does not know it: it waits in the list
 }
 
 // whole are the kinds that last for the whole scenario: the settings say them, or the first packet does.
@@ -83,6 +84,9 @@ func (n *Network) checkFaults(s *Scenario) error {
 		}
 		if n.routers[f.Router] == nil {
 			return fmt.Errorf("fault %s: the network has no router %q", f.Kind, f.Router)
+		}
+		if line := n.routers[f.Router].ifs["line"]; f.Kind == "line-too" && !(line != nil && line.Leaving()) {
+			return fmt.Errorf("fault %s needs a router of a site in lans, and not %s", f.Kind, f.Router)
 		}
 		for j := range i {
 			if g := &s.Faults[j]; g.Kind == f.Kind && g.Router == f.Router && f.From < g.end(s) && g.From < f.end(s) {

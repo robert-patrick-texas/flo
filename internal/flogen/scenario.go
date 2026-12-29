@@ -39,6 +39,7 @@ type Plan struct {
 	Gateways int   `toml:"gateways"` // the first of them that lead to the Internet and to a cloud
 	Sites    int   `toml:"sites"`    // S01 and up
 	SiteList []int `toml:"site_list"`
+	LANs     []int `toml:"lans"`   // of these field sites, the ones whose router measures both directions on its two LANs, and nothing on its tunnel and on its line to the Internet
 	Behind   bool  `toml:"behind"` // a DMZ and a VPN behind the firewall of each gateway: DMZ1 and VPN1 behind DC1
 	Extras   bool  `toml:"extras"` // what no CSV file brings: address lists of providers, and a group and a rule that use them
 }
@@ -132,6 +133,11 @@ func (s *Scenario) check() error {
 		}
 		if slices.Contains(p.SiteList[:i], n) {
 			return fmt.Errorf("site_list: %d is there twice", n)
+		}
+	}
+	for _, n := range p.LANs {
+		if !slices.Contains(p.SiteList, n) {
+			return fmt.Errorf("lans: site_list does not have %d", n)
 		}
 	}
 	free := int64(0)

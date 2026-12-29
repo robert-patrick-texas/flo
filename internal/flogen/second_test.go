@@ -102,9 +102,6 @@ func addIn(m map[string]model.InOut, k string, a model.Amount)  { x := m[k]; x.I
 func addOut(m map[string]model.InOut, k string, a model.Amount) { x := m[k]; x.Out.Add(a); m[k] = x }
 
 func (c *second) flow(r *model.Router, at int64, rec map[uint16][]byte) {
-	if rec[61][0] == 1 {
-		return // metered as it left: extra
-	}
 	v := func(four, six uint16) netip.Addr {
 		b := rec[four]
 		if b == nil {
@@ -118,6 +115,10 @@ func (c *second) flow(r *model.Router, at int64, rec map[uint16][]byte) {
 	in, out := c.port(r.ID, uint32(num(rec[10])), at), c.port(r.ID, uint32(num(rec[14])), at)
 	if in == nil {
 		c.marks[r.Name+" unknown interface"]++
+		return
+	}
+	if left := rec[61][0] == 1; left != (in.Measured == "leaving") || left && dst.IsMulticast() {
+		c.marks[r.Name+" extra"]++ // measured at the end of the router that does not count
 		return
 	}
 	addIn(c.got.Interfaces, r.Name+":"+in.Name, a)

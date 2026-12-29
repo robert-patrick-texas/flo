@@ -3,6 +3,7 @@ package flogen
 import (
 	"fmt"
 	"net/netip"
+	"slices"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -63,15 +64,17 @@ type Router struct {
 // Interface is one port of a router.
 type Interface struct {
 	model.Interface
-	name  string // "s01-wan-r01:Te0/0/0"
-	r     *Router
-	index uint32
-	addr  [2]netip.Addr
-	local netip.Addr // its link-local address
+	name string // "s01-wan-r01:Te0/0/0"
+	r    *Router
+	// The router makes a record of what arrives here, as a rule, and of what leaves here.
+	meters struct{ arriving, leaving bool }
+	index  uint32
+	addr   [2]netip.Addr
+	local  netip.Addr // its link-local address
 }
 
 // The parts of a field site, by the last digit of its number.
-type shape struct{ second, tunnel, line, core, bare bool }
+type shape struct{ second, tunnel, line, core, bare, lans bool }
 
 func shapeOf(n int) shape {
 	return shape{second: n%10 == 1, tunnel: n%10 == 2, line: n%10 == 5, core: n%10 == 0, bare: n%100 == 99}
@@ -95,7 +98,11 @@ func NewNetwork(p Plan) *Network {
 		list = append(list, i)
 	}
 	for _, i := range list {
-		n.addField(i)
+		has := shapeOf(i)
+		if slices.Contains(p.LANs, i) {
+			has = shape{line: true, lans: true}
+		}
+		n.addField(i, has)
 	}
 	for _, g := range n.Centers[:n.gateways] {
 		if p.Behind {
@@ -133,6 +140,7 @@ func (n *Network) addRouter(s *Site, name, position string, ports ...port) *Rout
 		f := &Interface{r: r, index: uint32(i + 1), name: name + ":" + p.name, local: v6(0xfe80, 0, 0, 0, 0, 0, uint16(k), uint16(i+1)),
 			addr:      [2]netip.Addr{v4(198, 19, 128+l/256, l%256), v6(0x2001, 0xdb8, 0xc000, 0, 0, 0, uint16(l>>16), uint16(l))},
 			Interface: model.Interface{ID: n.next.iface, Router: r.ID, Name: p.name, Description: p.about, Speed: p.speed, Role: p.role}}
+		f.meters.arriving = true
 		r.ifs[p.faces] = f
 		r.list = append(r.list, f)
 	}
@@ -159,8 +167,8 @@ var (
 	backupPort = port{"backup", "Tunnel2", "Backup tunnel over the Internet", model.RoleTunnel, 0}
 )
 
-func (n *Network) addField(i int) {
-	code, has := fmt.Sprintf("S%02d", i), shapeOf(i)
+func (n *Network) addField(i int, has shape) {
+	code := fmt.Sprintf("S%02d", i)
 	s := n.addSite(code, fmt.Sprintf("Field site %d", i), i, model.FieldSite)
 	s.home, s.tunnel = n.Centers[i%n.gateways], has.tunnel
 	n.Fields = append(n.Fields, s)
@@ -175,6 +183,10 @@ func (n *Network) addField(i int) {
 		s.edge = n.addRouter(s, name+"-wan-r01", "site-edge", wanPort, port{"down", "Te0/0/1", "To the site core", model.RoleRouter, 10 * gigabit})
 	case has.tunnel:
 		s.edge = n.addRouter(s, name+"-wan-r01", "site-edge", wanPort, hostsPort, linePort, tunnelPort, backupPort)
+	case has.lans:
+		s.edge = n.addRouter(s, name+"-wan-r01", "site-edge", port{"wan", "Tunnel1", "Tunnel to the data centers", model.RoleTunnel, 0}, port{"hosts", "Te0/0/0", "Users", model.RoleHosts, 10 * gigabit},
+			port{"room", "Te0/0/1", "Servers", model.RoleHosts, 10 * gigabit}, linePort)
+		s.edge.onLANs()
 	case has.line:
 		s.edge = n.addRouter(s, name+"-wan-r01", "site-edge", wanPort, hostsPort, linePort)
 	default:
@@ -195,6 +207,24 @@ func (n *Network) addField(i int) {
 			}
 		}
 	}
+}
+
+// onLANs has a router measure both directions where hosts are, and nothing elsewhere. The settings say so.
+func (r *Router) onLANs() {
+	for _, f := range r.list {
+		lan := f.Role == model.RoleHosts
+		if f.meters.arriving, f.meters.leaving = lan, lan; !lan {
+			f.Measured = model.MeasuredLeaving
+		}
+	}
+}
+
+// lan is the interface that an end of a field site is behind.
+func (r *Router) lan(e *End) *Interface {
+	if room := r.ifs["room"]; room != nil && e.name == "servers" {
+		return room
+	}
+	return r.ifs["hosts"]
 }
 
 func (n *Network) addCenter(i int, gateway bool) {

@@ -1,0 +1,220 @@
+about = "Two field sites whose routers measure both directions on their LANs, and nothing on the tunnel and on the line to the Internet. At S16 somebody has the router measure what arrives on the line too"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 5
+
+[network]
+centers = 2
+gateways = 2
+site_list = [1, 2, 5, 6, 10, 16, 99]
+lans = [6, 16]
+behind = true
+
+[[flow]]
+from = "S06 users 1"
+to = "internet 1"
+start = 5
+length = 130
+bytes = 600001
+packets = 601
+count = 10
+reply_bytes = 990000
+reply_packets = 900
+via = ["line"]
+reply_via = ["line"]
+
+[[flow]]
+from = "S06 servers 1"
+to = "internet 20"
+start = 6
+length = 130
+bytes = 600002
+packets = 601
+count = 10
+reply_bytes = 990001
+reply_packets = 900
+via = ["line"]
+reply_via = ["line"]
+
+[[flow]]
+from = "internet 40"
+to = "S06 servers 3"
+start = 7
+length = 130
+bytes = 600003
+packets = 601
+count = 10
+reply_bytes = 990002
+reply_packets = 900
+via = ["line"]
+reply_via = ["line"]
+
+[[flow]]
+from = "S06 users 20"
+to = "internet 60"
+start = 8
+length = 130
+bytes = 600004
+packets = 601
+count = 10
+reply_bytes = 990003
+reply_packets = 900
+
+[[flow]]
+from = "S06 users 1"
+to = "DC1 servers 1"
+start = 9
+length = 130
+bytes = 600005
+packets = 601
+count = 10
+reply_bytes = 990004
+reply_packets = 900
+
+[[flow]]
+from = "S06 users 5"
+to = "S06 servers 5"
+start = 10
+length = 130
+bytes = 600006
+packets = 601
+count = 10
+reply_bytes = 990005
+reply_packets = 900
+
+[[flow]]
+from = "S06 servers 8"
+to = "S06 users 40"
+start = 11
+length = 130
+bytes = 600007
+packets = 601
+count = 10
+reply_bytes = 990006
+reply_packets = 900
+
+[[flow]]
+from = "S06 users 12"
+to = "S16 servers 1"
+start = 12
+length = 130
+bytes = 600008
+packets = 601
+count = 10
+reply_bytes = 990007
+reply_packets = 900
+
+[[flow]]
+from = "S01 users 5"
+to = "S06 servers 2"
+start = 13
+length = 130
+bytes = 600009
+packets = 601
+count = 10
+reply_bytes = 990008
+reply_packets = 900
+
+[[flow]]
+from = "S02 users 5"
+to = "S06 users 9"
+start = 14
+length = 130
+bytes = 600010
+packets = 601
+count = 10
+reply_bytes = 990009
+reply_packets = 900
+
+[[flow]]
+from = "S06 users 30"
+to = "CLOUD1 servers 1"
+start = 15
+length = 130
+bytes = 600011
+packets = 601
+count = 10
+reply_bytes = 990010
+reply_packets = 900
+
+[[flow]]
+from = "VPN1 users 5"
+to = "S06 servers 4"
+start = 16
+length = 130
+bytes = 600012
+packets = 601
+count = 10
+reply_bytes = 990011
+reply_packets = 900
+
+[[flow]]
+from = "S16 users 1"
+to = "internet 80"
+start = 17
+length = 130
+bytes = 600013
+packets = 601
+count = 10
+reply_bytes = 990012
+reply_packets = 900
+via = ["line"]
+reply_via = ["line"]
+
+[[flow]]
+from = "internet 90"
+to = "S16 servers 6"
+start = 18
+length = 130
+bytes = 600014
+packets = 601
+count = 10
+reply_bytes = 990013
+reply_packets = 900
+via = ["line"]
+reply_via = ["line"]
+
+[[flow]]
+from = "S16 users 3"
+to = "S16 servers 9"
+start = 19
+length = 130
+bytes = 600015
+packets = 601
+count = 10
+reply_bytes = 990014
+reply_packets = 900
+
+[[flow]]
+from = "S16 users 7"
+to = "DC2 servers 4"
+start = 20
+length = 130
+bytes = 600016
+packets = 601
+count = 10
+reply_bytes = 990015
+reply_packets = 900
+
+[[flow]]
+from = "S99 users 5"
+to = "S16 users 11"
+start = 21
+length = 130
+bytes = 600017
+packets = 601
+count = 10
+reply_bytes = 990016
+reply_packets = 900
+
+[[flow]]
+from = "S06 users 50"
+to = "multicast 1"
+start = 30
+length = 100
+bytes = 700000
+packets = 700
+
+[[fault]]
+kind = "line-too"
+router = "s16-wan-r01"

@@ -90,6 +90,10 @@ var flows = map[string]struct {
 	"flow-21": {"VPN1>DC1", map[string]int{"dc1-inside-r01 counted": 1, "dc1-hub-r01 kept": 1}},
 	"flow-22": {"DMZ1>S01", map[string]int{"dc1-inside-r01 counted": 1, "dc1-hub-r01 kept": 1, "s01-wan-r01 kept": 1}},
 	"flow-23": {"VPN1>outside", map[string]int{"dc1-inside-r01 counted": 1, "dc1-inet-r01 outside": 1}},
+	"flow-24": {"outside>S06", map[string]int{"s06-wan-r01 counted": 1}},
+	"flow-25": {"DC1>S06", map[string]int{"dc1-hub-r01 counted": 1, "s06-wan-r01 kept": 1}},
+	"flow-26": {"S06>S06", map[string]int{"s06-wan-r01 counted": 1, "s06-wan-r01 extra": 1}},
+	"flow-27": {"outside>S06", map[string]int{"s06-wan-r01 counted": 1, "s06-wan-r01 extra": 1}},
 }
 
 func TestTheWorkedFlows(t *testing.T) {

@@ -62,6 +62,7 @@ func TestEachFaultIsInThePackets(t *testing.T) {
 		"case-copies":          {s01: "copies", hub: "copies"},
 		"case-domains":         {hub: "4 domains", inside: "2 domains"},
 		"case-egress":          {hub: "leaving too", s03: "leaving too"},
+		"case-lans":            {"s06-wan-r01": "leaving too", "s16-wan-r01": "leaving too"},
 		"case-egress-only":     {s03: "leaving only"},
 		"case-juniper":         {"dc2-hub-r01": "1 restarts, gaps, over 60 s, one start", "s07-wan-r01": "over 60 s, one start"},
 		"case-late":            {s01: "late", hub: "late", inside: "late"},

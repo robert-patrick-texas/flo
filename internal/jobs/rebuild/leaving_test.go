@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/netip"
+	"slices"
 	"testing"
 	"time"
 
@@ -122,4 +123,68 @@ func TestTheRoutersOfASiteAreCountedTogether(t *testing.T) {
 		t.Error(got)
 	}
 	w.agrees()
+}
+
+// A person says late, or wrongly, where an interface is measured. After a rebuild of the role of one interface of each site, or of a range that
+// only one of the two records of a packet has, every table says what it would say if that had been right from the start.
+func TestARebuildIsAsIfTheMeasuringHadBeenRight(t *testing.T) {
+	const line, lan = "To the Internet", "Users"
+	for name, x := range map[string]struct {
+		spoil func(*model.Interface)
+		kind  apitypes.RebuildKind
+	}{
+		"nobody had said it": {func(x *model.Interface) { x.Measured = "" }, "role"},
+		"nobody had said it, and only a range is counted again": {func(x *model.Interface) { x.Measured = "" }, "range"},
+		"the LANs said it too": {func(x *model.Interface) { x.Measured = model.MeasuredLeaving }, "role"},
+		"the wrong way round": {func(x *model.Interface) {
+			if x.Description == line {
+				x.Measured = ""
+			} else if x.Description == lan {
+				x.Measured = model.MeasuredLeaving
+			}
+		}, "site"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run := scenario(t, "case-lans")
+			right := run.Network.Settings
+			wrong := clone(t, right)
+			var jobs []settings.RoleRebuild
+			for _, code := range []string{"S06", "S16"} {
+				site := numbered(right, code)
+				router := right.Routers[slices.IndexFunc(right.Routers, func(r model.Router) bool { return r.Site == site })].ID
+				in := settings.RoleRebuild{Rebuild: apitypes.Rebuild{Kind: x.kind, From: run.Scenario.From.Add(-time.Hour), To: run.Scenario.From.Add(2 * time.Hour)}}
+				for i := range wrong.Interfaces {
+					if p := &wrong.Interfaces[i]; p.Router == router {
+						x.spoil(p)
+						in.Interfaces = []int64{int64(p.ID)}
+					}
+				}
+				switch x.kind {
+				case "site":
+					in.Id = int64(site)
+				case "range": // the address of the line, which only the record of the arrival has
+					in.Id = int64(right.Ranges[slices.IndexFunc(right.Ranges, func(r model.Range) bool { return r.Site == site && r.Scope == model.ScopeRegisteredRaw })].Number)
+				}
+				jobs = append(jobs, in)
+			}
+			a, b := collected(t, run, wrong), collected(t, scenario(t, "case-lans"), right)
+			b.deliver(0)
+			a.deliver(1)
+			if !a.differs(b, "site_pair_1m") {
+				t.Fatal("the mistake made no difference")
+			}
+			r := a.rebuilder(testdb.Postgres(t), right, &flod{world: a, version: right.Version})
+			for _, in := range jobs {
+				a.rebuild(r, in)
+			}
+			a.same(b)
+			a.agrees()
+			for _, in := range jobs {
+				if out := a.rebuild(r, in); out.Changed != 0 {
+					t.Errorf("a second time %d records changed", out.Changed)
+				}
+			}
+		})
+	}
 }

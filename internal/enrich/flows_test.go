@@ -15,11 +15,12 @@ type seen struct {
 	next     string // the router, on its interface via
 	via      uint32
 	src, dst string // where they differ from those of the flow
+	left     bool   // the router made the record as the packet left
 	want     model.Mark
 }
 
 const (
-	counted, kept, outsideOnly = model.Counted, model.Kept, model.Outside
+	counted, kept, outsideOnly, extra = model.Counted, model.Kept, model.Outside, model.Extra
 )
 
 // flow is one row of the table in contract/flows.md. row is what site_pair gets, or "" when nothing counts.
@@ -60,6 +61,11 @@ var flows = []flow{
 	{"21 a person on the VPN to a server in DC1", "vpn", "dc", "VPN1 > DC1", []seen{{router: "inside", in: 2, out: 1, next: "hub", via: 3, want: counted}, {router: "hub", in: 3, out: 1, want: kept}}},
 	{"22 the answer of a server in the DMZ to S01", "dmz", "s01", "DMZ1 > S01", []seen{{router: "inside", in: 2, out: 1, next: "hub", via: 3, want: counted}, {router: "hub", in: 3, out: 2, want: kept}, {router: "s01-r01", in: 2, out: 1, want: kept}}},
 	{"23 a person on the VPN to the Internet", "vpn", "net", "VPN1 > outside", []seen{{router: "inside", in: 2, out: 2, want: counted}, {router: "edge1", in: 1, out: 2, src: "nat", want: outsideOnly}}},
+	{"24 the Internet to a person at S06, measured where it leaves", "net", "s06", "outside > S06", []seen{{router: "s06-r01", in: 4, out: 1, left: true, want: counted}}},
+	{"24 the same, and the record has the address of the line", "net", "s06pub", "outside > S06", []seen{{router: "s06-r01", in: 4, out: 1, left: true, want: counted}}},
+	{"25 the data center to the same person", "dc", "s06", "DC1 > S06", []seen{{router: "hub", in: 1, out: 2, want: counted}, {router: "s06-r01", in: 3, out: 1, left: true, want: kept}}},
+	{"26 one LAN of S06 to the other one", "s06", "s06b", "S06 > S06", []seen{{router: "s06-r01", in: 1, out: 2, want: counted}, {router: "s06-r01", in: 1, out: 2, left: true, want: extra}}},
+	{"27 as 24, and the router measures what arrives on the line too", "net", "s06", "outside > S06", []seen{{router: "s06-r01", in: 4, out: 1, dst: "s06pub", want: extra}, {router: "s06-r01", in: 4, out: 1, left: true, want: counted}}},
 }
 
 func pick(name, otherwise string, six bool) netip.Addr {
@@ -75,7 +81,7 @@ func pick(name, otherwise string, six bool) netip.Addr {
 // records gives what the routers send for flow number n: 1,000 bytes, and n more, so that each flow has its own size.
 func (f *flow) records(n int, six bool) (out []model.Record) {
 	for _, s := range f.by {
-		r := model.Record{Router: routerID(s.router), InIf: s.in, OutIf: s.out, Start: at, End: at + 60_000, Exported: at + 61_000, Protocol: 6, SrcPort: uint16(50000 + n), DstPort: 443,
+		r := model.Record{Router: routerID(s.router), InIf: s.in, OutIf: s.out, Leaving: s.left, Start: at, End: at + 60_000, Exported: at + 61_000, Protocol: 6, SrcPort: uint16(50000 + n), DstPort: 443,
 			Src: pick(s.src, f.src, six), Dst: pick(s.dst, f.dst, six), Bytes: uint64(1000 + n), Packets: 1}
 		if s.next != "" {
 			r.NextHop = addressOf(s.next, s.via, six)
@@ -194,6 +200,11 @@ func TestMistakesInRolesAndRanges(t *testing.T) {
 		"no addresses of interfaces":                     role("hub", 5, tunnel),
 		"the far end of a tunnel has no range":           scope("192.0.2.2", model.ScopeInternet),
 		"the partner behind a VPN is private":            scope("198.18.240.9", model.ScopePrivate),
+		"nobody says that S06 is measured where traffic leaves": func(s *model.Settings) {
+			for i := range s.Interfaces {
+				s.Interfaces[i].Measured = ""
+			}
+		},
 		"nobody says where the DMZ and the VPN lie": func(s *model.Settings) {
 			for i := range s.Sites {
 				s.Sites[i].Behind = 0

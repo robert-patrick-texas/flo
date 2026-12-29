@@ -161,6 +161,7 @@ func TestMistakesInAScenario(t *testing.T) {
 		"twice at one time":  func(s *Scenario) { s.Faults = append(s.Faults, Fault{Kind: "drop", Router: "s03-wan-r01", Every: 2}) },
 		"seconds inside":     func(s *Scenario) { s.Faults[0] = Fault{Kind: "silent", Router: "s03-wan-r01", From: 4000} },
 		"domains 1 to 16":    func(s *Scenario) { s.Routers = []RouterSet{{Name: "s03-wan-r01", Domains: 40}} },
+		"a site in lans":     func(s *Scenario) { s.Faults[0] = Fault{Kind: "line-too", Router: "s03-wan-r01"} },
 		"1 to 3600 seconds":  func(s *Scenario) { s.Routers = []RouterSet{{Name: "s03-wan-r01", Active: -5}} },
 	} {
 		s := good()
@@ -178,6 +179,7 @@ func TestMistakesInAScenario(t *testing.T) {
 		"records_per":  func(s *Scenario) { s.Traffic.RecordsPerSecond = maxRate + 1 },
 		"burst":        func(s *Scenario) { s.Traffic.Bursts = []Burst{{From: 5, To: 5}} },
 		"one before":   func(s *Scenario) { s.Traffic.Bursts = []Burst{{0, 60, 900}, {30, 90, 900}} },
+		"lans: site_":  func(s *Scenario) { s.Network.LANs = []int{77} },
 		"there twice":  func(s *Scenario) { s.Network.SiteList = []int{1, 1} },
 		"hosts":        func(s *Scenario) { s.Hosts = -1 },
 		"or later":     func(s *Scenario) { s.From = published.Add(-time.Hour) },
