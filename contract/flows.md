@@ -99,7 +99,7 @@ with a line of its own.
 - A packet and its copy, when `flod` restarts between the two. A router sends each packet once, so a copy is a fault of the network, and flo
   says so. It knows the last packets of each router only while it runs.
 
-**What counts nowhere at a router such as that of S06:** what comes in by the tunnel or the line and leaves by an interface without a monitor, and multicast from there.
+**What counts nowhere at a router such as that of S06:** what comes in by the line and leaves by an interface without a monitor, and multicast from there.
 
 **One selection changes the view, never the total.** Number 5 with S02 selected: near S02, in. With S01 and S02 selected: near
 S01, out, once.

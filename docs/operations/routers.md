@@ -217,8 +217,10 @@ interface GigabitEthernet0/0/1
 **`input` on every interface is better wherever it works.** It measures all that comes in, it needs half as many entries in the flow table, and multicast counts too. In the form
 for both directions, these are in no total:
 
-- **what comes in by the tunnel or the line and does not leave by a LAN with `output`,** such as people on a cloud security service who go on to the data center;
-- **multicast that comes in by the tunnel or the line.** It can leave by several LANs, with a record for each, and flo cannot tell how many that are.
+- **what comes in by the line, or from a cloud security service, and does not leave by a LAN with `output`,** such as remote people who go on to the data center;
+- **multicast that comes in there.** It can leave by several LANs, with a record for each, and flo cannot tell how many that are.
+
+The page of the line compares its flows with the counters of the router. The counters are much higher here: they also hold the encrypted packets of the tunnel, which no record has.
 
 **Look at two things on the first router,** in `show flow monitor FLO-V4 cache`, at traffic that came from the data center:
 

@@ -9,6 +9,8 @@
   the roles of its interfaces: flo suggests one from the description.
 - **A DMZ or a VPN is a site of its own.** Say under Places whose firewall it lies behind, or what it sends counts nowhere
   ([how](../operations/routers.md#a-dmz-or-a-vpn-behind-the-firewall)).
+- **A router that measures only its LANs, in both directions:** say under Interfaces that what arrives on its tunnel and on its line is measured where it leaves, or the answers of the
+  Internet count nowhere ([how](../operations/routers.md#both-directions-on-the-lans)).
 - **Places and Address data:** import a CSV. flo first shows what the file changes, and changes nothing
   until you apply it. You can take an import back. [The files](../../contract/csv.md) have their own page.
   The page of a past import has "Save the file": change it, and import it again. flo keeps the file and the plan of the newest
