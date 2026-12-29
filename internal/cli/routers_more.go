@@ -160,7 +160,7 @@ func routersInterfaces(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "interfaces [ROUTER]",
 		Short: "List interfaces with their roles and circuits",
-		Long:  "List the interfaces of one router, or of all. The role says what counts: an interface without one can hide traffic from the totals.\n" +
+		Long: "List the interfaces of one router, or of all. The role says what counts: an interface without one can hide traffic from the totals.\n" +
 			"Measured is arriving as a rule. It is leaving where the router measures what arrives as it leaves, such as on the LANs.\nTo set both, use flo import interfaces.",
 		Example: "  flo routers interfaces s01-wan-r01\n  flo routers interfaces --role not-set\n" +
 			"  flo routers interfaces -o csv",
