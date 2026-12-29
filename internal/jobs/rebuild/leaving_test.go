@@ -24,10 +24,16 @@ func TestAnyRebuildSettlesTheMeasuring(t *testing.T) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
 			w := madeup.New(rand.New(rand.NewPCG(seed, 68)))
-			if seed%2 == 1 {
-				w.Renumber(time.Date(2026, 12, 14, 10, 30, 0, 0, time.UTC))
+			change, round := w.Remeasure, 0
+			if seed%2 == 1 { // the routers give their indexes to others in the middle or after it all, and people change one thing at the end
+				w.Renumber(time.Date(2026, 12, 14, 10, 30, 0, 0, time.UTC).Add(time.Duration(seed%4/2) * 30 * time.Minute))
+				change = func() {
+					if round++; round == 6 {
+						w.Say()
+					}
+				}
 			}
-			h := newHistory(t, w, w.Remeasure)
+			h := newHistory(t, w, change)
 			now := &w.Settings
 			site := now.Sites[len(now.Sites)-1].ID
 			for _, x := range now.Sites {

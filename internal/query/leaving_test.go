@@ -125,12 +125,9 @@ func muteLAN(t *testing.T, p *chpool.Pool, router uint32, since time.Time) {
 	load(t, p, "router_state", "router UInt32, domain UInt32, collector UInt16, time UInt32, state String", []string{row(router, 0, 1, now.Unix(), fmt.Sprintf(`{"not_leaving":[%d],"not_leaving_since":%d}`, s05LAN, since.Unix()))})
 }
 
-// TestTheNotesOfARouterOnItsLANs: an answer about a site says what it lacks of the Internet. A LAN without a monitor for what leaves has a note and
-// leaves the coverage, and a router that measured nothing of it takes the coverage, for the minutes in which that was so.
-func TestTheNotesOfARouterOnItsLANs(t *testing.T) {
-	p, s := database(t), onLANs()
-	from := now.Add(-3 * time.Hour).Truncate(time.Hour)
-	const muted = "s05-wan-r01 reports nothing that leaves by Te0/0/1. What the Internet sends there is in no total, and nobody knows how much it is."
+// onlyArrivals gives three hours in which the router of S05 made no record of leaving traffic from minute 20 to 40, and from 80 to 100 not all.
+func onlyArrivals(t *testing.T, p *chpool.Pool, from time.Time) {
+	t.Helper()
 	var ran, cov, health []string
 	gap := during(from.Add(20*time.Minute), from.Add(40*time.Minute))    // it made no record of leaving traffic at all
 	other := during(from.Add(80*time.Minute), from.Add(100*time.Minute)) // and here it made some
@@ -157,6 +154,15 @@ func TestTheNotesOfARouterOnItsLANs(t *testing.T) {
 	load(t, p, "collector_1m", "time UInt32, collector UInt16", ran)
 	load(t, p, "coverage_1m", "time UInt32, site UInt32, direction UInt8, collector UInt16, expected UInt16, reporting UInt16, share Float32", cov)
 	load(t, p, "router_1m", "time UInt32, router UInt32, site UInt32, collector UInt16, reporting Bool, records UInt64, extra UInt64, unmetered Bool, sampling UInt32", health)
+}
+
+// TestTheNotesOfARouterOnItsLANs: an answer about a site says what it lacks of the Internet. A LAN without a monitor for what leaves has a note and
+// leaves the coverage, and a router that measured nothing of it takes the coverage, for the minutes in which that was so.
+func TestTheNotesOfARouterOnItsLANs(t *testing.T) {
+	p, s := database(t), onLANs()
+	from := now.Add(-3 * time.Hour).Truncate(time.Hour)
+	const muted = "s05-wan-r01 reports nothing that leaves by Te0/0/1. What the Internet sends there is in no total, and nobody knows how much it is."
+	onlyArrivals(t, p, from)
 	muteLAN(t, p, r05, from.Add(110*time.Minute))
 	q := querier(p, s)
 	about := func(site uint32, direction string, begin, end time.Duration) *model.Answer {

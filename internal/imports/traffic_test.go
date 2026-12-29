@@ -64,9 +64,7 @@ func TestThePlanMeasuresTheTraffic(t *testing.T) {
 			t.Errorf("%s: %q", x.name, e.Warnings)
 		}
 		if x.records > 0 { // what the check measured stays in the plan
-			i, err := b.Apply(b.ctx, b.admin, i.Id, apitypes.ImportChoice{})
-			must(t, err)
-			if i.Plan.Effect.BytesDay == nil || i.Plan.Effect.RecordsChanged == nil {
+			if i, err := b.Apply(b.ctx, b.admin, i.Id, apitypes.ImportChoice{}); err != nil || i.Plan.Effect.BytesDay == nil || i.Plan.Effect.RecordsChanged == nil {
 				t.Errorf("%s: after the yes %+v", x.name, i.Plan.Effect)
 			}
 		}

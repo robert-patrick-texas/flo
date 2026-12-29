@@ -125,6 +125,24 @@ func (w *World) onLANs(router uint32) {
 	}
 }
 
+// Say changes one thing only: what the settings say of one interface at a field site that measures on its LANs, when there is one.
+func (w *World) Say() {
+	for _, i := range w.r.Perm(len(w.fields)) {
+		if p := w.fields[i]; p.lans {
+			router := p.routers[w.r.IntN(len(p.routers))]
+			var own []*model.Interface
+			for j := range w.Settings.Interfaces {
+				if x := &w.Settings.Interfaces[j]; x.Router == router {
+					own = append(own, x)
+				}
+			}
+			x := own[w.r.IntN(len(own))]
+			x.Measured = map[bool]string{false: model.MeasuredLeaving}[x.Leaving()]
+			return
+		}
+	}
+}
+
 // Renumber has some routers give the indexes of their interfaces to others at a time, as a restart can.
 func (w *World) Renumber(at time.Time) {
 	w.turn, w.later = at.UnixMilli(), map[uint32]uint32{}

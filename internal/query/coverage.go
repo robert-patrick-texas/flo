@@ -74,13 +74,7 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 	if err != nil {
 		return nil, err
 	}
-	var lines []string
-	if !seen.perfect {
-		if lines, err = q.unmeasured(ctx, qu, r, p); err != nil {
-			return nil, err
-		}
-	}
-	mute, err := q.mute(ctx, qu, r, p)
+	lines, mute, err := q.lines(ctx, qu, r, p, seen.perfect)
 	if err != nil {
 		return nil, err
 	}

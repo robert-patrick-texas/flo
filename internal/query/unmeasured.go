@@ -29,12 +29,24 @@ func (qu *question) ownRouters(r covRows, is func(*model.Interface) bool) []uint
 	return sorted(found)
 }
 
+// lines gives the notes about what sites get from the Internet by lines of their own: what is missing for a time, and the LANs that nobody measures.
+// perfect: no row of the coverage says that something is missing.
+func (q *Querier) lines(ctx context.Context, qu *question, r covRows, p *period, perfect bool) (missing, mute []string, err error) {
+	if !slices.Contains(qu.directions(), model.In) || qu.view == apitypes.QueryViewOutside {
+		return nil, nil, nil
+	}
+	if !perfect {
+		if missing, err = q.unmeasured(ctx, qu, r, p); err != nil {
+			return nil, nil, err
+		}
+	}
+	mute, err = q.mute(ctx, qu, r, p)
+	return missing, mute, err
+}
+
 // unmeasured names what sites did not get counted by a line of their own to the Internet, because the router did not measure it: the row of the site
 // says only that something is missing. A router that made no record of leaving traffic at all, where the settings ask for those, left out all of it.
 func (q *Querier) unmeasured(ctx context.Context, qu *question, r covRows, p *period) (notes []string, err error) {
-	if !slices.Contains(qu.directions(), model.In) || qu.view == apitypes.QueryViewOutside {
-		return nil, nil
-	}
 	asked := qu.ownRouters(r, func(x *model.Interface) bool { return x.Role == model.RoleFirewall && x.Leaving() })
 	routers := qu.ownRouters(r, func(x *model.Interface) bool {
 		return x.Role == model.RoleFirewall && !slices.Contains(qu.ix.inlets, qu.ix.siteOfRouter(x.Router))
@@ -67,7 +79,7 @@ func (q *Querier) unmeasured(ctx context.Context, qu *question, r covRows, p *pe
 // knows how much is missing. The collector says it of now, so a time before that has no note.
 func (q *Querier) mute(ctx context.Context, qu *question, r covRows, p *period) (notes []string, err error) {
 	routers := qu.ownRouters(r, (*model.Interface).Leaving)
-	if len(routers) == 0 || !slices.Contains(qu.directions(), model.In) || qu.view == apitypes.QueryViewOutside {
+	if len(routers) == 0 {
 		return nil, nil
 	}
 	a := &args{}
