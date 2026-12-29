@@ -12,7 +12,7 @@ func newSite(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "site",
 		Short: "Sites, and whose firewall a DMZ or a VPN lies behind",
-		Long: "A site can lie behind the firewall of another one, such as a DMZ or the people on a VPN. What it sends then counts where it arrives from that firewall.\n" +
+		Long: "A site can lie behind the firewall of another one, such as a DMZ or the people on a VPN. What it sends then counts only where it arrives from that firewall.\n" +
 			"Say it on the web pages, or in the column behind of sites.csv. New flows count by it at once, and stored ones after flo site rebuild. That also gives them the site that their addresses have now.",
 	}
 	c.AddCommand(siteList(a), a.rebuild(correction{use: "rebuild SITE", kind: apitypes.RebuildKindSite, short: "Count the stored flows of a site again",

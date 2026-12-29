@@ -26,6 +26,8 @@
 	const lies = old?.behind_id == null ? '' : String(old.behind_id);
 	let behind = $state(lies);
 	const again = new Again();
+	/** Its addresses can come after its gateway, so the past can be counted again later too. */
+	const walled = $derived(old !== undefined && (behind !== '' || lies !== ''));
 	/** A site that lies behind another one, or behind itself, is no choice. */
 	const gateways = $derived({
 		items: sites.data?.items.filter((s) => s.id !== old?.id && s.behind_id == null) ?? []
@@ -53,7 +55,7 @@
 	{onclose}
 	stop={wrongs.latitude !== undefined ||
 		wrongs.longitude !== undefined ||
-		(behind !== lies && again.wrong !== undefined)}
+		(walled && again.wrong !== undefined)}
 	send={(dry_run) => {
 		const body = {
 			code: code.trim(),
@@ -65,7 +67,7 @@
 			longitude: number(longitude),
 			enabled
 		};
-		const since = behind === lies || again.since === undefined ? {} : { rebuild_from: again.since };
+		const since = !walled || again.since === undefined ? {} : { rebuild_from: again.since };
 		return old
 			? api.PUT('/sites/{id}', {
 					params: {
@@ -111,9 +113,9 @@
 				old?.behind && { id: Number(old.behind.id), name: old.behind.name }
 			)}
 			error={wrong.of('behind_id')}
-			help="For a DMZ, or for people on a VPN: the site that has the firewall. What they send then counts there."
+			help="For a DMZ, or for people on a VPN: the site that has the firewall. What they send then counts only as it arrives from there."
 		/>
-		{#if old && behind !== lies}<CountAgain {again} error={wrong.of('rebuild_from')} />{/if}
+		{#if walled}<CountAgain {again} error={wrong.of('rebuild_from')} />{/if}
 		<Field
 			label="Latitude"
 			inputmode="decimal"

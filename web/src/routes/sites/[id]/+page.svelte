@@ -102,7 +102,10 @@
 		/>
 		<OtherEndPanel />
 		<Panel title="Its routers" height={120} ask={routers}>
-			{#snippet children(a)}<Routers rows={a.items} behind={s?.behind?.name} />{/snippet}
+			{#snippet children(a)}<Routers
+					rows={a.items}
+					gateway={s?.behind && { name: s.behind.name, counted_by: site.data?.counted_by ?? [] }}
+				/>{/snippet}
 		</Panel>
 		<ConversationsPanel height={480} />
 	</div>

@@ -245,7 +245,7 @@ One list for the collector, the pages and the CSV:
 |---|---|---|
 | `hosts` | Users or servers | Counted |
 | `cloud` | A cloud network | Counted |
-| `firewall` | The Internet firewall, seen from inside | Counted when the source is outside the enterprise, or at a site that lies behind this firewall |
+| `firewall` | The Internet firewall, seen from inside | Counted when the source is outside the enterprise, or at a site that lies behind this firewall. Such a source counts on no other role |
 | `wan` | The WAN | Kept |
 | `router` | Another router of the enterprise: a core, a hub, a peer | Kept |
 | `tunnel` | The far end of a tunnel that this router ends. Its outer packets arrive on another interface | Kept |
@@ -282,9 +282,8 @@ were reporting, and the share of records lost on the way. Each answer to a query
 this, so a page can show a gap as a gap.
 
 - **Outbound traffic of a site** is counted by the site's own counting routers. For a site behind the firewall of another
-  one, such as a DMZ or a VPN, it is counted by the routers there with an interface of the role `firewall`, as long as no router of the
-  site itself has `hosts` or `cloud`. When that gateway has no such interface, 0 routers are expected. A minute keeps the sites that it had: a new
-  setting does not change it.
+  one, such as a DMZ or a VPN, it is counted by the routers there with an interface of the role `firewall`, and by no router of its own. When that
+  gateway has no such interface, 0 routers are expected. A minute keeps the sites that it had: a new setting does not change it.
 - **Inbound traffic** is counted where it entered: nearly all of it at data centers and
   gateways. So its coverage is that of their counting routers, the site's own too when it is one. For a field site with a line
   of its own to the Internet, it is also that of its routers with an interface of the role firewall.
@@ -314,7 +313,8 @@ this, so a page can show a gap as a gap.
   it: 0 routers expected, share 0. So a total says that it lacks the sites that are not
   connected yet. The page of the site says that nothing measures what leaves it.
 - **After a role is set, or a firewall for a site, and old flows are counted again,** the worker writes the coverage of that
-  time again too, for all sites by the settings of now.
+  time again too, for all sites by the settings of now. So it also gives a new mark to all that the sites behind a firewall sent in that
+  time: two routers report such a packet, and their marks must go by the same settings.
 
 ## Settings (PostgreSQL)
 

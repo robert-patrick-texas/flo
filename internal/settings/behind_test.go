@@ -174,6 +174,9 @@ func TestASiteIsCountedAgain(t *testing.T) {
 	if n := b.count("SELECT count(*) FROM job WHERE kind = 'rebuild' AND input->>'kind' = 'site' AND (input->>'id')::bigint = $1 AND abs(extract(epoch FROM run_at - (input->>'to')::timestamptz)) < 0.001 AND run_at > now()", dmz); n != 1 {
 		t.Errorf("%d jobs count it again", n)
 	}
+	if _, _, err = b.UpdateSite(b.ctx, b.admin, dmz, 2, in, from, false); err != nil || b.count("SELECT count(*) FROM job") != 2 { // its ranges came since, and the site itself did not change
+		t.Errorf("counted again later: %v", err)
+	}
 	_, _, err = b.UpdateSite(b.ctx, audit.Actor{Viewer: model.Viewer{Role: model.Operator}}, dmz, 2, in, from, false)
 	b.wants(err, "refused")
 }

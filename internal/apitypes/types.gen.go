@@ -8275,7 +8275,7 @@ type Site struct {
 	// Behind A thing with its name, so that a page can link to it.
 	Behind Ref `json:"behind,omitempty,omitzero"`
 
-	// BehindId The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself
+	// BehindId The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts only where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself
 	BehindId *int64   `json:"behind_id"`
 	Busiest  SiteBusy `json:"busiest,omitempty,omitzero"`
 
@@ -8458,7 +8458,7 @@ type SiteExits struct {
 
 // SiteInput defines model for SiteInput.
 type SiteInput struct {
-	// BehindId The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself
+	// BehindId The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts only where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself
 	BehindId *int64 `json:"behind_id"`
 
 	// Code What people type, and what a CSV names

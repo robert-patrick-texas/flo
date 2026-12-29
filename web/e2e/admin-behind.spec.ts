@@ -33,7 +33,7 @@ test('a person says whose firewall a site lies behind, and counts the past again
 	expect(offered[0]).toBe('No other site');
 	expect(offered.some((x) => x.startsWith('S01 '))).toBe(false); // itself
 	expect(offered.some((x) => x.startsWith('S02 '))).toBe(false); // it lies behind another one
-	await expect(form.getByLabel('Count stored flows again too')).toHaveCount(0); // nothing changes yet
+	await expect(form.getByLabel('Count stored flows again too')).toHaveCount(0); // it lies behind none
 	await behind.selectOption({ label: 'DC1 Data center 1' });
 	await form.getByLabel('Count stored flows again too').check();
 	const from = form.getByLabel('From');
@@ -53,10 +53,35 @@ test('a person says whose firewall a site lies behind, and counts the past again
 	]);
 });
 
+test('the past of a site behind a firewall can be counted again later too', async ({ page }) => {
+	await vpn(page);
+	const all = sent(page, 'PUT', '/sites/102');
+	const asked: (string | null)[] = [];
+	page.on('request', (r) => {
+		if (r.method() === 'PUT') asked.push(new URL(r.url()).searchParams.get('rebuild_from'));
+	});
+	await open(page, '/admin/places');
+	await page
+		.getByRole('button', { name: /Change.*S02/ })
+		.first()
+		.click();
+	const form = page.getByRole('dialog');
+	await expect(form.getByLabel('Behind the firewall of')).toHaveValue('201');
+	await form.getByLabel('Count stored flows again too').check(); // its ranges came after its gateway
+	await form.getByLabel('From').fill('2026-12-24T00:00');
+	await form.getByRole('button', { name: 'Check' }).click();
+	await form.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByText('S02 is saved.')).toBeVisible();
+	expect(all[1]?.body).toMatchObject({ code: 'S02', behind_id: 201 });
+	expect(asked).toEqual(['2026-12-24T05:00:00.000Z', '2026-12-24T05:00:00.000Z']);
+});
+
 test('the page of the site says where it lies, and who counts it', async ({ page }) => {
+	let counters: Schema['Ref'][] = [{ kind: 'router', id: '401', name: 'dc1-inside-r01' }];
 	await says(page, '/routers?*site=101*', { items: [], total: 0 });
 	await changes<Schema['SitePage']>(page, '/sites/101/page', (json) => {
 		Object.assign(json.site, { behind_id: 201, behind: DC1 });
+		json.counted_by = counters;
 	});
 	await open(page, '/sites/101');
 	await expect(page.getByRole('link', { name: 'Behind the firewall of DC1' })).toHaveAttribute(
@@ -64,9 +89,14 @@ test('the page of the site says where it lies, and who counts it', async ({ page
 		/\/sites\/201/
 	);
 	await expect(panel(page, 'Its routers')).toContainText(
-		'It has no router of its own. The routers of DC1 at the firewall count what it sends.'
+		'What this site sends counts at dc1-inside-r01, as it arrives from the firewall of DC1.'
 	);
 	await accessible(page);
+	counters = [];
+	await open(page, '/sites/101');
+	await expect(panel(page, 'Its routers')).toContainText(
+		'Nothing counts what this site sends: no router of DC1 has an interface with the role firewall.'
+	);
 });
 
 test('Data quality says what to do about traffic from a firewall', async ({ page }) => {

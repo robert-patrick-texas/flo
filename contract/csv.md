@@ -25,7 +25,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | Column | Value |
 |---|---|
 | `kind` | `field` (the default), `data-center` or `gateway`: a data center or place that leads to the Internet. A cloud network is a site of the kind `data-center` |
-| `behind` | The code of the site whose firewall this one lies behind, such as `DC1` for a DMZ or a VPN there. What comes from its addresses then [counts where it arrives from that firewall](flows.md). That site lies behind none itself. `none` takes it away. The other site can have a later line |
+| `behind` | The code of the site whose firewall this one lies behind, such as `DC1` for a DMZ or a VPN there. What comes from its addresses then [counts only where it arrives from that firewall](flows.md). That site lies behind none itself. `none` takes it away. The other site can have a later line |
 | `address` of a router | The one that it sends flows from |
 | `position` | `site-core`, `site-edge`, `hub`, `cloud-edge`, `inside` or `internet-edge` |
 | `interfaces_from` | `vakr`, `snmp`, `router` or `csv`. `snmp` takes the default credential |

@@ -86,7 +86,8 @@ export const UNKNOWN: Record<Schema['UnknownTraffic']['kind'], string> = {
 	'wrong-site': 'At another site than its range says',
 	'nat-gap': 'Inside address at the Internet edge',
 	spoofed: 'Address that cannot be real',
-	'from-firewall': 'From a firewall, not counted'
+	'from-firewall': 'From a firewall, not counted',
+	'around-firewall': 'Around its firewall, not counted'
 };
 
 export const IMPORTS: Record<Schema['ImportHealth']['state'], { name: string; tone: Tone }> = {

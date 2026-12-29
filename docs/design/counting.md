@@ -119,9 +119,13 @@ An example, with the address of a person on the VPN, 198.51.100.10 (VPN East, be
 - **The gateway is a name, and not a yes or no.** Else step 6 would count the packet of step 5 again.
 - **A site behind a firewall has no site behind it,** and lies behind one firewall only. People who can come in at several places need a pool of
   addresses for each place, and so a site for each.
-- **A router inside the DMZ counts for itself.** When it has the role `hosts`, it counts what its servers send, and the gateway does not count
-  that again. Both cannot count: the same packet crosses the two.
-- **Data quality lists the rest** of what comes from a firewall with an enterprise address and does not count.
+- **Nowhere else.** On `hosts` and `cloud` such traffic is kept, also at a router inside the DMZ: the same packet arrives from the firewall too. So the
+  mark hangs on the record and the settings alone, and not on which router stood where at the time. Counting the past again never doubles it.
+- **The price:** what never crosses the firewall does not count, such as traffic between two networks of one DMZ. Where a router or an interface sees all
+  traffic of a DMZ, it gets the role `hosts`, and the site no gateway. Never both.
+- **A gateway has no date.** A DMZ that really moves to another data center gets a new site there. When the old site just gets the new gateway, and somebody counts the
+  past again, its older flows are in no total: they came from another firewall.
+- **Data quality lists the rest:** what comes from a firewall with an enterprise address and does not count, and what a site behind a firewall sends around it.
 
 [flows.md](../../contract/flows.md) has the cases 21 to 23, and 11 for what a firewall turns back.
 

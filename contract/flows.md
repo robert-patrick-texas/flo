@@ -29,9 +29,14 @@ inside router, and neither of those counts it. A retired router is no peer.
 | At a site that lies behind the firewall of the site of this router | Traffic of a DMZ or a VPN | counted |
 | At any other site, or at none | Traffic that the firewall turned back. It has counted at its entry | kept |
 
+**What comes from a site behind a firewall counts there, and nowhere else.** On `hosts` and `cloud` it is kept, whichever router has them and wherever flo has that
+router: the same packet arrives from the firewall too. The mark follows from the record and the settings alone, so a rebuild gives what a new record would get.
+
 - **It must be that very gateway.** With a yes or no alone, what DMZ1 sends to DC2, and the firewall of DC2 turns back, would count twice.
-- **A router of the site itself goes first.** When a DMZ has a router with `hosts` or `cloud`, that one counts what crosses it. The same packet then arrives from
-  the firewall, so the gateway keeps it. What reaches the firewall without that router counts nowhere: give the site no `hosts` router, or all of its networks one.
+- **The peer router rule does not touch these sources.** The peer counts on `hosts` and `cloud`, and so nothing of them. When the gateway passes such a packet over
+  its LAN to a second router, the first one counts it.
+- **What never crosses the firewall does not count,** such as traffic between two networks of one DMZ, or a DMZ with an interface of its own on a router. Data
+  quality lists it. Where a router or an interface sees all traffic of a DMZ, give it `hosts` and the site no gateway. Never both.
 
 | # | Traffic | Counts, and where it arrived | Row | Nothing selected | Other records |
 |---|---|---|---|---|---|

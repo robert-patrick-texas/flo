@@ -8440,7 +8440,7 @@ export interface components {
         SiteInput: {
             /**
              * Format: int64
-             * @description The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself
+             * @description The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts only where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself
              * @example null
              */
             behind_id?: number | null;

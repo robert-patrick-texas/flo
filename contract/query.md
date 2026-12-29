@@ -224,8 +224,9 @@ comes from the range around it, and a note says so.
 | In, when a term names far sites | `out` of those sites: it is counted where it enters |
 | In, else | `in` of the near sites. For a field site with a line of its own to the Internet, the row has the routers of that line too. When a data center or gateway is selected: also `out` of every field site, because those send to it |
 
-The `out` row of a site behind the firewall of another one (D-64) stands for the routers there that face the firewall: they count what it sends. Where a router of
-the site itself has `hosts` or `cloud`, it stands for that one. The page of a silence names the router with its own site.
+The `out` row of a site behind the firewall of another one (D-64) stands for the routers there with an interface of the role `firewall`: only they count what it
+sends. A silence names the router with its own site. In this table such a site is a field site, whatever its kind: its `out` row is read like theirs, and its
+routers count nothing for others.
 
 - **The near sites** come from any term: the site itself, those of the region, the site of the range of a host, or the sites of all
   ranges of a label or an organization. With nothing selected they are all sites that have a row.
