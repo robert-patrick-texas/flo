@@ -19,6 +19,7 @@ type Packet struct {
 	addr  netip.Addr
 	to    netip.Addr
 	from  *place // for one of a site behind a firewall
+	in    *World
 }
 
 // hop is a packet at one router: the role of the side on which it arrives, and of the one by which it leaves. The router makes a record of
@@ -37,7 +38,7 @@ var public = netip.AddrFrom4([4]byte{198, 18, 0, 9})
 // Records are what the routers send of it, at a time in ms. Its number is in the bytes.
 func (p *Packet) Records(number int, at int64) (out []model.Record) {
 	for _, h := range p.hops {
-		r := model.Record{Router: h.router, InIf: uint32(h.in), OutIf: uint32(h.out), NextHop: h.next, Start: at, End: at + 1000, Exported: at + 1000, Received: at + 1000,
+		r := model.Record{Router: h.router, InIf: p.in.index(h.router, h.in, at+1000), OutIf: p.in.index(h.router, h.out, at+1000), NextHop: h.next, Start: at, End: at + 1000, Exported: at + 1000, Received: at + 1000,
 			Src: p.addr, Dst: p.to, Protocol: 6, SrcPort: 50000, DstPort: 443, Bytes: uint64(1000 + number), Packets: 1}
 		if h.made.leaving {
 			left := r
@@ -56,6 +57,7 @@ func (p *Packet) Records(number int, at int64) (out []model.Record) {
 
 // ready says what each router makes of the packet, by the monitors that it has now.
 func (w *World) ready(x *Packet) {
+	x.in = w
 	for i := range x.hops {
 		h := &x.hops[i]
 		h.made = meter{w.meters[h.router*roles+uint32(h.in)].arriving, w.meters[h.router*roles+uint32(h.out)].leaving}

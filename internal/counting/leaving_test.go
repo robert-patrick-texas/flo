@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 	"net/netip"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/counting/madeup"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -73,6 +74,9 @@ func TestOneRecordOfTwoCounts(t *testing.T) {
 	seen := map[[2]int]int{}
 	for seed := range uint64(400) {
 		w := madeup.New(rand.New(rand.NewPCG(seed, 67)))
+		if seed%2 == 1 {
+			w.Renumber(time.UnixMilli(at + int64(seed%4)*500)) // before the packets, or after them
+		}
 		var all []madeup.Packet
 		for range 6 {
 			for range 30 {

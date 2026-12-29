@@ -20,10 +20,13 @@ import (
 // it. After one rebuild of any kind, also of one range that only one of the two records of a packet has, every record has the mark that a new one
 // would get. So each packet counts once where the router made the record that the settings of now ask for, and else not at all.
 func TestAnyRebuildSettlesTheMeasuring(t *testing.T) {
-	for seed := range uint64(12) {
+	for seed := range seeds(12) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
 			w := madeup.New(rand.New(rand.NewPCG(seed, 68)))
+			if seed%2 == 1 {
+				w.Renumber(time.Date(2026, 12, 14, 10, 30, 0, 0, time.UTC))
+			}
 			h := newHistory(t, w, w.Remeasure)
 			now := &w.Settings
 			site := now.Sites[len(now.Sites)-1].ID

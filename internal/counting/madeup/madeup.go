@@ -23,6 +23,8 @@ type World struct {
 	behind  []*place
 	inside  map[*place]uint32 // the router at the firewall
 	meters  map[uint32]*meter // by the ID of the interface
+	turn    int64             // ms: when the routers gave the indexes of their interfaces to others. 0: never
+	later   map[uint32]uint32 // the index since then, by the ID of the interface
 }
 
 // meter says which records a router makes at an interface.
@@ -121,6 +123,36 @@ func (w *World) onLANs(router uint32) {
 			}
 		}
 	}
+}
+
+// Renumber has some routers give the indexes of their interfaces to others at a time, as a restart can.
+func (w *World) Renumber(at time.Time) {
+	w.turn, w.later = at.UnixMilli(), map[uint32]uint32{}
+	for _, r := range w.Settings.Routers {
+		if w.r.IntN(2) == 0 {
+			continue
+		}
+		var own []*model.Interface
+		for i := range w.Settings.Interfaces {
+			if x := &w.Settings.Interfaces[i]; x.Router == r.ID {
+				own = append(own, x)
+			}
+		}
+		for i, j := range w.r.Perm(len(own)) {
+			w.later[own[i].ID] = own[j].Indexes[0].Index
+		}
+		for _, x := range own {
+			x.Indexes = []model.IndexPeriod{{Index: x.Indexes[0].Index, From: x.Indexes[0].From, To: &at}, {Index: w.later[x.ID], From: at}}
+		}
+	}
+}
+
+// index is the one that an interface has at a time in ms.
+func (w *World) index(router uint32, side model.Role, at int64) uint32 {
+	if i, moved := w.later[router*roles+uint32(side)]; moved && at >= w.turn {
+		return i
+	}
+	return uint32(side)
 }
 
 // Remeasure changes what a router at a field site measures, or what the settings say of it: rarely both at once. So people see the way of

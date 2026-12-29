@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"os"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -21,6 +23,14 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
+// seeds is how many random networks a test tries. FLO_TEST_SEEDS asks for more.
+func seeds(usual uint64) uint64 {
+	if n, err := strconv.ParseUint(os.Getenv("FLO_TEST_SEEDS"), 10, 32); err == nil {
+		return n
+	}
+	return usual
+}
+
 // history is a random network whose packets arrived while people changed its settings.
 type history struct {
 	*world
@@ -35,8 +45,8 @@ func newHistory(t *testing.T, w *madeup.World, change func()) *history {
 	for range 6 {
 		rules, table := counting.New(&w.Settings), ranges.TableOf(&w.Settings)
 		for range 40 {
-			x := w.Packet()
-			for _, r := range x.Records(len(h.packets), h.at.UnixMilli()) {
+			x, when := w.Packet(), h.at.Add(time.Duration(len(h.packets)*7919%3600)*time.Second)
+			for _, r := range x.Records(len(h.packets), when.UnixMilli()) {
 				src, dst := table.Find(r.Src), table.Find(r.Dst)
 				in, role := rules.Input(&r)
 				h.records = append(h.records, model.Flow{Record: r, SrcFacts: src.Facts, DstFacts: dst.Facts, InRole: role, Mark: rules.Mark(&r, in, role, src.Facts), Category: 1, Rule: 1, Initiator: model.BySource, Settings: 1})
@@ -67,17 +77,20 @@ func (h *history) rows() (out []row) {
 func (h *history) rebuilt(s *model.Settings, kind apitypes.RebuildKind, id int64, ports ...int64) Result {
 	h.t.Helper()
 	r := h.rebuilder(h.jobs, s, &flod{world: h.world, version: s.Version})
-	return h.rebuild(r, settings.RoleRebuild{Interfaces: ports, Rebuild: apitypes.Rebuild{Kind: kind, Id: id, From: h.at.Add(-time.Hour), To: h.at.Add(time.Hour)}})
+	return h.rebuild(r, settings.RoleRebuild{Interfaces: ports, Rebuild: apitypes.Rebuild{Kind: kind, Id: id, From: h.at.Add(-time.Hour), To: h.at.Add(2 * time.Hour)}})
 }
 
 // TestARandomPastIsCountedOnce: people changed gateways, roles, routers, ranges and what the routers measure while the records came. A rebuild by site, by range or by
 // role gives each record that it touches what a new record would get, and leaves the others. After one of all routers each packet counts once
 // at most, and one of a site behind a firewall as often as it arrived from there.
 func TestARandomPastIsCountedOnce(t *testing.T) {
-	for seed := range uint64(12) {
+	for seed := range seeds(12) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
 			w := madeup.New(rand.New(rand.NewPCG(seed, 66)))
+			if seed%2 == 1 { // the routers give their indexes to others in the middle of it
+				w.Renumber(time.Date(2026, 12, 14, 10, 30, 0, 0, time.UTC))
+			}
 			h := newHistory(t, w, func() { w.Change(); w.Remeasure() })
 			now := &w.Settings
 			one := now.Sites[len(now.Sites)-1].ID // of one behind a firewall, where there is one
