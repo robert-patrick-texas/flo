@@ -66,10 +66,7 @@ func TestTheRecordsOfBeforeSayWhetherTheyLeft(t *testing.T) {
 			testdb.Must(t, chdb.Exec(t.Context(), pool, step))
 		}
 		for i, r := range records {
-			want := uint64(0)
-			if r.mark == model.Extra && !r.is.Impossible() {
-				want = 2
-			}
+			want := map[bool]uint64{true: 2}[r.mark == model.Extra && !r.is.Impossible()]
 			if got, err := chdb.Number(t.Context(), pool, fmt.Sprintf("SELECT sum(leaving) AS n FROM flow WHERE router = %d", i)); err != nil || got != want {
 				t.Errorf("after %s, a record that is %s with %d bytes in %d packets left %d times, want %d (%v)", step, r.mark, r.is.Bytes, r.is.Packets, got, want, err)
 			}
