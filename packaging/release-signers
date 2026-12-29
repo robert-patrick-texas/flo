@@ -1,3 +1,4 @@
 # The keys that sign the releases of flo, in the form of ssh-keygen: "flo-release namespaces="flo-release" TYPE KEY".
-# flo self-update installs a release only when one of them has signed it. There is no key here yet, so it refuses every
-# release. Only the maintainer adds one.
+# flo self-update installs a release only when one of them has signed it. Only the maintainer adds one. The fingerprint is in
+# README.md, so that a person can compare the two.
+flo-release namespaces="flo-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFHy6PjNd8Ashf9Q0vXSTli2drarYgQxtVlrVXsXW/jp

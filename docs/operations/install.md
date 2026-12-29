@@ -28,11 +28,13 @@ version=1.2.3   # the release that you want
 base=https://github.com/robert-patrick-texas/flo/releases/download/v$version
 curl -fL -O "$base/flo_${version}_amd64.deb" -O "$base/SHA256SUMS" -O "$base/SHA256SUMS.sig"
 curl -fLO "https://raw.githubusercontent.com/robert-patrick-texas/flo/v$version/packaging/release-signers"
+grep -v '^#' release-signers | awk 'NF {print $3, $4}' | ssh-keygen -lf -   # the fingerprint of the key
 ssh-keygen -Y verify -f release-signers -I flo-release -n flo-release -s SHA256SUMS.sig < SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-The last two commands must say `Good "flo-release" signature` and `OK`. If one does not, stop.
+**Compare the fingerprint with the one in the [README](../../README.md#releases).** The last two commands must say `Good "flo-release" signature` and `OK`. If one
+of the three is wrong, stop.
 
 ## 2. Install it
 

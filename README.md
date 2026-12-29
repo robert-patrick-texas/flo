@@ -10,6 +10,15 @@ A NetFlow monitoring and analytics tool.
 - [Use flo](docs/guide/README.md): the first steps, each page, and a demo network to try it with.
 - [Update it](docs/operations/update.md), and [back it up](docs/operations/backup.md).
 
+## Releases
+
+Each release is on [GitHub](https://github.com/robert-patrick-texas/flo/releases), and the maintainer signs its list of checksums. `flo self-update` installs nothing
+without that signature. For the first installation, [check it yourself](docs/operations/install.md#1-get-the-package). The key has this fingerprint:
+
+```
+SHA256:HU+9tHTIY2kneSHXt6rjEkQCbPssCUAsTwoJhQDi05s
+```
+
 ## Aims
 
 - **Works with the other tools.** flo works beside [hirdir](https://github.com/robert-patrick-texas/hirdir) (inventory), [vakr](https://github.com/robert-patrick-texas/vakr) (performance and
