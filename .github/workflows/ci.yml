@@ -34,9 +34,19 @@ jobs:
       - run: sudo sysctl -w net.core.rmem_max=134217728
       - run: make check
 
+  # In two halves at the same time: in one piece it took 43 minutes. The four packages of the first half are the slow ones.
   databases:
+    name: databases (${{ matrix.half }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - half: slow packages
+            take: -E
+          - half: all others
+            take: -vE
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -56,7 +66,7 @@ jobs:
           sudo systemctl start postgresql@19-main # the service is switched off in the image
           sudo -u postgres createuser --superuser "$USER"
       # Without cmd/flod: it needs no database, the job go tests it, and its tests under load want the processors for themselves.
-      - run: make test-db PKG="$(go list ./... | grep -v '/cmd/flod$' | tr '\n' ' ')"
+      - run: make test-db PKG="$(go list ./... | grep -v '/cmd/flod$' | grep ${{ matrix.take }} '/internal/(api|demo|flogen|setup)$' | tr '\n' ' ')"
 
   web:
     runs-on: ubuntu-26.04

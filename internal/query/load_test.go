@@ -202,8 +202,8 @@ func healthy(t *testing.T, p *chpool.Pool, from, to time.Time, broken func(site 
 func querier(p *chpool.Pool, s *model.Settings, change ...func(*Options)) *Querier {
 	clock := new(model.TestClock)
 	clock.Set(now)
-	o := Options{Pool: p, Settings: fake.Settings{S: s}, Clock: clock, Limits: func() Limits {
-		return Limits{Timeout: 20 * time.Second, Memory: 4 << 30, ReadRecords: 1e9, AtOnce: 16, PerAccount: 6, Cores: 4, ExportRows: 1e6, ExportSize: 1 << 30}
+	o := Options{Pool: p, Settings: fake.Settings{S: s}, Clock: clock, Limits: func() Limits { // the time is for a slow machine: a test of the limit sets its own
+		return Limits{Timeout: 2 * time.Minute, Memory: 4 << 30, ReadRecords: 1e9, AtOnce: 16, PerAccount: 6, Cores: 4, ExportRows: 1e6, ExportSize: 1 << 30}
 	}, Directory: fake.Directory{Hosts: map[netip.Addr]string{ip("198.18.1.10"): "s01-ws-010.example.com"}, AS: map[uint32]string{64500: "Example Cloud", 64501: "Example Suite"}}}
 	for _, c := range change {
 		c(&o)

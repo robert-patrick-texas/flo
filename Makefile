@@ -58,7 +58,7 @@ test: ## Go tests with the race detector, without a database. PKG= and RUN= choo
 	CGO_ENABLED=1 $(GOTEST) -race $(PKG)
 
 test-db: ## The same with PostgreSQL and a ClickHouse of its own. For two runs at once, give each a name and a port: LANE=store PORT=19110
-	CGO_ENABLED=1 $(WITH_CLICKHOUSE) $(LANE) $(PORT) 8g 8 $(GOTEST) -race -timeout 40m $(PKG)
+	CGO_ENABLED=1 $(WITH_CLICKHOUSE) $(LANE) $(PORT) 8g 8 $(GOTEST) -race -timeout 50m $(PKG)
 
 e2e: build ## The whole of flo with generated flows: PT-01, PT-02, PT-04, PT-05, PT-11, PT-12. FLO_TEST_SLOW=1 adds the case that takes 9 minutes
 	FLO_TEST_CONTAINER=flo-$(LANE)-e2e-ch $(WITH_CLICKHOUSE) $(LANE)-e2e $(PORT) 32g 16 $(GOTEST) -tags e2e -timeout 60m -count 1 -v ./tests/e2e/
