@@ -71,7 +71,11 @@ for version in 90.1.0 90.2.0 90.3.0; do release "$version"; done
 rm "$root/dist/pt14.${run:?}/tls/ca.key"
 cp "$here/github.py" "$here/inside.sh" "$work/"
 
-docker build --quiet --network host -t "$image:cache" -t "$image:pt14-$run" "$root/packaging/container" >/dev/null
+if [ -n "${FLO_TEST_IMAGE:-}" ]; then # as in packaging/tests/run.sh
+    docker tag "$FLO_TEST_IMAGE" "$image:pt14-$run"
+else
+    docker build --quiet --network host -t "$image:cache" -t "$image:pt14-$run" "$root/packaging/container" >/dev/null
+fi
 docker run --detach --name "$name" --privileged --cgroupns=private --network none --tmpfs /run --tmpfs /run/lock \
     -v "$root/packaging/tests:/test:ro" -v "$root/docs/operations:/guides:ro" -v "$work:/pt14:ro" "$image:pt14-$run" >/dev/null
 for _ in $(seq 60); do

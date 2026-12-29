@@ -8,13 +8,15 @@ on:
     # Texts that no test reads start nothing. The guides and the design files do: tests take their commands from there.
     paths: ['**', '!*.md', '!docs/*.md', '!docs/development/**']
   pull_request:
+  schedule:
+    - cron: '47 7 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: package-${{ github.ref }}
+  group: package-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -44,8 +46,37 @@ jobs:
           path: dist/flo_*_amd64.deb
           retention-days: 7
 
+  # The test server: Ubuntu with about 1 GB of packages for both databases. It takes minutes to make, so each night makes one, with the
+  # newest version of both, and the runs of the day take it. When there is none, this run makes it.
+  image:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: kept
+        if: github.event_name != 'schedule'
+        uses: actions/cache/restore@v6
+        with:
+          path: test-image.tar.zst
+          key: test-image-${{ hashFiles('packaging/container/**') }}-${{ github.run_id }}
+          restore-keys: test-image-${{ hashFiles('packaging/container/**') }}-
+          lookup-only: true
+      - if: steps.kept.outputs.cache-matched-key == ''
+        run: |
+          docker build --quiet --network host -t flo-package-test:ready packaging/container
+          docker save flo-package-test:ready | zstd -q -T0 -3 -o test-image.tar.zst
+          ls -lh test-image.tar.zst
+      - if: steps.kept.outputs.cache-matched-key == ''
+        uses: actions/cache/save@v6
+        with:
+          path: test-image.tar.zst
+          key: test-image-${{ hashFiles('packaging/container/**') }}-${{ github.run_id }}
+
   # Each machine builds its own packages: a package with the number of a later release, and those of PT-14, are for one test only.
   containers:
+    needs: image
     name: containers (${{ matrix.part }})
     strategy:
       fail-fast: false
@@ -76,9 +107,17 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: sudo sysctl -w net.core.rmem_max=134217728
+      - uses: actions/cache/restore@v6
+        with:
+          path: test-image.tar.zst
+          key: test-image-${{ hashFiles('packaging/container/**') }}-${{ github.run_id }}
+          restore-keys: test-image-${{ hashFiles('packaging/container/**') }}-
+          fail-on-cache-miss: true
+      - run: zstd -q -dc test-image.tar.zst | docker load && rm test-image.tar.zst
       - run: make web-build
         env:
           VITE_PACKAGE: 1
       - run: ${{ matrix.run }}
         env:
           FLO_SKIP_WEB: 1
+          FLO_TEST_IMAGE: flo-package-test:ready
