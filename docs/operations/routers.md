@@ -265,6 +265,11 @@ alone does not count it, because the firewall also turns back traffic that has c
 [Counting](../design/counting.md) has the whole rule. The names of the interfaces come from vakr, from SNMP, from the router or from a CSV: `interfaces_from`
 says it for each router.
 
+### Guests and tenants in a VRF of their own
+
+**Leave the flow monitor off their interfaces for now,** `input` and `output`. Their addresses can be the same as yours, and flo cannot tell them apart yet: their traffic
+would count for the wrong site. Without a monitor it is in no total. The [roadmap](../ROADMAP.md) has the way out (F-17).
+
 ## Check the numbers
 
 Compare one day of one interface with the counters of the router, in vakr or another tool. The bytes should agree within a few percent: flo has no layer 2
