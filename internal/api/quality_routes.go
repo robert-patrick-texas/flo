@@ -272,16 +272,9 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 	if err != nil {
 		return nil, err
 	}
-	states, err := query.Rows[struct {
-		Router  uint32
-		Missing []string
-	}](c.ctx(), s.Questions, c.who.Viewer, "SELECT router AS Router, arrayDistinct(arrayFlatten(groupArray(JSONExtract(state, 'missing', 'Array(String)')))) AS Missing FROM router_state FINAL GROUP BY router HAVING notEmpty(Missing)", &query.Args{})
+	learned, err := s.learned(c)
 	if err != nil {
 		return nil, err
-	}
-	missing := map[uint32][]string{}
-	for _, x := range states {
-		missing[x.Router] = x.Missing
 	}
 	now, blind := s.Settings.Current(), s.withoutAddresses()
 	out := []apitypes.RouterFault{}
@@ -297,9 +290,10 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 		if m.Quiet > 0 && m.reports(to) {
 			list = append(list, fault{"silent", "Nothing came for " + format.Length(time.Duration(m.Quiet)*time.Minute) + " of this period. At its end the router sends again.", "Look at the router and at the way to flo.", unix(m.QuietFrom)})
 		}
-		if f := missing[r.ID]; len(f) > 0 {
+		if f := learned[r.ID].Missing; len(f) > 0 {
 			list = append(list, fault{"missing-field", "It does not send " + strings.Join(f, ", ") + ".", "Add the fields to the flow record of the router. The guide for routers has one to copy.", from})
 		}
+		list = append(list, unlike(now, learned[r.ID].ArrivesToo, learned[r.ID].NotLeaving, from)...)
 		if names := blind[r.ID]; len(names) > 0 {
 			list = append(list, fault{"no-addresses", "Two routers of its site face hosts, and flo does not know the addresses of " + format.Some(names, 3) + ". Traffic between them can count twice.", "Give the addresses, link-local and shared ones too: by SNMP, vakr, a CSV or by hand.", from})
 		}

@@ -158,7 +158,9 @@ func (q *Querier) ExplainInterface(ctx context.Context, v model.Viewer, id int64
 		at = q.o.Clock.Now()
 	}
 	out := &model.InterfaceExplained{Interface: ix.ref("interface", x.ID), Router: ix.ref("router", x.Router), At: at.UTC(), Role: x.Role.String(), Source: x.Source, Counts: countsWords[x.Role]}
-	out.Counts += ix.aboutFirewall(x)
+	if out.Counts += ix.aboutFirewall(x); x.Leaving() {
+		out.Counts += " It is measured where the traffic leaves the router: the records of that count so, and those of its arrival do not."
+	}
 	i := slices.IndexFunc(x.Indexes, func(p model.IndexPeriod) bool { return !at.Before(p.From) && (p.To == nil || at.Before(*p.To)) })
 	if i < 0 {
 		out.Counts += " The settings know no index of it at this time."

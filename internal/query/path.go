@@ -277,7 +277,7 @@ func (q *Querier) blind(ctx context.Context, qu *question, p *period) ([]uint32,
 		for _, id := range out {
 			names = append(names, qu.ix.ref("router", id).Name)
 		}
-		p.cov.lacks("Not every interface of " + format.Some(names, few) + " reports what arrives. Where such a router is in one way only, that proves nothing.")
+		p.cov.lacks("Not every interface of " + format.Some(names, few) + " is measured as the settings say. Where such a router is in one way only, that proves nothing.")
 	}
 	return out, err
 }

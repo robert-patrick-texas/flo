@@ -60,6 +60,8 @@ func (s *Server) guess(c *call, items []apitypes.Sender) error {
 // senderSwap is how near the end of one router and the start of a sender are when they are perhaps the same.
 const senderSwap = 15 * time.Minute
 
+const maxNamedPorts = 100 // of a report, as in the contract
+
 // routerReport gives what flod learned from the router: its templates, its timeouts, and what is missing.
 func (s *Server) routerReport(c *call) (any, error) {
 	r, err := s.Settings.Routers.Get(c.ctx(), c.actor(), c.id())
@@ -80,7 +82,12 @@ func (s *Server) routerReport(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := &apitypes.RouterReport{Router: apitypes.Ref{Kind: "router", Id: strconv.FormatInt(r.Id, 10), Name: r.Name}, Domains: []apitypes.RouterDomain{}}
+	out := &apitypes.RouterReport{Router: apitypes.Ref{Kind: "router", Id: strconv.FormatInt(r.Id, 10), Name: r.Name}, Domains: []apitypes.RouterDomain{}, MeasuredLeaving: []apitypes.Ref{}}
+	for _, x := range s.Settings.Current().Interfaces {
+		if int64(x.Router) == r.Id && x.Leaving() && len(out.MeasuredLeaving) < maxNamedPorts {
+			out.MeasuredLeaving = append(out.MeasuredLeaving, s.Questions.Ref("interface", x.ID))
+		}
+	}
 	for _, row := range states {
 		var st model.RouterState
 		if err := json.Unmarshal([]byte(row.State), &st); err != nil {

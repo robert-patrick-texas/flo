@@ -33,6 +33,7 @@ type measured struct {
 	ClockMs                 int64
 	Sampling                uint32
 	Extra, Unmetered        bool
+	Leaves                  bool  // the settings ask for records of what leaves it, by one of its interfaces
 	Quiet, QuietFrom        int64 // the minutes in which it sent nothing, and the first of them
 	BadTime, Copies         float64
 	// When each fault was seen first in the period. 0: not at all.
@@ -63,6 +64,11 @@ func (s *Server) measures(ctx context.Context, v model.Viewer, routers []uint32,
 	out := map[uint32]*measured{}
 	for i := range rows {
 		out[rows[i].Router] = &rows[i]
+	}
+	for _, x := range s.Settings.Current().Interfaces {
+		if m := out[x.Router]; m != nil && x.Leaving() {
+			m.Leaves = true
+		}
 	}
 	return out, nil
 }
@@ -110,10 +116,11 @@ func (m *measured) faults(to, now time.Time) []fault {
 		silent = "Nothing came for " + format.Length(now.Sub(unix(m.Last))) + "."
 	}
 	put(!m.reports(to), fault{"silent", silent, "Look at the router and at the way to flo.", unix(cmp.Or(m.Last, m.QuietFrom))})
-	put(m.Unmetered, fault{"arrival-not-metered", "Traffic leaves the router that came in by an interface without metering. It counts nowhere.", "Turn on metering for arriving traffic on that interface.", unix(m.UnmeteredFrom)})
+	put(m.Unmetered, fault{"arrival-not-metered", "Traffic crosses the router that came in by an interface that it does not measure as the settings say. It counts nowhere.",
+		"Turn on metering for arriving traffic on that interface. Or say of it that it is measured where its traffic leaves, and give each LAN a monitor with output.", unix(m.UnmeteredFrom)})
 	put(m.Sampling > 1, fault{"sampled", fmt.Sprintf("It meters one packet in %d. Totals are too low by that much.", m.Sampling), "Turn sampling off.", unix(m.SampledFrom)})
 	put(m.LostAll >= lossFault, fault{"losing", fmt.Sprintf("%.1f%% of its records did not arrive, or could not be read.", 100*m.LostAll), "Look at the way to flo, and at the load of the router.", unix(m.LostFrom)})
-	put(m.Extra, fault{"egress-metering", "It also meters traffic that leaves. flo leaves those records out of totals.", "Turn off metering for leaving traffic.", unix(m.ExtraFrom)})
+	put(m.Extra && !m.Leaves, fault{"egress-metering", "It also meters traffic that leaves. flo leaves those records out of totals.", "Turn off metering for leaving traffic. Or say of the interface that the traffic comes in by that it is measured where it leaves.", unix(m.ExtraFrom)})
 	put(m.Copies > 0, fault{"copies", fmt.Sprintf("%.0f packets came twice, or held flows that another exporter of the router had sent. flo counted each flow once.", m.Copies),
 		"A router sends each packet once. Look for a second exporter in its settings, a mirror port, a device that copies flow packets, or a loop.", unix(m.CopiesFrom)})
 	off := time.Duration(m.ClockMs) * time.Millisecond
@@ -228,6 +235,6 @@ const senderNow = 5 * time.Minute
 
 // worst sorts faults by how much they hurt a total.
 func worst(a, b apitypes.RouterFault) int {
-	order := []apitypes.RouterFaultFault{"silent", "arrival-not-metered", "sampled", "losing", "no-addresses", "egress-metering", "copies", "missing-field", "clock", "bad-times"}
+	order := []apitypes.RouterFaultFault{"silent", "arrival-not-metered", "leaving-not-metered", "sampled", "losing", "no-addresses", "arrival-metered-too", "egress-metering", "copies", "missing-field", "clock", "bad-times"}
 	return cmp.Or(slices.Index(order, a.Fault)-slices.Index(order, b.Fault), cmp.Compare(a.Router.Name, b.Router.Name))
 }

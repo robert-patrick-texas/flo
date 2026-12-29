@@ -155,10 +155,21 @@ func (b *builder) packed() string {
 }
 
 // lines keeps of each router only the interfaces that it stands for: wan and firewall, else outside, else router. A
-// router without any of them stands for all of its interfaces.
+// router without any of them stands for all of its interfaces. A tunnel is there as its outer packets, in the line. But where every line is
+// measured on the LANs (D-66), no record has those, and the tunnel stands for itself.
 func (q *question) lines(named map[uint32]bool) {
-	level := func(r model.Role) int {
-		switch r {
+	outer := map[uint32]bool{} // the routers with a line that shows outer packets
+	for i := range q.ix.s.Interfaces {
+		if x := &q.ix.s.Interfaces[i]; (x.Role == model.RoleWAN || x.Role == model.RoleFirewall) && !x.Leaving() {
+			outer[x.Router] = true
+		}
+	}
+	level := func(x *model.Interface) int {
+		switch x.Role {
+		case model.RoleTunnel:
+			if x.Leaving() && !outer[x.Router] {
+				return 3
+			}
 		case model.RoleWAN, model.RoleFirewall:
 			return 3
 		case model.RoleOutside:
@@ -171,11 +182,11 @@ func (q *question) lines(named map[uint32]bool) {
 	best := map[uint32]int{}
 	for id := range q.chosen.interfaces {
 		x := q.ix.interfaces[id]
-		best[x.Router] = max(best[x.Router], level(x.Role))
+		best[x.Router] = max(best[x.Router], level(x))
 	}
 	for id := range q.chosen.interfaces {
 		x := q.ix.interfaces[id]
-		if l := level(x.Role); l == 0 || l < best[x.Router] {
+		if l := level(x); l == 0 || l < best[x.Router] {
 			delete(q.chosen.interfaces, id)
 		}
 	}

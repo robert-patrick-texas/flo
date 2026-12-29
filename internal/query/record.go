@@ -160,7 +160,11 @@ func (ix *index) whyMark(f *model.Flow) string {
 	case m == model.Extra && f.Impossible():
 		return "Its bytes do not fit its packets: no router can have seen that. So it is in no total."
 	case m == model.Extra:
-		return "The router metered it as it left. The record of its arrival decides what counts."
+		return ix.whyExtra(f)
+	case f.Leaving:
+		counted := *f
+		counted.Leaving = false
+		return ix.whyMark(&counted) + " The router metered it as it left, as the settings ask for this interface."
 	case m == model.Outside:
 		return "It was seen outside the firewall. It adds to the outside totals only."
 	case m == model.Counted && r == model.RoleFirewall && f.SrcFacts.Scope.Outside():
@@ -189,6 +193,20 @@ func (ix *index) whyMark(f *model.Flow) string {
 		return "Nobody has set the role of the interface that it arrived on. So it is not in any total."
 	}
 	return "It arrived on an interface that should carry no traffic, or it came from the router itself."
+}
+
+// whyExtra says why another record counts, and not this one: the settings ask for one of the two that a router can make of a packet.
+func (ix *index) whyExtra(f *model.Flow) string {
+	leaves := ix.interfaceAt(f.Router, f.InIf, f.Sent()).Leaving()
+	switch {
+	case f.Leaving && !leaves:
+		return "The router metered it as it left. The record of its arrival decides what counts."
+	case f.Leaving && f.Dst.IsMulticast():
+		return "It is multicast, and the router metered it as it left. It can leave by several interfaces, so none of these records counts."
+	case !f.Leaving && leaves:
+		return "What arrives on this interface is measured where it leaves the router. The record of that decides what counts."
+	}
+	return "This interface was measured at the other end of the router when it came. To count it, count the stored flows of the interface again."
 }
 
 // gatewayOf gives a site and the one whose firewall it lies behind. nil: none.

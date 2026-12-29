@@ -48,7 +48,8 @@ source is near. **In** means that the destination is near.
   router stands for its interfaces with the roles `wan` and `firewall`; without any, for those with `outside`; then
   `router`. So traffic between two routers of one site is not counted twice, and a line to the Internet at the site is there.
   A tunnel is there as its outer packets, which fill the line. Choose the interface of the tunnel (role `tunnel`) to see what is
-  inside. Several routers in a row are
+  inside. Where a router measures every line and the tunnel [on its LANs](../docs/operations/routers.md#both-directions-on-the-lans), no record has the
+  outer packets: there the tunnel stands beside the line. Several routers in a row are
   joined from the records: each direction of a conversation once, from the router that saw the most of it. Only in and out follow
   the interface: near and far follow the table above. In a ranking of ends by the number of `hosts`, in and out are those of the end,
   and not of the interface: see Numbers.
