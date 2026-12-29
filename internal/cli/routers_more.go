@@ -92,9 +92,18 @@ func reportTable(x apitypes.RouterReport, zone *time.Location) Table {
 			return "1 in " + format.Count(n) + ": totals are wrong"
 		}
 	}
+	leaving := func(v any) string {
+		switch asked := len(x.MeasuredLeaving) > 0; {
+		case v == true && asked:
+			return "yes, as the settings ask"
+		case asked:
+			return "no: the settings ask for it"
+		}
+		return showYesNo(v)
+	}
 	t := Table{Upright: true, Columns: []Column{{Name: "router"}, {Name: "domain"}, {Name: "format"}, {Name: "first", Show: at}, {Name: "last", Show: at}, {Name: "records_per_second", Show: showRate}, {Name: "packets_per_second", Show: showRate},
 		{Name: "active_seconds", Title: "ACTIVE TIMEOUT, SECONDS"}, {Name: "idle_seconds", Title: "INACTIVE TIMEOUT, SECONDS"}, {Name: "template_seconds", Title: "SECONDS BETWEEN TEMPLATES"}, {Name: "sampling", Show: sampling},
-		{Name: "egress", Title: "METERS LEAVING TRAFFIC", Show: showYesNo}, {Name: "missing", Title: "MISSING FIELDS"}, {Name: "unknown", Title: "FIELDS NOT KNOWN TO FLO"}, {Name: "options", Title: "OPTION DATA"}, {Name: "templates"}}}
+		{Name: "egress", Title: "METERS LEAVING TRAFFIC", Show: leaving}, {Name: "missing", Title: "MISSING FIELDS"}, {Name: "unknown", Title: "FIELDS NOT KNOWN TO FLO"}, {Name: "options", Title: "OPTION DATA"}, {Name: "templates"}}}
 	for _, d := range x.Domains {
 		var templates []string
 		for _, m := range d.Templates {
@@ -151,7 +160,8 @@ func routersInterfaces(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "interfaces [ROUTER]",
 		Short: "List interfaces with their roles and circuits",
-		Long:  "List the interfaces of one router, or of all. The role says what counts: an interface without one can hide traffic from the totals.\nTo set roles, use flo import interfaces.",
+		Long:  "List the interfaces of one router, or of all. The role says what counts: an interface without one can hide traffic from the totals.\n" +
+			"Measured is arriving as a rule. It is leaving where the router measures what arrives as it leaves, such as on the LANs.\nTo set both, use flo import interfaces.",
 		Example: "  flo routers interfaces s01-wan-r01\n  flo routers interfaces --role not-set\n" +
 			"  flo routers interfaces -o csv",
 		Args: cobra.MaximumNArgs(1), ValidArgsFunction: suggestions(a, "router"),
@@ -174,10 +184,10 @@ func routersInterfaces(a *App) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			t := Table{Columns: []Column{{Name: "router"}, {Name: "interface"}, {Name: "index"}, {Name: "role"}, {Name: "suggested_role", Title: "SUGGESTED"}, {Name: "speed", Show: showAs(apitypes.MeasureBitsPerSecond)}, {Name: "circuit"},
+			t := Table{Columns: []Column{{Name: "router"}, {Name: "interface"}, {Name: "index"}, {Name: "role"}, {Name: "measured"}, {Name: "suggested_role", Title: "SUGGESTED"}, {Name: "speed", Show: showAs(apitypes.MeasureBitsPerSecond)}, {Name: "circuit"},
 				{Name: "bytes_day", Title: "PAST DAY", Show: showAs(apitypes.MeasureBytes)}, {Name: "counted_day", Title: "COUNTED", Show: showPercent}, {Name: "description"}, {Name: "source", Data: true}, {Name: "site", Data: true}, {Name: "id", Data: true}}}
 			for _, x := range found.Items {
-				t.Rows = append(t.Rows, []any{x.Router.Name, x.Name, known(x.Index), string(x.Role), string(x.SuggestedRole), known(x.Speed), x.Circuit.Name, known(x.BytesDay), known(x.CountedDay), x.Description, x.Source, x.Site.Name, x.Id})
+				t.Rows = append(t.Rows, []any{x.Router.Name, x.Name, known(x.Index), string(x.Role), string(x.Measured), string(x.SuggestedRole), known(x.Speed), x.Circuit.Name, known(x.BytesDay), known(x.CountedDay), x.Description, x.Source, x.Site.Name, x.Id})
 			}
 			t.Notes = []string{format.Plural(int64(len(found.Items)), "interface") + "."}
 			return a.Print(found, t)

@@ -45,6 +45,7 @@
 			{ text: x?.site.name ? `at ${x.site.name}` : '', href: x && pageOf(x.site) },
 			{ text: x?.description ?? '' },
 			{ text: x ? (x.role === 'not-set' ? 'role not set' : ROLES[x.role]) : '' },
+			{ text: x?.measured === 'leaving' ? 'measured where its traffic leaves' : '' },
 			{
 				text: circuit
 					? `${circuit.name}${circuit.carrier ? `, ${circuit.carrier}` : ''}${circuit.backup ? ', backup' : ''}`

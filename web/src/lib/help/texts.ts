@@ -144,7 +144,8 @@ export const HELP: Readonly<Record<string, Help>> = {
 		'Data quality',
 		'Whether you can trust the numbers, and what is missing.',
 		'A gap is never drawn as zero.',
-		'An interface without a role is the most common cause of a total that is too small.'
+		'An interface without a role is the most common cause of a total that is too small.',
+		'A router that has monitors on its LANs only is right, when its tunnel and its line say that they are measured there.'
 	),
 	'/alerts': help(
 		'alerts',

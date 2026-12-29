@@ -216,7 +216,7 @@ func (r *router) draw(m *Model, w, h int) []string {
 			out = append(out, fmt.Sprintf("%d more parts of the router send. The web shows them.", len(a.Report.Domains)-2))
 			break
 		}
-		out = append(out, wrap(sends(d), w)...)
+		out = append(out, wrap(sends(d, len(a.Report.MeasuredLeaving) > 0), w)...)
 	}
 	if t, words := got[apitypes.Answer](m, "time"); t != nil {
 		out = append(out, m.traffic(t, w, max(2, h/6))...)
@@ -231,8 +231,8 @@ func (r *router) draw(m *Model, w, h int) []string {
 	return append(out, r.interfaces(a.Interfaces, w, h-len(out)-2)...)
 }
 
-// sends says what one part of a router sends.
-func sends(d apitypes.RouterDomain) string {
+// sends says what one part of a router sends. leaving: the settings ask for records of what leaves it.
+func sends(d apitypes.RouterDomain, leaving bool) string {
 	parts := []string{fmt.Sprintf("Sends %s, %s records/s", d.Format, rate(d.RecordsPerSecond))}
 	if d.ActiveSeconds != nil {
 		parts = append(parts, fmt.Sprintf("active timeout %.0f s", *d.ActiveSeconds))
@@ -245,8 +245,11 @@ func sends(d apitypes.RouterDomain) string {
 	default:
 		parts = append(parts, fmt.Sprintf("! SAMPLED 1 in %d: totals are wrong", d.Sampling))
 	}
-	if d.Egress {
+	switch {
+	case d.Egress && !leaving:
 		parts = append(parts, "! also meters what leaves")
+	case leaving && !d.Egress:
+		parts = append(parts, "! does not meter what leaves")
 	}
 	if len(d.Missing) > 0 {
 		parts = append(parts, "! misses "+strings.Join(d.Missing, ", "))

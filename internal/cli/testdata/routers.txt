@@ -102,9 +102,9 @@ From 2026-12-26 09:00:00 to 2026-12-26 10:00:00 (America/New_York). Read from th
 (exit 0)
 
 $ flo routers interfaces s01-wan-r01 --find s01-wan
-ROUTER       INTERFACE  INDEX  ROLE   SUGGESTED      SPEED  CIRCUIT  PAST DAY  COUNTED  DESCRIPTION
-s01-wan-r01  Te0/0/0        1  wan               10.0 Gbps            91.2 GB       0%  To the WAN
-s01-wan-r01  Te0/0/1        2  hosts             10.0 Gbps            91.2 GB       0%  Users and servers
+ROUTER       INTERFACE  INDEX  ROLE   MEASURED  SUGGESTED      SPEED  CIRCUIT  PAST DAY  COUNTED  DESCRIPTION
+s01-wan-r01  Te0/0/0        1  wan    arriving             10.0 Gbps            91.2 GB       0%  To the WAN
+s01-wan-r01  Te0/0/1        2  hosts  arriving             10.0 Gbps            91.2 GB       0%  Users and servers
 
 2 interfaces.
 

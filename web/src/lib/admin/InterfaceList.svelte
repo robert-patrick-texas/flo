@@ -101,6 +101,7 @@
 {/snippet}
 {#snippet roleOf(r: Row)}
 	{#if r.role === 'not-set'}<span class="unset">◆ Not set</span>{:else}{ROLES[r.role].name}{/if}
+	{#if r.measured === 'leaving'}<small class="second">Measured where it leaves</small>{/if}
 	{#if r.suggested_role && r.suggested_role !== r.role}
 		<small class="second">
 			Suggested: {ROLES[r.suggested_role].name}{r.suggested_why ? `. ${r.suggested_why}` : ''}

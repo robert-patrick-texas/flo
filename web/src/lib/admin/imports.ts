@@ -18,7 +18,7 @@ export const KINDS: readonly { value: Kind; name: string; columns: string }[] = 
 	{
 		value: 'interfaces',
 		name: 'Interfaces and roles',
-		columns: 'router, name, index, description, speed, role, class, addresses'
+		columns: 'router, name, index, description, speed, role, class, addresses, measured'
 	},
 	{
 		value: 'circuits',

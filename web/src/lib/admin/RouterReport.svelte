@@ -10,6 +10,17 @@
 	const time = (s: number | null): string => (s === null ? 'Not seen yet' : length(s));
 	const sampling = (n: number): string =>
 		n === 0 ? 'The router does not say' : n === 1 ? 'Off' : `1 of ${n} packets: totals are wrong`;
+	/** Whether the settings ask for records of what leaves the router, by one of its interfaces. */
+	const asked = $derived(report.measured_leaving.map((x) => x.name).join(', '));
+	const leaving = $derived((egress: boolean): [string, Tone?] =>
+		asked === ''
+			? egress
+				? ['Yes: flo leaves those records out', 'error']
+				: ['No']
+			: egress
+				? [`Yes, as the settings ask for ${asked}`]
+				: [`No, and the settings ask for it for ${asked}`, 'error']
+	);
 	/** Each line with the state that it is in. */
 	const facts = $derived((d: Domain): [string, string, Tone?][] => [
 		['Format', FORMATS[d.format]],
@@ -23,11 +34,7 @@
 		['Active timeout', time(d.active_seconds)],
 		['Idle timeout', time(d.idle_seconds)],
 		['Sends its templates every', time(d.template_seconds)],
-		[
-			'Metered when leaving too',
-			d.egress ? 'Yes: traffic counts twice' : 'No',
-			d.egress ? 'error' : undefined
-		],
+		['Metered when leaving too', ...leaving(d.egress)],
 		[
 			'Needed fields missing',
 			d.missing.join(', ') || 'None',

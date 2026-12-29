@@ -47,6 +47,10 @@ func TestWhatARouterSends(t *testing.T) {
 			t.Errorf("it does not say %q:\n%s", want, text)
 		}
 	}
+	page.Report.MeasuredLeaving = []apitypes.Ref{{Kind: "interface", Id: "1"}} // the settings ask for it
+	r.lacks("also meters what leaves")
+	d.Egress = false
+	r.wants("! does not meter what leaves")
 	page.Router.Health.Faults = []string{"One.", "Two.", "Three.", "Four."}
 	r.wants("! One.", "! Two.", "! 2 more").lacks("Three.")
 }

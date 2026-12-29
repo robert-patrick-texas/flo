@@ -1,16 +1,18 @@
 <script lang="ts">
-	/** Changes one interface: its role, its own addresses, and the class of what arrives. */
+	/** Changes one interface: its role, where it is measured, its own addresses, and the class of what arrives. */
 	import { untrack } from 'svelte';
 	import { api, type Schema } from '../api/client.ts';
 	import Field from '../forms/Field.svelte';
 	import { day } from '../time.ts';
 	import Editor from './Editor.svelte';
+	import { MEASURED, measuredHelp } from './measured.ts';
 	import { listOf, roleChoices } from './words.ts';
 
 	let { interface: old, onclose }: { interface: Schema['Interface']; onclose: () => void } =
 		$props();
 	const first = untrack(() => old);
 	let role = $state<string>(first.role);
+	let measured = $state<string>(first.measured);
 	let description = $state(first.description);
 	let extranet = $state(first.class === '' ? 'none' : first.class);
 	let addresses = $state((first.addresses ?? []).join('\n'));
@@ -19,6 +21,7 @@
 	/** Only what differs is sent. An empty field changes nothing (contract/openapi/routers.yaml). */
 	const body = $derived<Schema['InterfaceInput']>({
 		...(role === first.role ? {} : { role: role as Schema['InterfaceRole'] }),
+		...(measured === first.measured ? {} : { measured: measured as Schema['Measured'] }),
 		...(description === first.description ? {} : { description: description.trim() }),
 		...(extranet === (first.class || 'none') ? {} : { class: extranet }),
 		...(addresses === (first.addresses ?? []).join('\n') ? {} : { addresses: listOf(addresses) })
@@ -43,6 +46,13 @@
 			options={roleChoices}
 			error={wrong.of('role')}
 			help={first.suggested_why}
+		/>
+		<Field
+			label="What arrives here is measured"
+			bind:value={measured}
+			options={MEASURED}
+			error={wrong.of('measured')}
+			help={measuredHelp}
 		/>
 		{#if first.source === 'csv'}<Field
 				label="Description"

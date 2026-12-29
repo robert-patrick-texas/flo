@@ -7,6 +7,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // iface is the page of one interface: what filled this circuit?
@@ -35,7 +36,7 @@ func (o *iface) draw(m *Model, w, h int) []string {
 	}
 	x := a.Interface
 	out := []string{strong(cut("Interface "+x.Router.Name+" "+x.Name+" at "+x.Site.Name, w))}
-	facts := "Role " + roleWords(x.Role) + ", " + cmp.Or(x.Description, "no description")
+	facts := "Role " + roleWords(x.Role) + map[bool]string{true: ", measured where traffic leaves"}[x.Measured == model.MeasuredLeaving] + ", " + cmp.Or(x.Description, "no description")
 	if a.Circuit.Id != 0 {
 		facts += ", circuit " + a.Circuit.Name
 		if a.Circuit.Carrier != "" {

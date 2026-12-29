@@ -8,6 +8,8 @@
 
 	type Row = Schema['Interface'];
 	let { rows }: { rows: readonly Row[] } = $props();
+	const roleOf = (r: Row): string =>
+		ROLES[r.role] + (r.measured === 'leaving' ? ', measured where it leaves' : '');
 	const cols: Col<Row>[] = [
 		{
 			id: 'name',
@@ -17,7 +19,7 @@
 			sort: (r) => r.name
 		},
 		{ id: 'about', name: 'Description', text: (r) => r.description, minor: true },
-		{ id: 'role', name: 'Role', text: (r) => ROLES[r.role], sort: (r) => ROLES[r.role] },
+		{ id: 'role', name: 'Role', text: roleOf, sort: (r) => ROLES[r.role] },
 		{ id: 'circuit', name: 'Circuit', text: (r) => r.circuit?.name ?? '', minor: true },
 		{
 			id: 'bytes',
