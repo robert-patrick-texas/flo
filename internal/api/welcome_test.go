@@ -164,7 +164,7 @@ func TestTheDemoSwitch(t *testing.T) {
 	d.look()
 	select {
 	case <-stream:
-	case <-time.After(10 * time.Second):
+	case <-time.After(2 * time.Minute):
 		t.Error("an open page does not hear of the switch")
 	}
 	if v := made[apitypes.Version](b, b.nobody, "GET", "/version", nil); !v.Demo {

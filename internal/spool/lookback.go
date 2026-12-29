@@ -42,32 +42,45 @@ func (s *Spool) lookBack(ctx context.Context, f *feed) error {
 	if err != nil || missing == len(stored) {
 		return err
 	}
-	number := stored[missing].number
+	begin := s.firstAgain(stored[:missing])
 	many := fmt.Sprintf("%d batches", len(stored)-missing)
 	if missing == len(stored)-1 {
 		many = "1 batch"
 	}
 	text := fmt.Sprintf("The flow database %s lost %s that it had. The spool sends them again, and the corrections of these flows begin again too: look at the page Admin, Jobs.", f.db.Name(), many)
 	if missing == 0 && !all {
-		has, err := f.db.Has(ctx, stored[0].collector(s.o.Directory, s.o.Collector), number-1)
+		has, err := f.db.Has(ctx, stored[0].collector(s.o.Directory, s.o.Collector), begin.number-1)
 		if err != nil {
 			return err
 		}
 		if !has {
-			at := stored[0].first
-			text += fmt.Sprintf(" It does not hold older ones: what arrived before %s is missing, unless a backup has it.", at.UTC().Format(time.RFC3339))
+			text += fmt.Sprintf(" It does not hold older ones: what arrived before %s is missing, unless a backup has it.", begin.first.UTC().Format(time.RFC3339))
 			// The measures of the last minutes before it are in the batches that the spool still has.
-			f.losses = addLoss(f.losses, loss{Batch: number, To: at.UnixMilli() / minute})
+			f.losses = addLoss(f.losses, loss{Batch: begin.number, To: begin.first.UnixMilli() / minute})
 			s.keepLosses(f)
 		}
 	}
 	f.loads = nil // they know nothing of a new loss
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	f.stored, f.had = number-1, number-1
+	f.stored, f.had = begin.number-1, begin.number-1
 	s.note(text)
-	s.keepAgain(stored[missing].first)
+	s.keepAgain(begin.first)
 	return nil
+}
+
+// firstAgain gives the batch that the delivery begins with after a loss. there are the batches with flows that the database still has. A
+// batch with measures of the routers alone leaves no number, so nobody can say whether it is there: those right after the last one of
+// there go again too. A row that comes twice replaces itself.
+func (s *Spool) firstAgain(there []entry) entry {
+	number := uint64(0)
+	if len(there) > 0 {
+		number = there[len(there)-1].number
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	first, _ := s.after(number)
+	return first
 }
 
 // missing gives the place of the first batch that the database lost, or the length of the list.

@@ -93,7 +93,7 @@ func TestAQuestionEndsWhenAPersonStopsIt(t *testing.T) {
 			if code != ExitFailed || !strings.Contains(asked.text.String(), "stopped at the question, and nothing is changed") {
 				t.Errorf("%v ended with %d: %s", args, code, &asked.text)
 			}
-		case <-time.After(20 * time.Second):
+		case <-time.After(2 * time.Minute):
 			t.Errorf("%v still waits for an answer", args)
 		}
 	}

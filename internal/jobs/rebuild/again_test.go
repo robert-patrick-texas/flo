@@ -283,6 +283,7 @@ func TestALossUndoesNoCorrection(t *testing.T) {
 	for _, h := range health {
 		must(t, c.spool.PutHealth(t.Context(), h))
 	}
+	must(t, c.spool.Drain(t.Context())) // so the measures have a batch of their own, as in a quiet minute
 	put := func(list []model.Flow) {
 		for some := range slices.Chunk(list, 300) {
 			must(t, c.spool.Put(t.Context(), some))

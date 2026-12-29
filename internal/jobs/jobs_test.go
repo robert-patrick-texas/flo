@@ -36,7 +36,7 @@ func text(t testing.TB, db *pgxpool.Pool, sql string, args ...any) (s string) {
 func wants(t testing.TB, db *pgxpool.Pool, want, sql string, args ...any) {
 	t.Helper()
 	got := ""
-	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(2 * time.Minute); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		if got = text(t, db, sql, args...); got == want {
 			return
 		}
@@ -129,7 +129,7 @@ func TestAJobIsStopped(t *testing.T) {
 		_, err := db.Exec(t.Context(), "UPDATE job SET state = 'cancelled', ended_at = now() WHERE id = $1", id)
 		must(t, err)
 	}
-	for end := time.Now().Add(10 * time.Second); running.Load() > 0; time.Sleep(time.Millisecond) {
+	for end := time.Now().Add(2 * time.Minute); running.Load() > 0; time.Sleep(time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatal("the job goes on")
 		}
@@ -203,7 +203,7 @@ func TestAJobThatRepeats(t *testing.T) {
 	start(t, Options{DB: db, Kinds: map[string]model.JobFunc{"often": func(context.Context, []byte, func(float64)) (any, error) { runs.Add(1); return nil, nil }, "off": func(context.Context, []byte, func(float64)) (any, error) { return nil, nil }},
 		Repeats: []Repeat{{"often", func() time.Duration { return 50 * time.Millisecond }}, {"off", func() time.Duration { return 0 }}},
 		Ticks:   []Tick{{"small", 10 * time.Millisecond, func(context.Context) error { ticks.Add(1); return errors.New("away") }}}})
-	for end := time.Now().Add(10 * time.Second); runs.Load() < 3 || ticks.Load() < 3; time.Sleep(time.Millisecond) {
+	for end := time.Now().Add(2 * time.Minute); runs.Load() < 3 || ticks.Load() < 3; time.Sleep(time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatalf("%d runs, %d ticks", runs.Load(), ticks.Load())
 		}

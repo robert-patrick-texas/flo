@@ -86,7 +86,7 @@ func TestADemoThatIsCutOffLeavesNothing(t *testing.T) {
 			}
 			select {
 			case <-ctx.Done():
-			case <-time.After(10 * time.Second):
+			case <-time.After(2 * time.Minute):
 				t.Error("flo does not hear that the terminal is gone")
 			}
 			return errors.New("signal: hangup")

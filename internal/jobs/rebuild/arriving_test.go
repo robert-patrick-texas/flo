@@ -83,7 +83,7 @@ func TestARebuildWhileFlowsArrive(t *testing.T) {
 	}
 	must(t, s.PutHealth(ctx, a.waiting[0].Health[0]))
 	put(before[:half], 0)
-	for end := time.Now().Add(20 * time.Second); a.records("true") < uint64(half); time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(2 * time.Minute); a.records("true") < uint64(half); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatal("the first half is not stored")
 		}

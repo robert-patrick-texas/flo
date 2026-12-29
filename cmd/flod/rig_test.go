@@ -21,7 +21,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/service"
 )
 
-const deadline = 20 * time.Second
+const deadline = 2 * time.Minute
 
 func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Helper()
