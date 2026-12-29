@@ -193,15 +193,15 @@ func TestARecordKeepsItsFields(t *testing.T) {
 	db, o := database(t)
 	b := batch(1, 1, ten)
 	f := &b.Flows[0]
-	f.Mark, f.Tags, f.App, f.ClockShift = model.Kept, []uint32{100, 105}, "ms-teams", -90_500
+	f.Mark, f.Leaving, f.Tags, f.App, f.ClockShift = model.Kept, true, []uint32{100, 105}, "ms-teams", -90_500
 	if err := newStore(t, o).Prepare(b)(t.Context(), false); err != nil {
 		t.Fatal(err)
 	}
 	got := testdb.Text(t, db, `SELECT toString(tuple(router, domain, collector, batch, toUnixTimestamp64Milli(start), toUnixTimestamp64Milli(end), toUnixTimestamp64Milli(exported),
 		toUnixTimestamp64Milli(received), toUnixTimestamp(stored), clock_shift, src_port, dst_port, src_range, dst_range, src_site, dst_site, src_scope, dst_scope, src_class, dst_class,
-		src_as, dst_as, ip_version, protocol, tcp_flags, dscp, vrf, bytes, packets, in_if, out_if, in_role, category, rule, router_app, initiator, tags, mark, settings)) AS n FROM flow`)
+		src_as, dst_as, ip_version, protocol, tcp_flags, dscp, vrf, bytes, packets, in_if, out_if, in_role, category, rule, router_app, initiator, tags, mark, leaving, settings)) AS n FROM flow`)
 	s, d := f.SrcFacts, f.DstFacts
-	want := fmt.Sprintf("(%d,%d,1,1,%d,%d,%d,%d,%d,-90500,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,4,6,%d,%d,%d,%d,%d,%d,%d,2,%d,101,'ms-teams',%d,[100,105],2,57)",
+	want := fmt.Sprintf("(%d,%d,1,1,%d,%d,%d,%d,%d,-90500,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,4,6,%d,%d,%d,%d,%d,%d,%d,2,%d,101,'ms-teams',%d,[100,105],2,1,57)",
 		f.Router, f.Domain, f.Start, f.End, f.Exported, f.Received, ten.Unix(), f.SrcPort, f.DstPort, s.Range, d.Range, s.Site, d.Site, s.Scope, d.Scope, s.Class, d.Class,
 		s.AS, d.AS, f.TCPFlags, f.DSCP, f.VRF, f.Bytes, f.Packets, f.InIf, f.OutIf, f.Category, f.Initiator)
 	if got != want {

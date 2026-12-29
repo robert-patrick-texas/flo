@@ -229,6 +229,12 @@ func recordColumns(c *columns[model.Flow]) {
 	c.u8("initiator", func(f *model.Flow) uint8 { return uint8(f.Initiator) })
 	c.list("tags", func(f *model.Flow) []uint32 { return f.Tags })
 	c.u8("mark", func(f *model.Flow) uint8 { return uint8(f.Mark) })
+	c.u8("leaving", func(f *model.Flow) uint8 {
+		if f.Leaving {
+			return 1
+		}
+		return 0
+	})
 	c.u32("settings", func(f *model.Flow) uint32 { return f.Settings })
 }
 

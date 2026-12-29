@@ -61,7 +61,7 @@ func (r *Rebuilder) choose(ctx context.Context, w *work, in settings.RoleRebuild
 func (b *block) record(i int) (r model.Record) {
 	r = model.Record{Router: b.u32("router")[i], Start: int64(b.ms("start")[i]), End: int64(b.ms("end")[i]), Exported: int64(b.ms("exported")[i]), Received: int64(b.ms("received")[i]), ClockShift: b.i64("clock_shift")[i], Clock: b.i64("clock")[i],
 		Src: b.address("src_addr", i), Dst: b.address("dst_addr", i), SrcPort: b.u16("src_port")[i], DstPort: b.u16("dst_port")[i], Protocol: b.u8("protocol")[i], DSCP: b.u8("dscp")[i], VRF: b.u32("vrf")[i],
-		InIf: b.u32("in_if")[i], OutIf: b.u32("out_if")[i], Leaving: b.u8("mark")[i] == uint8(model.Extra), App: b.cols["router_app"].(*proto.ColLowCardinality[string]).Row(i)}
+		Bytes: b.u64("bytes")[i], Packets: b.u64("packets")[i], InIf: b.u32("in_if")[i], OutIf: b.u32("out_if")[i], Leaving: b.u8("leaving")[i] == 1, App: b.cols["router_app"].(*proto.ColLowCardinality[string]).Row(i)}
 	if b.u8("ip_version")[i] == 4 {
 		r.Src, r.Dst = r.Src.Unmap(), r.Dst.Unmap()
 	}

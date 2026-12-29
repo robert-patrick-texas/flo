@@ -24,7 +24,7 @@ type stored struct {
 // recordColumns are the columns of a list of records, in the order of the SELECT.
 const recordColumns = "router, domain, toUnixTimestamp64Milli(start) AS start_ms, toUnixTimestamp64Milli(end) AS end_ms, toUnixTimestamp64Milli(exported) AS exported_ms, toUnixTimestamp64Milli(received) AS received_ms, " +
 	"toInt64(toUnixTimestamp(stored)) AS stored_s, clock_shift, clock, src_addr, dst_addr, src_port, dst_port, src_range, dst_range, src_site, dst_site, src_scope, dst_scope, src_class, dst_class, src_as, dst_as, " +
-	"protocol, tcp_flags, dscp, vrf, next_hop, bytes, packets, in_if, out_if, in_role, category, rule, CAST(router_app, 'String') AS app_name, initiator, tags, mark, settings"
+	"protocol, tcp_flags, dscp, vrf, next_hop, bytes, packets, in_if, out_if, in_role, category, rule, CAST(router_app, 'String') AS app_name, initiator, tags, mark, leaving, settings"
 
 // columns reads blocks of records.
 type columns struct {
@@ -75,6 +75,7 @@ func (c *columns) result() proto.Results {
 	add("initiator", &c.u8[7])
 	add("tags", c.tags)
 	add("mark", &c.u8[8])
+	add("leaving", &c.u8[9])
 	add("settings", &c.u32[12])
 	add("c_v", &c.i64[7])
 	add("c_h", &c.u64[2])
@@ -89,7 +90,7 @@ func (c *columns) row(i int) stored {
 	return stored{at: c.i64[4].Row(i), value: c.i64[7].Row(i), hash: c.u64[2].Row(i), Flow: model.Flow{
 		Record: model.Record{Router: c.u32[0].Row(i), Domain: c.u32[1].Row(i), Start: c.i64[0].Row(i), End: c.i64[1].Row(i), Exported: c.i64[2].Row(i), Received: c.i64[3].Row(i), ClockShift: c.i64[5].Row(i), Clock: c.i64[6].Row(i),
 			Src: addr(0), Dst: addr(1), SrcPort: c.u16[0].Row(i), DstPort: c.u16[1].Row(i), Protocol: c.u8[4].Row(i), TCPFlags: c.u16[2].Row(i), DSCP: c.u8[5].Row(i), VRF: c.u32[8].Row(i), NextHop: addr(2),
-			Bytes: c.u64[0].Row(i), Packets: c.u64[1].Row(i), InIf: c.u32[9].Row(i), OutIf: c.u32[10].Row(i), App: strings.Clone(c.app.Row(i))},
+			Bytes: c.u64[0].Row(i), Packets: c.u64[1].Row(i), InIf: c.u32[9].Row(i), OutIf: c.u32[10].Row(i), Leaving: c.u8[9].Row(i) == 1, App: strings.Clone(c.app.Row(i))},
 		SrcFacts: facts(0), DstFacts: facts(1), InRole: model.Role(c.u8[6].Row(i)), Category: c.u16[3].Row(i), Rule: c.u32[11].Row(i), Initiator: model.Initiator(c.u8[7].Row(i)),
 		Tags: append([]uint32(nil), c.tags.Row(i)...), Mark: model.Mark(c.u8[8].Row(i)), Settings: c.u32[12].Row(i)}}
 }

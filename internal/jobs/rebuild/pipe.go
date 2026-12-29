@@ -19,6 +19,7 @@ type block struct {
 func (b *block) u8(name string) []uint8   { return *b.cols[name].(*proto.ColUInt8) }
 func (b *block) u16(name string) []uint16 { return *b.cols[name].(*proto.ColUInt16) }
 func (b *block) u32(name string) []uint32 { return *b.cols[name].(*proto.ColUInt32) }
+func (b *block) u64(name string) []uint64 { return *b.cols[name].(*proto.ColUInt64) }
 func (b *block) i64(name string) []int64  { return *b.cols[name].(*proto.ColInt64) }
 func (b *block) ms(name string) []proto.DateTime64 {
 	return b.cols[name].(*proto.ColDateTime64).Data
