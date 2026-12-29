@@ -90,14 +90,13 @@ func TestARouterOfTheDMZItself(t *testing.T) {
 // world is a made-up network of random size, and the way of each packet through it. The way is known without any role: so the test holds
 // the marks against what the packet did.
 type world struct {
-	s        model.Settings
-	r        *rand.Rand
-	centers  []*place
-	fields   []*place
-	behind   []*place
-	inside   map[*place]uint32 // the router at the firewall
-	next     uint32
-	entrance map[uint32]uint32 // the index of an interface by router and role
+	s       model.Settings
+	r       *rand.Rand
+	centers []*place
+	fields  []*place
+	behind  []*place
+	inside  map[*place]uint32 // the router at the firewall
+	next    uint32
 }
 
 type place struct {
@@ -131,7 +130,7 @@ func (w *world) place(kind model.SiteKind, behind uint32) *place {
 }
 
 func newWorld(r *rand.Rand) *world {
-	w := &world{r: r, inside: map[*place]uint32{}, next: 0}
+	w := &world{r: r, inside: map[*place]uint32{}}
 	for range 1 + r.IntN(3) {
 		p := w.place(model.Gateway, 0)
 		p.routers = []uint32{w.router(p.id, model.RoleHosts, model.RoleWAN, model.RoleRouter)}

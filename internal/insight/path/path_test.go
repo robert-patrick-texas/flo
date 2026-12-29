@@ -74,37 +74,42 @@ func shown(n *Network, w Way) string {
 	return strings.Join(out, " ")
 }
 
+const s01, s01b, s02, hub, inside, inet = "s01-wan-r01", "s01-wan-r02", "s02-wan-r01", "dc1-hub-r01", "dc1-inside-r01", "dc1-inet-r01"
+
+func way(names ...string) string { return strings.Join(names, " ") }
+
+// worked are ways as they must come out: as sent, with the next hops of a carrier, and without any. "" is as the one before.
+var worked = []struct{ name, ends, want, carrier, bare string }{
+	{"flow-01", "S01 > DC1", way(s01, hub), "", ""},
+	{"flow-02", "DC1 > S01", way(hub, s01), "", ""},
+	{"flow-03", "S01 > outside", way(s01, hub, inside), "", ""},
+	{"flow-04", "outside > S01", way(inside, hub, s01), "", ""},
+	{"flow-05", "S01 > S02", way(s01, s02), "", ""},
+	{"flow-06", "S01 > S01", s01, "", ""},
+	{"flow-07", "S01 > DC1", way(s01b, s01, hub), "", ""}, // without the next hop, the LAN tells that r02 was first
+	{"flow-08", "S10 > DC1", way("s10-core-r01", "s10-wan-r01", hub), "", ""},
+	{"flow-09", "CLOUD1 > S01", way("dc1-cloud-r01", hub, s01), "", ""},
+	{"flow-10", "outside > DC1", way(inside, hub), "", ""},
+	{"flow-11", "S01 > DC1", way(s01, hub, inside, inside, hub), way(s01, hub+"?", inside+"?", inside, hub), way(s01, hub+"?", inside+"?", inside+"?", hub)},
+	{"flow-12", "S02 > DC1", way(s02, hub), "", ""},
+	{"flow-16", "DC1 > outside", way(hub, inside), "", ""},
+	{"flow-17", "outside > S05", "s05-wan-r01", "", ""},
+	{"flow-18", "S02 > DC1", way(s02, inet+"?", inside+"?", hub+"?", hub), "", ""},
+	{"flow-20", "S99 > DC1", hub, "", ""},
+	{"flow-21", "VPN1 > DC1", way(inside, hub), "", ""},
+	{"flow-22", "DMZ1 > S01", way(inside, hub, s01), "", ""},
+	{"flow-23", "VPN1 > outside", inside, "", ""},
+	{"case-behind", "S01 > DMZ1", way(s01, hub, inside), "", ""},
+	{"case-behind", "DMZ2 > VPN1", way("dc2-inside-r01", "dc2-hub-r01", hub, inside), "", way("dc2-inside-r01", "dc2-hub-r01?", hub+"?", inside)},
+	{"case-two-ways", "S01 > DC1", way(s01b, hub), "", ""},
+	{"case-two-ways", "DC1 > S01", way(hub, s01), "", ""},
+}
+
 // TestWorkedFlows holds the order against contract/flows.md, in IPv4 and in IPv6 together. The records come in any order. Then it
 // takes evidence away: the next hops of a carrier in place of those of the hub, and then every next hop. The order must stay the
 // same, and what became a guess must say so.
 func TestWorkedFlows(t *testing.T) {
-	const s01, s01b, s02, hub, inside, inet = "s01-wan-r01", "s01-wan-r02", "s02-wan-r01", "dc1-hub-r01", "dc1-inside-r01", "dc1-inet-r01"
-	way := func(names ...string) string { return strings.Join(names, " ") }
-	for _, c := range []struct{ name, ends, want, carrier, bare string }{
-		{"flow-01", "S01 > DC1", way(s01, hub), "", ""},
-		{"flow-02", "DC1 > S01", way(hub, s01), "", ""},
-		{"flow-03", "S01 > outside", way(s01, hub, inside), "", ""},
-		{"flow-04", "outside > S01", way(inside, hub, s01), "", ""},
-		{"flow-05", "S01 > S02", way(s01, s02), "", ""},
-		{"flow-06", "S01 > S01", s01, "", ""},
-		{"flow-07", "S01 > DC1", way(s01b, s01, hub), "", ""}, // without the next hop, the LAN tells that r02 was first
-		{"flow-08", "S10 > DC1", way("s10-core-r01", "s10-wan-r01", hub), "", ""},
-		{"flow-09", "CLOUD1 > S01", way("dc1-cloud-r01", hub, s01), "", ""},
-		{"flow-10", "outside > DC1", way(inside, hub), "", ""},
-		{"flow-11", "S01 > DC1", way(s01, hub, inside, inside, hub), way(s01, hub+"?", inside+"?", inside, hub), way(s01, hub+"?", inside+"?", inside+"?", hub)},
-		{"flow-12", "S02 > DC1", way(s02, hub), "", ""},
-		{"flow-16", "DC1 > outside", way(hub, inside), "", ""},
-		{"flow-17", "outside > S05", "s05-wan-r01", "", ""},
-		{"flow-18", "S02 > DC1", way(s02, inet+"?", inside+"?", hub+"?", hub), "", ""},
-		{"flow-20", "S99 > DC1", hub, "", ""},
-		{"flow-21", "VPN1 > DC1", way(inside, hub), "", ""},
-		{"flow-22", "DMZ1 > S01", way(inside, hub, s01), "", ""},
-		{"flow-23", "VPN1 > outside", inside, "", ""},
-		{"case-behind", "S01 > DMZ1", way(s01, hub, inside), "", ""},
-		{"case-behind", "DMZ2 > VPN1", way("dc2-inside-r01", "dc2-hub-r01", hub, inside), "", way("dc2-inside-r01", "dc2-hub-r01?", hub+"?", inside)},
-		{"case-two-ways", "S01 > DC1", way(s01b, hub), "", ""},
-		{"case-two-ways", "DC1 > S01", way(hub, s01), "", ""},
-	} {
+	for _, c := range worked {
 		t.Run(c.name+" "+c.ends, func(t *testing.T) {
 			all, set := play(t, c.name)
 			codes := map[uint32]string{model.SiteOutside: "outside"}

@@ -13,55 +13,61 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
-// A person says late where a DMZ and a VPN lie, or corrects it, or gives an address range or a role late. After the rebuild every table says
-// what it would say if that had been right from the start.
-func TestARebuildIsAsIfTheSiteHadLainThere(t *testing.T) {
-	numbered := func(s *model.Settings, code string) uint32 {
-		return s.Sites[slices.IndexFunc(s.Sites, func(x model.Site) bool { return x.Code == code })].ID
+func numbered(s *model.Settings, code string) uint32 {
+	return s.Sites[slices.IndexFunc(s.Sites, func(x model.Site) bool { return x.Code == code })].ID
+}
+
+// lies says of each site behind a firewall another one, and gives the rebuilds that put it right.
+func lies(s *model.Settings, behind func(model.Site) uint32) (out []settings.RoleRebuild) {
+	for i := range s.Sites {
+		if s.Sites[i].Behind != 0 {
+			s.Sites[i].Behind = behind(s.Sites[i])
+			out = append(out, settings.RoleRebuild{Rebuild: apitypes.Rebuild{Kind: "site", Id: int64(s.Sites[i].ID)}})
+		}
 	}
-	lies := func(s *model.Settings, behind func(model.Site) uint32) (out []settings.RoleRebuild) {
-		for i := range s.Sites {
-			if s.Sites[i].Behind != 0 {
-				s.Sites[i].Behind = behind(s.Sites[i])
-				out = append(out, settings.RoleRebuild{Rebuild: apitypes.Rebuild{Kind: "site", Id: int64(s.Sites[i].ID)}})
+	return out
+}
+
+// mistakes are those of a person. Each one spoils the settings, and gives the rebuilds that put it right.
+var mistakes = map[string]func(*model.Settings) []settings.RoleRebuild{
+	"nobody had said it": func(s *model.Settings) []settings.RoleRebuild {
+		return lies(s, func(model.Site) uint32 { return 0 })
+	},
+	"behind the wrong firewall": func(s *model.Settings) []settings.RoleRebuild {
+		return lies(s, func(x model.Site) uint32 { return numbered(s, "DC1") + numbered(s, "DC2") - x.Behind })
+	},
+	"the firewall had no role": func(s *model.Settings) []settings.RoleRebuild {
+		return []settings.RoleRebuild{{Interfaces: without("dc1-inside-r01", model.RoleNotSet)(s), Rebuild: apitypes.Rebuild{Kind: "role"}}}
+	},
+	"its addresses had another site": func(s *model.Settings) (out []settings.RoleRebuild) {
+		dmz := numbered(s, "DMZ1")
+		for i := range s.Ranges {
+			if s.Ranges[i].Site == dmz {
+				s.Ranges[i].Site = numbered(s, "S01")
+				out = append(out, settings.RoleRebuild{Rebuild: apitypes.Rebuild{Kind: "range", Id: int64(s.Ranges[i].Number)}})
 			}
 		}
 		return out
-	}
-	for name, spoil := range map[string]func(*model.Settings) []settings.RoleRebuild{
-		"nobody had said it": func(s *model.Settings) []settings.RoleRebuild {
-			return lies(s, func(model.Site) uint32 { return 0 })
-		},
-		"behind the wrong firewall": func(s *model.Settings) []settings.RoleRebuild {
-			return lies(s, func(x model.Site) uint32 { return numbered(s, "DC1") + numbered(s, "DC2") - x.Behind })
-		},
-		"the firewall had no role": func(s *model.Settings) []settings.RoleRebuild {
-			return []settings.RoleRebuild{{Interfaces: without("dc1-inside-r01", model.RoleNotSet)(s), Rebuild: apitypes.Rebuild{Kind: "role"}}}
-		},
-		"its addresses had another site": func(s *model.Settings) (out []settings.RoleRebuild) {
-			dmz := numbered(s, "DMZ1")
-			for i := range s.Ranges {
-				if s.Ranges[i].Site == dmz {
-					s.Ranges[i].Site = numbered(s, "S01")
-					out = append(out, settings.RoleRebuild{Rebuild: apitypes.Rebuild{Kind: "range", Id: int64(s.Ranges[i].Number)}})
-				}
+	},
+	"its addresses had another site, and nobody had said where it lies": func(s *model.Settings) []settings.RoleRebuild {
+		for i := range s.Ranges {
+			if slices.ContainsFunc(s.Sites, func(x model.Site) bool { return x.ID == s.Ranges[i].Site && x.Behind != 0 }) {
+				s.Ranges[i].Site = numbered(s, "S01")
 			}
-			return out
-		},
-		"its addresses had another site, and nobody had said where it lies": func(s *model.Settings) []settings.RoleRebuild {
-			for i := range s.Ranges {
-				if slices.ContainsFunc(s.Sites, func(x model.Site) bool { return x.ID == s.Ranges[i].Site && x.Behind != 0 }) {
-					s.Ranges[i].Site = numbered(s, "S01")
-				}
-			}
-			return lies(s, func(model.Site) uint32 { return 0 })
-		},
-		"it had no range at all": func(s *model.Settings) []settings.RoleRebuild {
-			dmz := numbered(s, "DMZ1")
-			s.Ranges = slices.DeleteFunc(s.Ranges, func(x model.Range) bool { return x.Site == dmz })
-			return []settings.RoleRebuild{{Rebuild: apitypes.Rebuild{Kind: "site", Id: int64(dmz)}}}
-		},
-	} {
+		}
+		return lies(s, func(model.Site) uint32 { return 0 })
+	},
+	"it had no range at all": func(s *model.Settings) []settings.RoleRebuild {
+		dmz := numbered(s, "DMZ1")
+		s.Ranges = slices.DeleteFunc(s.Ranges, func(x model.Range) bool { return x.Site == dmz })
+		return []settings.RoleRebuild{{Rebuild: apitypes.Rebuild{Kind: "site", Id: int64(dmz)}}}
+	},
+}
+
+// A person says late where a DMZ and a VPN lie, or corrects it, or gives an address range or a role late. After the rebuild every table says
+// what it would say if that had been right from the start.
+func TestARebuildIsAsIfTheSiteHadLainThere(t *testing.T) {
+	for name, spoil := range mistakes {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			run := scenario(t, "case-behind")

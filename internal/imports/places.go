@@ -133,6 +133,22 @@ func (c *change) putBehind(ctx context.Context, x placed) error {
 	})
 }
 
+// siteValues gives the fields of a site before and after a row of a source.
+func siteValues(s model.ImportedSite, was site) (before, after values) {
+	if strings.EqualFold(s.Behind, was.Behind) {
+		s.Behind = ""
+	}
+	before = values{"code": was.Code, "name": was.Name, "kind": was.Kind, "region": was.Region, "behind": was.Behind, "latitude": degrees(was.Latitude), "longitude": degrees(was.Longitude)}
+	after = values{"code": text(s.Code, was.Code), "name": text(s.Name, was.Name), "kind": was.Kind, "region": text(s.Region, was.Region), "latitude": text(degrees(s.Latitude), before["latitude"]), "longitude": text(degrees(s.Longitude), before["longitude"])}
+	if s.Kind != 0 {
+		after["kind"] = s.Kind.String()
+	}
+	if after["behind"] = text(s.Behind, was.Behind); strings.EqualFold(s.Behind, none) {
+		after["behind"] = ""
+	}
+	return before, after
+}
+
 func (c *change) site(ctx context.Context, s model.ImportedSite, old *site, regions map[string]*region, behind *[]placed) error {
 	if s.Ended {
 		return c.endSite(ctx, s, old)
@@ -144,17 +160,7 @@ func (c *change) site(ctx context.Context, s model.ImportedSite, old *site, regi
 	if old != nil {
 		was = *old
 	}
-	if strings.EqualFold(s.Behind, was.Behind) {
-		s.Behind = ""
-	}
-	before := values{"code": was.Code, "name": was.Name, "kind": was.Kind, "region": was.Region, "behind": was.Behind, "latitude": degrees(was.Latitude), "longitude": degrees(was.Longitude)}
-	after := values{"code": text(s.Code, was.Code), "name": text(s.Name, was.Name), "kind": was.Kind, "region": text(s.Region, was.Region), "latitude": text(degrees(s.Latitude), before["latitude"]), "longitude": text(degrees(s.Longitude), before["longitude"])}
-	if s.Kind != 0 {
-		after["kind"] = s.Kind.String()
-	}
-	if after["behind"] = text(s.Behind, was.Behind); strings.EqualFold(s.Behind, none) {
-		after["behind"] = ""
-	}
+	before, after := siteValues(s, was)
 	if old != nil {
 		before, after = differ(before, after)
 		after = c.settle("site", old.Code, old.Source, before, after)
