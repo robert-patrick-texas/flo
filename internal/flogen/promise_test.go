@@ -64,12 +64,13 @@ func TestTheShareOfASite(t *testing.T) {
 
 // TestAFaultWithATime: what the packets give is what the truth promises, also when a router meters differently for a while.
 func TestAFaultWithATime(t *testing.T) {
-	for _, kind := range []string{"egress-only", "silent", "drop"} {
-		s := load(t, "case-lost")
-		s.Faults = []Fault{{Kind: kind, Router: "s03-wan-r01", From: 240, To: 360, Every: 3}}
+	for _, f := range []struct{ scenario, router, kind string }{{"case-lost", "s03-wan-r01", "egress-only"}, {"case-lost", "s03-wan-r01", "silent"}, {"case-lost", "s03-wan-r01", "drop"},
+		{"case-lans", "s06-wan-r01", "silent"}, {"case-lans", "s06-wan-r01", "drop"}, {"case-lans", "s06-wan-r01", "line-too"}} {
+		s := load(t, f.scenario)
+		s.Faults = []Fault{{Kind: f.kind, Router: f.router, From: 90, To: 210, Every: 3}}
 		_, x, c, _ := play(t, s)
-		if got, want := c.got.Total, truth.MustShow(x); got != want || want == x.Total {
-			t.Errorf("%s: the packets give %+v, and the truth promises %+v of %+v", kind, got, want, x.Total)
+		if got, want := c.got.Total, truth.MustShow(x); got != want || (want == x.Total) != (f.kind == "line-too") {
+			t.Errorf("%s, %s: the packets give %+v, and the truth promises %+v of %+v", f.scenario, f.kind, got, want, x.Total)
 		}
 	}
 }
