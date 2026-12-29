@@ -161,9 +161,12 @@ router as **Setting to change**: once for each case, and again when it comes bac
 | Sends the input interface 0 in most records of a minute | The same, for that minute | Send the interface that the traffic arrived on |
 | Also reports traffic as it leaves, and no interface asks for that | It stores these records and counts none. **Metered when leaving too** | Take the monitor with `output` away, or use [the form for both directions](#both-directions-on-the-lans) |
 | Reports what comes in by an interface at the wrong end only | That traffic counts nowhere, and the coverage is 0 after ten minutes. **Not metered where it counts** | Measure it as it arrives, or say in flo that it is measured where it leaves |
-| Has a LAN with `input` and without `output`, and an interface that is measured where its traffic leaves | It names the LAN after ten minutes: **Not metered when leaving**. The coverage does not show it, because nobody knows how much is missing | Add `output` on that LAN |
+| Has no `output` on any LAN, and a line that is measured where its traffic leaves | All that the Internet answers there counts nowhere. After ten minutes in which 20 records or more went out by the line, the coverage of these minutes is 0, and each answer says what is missing | Add `output` on each LAN |
+| Has no `output` on one LAN of several there | It names the LAN after ten minutes, as **Not metered when leaving** and in each answer about the site. The coverage does not show it, because nobody knows how much is missing | Add `output` on that LAN |
 | Has a monitor with `input` on an interface that is measured where its traffic leaves | It leaves these records out, and names the interface: **Metered on arrival too** | Take that monitor away |
-| Does not say in the records with `output` where the traffic came in | It counts none of them, and the coverage falls | Add `match interface input` to the flow record |
+| Does not say in the records with `output` where an answer of the Internet came in, or says 0 | Such a record counts nowhere. The coverage falls by their part, however few they are | Add `match interface input` to the flow record |
+| Says 0 there for other traffic: out of the tunnel, from the router itself, or multicast | Nothing: it counts nowhere anyway, and the coverage stays | Nothing |
+| Measures both directions, and does not say which one a record is of | The totals are wrong. It says that alone, and nothing about the monitors | Add `match flow direction` to the flow record |
 | Has a 4-byte counter, and a flow with more than 466,000 packets | That record does not count: with packets of 9,216 bytes, the counter can have begun again | Use 8-byte counters |
 | Says an amount that cannot be, such as 18 exabytes in 3 packets | That record is stored, and is in no sum | Look for a newer version of its software |
 | Puts both ways of a conversation in one record | It counts the way out. The way back is missing | Send a record for each way |
@@ -184,7 +187,10 @@ Three things need no change:
 
 ## Both directions on the LANs
 
-**Not tested on a router yet.** Use this form where a monitor on the tunnel or on the line to the Internet is of no use. One case is a site whose tunnel to the data centers
+**Try it on one router first, and look which input interface its records with `output` name for traffic that came out of the tunnel.** If it is the line to the Internet, or 0, do not use this
+form. No router has been tested yet.
+
+Use this form where a monitor on the tunnel or on the line to the Internet is of no use. One case is a site whose tunnel to the data centers
 carries several VRFs with MPLS labels: there NetFlow on the tunnel sees labels, and not the packets of people.
 
 The router then measures on its LANs only, in both directions:
@@ -200,8 +206,9 @@ interface GigabitEthernet0/0/1
 
 1. **Put these lines on every LAN,** also on one for printers or cameras. A LAN without `output` loses all that comes to it from the tunnel and from the Internet.
 2. **Put no monitor on the tunnel and none on the line.**
-3. **Use the flow records from above.** They have `match interface input` and `match flow direction`. Without the first one, flo cannot tell where traffic came in, and counts none of it.
-   **Without the second one, a record of leaving traffic looks like one of arriving traffic, and traffic counts twice.**
+3. **Use the flow records from above.** They have `match interface input` and `match flow direction`. Without the first one, flo cannot tell where traffic came in. It counts none of what the
+   Internet answers then, and the coverage falls by that part.
+   **Without the second one, a record of leaving traffic looks like one of arriving traffic, and the totals are wrong, in one way or the other.**
 4. **Give each interface its role,** as for every router. The LANs are `hosts`, the tunnel is `tunnel`, and the line is `firewall`.
 5. **Say in flo that the tunnel and the line are measured where their traffic leaves:** Admin, Interfaces, "What arrives there is measured". Or write `leaving` in the column
    `measured` of `interfaces.csv`. Leave the LANs as they are.
@@ -225,8 +232,8 @@ higher than the flows on the page of the line, and from the flows alone the circ
 
 **Look at two things on the first router,** in `show flow monitor FLO-V4 cache`, at traffic that came from the data center:
 
-- **Its input interface must be the tunnel.** When it is empty or 0, flo counts nothing of it and says so. **When it is the line, do not use this form:** traffic of the Internet
-  that comes through the data center would count there and here again.
+- **Its input interface must be the tunnel.** When it is 0, no total is wrong, because this traffic has counted at the data center. But the page of the router then lacks it, and the answers of the
+  Internet on the line may have 0 too: these count nowhere. **When it is the line,** traffic of the Internet that comes through the data center counts there and here again.
 - **Its destination can be the address of the person or the public one of the router.** Both count for the site when the public one [has a range](#a-site-with-several-ways-out). Only the first one
   shows the person.
 

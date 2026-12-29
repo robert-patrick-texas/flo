@@ -258,6 +258,10 @@ routers count nothing for others.
 
 **For `interface` and `outside`** it comes from `router_1m`, by `model.RouterCoverage`, for the routers that the question reads.
 
+**A line of a field site that its router did not measure** gives a note with the time: what the site got from the Internet is missing, and not only what it sent. **A LAN of which a router
+reports nothing that leaves by it,** where the settings ask for that, gives a note with its name, and the coverage stays. The collector says that of now: a time before it began has no such note, and
+none is left when the monitor is there.
+
 **Two routers with `hosts` at one site, and an interface without an address,** give a note: traffic between them can count
 twice.
 

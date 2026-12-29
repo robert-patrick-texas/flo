@@ -67,7 +67,6 @@ router: the same packet arrives from the firewall too. The mark follows from the
 | 21 | A person on VPN1 to a server in DC1 | inside, `firewall`, source behind it | VPN1 > DC1 | near VPN1, out | hub: `router`. The tunnel of the VPN is in the outside totals, by its outside addresses |
 | 22 | The answer of a server in DMZ1 to S01 | inside, `firewall`, source behind it | DMZ1 > S01 | near S01, in | hub: `router`. s01-r01: `wan`. What S01 sent before counted at s01-r01, and left inside by `firewall` |
 | 23 | A person on VPN1 to the Internet: the gateway of the VPN gives it to the inside router, which sends it out by the firewall | inside, `firewall`, source behind it | VPN1 > outside | near VPN1, out | Internet edge: *outside* |
-
 | 24 | The Internet to a person at S06 by its own line | s06-r01, on leaving by the LAN. It came in by `firewall`, source outside | outside > S06 | near S06, in | none. The destination is the person, or S06's public address, as in number 17 |
 | 25 | A server in DC1 to the same person | hub, `hosts` | DC1 > S06 | near S06, in | s06-r01: on leaving by the LAN, `tunnel`: kept |
 | 26 | One LAN of S06 to the other one | s06-r01, `hosts`, on arrival | S06 > S06 | near S06, out | s06-r01: on leaving: *extra* |
@@ -94,12 +93,14 @@ with a line of its own.
   the routes does that. It holds for the Internet and for a site behind the firewall.
 - What two routers of one gateway pass to each other over the network of their firewall. Both have the role `firewall` there, and the peer router rule looks at
   `hosts` and `cloud` only. Give the two a link of their own.
-- A router that measures both directions and does not say which one a record is of: each record then looks like one of an arrival.
 - What the Internet sends through the data center to S06, if the router names the line as the input interface of what came out of the tunnel. Nobody has asked a real router yet.
 - A packet and its copy, when `flod` restarts between the two. A router sends each packet once, so a copy is a fault of the network, and flo
   says so. It knows the last packets of each router only while it runs.
 
-**What counts nowhere at a router such as that of S06:** what comes in by the line and leaves by an interface without a monitor, and multicast from there.
+**What counts nowhere at a router such as that of S06:** what comes in by the line and leaves by an interface without a monitor, and multicast from there. And where a record of leaving traffic does
+not say where it came in, an answer of the Internet. flo knows it by its source, and the coverage falls by that part.
+
+**A router that measures both directions and does not say which one a record is of** makes wrong totals, in one way or the other: each record then looks like one of an arrival. flo says so.
 
 **One selection changes the view, never the total.** Number 5 with S02 selected: near S02, in. With S01 and S02 selected: near
 S01, out, once.

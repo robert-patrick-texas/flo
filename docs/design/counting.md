@@ -151,8 +151,13 @@ as on a tunnel whose packets carry MPLS labels. **An interface can say that what
   can have other addresses, because the router can translate between the two. So when old flows are counted again, for a range or a site too, all records of a site come along of which one
   still goes by an older setting.
 - **Multicast that leaves is *extra* each time.** It has a record for each interface that it leaves by. As it arrives, it counts once.
-- **The coverage:** a router lacks something when only the other end of it reports. A LAN that sends and never reports what leaves by it is named on Data quality, and the coverage stays: nobody
-  knows whether anything goes there.
+- **The coverage:** a router lacks something when only the other end of it reports. It also lacks something when nothing reports the answers of the Internet at all. So in ten minutes in which 20 records or
+  more went out by such a line, and the router made no record of leaving traffic, its coverage is 0. flod and a rebuild use the same rule (`counting.NoAnswers`). What ends at the router, with the output
+  interface 0, proves nothing: it never leaves.
+- **A LAN that sends and never reports what leaves by it,** while another one does, is named on Data quality and in each answer about the site. The coverage stays: nobody knows how much goes there.
+- **An answer of the Internet that left and does not say where it came in** counts nowhere, and the coverage falls by it. All other records without an input interface lack nothing: what came out of the
+  tunnel, what the router itself sends, and multicast.
+- **An interface without a role** lowers the coverage by its records of both ends there: nobody knows which of them should count.
 - **The price:** what comes from the Internet by such an interface, and leaves by one without a monitor, counts nowhere. What comes from the data center has counted there.
 
 [flows.md](../../contract/flows.md) has the cases 24 to 27. [Routers](../operations/routers.md#both-directions-on-the-lans) says how to set the router.

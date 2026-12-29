@@ -33,6 +33,7 @@ as CSV files for `flo import`, and at the end `truth.json`.
 | `flow-01` to `flow-27` | The flows of [`contract/flows.md`](../../contract/flows.md), each in IPv4 and in IPv6 |
 | `flow-in-time` | Its last example: one transfer in two records and three minutes |
 | `case-*` | The hard cases of [the requirements](../../docs/design/requirements.md#test-flows-with-a-known-answer) |
+| `case-lans`, `case-lans-mute` | Sites whose routers measure both directions on their LANs. In the second one nobody turned on what leaves by them, so the answers of the Internet are missing |
 | `case-outage` | Steady traffic. The test itself stops the database, or changes to a backup collector |
 | `load-steady`, `load-burst` | 100,000 records a second, and 250,000 for 16 minutes |
 | `history` | The hour that `flogen history` repeats: 250 sites |
