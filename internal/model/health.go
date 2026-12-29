@@ -233,6 +233,10 @@ type RouterState struct {
 	// leaves and send records of the arrival too, and the LANs of such a router that send none of what leaves.
 	ArrivesToo []uint32 `json:"arrives_too,omitempty"`
 	NotLeaving []uint32 `json:"not_leaving,omitempty"`
+	// Since when the first of NotLeaving sends, in seconds.
+	NotLeavingSince int64 `json:"not_leaving_since,omitempty"`
+	// Undirected: such a router measures both directions, and its records do not say which one they are of. Then the two lists are empty.
+	Undirected bool     `json:"undirected,omitempty"`
 	Repeats    bool     `json:"repeats"` // each record of a long flow has the start of the whole flow. Such a router reports with the next full minute after a timeout
 	Options    []string `json:"options"` // option data that it sends: "interfaces", "applications", "sampling"
 }

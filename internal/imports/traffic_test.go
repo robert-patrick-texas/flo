@@ -25,8 +25,11 @@ func TestThePlanMeasuresTheTraffic(t *testing.T) {
 	router := b.published().Routers[0].ID
 	must(t, second(b.db.Exec(b.ctx, "UPDATE interface_index SET valid = tstzrange(now() - interval '9 days', NULL)")))
 	for _, sql := range []string{
-		fmt.Sprintf(`INSERT INTO flow (time, router, in_if, in_role, mark, bytes, src_range, dst_range, src_addr, dst_addr) SELECT now() - 3600 * n, %d, f, r, m, b, s, 1, toIPv6(a), toIPv6('203.0.113.9') FROM VALUES('n UInt32, f UInt32, r UInt8, m UInt8, b UInt64, s UInt32, a String',
+		fmt.Sprintf(`INSERT INTO flow (time, received, exported, router, in_if, in_role, mark, bytes, src_range, dst_range, src_addr, dst_addr) SELECT now() - 3600 * n AS at, at, at, %d, f, r, m, b, s, 1, toIPv6(a), toIPv6('203.0.113.9') FROM VALUES('n UInt32, f UInt32, r UInt8, m UInt8, b UInt64, s UInt32, a String',
 			(1, 2, 2, 1, 100, %d, '198.18.1.5'), (2, 2, 2, 1, 200, %d, '198.18.1.200'), (3, 1, 5, 1, 700, %d, '198.18.2.5'), (4, 2, 2, 2, 5000, %d, '198.18.2.5'), (99, 2, 2, 1, 9000, %d, '198.18.1.5'))`, router, one, one, two, two, one),
+		// Two records that have the mark extra whatever the settings say: multicast that left, and an amount that cannot be.
+		fmt.Sprintf(`INSERT INTO flow (time, received, exported, router, in_if, in_role, mark, leaving, bytes, packets, dst_addr) SELECT now() - 7200 AS at, at, at, %d, 2, 2, 4, l, b, 3, toIPv6(d)
+			FROM VALUES('l UInt8, b UInt64, d String', (1, 50, '239.1.1.1'), (0, 2, '203.0.113.9'))`, router),
 		fmt.Sprintf("INSERT INTO range_pair_5m (time, src_range, dst_range, bytes) VALUES (now() - 3600, %d, 1, 300), (now() - 7200, %d, 1, 700)", one, two),
 	} {
 		must(t, chdb.Exec(b.ctx, flows, sql))
@@ -38,8 +41,8 @@ func TestThePlanMeasuresTheTraffic(t *testing.T) {
 	}{
 		{"a range that moves", "ranges", "prefix,site\n198.18.1.0/24,S02\n", 300, 0.3, -1},
 		{"a new range inside it", "ranges", "prefix,site\n198.18.1.128/25,S02\n", 200, 0.2, -1},
-		{"a new role", "interfaces", "router,name,role\ns01-wan-r01,Te0/0/1,wan\n", 5300, -1, 4},
 		{"another way of measuring", "interfaces", "router,name,measured\ns01-wan-r01,Te0/0/1,leaving\n", 5300, -1, 4},
+		{"a new role", "interfaces", "router,name,role\ns01-wan-r01,Te0/0/1,wan\n", 5352, -1, 6},
 		{"places only", "sites", "code\nS07\n", -1, -1, -1},
 	} {
 		i := b.planOf(b.admin, x.kind, x.file, false)

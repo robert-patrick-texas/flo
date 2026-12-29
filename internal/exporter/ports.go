@@ -1,14 +1,5 @@
 package exporter
 
-import (
-	"cmp"
-	"slices"
-
-	"github.com/robert-patrick-texas/flo/internal/decode"
-	"github.com/robert-patrick-texas/flo/internal/format"
-	"github.com/robert-patrick-texas/flo/internal/model"
-)
-
 // notMetered is how long an entry interface may send no record of traffic that did leave, before flo says that nothing
 // counts it.
 const notMetered = 10 * minute
@@ -87,23 +78,6 @@ func (p *ports) other(index uint32, entry bool, at int64) {
 	}
 }
 
-// both notes what else shows whether the router measures both ends where it should.
-func (p *ports) both(f *model.Flow, asked bool, at int64) {
-	switch {
-	case f.Leaving:
-		if u := p.uses[f.OutIf]; u != nil {
-			u.Sends, u.Many = 0, 0
-		}
-	case !asked:
-		p.use(f.InIf).Too = at
-	case f.InRole == model.RoleHosts:
-		u := p.use(f.InIf)
-		if u.Many++; u.Sends == 0 {
-			u.Sends = at
-		}
-	}
-}
-
 // unmetered says whether traffic crossed the router in a minute without a record at the end that the settings ask for. now is in ms. What the
 // other end has within a minute of the last such record is the same traffic: after it, the interface is only quiet.
 func (p *ports) unmetered(m, now int64) bool {
@@ -113,53 +87,4 @@ func (p *ports) unmetered(m, now int64) bool {
 		}
 	}
 	return false
-}
-
-// compare finds the interfaces that a router does not measure as the settings say, though its records show what it does: those that are measured
-// where their traffic leaves, and send records of the arrival too, and the LANs that send no records of what leaves by them. now is in ms.
-func (r *Router) compare(p *plan, now int64) {
-	var too, mute []*model.Interface
-	for index, u := range r.ports.uses {
-		if !p.leaving[r.id] {
-			break
-		}
-		switch x := p.rules.Interface(r.id, index, now); {
-		case x == nil:
-		case x.Leaving() && u.Too > 0 && now-u.Too < notMetered:
-			too = append(too, x)
-		case !x.Leaving() && x.Role == model.RoleHosts && u.Many >= enough && u.Arrived-u.Sends >= notMetered:
-			mute = append(mute, x)
-		}
-	}
-	last := r.newest()
-	for _, x := range []struct {
-		now    []*model.Interface
-		was    *[]uint32
-		number decode.Lack
-		words  string
-	}{
-		{too, &r.too, arrivesToo, ": what arrives there is measured where it leaves, and the router also reports it as it arrives. flo leaves those records out. Take the monitor with input off the interface, or say in flo that it is measured as traffic arrives."},
-		{mute, &r.mute, muteLAN, ": the router reports what arrives there, and nothing that leaves by it. What comes in by the interfaces that are measured where it leaves, and goes there, is in no total: give this LAN a monitor with output too."},
-	} {
-		ids, names := numbersOf(x.now)
-		if slices.Equal(ids, *x.was) {
-			continue
-		}
-		*x.was = ids
-		for _, d := range r.domains {
-			d.News = true
-		}
-		if len(ids) > 0 {
-			r.onceWith(last, now, x.number, format.Some(names, 3)+x.words)
-		}
-	}
-}
-
-// numbersOf gives the IDs of some interfaces, sorted, and their names in that order.
-func numbersOf(list []*model.Interface) (ids []uint32, names []string) {
-	slices.SortFunc(list, func(a, b *model.Interface) int { return cmp.Compare(a.ID, b.ID) })
-	for _, x := range list {
-		ids, names = append(ids, x.ID), append(names, x.Name)
-	}
-	return ids, names
 }

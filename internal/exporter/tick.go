@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/counting"
 	"github.com/robert-patrick-texas/flo/internal/decode"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -140,6 +141,7 @@ func (r *Router) collect(t *round) {
 	rated := r.rated()
 	if len(ids) > 0 {
 		r.compare(t.plan, now)
+		r.listen(t.minute)
 	}
 	for _, w := range t.window {
 		if _, there := r.parts[w]; !there {
@@ -192,7 +194,7 @@ func (r *Router) rows(t *round, ids []uint32, w int64, sampling uint32, rated ma
 		} else if reporting && w == t.minute && row.Reporting == d.Silent {
 			r.partSilence(d, w)
 		}
-		row.Router, row.Site, row.Unmetered = r.id, x.Site, r.unmetered[w]
+		row.Router, row.Site, row.Unmetered = r.id, x.Site, r.unmetered[w] || r.noAnswers(w)
 		if row.Sampling == 0 {
 			row.Sampling = sampling // some routers say it in one domain for all of them
 		}
@@ -275,6 +277,7 @@ func (r *Router) forget(m int64) {
 	drop(r.from, oldest)
 	drop(r.parts, oldest)
 	drop(r.unmetered, oldest)
+	drop(r.deaf, oldest-counting.AnswerTime)
 }
 
 func drop[V any](m map[int64]V, oldest int64) {
@@ -288,7 +291,10 @@ func drop[V any](m map[int64]V, oldest int64) {
 // state says what flo learned about one domain until a time.
 func (r *Router) state(d *domain, at int64) model.RouterState {
 	s := model.RouterState{Router: r.id, Domain: d.ID, Format: decode.FormatName(d.Version), First: time.UnixMilli(d.First).UTC(), Last: time.UnixMilli(d.Last).UTC(),
-		Templates: []model.TemplateSeen{}, Unknown: []model.FieldSeen{}, Sampling: d.Sampling, Egress: d.Egress, ArrivesToo: r.too, NotLeaving: r.mute, Repeats: d.repeats(), Options: append([]string{}, d.Options...)}
+		Templates: []model.TemplateSeen{}, Unknown: []model.FieldSeen{}, Sampling: d.Sampling, Egress: d.Egress, ArrivesToo: r.unlike.Too, NotLeaving: r.unlike.Mute, Undirected: r.unlike.Blind, Repeats: d.repeats(), Options: append([]string{}, d.Options...)}
+	if r.unlike.Since > 0 {
+		s.NotLeavingSince = r.unlike.Since / 1000
+	}
 	s.ActiveMs, s.IdleMs = d.times.seen(d.repeats())
 	if d.times.young(at, d.Timeouts[0]) { // the values from before hold
 		s.ActiveMs, s.IdleMs = max(s.ActiveMs, d.Timeouts[0]), cmp.Or(s.IdleMs, d.Timeouts[1])

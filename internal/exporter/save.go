@@ -45,6 +45,8 @@ type savedRouter struct {
 	Events  []model.RouterEvent        `json:"events"` // of the open minute
 	Uses    map[uint32]*use            `json:"uses"`   // ports.uses
 	Missed  map[int64]bool             `json:"unmetered"`
+	Deaf    map[int64]bool             `json:"deaf,omitempty"`
+	Blind   int64                      `json:"undirected,omitempty"`
 }
 
 // savedTemplates is the file of one router.
@@ -143,7 +145,7 @@ func (r *Router) marshal() (out routerState) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	out.Router = r
-	s := savedRouter{Since: r.since, Gone: r.gone, Parts: r.parts, Silent: r.silent, From: r.from, Events: r.events, Uses: r.ports.uses, Missed: r.unmetered}
+	s := savedRouter{Since: r.since, Gone: r.gone, Parts: r.parts, Silent: r.silent, From: r.from, Events: r.events, Uses: r.ports.uses, Missed: r.unmetered, Deaf: r.deaf, Blind: r.undirected}
 	if m := r.group.plan.Load().routers[r.id]; m != nil {
 		s.Address = model.PlainAddress(m.Address)
 	}
@@ -239,6 +241,9 @@ func (g *Group) restore(r *Router, s *savedRouter) {
 	}
 	if s.Missed != nil {
 		r.unmetered = s.Missed
+	}
+	if r.undirected = s.Blind; s.Deaf != nil {
+		r.deaf = s.Deaf
 	}
 	for _, d := range s.Domains {
 		if d != nil {

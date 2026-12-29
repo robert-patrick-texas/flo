@@ -34,6 +34,7 @@ type measured struct {
 	Sampling                uint32
 	Extra, Unmetered        bool
 	Leaves                  bool  // the settings ask for records of what leaves it, by one of its interfaces
+	Undirected              bool  // and its records do not say which direction they are of
 	Quiet, QuietFrom        int64 // the minutes in which it sent nothing, and the first of them
 	BadTime, Copies         float64
 	// When each fault was seen first in the period. 0: not at all.
@@ -65,12 +66,25 @@ func (s *Server) measures(ctx context.Context, v model.Viewer, routers []uint32,
 	for i := range rows {
 		out[rows[i].Router] = &rows[i]
 	}
+	return out, s.directions(ctx, v, out)
+}
+
+// directions says of some routers whether the settings ask for records of what leaves them, and whether their records tell the two directions apart.
+func (s *Server) directions(ctx context.Context, v model.Viewer, of map[uint32]*measured) error {
+	a, asked := &query.Args{}, []uint32{}
 	for _, x := range s.Settings.Current().Interfaces {
-		if m := out[x.Router]; m != nil && x.Leaving() {
-			m.Leaves = true
+		if m := of[x.Router]; m != nil && x.Leaving() && !m.Leaves {
+			m.Leaves, asked = true, append(asked, x.Router)
 		}
 	}
-	return out, nil
+	if len(asked) == 0 {
+		return nil
+	}
+	rows, err := query.Rows[struct{ Router uint32 }](ctx, s.Questions, v, "SELECT DISTINCT router AS Router FROM router_state FINAL WHERE JSONExtractBool(state, 'undirected') AND router IN "+a.Numbers(asked), a)
+	for _, x := range rows {
+		of[x.Router].Undirected = true
+	}
+	return err
 }
 
 // reports says that the router sent something in the newest minute, and that this minute is not old: when flod stops, or the flow
@@ -116,7 +130,8 @@ func (m *measured) faults(to, now time.Time) []fault {
 		silent = "Nothing came for " + format.Length(now.Sub(unix(m.Last))) + "."
 	}
 	put(!m.reports(to), fault{"silent", silent, "Look at the router and at the way to flo.", unix(cmp.Or(m.Last, m.QuietFrom))})
-	put(m.Unmetered, fault{"arrival-not-metered", "Traffic crosses the router that came in by an interface that it does not measure as the settings say. It counts nowhere.",
+	put(m.Undirected, fault{"missing-field", "It measures both directions, and its records do not say which one they are of. So its totals are wrong.", "Add match flow direction to the flow record of the router.", time.Time{}})
+	put(m.Unmetered && !m.Undirected, fault{"arrival-not-metered", "The router does not measure all that comes in as the settings say. What it leaves out counts nowhere.",
 		"Turn on metering for arriving traffic on that interface. Or say of it that it is measured where its traffic leaves, and give each LAN a monitor with output.", unix(m.UnmeteredFrom)})
 	put(m.Sampling > 1, fault{"sampled", fmt.Sprintf("It meters one packet in %d. Totals are too low by that much.", m.Sampling), "Turn sampling off.", unix(m.SampledFrom)})
 	put(m.LostAll >= lossFault, fault{"losing", fmt.Sprintf("%.1f%% of its records did not arrive, or could not be read.", 100*m.LostAll), "Look at the way to flo, and at the load of the router.", unix(m.LostFrom)})

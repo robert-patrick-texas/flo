@@ -74,8 +74,18 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 	if err != nil {
 		return nil, err
 	}
-	gaps = slices.Concat(qu.half(k, p), qu.lineGaps(r, p, gone.silent), gaps, gone.before(qu), gone.late(qu, p, now))
-	cov.out.Notes = slices.Concat(p.notes, qu.notes, seen.notes(), gaps, qu.doubles(r))
+	var lines []string
+	if !seen.perfect {
+		if lines, err = q.unmeasured(ctx, qu, r, p); err != nil {
+			return nil, err
+		}
+	}
+	mute, err := q.mute(ctx, qu, r, p)
+	if err != nil {
+		return nil, err
+	}
+	gaps = slices.Concat(qu.half(k, p), qu.lineGaps(r, p, gone.silent), lines, gaps, gone.before(qu), gone.late(qu, p, now))
+	cov.out.Notes = slices.Concat(p.notes, qu.notes, seen.notes(), gaps, mute, qu.doubles(r))
 	cov.out.Notes = cov.out.Notes[:min(len(cov.out.Notes), maxNotes)]
 	switch {
 	case !seen.any:

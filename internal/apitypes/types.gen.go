@@ -7330,14 +7330,14 @@ type RoleChange struct {
 	// Interfaces Example: [201,202]
 	Interfaces []int64 `json:"interfaces"`
 
-	// Measured Without it nothing changes
+	// Measured Without it each interface stays as it is
 	Measured Measured `json:"measured,omitempty,omitzero"`
 
 	// RebuildFrom Count stored flows again from here on, and their coverage. Without it, only new flows change
 	RebuildFrom time.Time `json:"rebuild_from,omitempty,omitzero"`
 
-	// Role What is on the far side. docs/design/data-model.md says which ones count.
-	Role InterfaceRole `json:"role"`
+	// Role Without it each interface keeps the role that it has. One of role and measured must be there
+	Role InterfaceRole `json:"role,omitempty,omitzero"`
 }
 
 // Router RouterInput as stored.

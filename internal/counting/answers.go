@@ -1,0 +1,60 @@
+package counting
+
+import "github.com/robert-patrick-texas/flo/internal/model"
+
+// AnswerTime is how many minutes without an answer say that nothing measures them. enoughSent is how many records must have gone out in them.
+const (
+	AnswerTime = 10
+	enoughSent = 20
+)
+
+// NoAnswers says whether a router leaves out all that the Internet answers, in the ten minutes from one on. The settings ask for its records of
+// leaving traffic: 20 records or more of an arrival went out by an interface that is measured where its traffic leaves, the first of them in the
+// first minute, and the router made no record of leaving traffic at all. of gives the number of both in a minute.
+//
+// flod asks this while the minutes go by, and a rebuild from the stored records. Both give the same: it looks at these ten minutes alone.
+func NoAnswers(from int64, of func(minute int64) (sent, left uint64)) bool {
+	if sent, _ := of(from); sent == 0 {
+		return false
+	}
+	all := uint64(0)
+	for m := from; m < from+AnswerTime; m++ {
+		sent, left := of(m)
+		if all += sent; left > 0 {
+			return false
+		}
+	}
+	return all >= enoughSent
+}
+
+// Unanswered gives the minutes in which that holds, of those from one to another.
+func Unanswered(from, to int64, of func(minute int64) (sent, left uint64)) map[int64]bool {
+	out := map[int64]bool{}
+	for a := from; a <= to-AnswerTime+1; a++ {
+		if NoAnswers(a, of) {
+			for m := a; m < a+AnswerTime; m++ {
+				out[m] = true
+			}
+		}
+	}
+	return out
+}
+
+// GoesOut says whether a record of an arrival is one that an answer can follow: it goes out by an interface with an entry role that is measured where its
+// traffic leaves. Without an output interface it never leaves.
+func (c *Rules) GoesOut(r *model.Record) bool {
+	if r.Leaving || r.OutIf == 0 || r.Dst.IsMulticast() {
+		return false
+	}
+	out := c.Interface(r.Router, r.OutIf, r.Sent())
+	return out.Leaving() && out.Role.Entry()
+}
+
+// Enters says whether what a source sends counts where it arrives from the firewall at a router: it is outside, or at a site that lies behind the
+// firewall of the site of that router (D-64).
+func (c *Rules) Enters(router uint32, src model.Facts) bool {
+	if from := c.sites[src.Site]; from != nil && from.behind != 0 {
+		return c.siteOf(router) == from.behind
+	}
+	return src.Scope.Outside()
+}

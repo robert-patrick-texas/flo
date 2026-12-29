@@ -17,6 +17,7 @@ import (
 const (
 	late      = 25 * time.Hour   // a record can arrive so long after its time (internal/model, Record.ShiftFor)
 	unmetered = 10 * time.Minute // without a record of its arrival, traffic that left was not metered (internal/exporter)
+	corrected = 12               // minutes that flod still corrects, with the newest one (internal/exporter)
 )
 
 // measures writes what depends on roles in the measures of the routers, and from those the coverage of each site: else a site whose role
@@ -30,13 +31,16 @@ func (w *work) measures(ctx context.Context, h *held, begin, end time.Time) erro
 	if err != nil {
 		return err
 	}
+	if err := w.unanswered(ctx, begin, end, missed); err != nil {
+		return err
+	}
 	inside := fmt.Sprintf("time >= %d AND time < %d", begin.Unix(), end.Unix())
 	const again = `INSERT INTO rebuild_router_1m SELECT m.* REPLACE (least(n.records, m.records) AS not_set, (m.router, toUnixTimestamp(m.time)) IN (SELECT router, minute FROM missed) AS unmetered) FROM (SELECT * FROM router_1m FINAL WHERE %s AND %s) AS m
-		LEFT JOIN (SELECT router, domain, collector, toStartOfMinute(received) AS time, count() AS records FROM flow WHERE time >= %d AND time < %d AND received >= %d AND received < %d AND in_role = %d AND mark != %d
+		LEFT JOIN (SELECT router, domain, collector, toStartOfMinute(received) AS time, count() AS records FROM flow WHERE time >= %d AND time < %d AND received >= %d AND received < %d AND in_role = %d AND (mark != %d OR %s)
 			GROUP BY router, domain, collector, toStartOfMinute(received)) AS n USING (router, domain, collector, time)`
 	for _, p := range partitionsOf(false, begin, end) {
 		part := fmt.Sprintf("toYYYYMM(time) = %d", p)
-		if err := w.fill(ctx, h, "router_1m", p, inside, fmt.Sprintf(again, part, inside, begin.Add(-late).Unix(), end.Add(hour).Unix(), begin.Unix(), end.Unix(), model.RoleNotSet, model.Extra), missed); err != nil {
+		if err := w.fill(ctx, h, "router_1m", p, inside, fmt.Sprintf(again, part, inside, begin.Add(-late).Unix(), end.Add(hour).Unix(), begin.Unix(), end.Unix(), model.RoleNotSet, model.Extra, w.leftWithoutRole()), missed); err != nil {
 			return err
 		}
 	}
@@ -75,9 +79,9 @@ func (w *work) fill(ctx context.Context, h *held, table string, partition uint32
 // entry role.
 func (w *work) unmetered(ctx context.Context, begin, end time.Time, rules *counting.Rules) (*minutesOf, error) {
 	var router, port, minute proto.ColUInt32
-	var arrived, left proto.ColUInt64
+	var arrived, passed, left proto.ColUInt64
 	var entry proto.ColUInt8
-	sql := fmt.Sprintf(`SELECT router, in_if, toUInt32(intDiv(toUnixTimestamp64Milli(received), 60000)) AS minute, countIf(leaving = 0) AS arrived, countIf(leaving = 1) AS gone,
+	sql := fmt.Sprintf(`SELECT router, in_if, toUInt32(intDiv(toUnixTimestamp64Milli(received), 60000)) AS minute, countIf(leaving = 0) AS arrived, countIf(leaving = 0 AND out_if != 0) AS passed, countIf(leaving = 1) AS gone,
 		toUInt8(max(in_role IN (%[2]d, %[3]d, %[4]d))) AS entry FROM flow WHERE time >= %[5]d AND time < %[6]d AND (router, in_if) IN (SELECT DISTINCT router, in_if FROM flow WHERE time >= %[5]d AND time < %[6]d AND mark = %[1]d)
 		GROUP BY router, in_if, minute ORDER BY router, in_if, minute`, model.Extra, model.RoleHosts, model.RoleCloud, model.RoleFirewall, begin.Add(-hour).Unix(), end.Add(hour).Unix())
 	list := new(minutesOf)
@@ -87,35 +91,42 @@ func (w *work) unmetered(ctx context.Context, begin, end time.Time, rules *count
 	type stretch struct {
 		router, port, since, last uint32
 		entry                     bool
+		seen                      []uint32 // the minutes with a record of the other end
 	}
 	var now stretch
 	close := func(at uint32) {
 		if now.entry && now.last > 0 && at >= now.since+uint32(unmetered/time.Minute) {
-			for m := max(now.since, uint32(begin.Unix()/60)); m <= now.last && int64(m) < end.Unix()/60; m++ {
-				list.add(now.router, m*60)
+			next := now.since
+			for _, at := range now.seen { // after a long pause without any record, flod does not reach back to its begin
+				for m := max(next, at-min(at, corrected-1), uint32(begin.Unix()/60)); m <= at && int64(m) < end.Unix()/60; m++ {
+					list.add(now.router, m*60)
+				}
+				next = at + 1
 			}
 		}
 		now = stretch{router: now.router, port: now.port}
 	}
-	err := w.flows.Do(ctx, ch.Query{Body: sql, Settings: quiet, Result: proto.Results{{Name: "router", Data: &router}, {Name: "in_if", Data: &port}, {Name: "minute", Data: &minute}, {Name: "arrived", Data: &arrived}, {Name: "gone", Data: &left}, {Name: "entry", Data: &entry}},
+	err := w.flows.Do(ctx, ch.Query{Body: sql, Settings: quiet, Result: proto.Results{{Name: "router", Data: &router}, {Name: "in_if", Data: &port}, {Name: "minute", Data: &minute}, {Name: "arrived", Data: &arrived}, {Name: "passed", Data: &passed}, {Name: "gone", Data: &left}, {Name: "entry", Data: &entry}},
 		OnResult: func(context.Context, proto.Block) error {
 			for i := range router.Rows() {
 				if router[i] != now.router || port[i] != now.port {
 					close(until)
 					now = stretch{router: router[i], port: port[i]}
 				}
-				asked := arrived[i]
+				asked, other := arrived[i], left[i]
 				if rules.Interface(router[i], port[i], int64(minute[i])*60_000).Leaving() {
-					asked = left[i]
+					asked, other = left[i], passed[i] // what ended at the router never leaves
 				}
 				if asked > 0 {
 					close(minute[i])
+				}
+				if asked > 0 || other == 0 {
 					continue
 				}
 				if now.last == 0 {
 					now.since = minute[i]
 				}
-				now.last, now.entry = minute[i], entry[i] == 1
+				now.last, now.entry, now.seen = minute[i], entry[i] == 1, append(now.seen, minute[i])
 			}
 			return nil
 		}})

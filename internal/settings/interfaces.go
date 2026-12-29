@@ -140,11 +140,18 @@ func (s *Store) SetRoles(ctx context.Context, who audit.Actor, in apitypes.RoleC
 		return nil, err
 	}
 	return s.Change(ctx, who, dry, func(ctx context.Context, tx *Tx) error {
-		tx.Say("%s the role %s.", many(len(in.Interfaces), "interface gets", "interfaces get"), in.Role)
-		reason := "New role: " + string(in.Role)
-		if in.Measured != "" {
-			reason += ", measured as traffic is " + string(in.Measured)
+		var what, reason []string
+		if in.Role != "" {
+			what, reason = append(what, many(len(in.Interfaces), "interface gets", "interfaces get")+" the role "+string(in.Role)), append(reason, "new role: "+string(in.Role))
 		}
+		if in.Measured != "" {
+			what, reason = append(what, many(len(in.Interfaces), "interface is", "interfaces are")+" measured as traffic is "+string(in.Measured)), append(reason, "measured as traffic is "+string(in.Measured))
+		}
+		if len(what) == 0 {
+			return apitypes.Mistakes([]apitypes.FieldProblem{{Field: "role", Message: "is not there, and measured is not either: give one of them"}})
+		}
+		tx.Say("%s.", strings.Join(what, ". "))
+		why := strings.Join(reason, ", ")
 		for _, id := range in.Interfaces {
 			if _, err := s.Interfaces.UpdateIn(ctx, tx, id, Newest, apitypes.InterfaceInput{Role: in.Role, Measured: in.Measured}); err != nil {
 				return err
@@ -153,7 +160,7 @@ func (s *Store) SetRoles(ctx context.Context, who audit.Actor, in apitypes.RoleC
 		if in.RebuildFrom.IsZero() {
 			return nil
 		}
-		tx.countAgain(RoleRebuild{Interfaces: in.Interfaces, Rebuild: apitypes.Rebuild{Kind: apitypes.RebuildKindRole, From: in.RebuildFrom, Reason: reason}})
+		tx.countAgain(RoleRebuild{Interfaces: in.Interfaces, Rebuild: apitypes.Rebuild{Kind: apitypes.RebuildKindRole, From: in.RebuildFrom, Reason: strings.ToUpper(why[:1]) + why[1:]}})
 		return nil
 	})
 }

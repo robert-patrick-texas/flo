@@ -80,7 +80,7 @@ func (d *Decoder) records(p *Packet, t *Template, b []byte) (fits bool) {
 		}
 		dated := w.hasStart
 		w.finish(p, base)
-		p.Notes = append(p.Notes, Note{Start: cmp.Or(w.sent, uint64(w.start)), Dated: dated, Ended: w.ended, Lack: w.lack(t)})
+		p.Notes = append(p.Notes, Note{Start: cmp.Or(w.sent, uint64(w.start)), Dated: dated, Ended: w.ended, Lack: w.lack(t), Undirected: !t.directed})
 		fits = fits && !w.odd
 	}
 	if len(b) >= minRecord {
@@ -137,7 +137,7 @@ func (w *work) field(id uint16, b []byte) {
 		r.DSCP = uint8(num(b)) >> 2
 	case 6:
 		r.TCPFlags = uint16(num(b))
-	case 61:
+	case direction:
 		r.Leaving = r.Leaving || num(b) == 1
 	case appID:
 		r.App = w.names.Apps[num(b)]

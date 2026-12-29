@@ -64,3 +64,27 @@ func TestARouterThatIsNotMeasuredAsTheSettingsSay(t *testing.T) {
 	change("arriving")
 	is("and as it arrives again", "egress-metering: ")
 }
+
+// TestARouterThatDoesNotSayTheDirection: where the settings ask for records of leaving traffic, that is the one thing to say of it, on Data quality and
+// on its page, and no word about monitors.
+func TestARouterThatDoesNotSayTheDirection(t *testing.T) {
+	w := newWorld(t)
+	w.measure(func(code string, _ int, m *model.RouterMinute) { m.Unmetered = code == "S01" })
+	port := made[listOf[apitypes.Interface]](w.bench, w.admin, "GET", "/interfaces?router="+text(w.router["S01"]), nil).Items[0]
+	made[apitypes.Effect](w.bench, w.admin, "POST", "/interfaces/roles", apitypes.RoleChange{Interfaces: []int64{port.Id}, Measured: "leaving"})
+	state := model.RouterState{Router: uint32(w.router["S01"]), Format: "ipfix", First: w.end, Last: w.end, Undirected: true, Missing: []string{"DIRECTION", "TCP_FLAGS"}}
+	w.put(&spool.Batch{Number: 3, Collector: 1, Health: []model.Health{{Collector: model.CollectorMinute{Time: w.end.Unix(), Name: "flo01"}, States: []model.RouterState{state}}}})
+	const words = "It measures both directions, and its records do not say which one they are of. So its totals are wrong."
+	got := []string{}
+	for _, f := range made[listOf[apitypes.RouterFault]](w.bench, w.reader, "GET", "/quality/routers?last=1h", nil).Items {
+		if f.Router.Name == "S01-r01" {
+			got = append(got, string(f.Fault)+": "+f.Detail)
+		}
+	}
+	if want := []string{"missing-field: " + words, "missing-field: It does not send TCP_FLAGS."}; !slices.Equal(got, want) {
+		t.Errorf("Data quality says %q, want %q", got, want)
+	}
+	if own := made[apitypes.Router](w.bench, w.reader, "GET", "/routers/"+text(w.router["S01"]), nil).Health.Faults; !slices.Equal(own, []string{words}) {
+		t.Errorf("the page of the router says %q", own)
+	}
+}

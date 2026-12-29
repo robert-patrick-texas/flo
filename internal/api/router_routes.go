@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/counting"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
@@ -191,31 +192,20 @@ func roleNumber(word string) uint8 {
 	return uint8(r)
 }
 
-// turned are the records whose mark goes by the other way of measuring than that of now: of those that the router made as traffic left, the ones
-// that count or are kept, and of the others those with the mark extra. Multicast that leaves never counts.
-var turned = map[bool]string{
-	false: "(leaving = 1) != (mark = 4) AND NOT " + model.ImpossibleSQL,
-	true:  "(leaving = 1) = (mark = 4) AND NOT " + model.ImpossibleSQL + " AND NOT (leaving = 1 AND dst_scope = 6)",
-}
-
 // otherwise says how many stored records a rebuild until a time would count in another way after a change of roles.
 func (s *Server) otherwise(c *call, e *apitypes.Effect, in apitypes.RoleChange, to time.Time) {
 	a, parts := &query.Args{}, []string{}
 	for _, x := range s.Settings.Current().Interfaces {
-		if !slices.Contains(in.Interfaces, int64(x.ID)) {
+		if !slices.Contains(in.Interfaces, int64(x.ID)) || len(x.Indexes) == 0 {
 			continue
 		}
-		leaves := x.Leaving()
+		if in.Role != "" {
+			x.Role = model.Role(roleNumber(string(in.Role)))
+		}
 		if in.Measured != "" {
-			leaves = in.Measured == model.MeasuredLeaving
+			x.Measured = string(in.Measured)
 		}
-		for _, p := range x.Indexes {
-			part := "router = " + a.Number(int64(x.Router)) + " AND in_if = " + a.Number(int64(p.Index)) + " AND time >= " + a.Moment(p.From)
-			if p.To != nil {
-				part += " AND time < " + a.Moment(*p.To)
-			}
-			parts = append(parts, "("+part+" AND (in_role != "+a.Number(int64(roleNumber(string(in.Role))))+" OR "+turned[leaves]+"))")
-		}
+		parts = append(parts, counting.Otherwise(&x))
 	}
 	if len(parts) == 0 {
 		return

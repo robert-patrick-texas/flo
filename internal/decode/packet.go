@@ -116,6 +116,8 @@ type Note struct {
 	Dated bool   // the start is a time by the clock of the router. Else it is one after the router started
 	Ended uint8  // why the router sent the record: ActiveTimeout, another number of the standard, or 0 when it does not say so
 	Lack  Lack
+	// Undirected says that the template has no direction. Then nobody knows whether the record is of an arrival, and it looks like one.
+	Undirected bool
 }
 
 // Decoder reads the packets of one router. It is not safe for use by several goroutines.

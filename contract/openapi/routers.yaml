@@ -873,15 +873,15 @@ components:
       description: ''
       properties:
         interfaces: {type: array, items: {type: integer, format: int64}, maxItems: 1000, example: [201, 202]}
-        role: {$ref: '#/components/schemas/InterfaceRole'}
-        measured: {allOf: [{$ref: '#/components/schemas/Measured'}], description: Without it nothing changes}
+        role: {allOf: [{$ref: '#/components/schemas/InterfaceRole'}], description: 'Without it each interface keeps the role that it has. One of role and measured must be there'}
+        measured: {allOf: [{$ref: '#/components/schemas/Measured'}], description: Without it each interface stays as it is}
         rebuild_from:
           type: string
           format: date-time
           description: >-
             Count stored flows again from here on, and their coverage. Without it, only new flows
             change
-      required: [interfaces, role]
+      required: [interfaces]
 
     CircuitInput:
       type: object

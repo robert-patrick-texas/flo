@@ -290,7 +290,11 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 		if m.Quiet > 0 && m.reports(to) {
 			list = append(list, fault{"silent", "Nothing came for " + format.Length(time.Duration(m.Quiet)*time.Minute) + " of this period. At its end the router sends again.", "Look at the router and at the way to flo.", unix(m.QuietFrom)})
 		}
-		if f := learned[r.ID].Missing; len(f) > 0 {
+		fields := learned[r.ID].Missing
+		if m.Undirected { // that is said already, with what it means here
+			fields = learned[r.ID].besides("DIRECTION")
+		}
+		if f := fields; len(f) > 0 {
 			list = append(list, fault{"missing-field", "It does not send " + strings.Join(f, ", ") + ".", "Add the fields to the flow record of the router. The guide for routers has one to copy.", from})
 		}
 		list = append(list, unlike(now, learned[r.ID].ArrivesToo, learned[r.ID].NotLeaving, from)...)

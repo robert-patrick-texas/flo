@@ -6,6 +6,7 @@ import (
 
 	"github.com/ClickHouse/ch-go"
 
+	"github.com/robert-patrick-texas/flo/internal/counting"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
@@ -42,19 +43,11 @@ func (w *work) ends(ctx context.Context) error {
 	if !w.coverage {
 		return nil
 	}
-	ports, site := "(0, 0)", map[uint32]uint32{} // no record comes from router 0: an empty list is no SQL
-	for i := range w.settings.Interfaces {
-		if x := &w.settings.Interfaces[i]; x.Leaving() {
-			for _, p := range x.Indexes {
-				ports += fmt.Sprintf(", (%d, %d)", x.Router, p.Index)
-			}
-		}
-	}
+	site := map[uint32]uint32{}
 	for _, x := range w.settings.Routers {
 		site[x.ID] = x.Site
 	}
-	stale, err := numbersOf(ctx, w.flows, fmt.Sprintf("SELECT DISTINCT router AS n FROM flow WHERE time >= %d AND time < %d AND ((leaving = 1) != (mark = %d)) != ((router, in_if) IN (%s)) AND NOT (leaving = 1 AND dst_scope = %d) AND NOT %s",
-		w.from.Unix(), w.to.Unix(), model.Extra, ports, model.ScopeNone, model.ImpossibleSQL), append([]ch.Setting{ch.SettingInt("max_query_size", 64<<20), ch.SettingInt("max_ast_elements", 1<<20)}, quiet...)...)
+	stale, err := numbersOf(ctx, w.flows, fmt.Sprintf("SELECT DISTINCT router AS n FROM flow WHERE time >= %d AND time < %d AND %s", w.from.Unix(), w.to.Unix(), counting.OtherWay(counting.At("in_if", w.leaving()...))), long...)
 	if err != nil || len(stale) == 0 {
 		return err
 	}
@@ -70,3 +63,16 @@ func (w *work) ends(ctx context.Context) error {
 	w.where += " OR router IN (" + listed(stale) + ")"
 	return nil
 }
+
+// leaving gives the interfaces whose arriving traffic is measured where it leaves.
+func (w *work) leaving() (list []*model.Interface) {
+	for i := range w.settings.Interfaces {
+		if x := &w.settings.Interfaces[i]; x.Leaving() {
+			list = append(list, x)
+		}
+	}
+	return list
+}
+
+// long are the settings of a question that names thousands of interfaces.
+var long = append([]ch.Setting{ch.SettingInt("max_query_size", 64<<20), ch.SettingInt("max_ast_elements", 1<<20), ch.SettingInt("max_expanded_ast_elements", 1<<21)}, quiet...)

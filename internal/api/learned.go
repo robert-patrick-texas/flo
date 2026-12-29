@@ -16,6 +16,11 @@ type learned struct {
 	ArrivesToo, NotLeaving []uint32
 }
 
+// besides leaves out one of the missing fields.
+func (l learned) besides(field string) []string {
+	return slices.DeleteFunc(slices.Clone(l.Missing), func(x string) bool { return x == field })
+}
+
 func (s *Server) learned(c *call) (map[uint32]learned, error) {
 	all := func(field, kind string) string {
 		return "arrayDistinct(arrayFlatten(groupArray(JSONExtract(state, '" + field + "', 'Array(" + kind + ")'))))"

@@ -8217,7 +8217,7 @@
         "$ref": "#/components/schemas/Measured"
        }
       ],
-      "description": "Without it nothing changes"
+      "description": "Without it each interface stays as it is"
      },
      "rebuild_from": {
       "description": "Count stored flows again from here on, and their coverage. Without it, only new flows change",
@@ -8225,12 +8225,16 @@
       "type": "string"
      },
      "role": {
-      "$ref": "#/components/schemas/InterfaceRole"
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/InterfaceRole"
+       }
+      ],
+      "description": "Without it each interface keeps the role that it has. One of role and measured must be there"
      }
     },
     "required": [
-     "interfaces",
-     "role"
+     "interfaces"
     ],
     "type": "object"
    },

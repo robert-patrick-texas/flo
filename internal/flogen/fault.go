@@ -36,6 +36,7 @@ var faultKinds = map[string]model.EventKind{
 	"egress":          model.EventEgress,  // it meters what leaves too
 	"egress-only":     model.EventEgress,  // it meters only what leaves
 	"line-too":        model.EventSetting, // of a router that measures on its LANs: it meters what arrives everywhere too
+	"no-output":       model.EventSetting, // of such a router: its LANs have no monitor for what leaves. flo sees it after ten minutes
 	"not-set":         "",                 // nobody has set the role of its entry interfaces
 	"unregistered":    "",                 // flo does not know it: it waits in the list
 }
@@ -85,7 +86,7 @@ func (n *Network) checkFaults(s *Scenario) error {
 		if n.routers[f.Router] == nil {
 			return fmt.Errorf("fault %s: the network has no router %q", f.Kind, f.Router)
 		}
-		if line := n.routers[f.Router].ifs["line"]; f.Kind == "line-too" && !(line != nil && line.Leaving()) {
+		if line := n.routers[f.Router].ifs["line"]; (f.Kind == "line-too" || f.Kind == "no-output") && !(line != nil && line.Leaving()) {
 			return fmt.Errorf("fault %s needs a router of a site in lans, and not %s", f.Kind, f.Router)
 		}
 		for j := range i {

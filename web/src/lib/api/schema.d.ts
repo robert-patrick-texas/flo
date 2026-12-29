@@ -7036,14 +7036,15 @@ export interface components {
              *     ]
              */
             interfaces: number[];
-            /** @description Without it nothing changes */
+            /** @description Without it each interface stays as it is */
             measured?: components["schemas"]["Measured"];
             /**
              * Format: date-time
              * @description Count stored flows again from here on, and their coverage. Without it, only new flows change
              */
             rebuild_from?: string;
-            role: components["schemas"]["InterfaceRole"];
+            /** @description Without it each interface keeps the role that it has. One of role and measured must be there */
+            role?: components["schemas"]["InterfaceRole"];
         };
         /** @description RouterInput as stored. */
         Router: components["schemas"]["RouterInput"] & components["schemas"]["Stored"] & {

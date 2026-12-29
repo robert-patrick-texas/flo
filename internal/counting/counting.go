@@ -151,13 +151,14 @@ func (c *Rules) Mark(r *model.Record, in *model.Interface, role model.Role, src 
 	// What a site behind a firewall sends enters where it arrives from that firewall, and nowhere else (D-64): not on hosts, whichever router
 	// has them, or a router in the DMZ would count the same packet too. The peer router rule says nothing of it: the peer counts on hosts and
 	// cloud only.
+	enters := role == model.RoleFirewall && c.Enters(r.Router, src)
 	if from := c.sites[src.Site]; from != nil && from.behind != 0 {
-		if role == model.RoleFirewall && c.siteOf(r.Router) == from.behind {
+		if enters {
 			return model.Counted
 		}
 		return model.Kept
 	}
-	if (meets(role) || role == model.RoleFirewall && src.Scope.Outside()) && !c.peerCounts(r) {
+	if (meets(role) || enters) && !c.peerCounts(r) {
 		return model.Counted
 	}
 	return model.Kept

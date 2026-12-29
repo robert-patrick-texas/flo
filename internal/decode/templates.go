@@ -37,6 +37,7 @@ type Template struct {
 	flow     bool   // it has both addresses, and is no table of events
 	bytes    bool   // it counts bytes. With no flow, it is no other table, but one that flo cannot use
 	leaving  bool   // it counts only what leaves the router
+	directed bool   // its records say whether they are of arriving or of leaving traffic
 	lack     Lack   // what none of its records has, and nothing counts without
 	runsOver uint64 // so many large packets make its byte counter run over. 0: none do
 	refused  bool
@@ -64,6 +65,7 @@ func (t *Template) prepare() bool {
 	events := !t.bytes && !t.has(packets...) && t.has(230, 323) // of NAT, beside the flows
 	t.flow = !t.Options && !events && t.address(srcV4, srcV6) && t.address(dstV4, dstV6)
 	t.leaving = t.has(outBytes) && !t.has(inBytes)
+	t.directed = t.leaving || t.has(direction)
 	switch t.lack = None; {
 	case !t.has(ifIndex) || !t.bytes:
 		t.lack = LackInput

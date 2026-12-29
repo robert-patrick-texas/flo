@@ -150,6 +150,11 @@ func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int
 	x.apart(sec, &r)
 	// Of the two records that the router can make, the input interface says which one the network of the scenario counts.
 	arrives, leaves := h.In.meters.arriving || x.fault("line-too", sec) != nil, h.Out != nil && h.Out.meters.leaving
+	if leaves && x.fault("no-output", sec) != nil {
+		if leaves = false; counted && h.In.Leaving() {
+			s.lack(a)
+		}
+	}
 	for _, f := range x.faults {
 		if counted && takes(f.Kind) && f.at(sec-x.from) {
 			s.lack(a)
@@ -353,7 +358,7 @@ func (x *exporter) covers(sec int64) float64 {
 		f := &x.faults[i]
 		switch {
 		case !f.at(sec - x.from):
-		case f.Kind == "silent", f.Kind == "unrated", takes(f.Kind):
+		case f.Kind == "silent", f.Kind == "unrated", f.Kind == "no-output", takes(f.Kind):
 			return 0
 		case f.Kind == "sampled":
 			share /= float64(f.Value)

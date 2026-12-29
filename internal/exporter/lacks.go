@@ -14,7 +14,7 @@ import (
 // in what a router does over some minutes. When two of them hold for a minute, the later one takes more.
 const (
 	lackInputs   = decode.LackBack + 1 + iota // most records have the input interface 0
-	lackOrigins                               // most records of what leaves have it, and the settings ask for those
+	lackOrigins                               // an answer of the Internet that left has it, and the settings ask for those records
 	lackStart                                 // each record has the start of the whole flow, and flo did not know it yet. That is no fault of the router
 	lackClock                                 // the clock of the router jumped
 	lackTotals                                // each record of a long flow has the amounts of all of it
@@ -24,6 +24,7 @@ const (
 	sentTwice                                 // no lack: flo counts each record once
 	arrivesToo                                // nor this one: see compare
 	muteLAN                                   // nor this: nobody can say how much is missing, or whether anything is
+	noDirection                               // nor this: the coverage falls by what is missing at the end that counts
 	allLacks
 )
 
@@ -36,11 +37,12 @@ var lackWords = [allLacks]string{
 	decode.LackSense:   "A record of the router says an amount that no router can have seen. flo stores such a record and does not count it: look for a newer version of its software.",
 	decode.LackBack:    "A record of the router holds both ways of a conversation. flo reads only the way out, so the way back is missing from the totals: have the router send a record for each way.",
 	lackInputs:         "Most records of the router have the input interface 0, so flo cannot count them: have it send the interface that the traffic arrived on.",
-	lackOrigins:        "Records that the router makes as traffic leaves do not say where it came in, or have the input interface 0. So flo cannot tell which of them count, and counts none: add match interface input to the flow record of each monitor with output.",
+	lackOrigins:        "Records of what the Internet answers do not say where it came in, or have the input interface 0. The router made them as the traffic left, and flo cannot count them: add match interface input to the flow record of each monitor with output.",
 	lackClock:          "The clock of the router jumped by more than 5 seconds against that of this server, or this server stood still for so long. Nobody knows the times of its flows around that moment, so those minutes are incomplete. When it happens again to this router alone, look at its NTP.",
 	lackTotals:         "Each record of a long transfer has the bytes of all of it, and not those since the last record. So flo counts them again and again: have the router send the amounts of each record (field 1, octetDeltaCount).",
 	lackIdentity:       "Two routers send from one address, and flo cannot tell them apart. Give each one a sending address of its own: look for address translation (NAT) between them and flo.",
 	lackRate:           "The router names a sampler in its records, and does not say how many packets it leaves out. So nobody knows what is missing: turn sampling off.",
+	noDirection:        "The router measures both directions, and its records do not say which one they are of. So its totals are wrong: add match flow direction to its flow record.",
 	sentTwice:          "The router sends the same flows twice, from two exporters or two monitors. flo counts each flow once: remove one of the two from the settings of the router.",
 }
 
@@ -117,30 +119,28 @@ func (d *domain) changes(m int64) (n int) {
 	return n
 }
 
-// ends counts a record that is stored by the end of the router that made it. both: the settings ask for some of each end.
-func (c *counts) ends(f *model.Flow, both bool) {
+// ends counts a record that is stored by the end of the router that made it.
+func (c *counts) ends(f *model.Flow, lack decode.Lack) {
+	if f.Leaving {
+		c.Left++
+	}
 	switch {
-	case !f.Leaving && f.InIf == 0:
-		c.NoInput++
+	case !lack.Counts(): // it is not in Records
 	case f.Leaving:
-		if c.Extra++; f.InIf == 0 && both {
-			c.NoOrigin++
-		}
+		c.Extra++
+	case f.InIf == 0:
+		c.NoInput++
 	}
 }
 
-// arrived and left give the records of one end of the router, and those of them with the input interface 0.
-func (c *counts) arrived() (zero, all uint64) { return c.NoInput, c.Records - c.Extra }
-func (c *counts) left() (zero, all uint64)    { return c.NoOrigin, c.Extra }
-
-// noInputs says that most records of one end in a minute have the input interface 0. One with few records takes the word of the minutes around it.
-func (d *domain) noInputs(m int64, end func(*counts) (zero, all uint64)) bool {
+// noInputs says that most records of an arrival in a minute have the input interface 0. One with few records takes the word of the minutes around
+// it.
+func (d *domain) noInputs(m int64) bool {
 	zero, all := uint64(0), uint64(0)
 	for k := int64(0); k < kept && all < enough; k++ {
 		for _, x := range slices.Compact([]int64{m - k, m + k}) {
 			if c := d.Minutes[x]; c != nil {
-				some, of := end(c)
-				zero, all = zero+some, all+of
+				zero, all = zero+c.NoInput, all+c.Records-c.Extra
 			}
 		}
 	}
@@ -154,10 +154,8 @@ func (r *Router) uncounted(d *domain, m int64, c *counts, rated map[uint64]bool,
 	switch {
 	case c.Both && d.changes(m) >= fewBoots:
 		l = lackIdentity
-	case l == decode.None && d.noInputs(m, (*counts).arrived):
+	case l == decode.None && d.noInputs(m):
 		l = lackInputs
-	case l == decode.None && d.noInputs(m, (*counts).left):
-		l = lackOrigins
 	}
 	if c.Lack = l; !rated[0] && slices.ContainsFunc(c.Unrated, func(id uint64) bool { return !rated[id] }) {
 		l = lackRate
@@ -169,9 +167,7 @@ func (r *Router) uncounted(d *domain, m int64, c *counts, rated map[uint64]bool,
 	case decode.None:
 		return 0
 	case lackInputs:
-		return min(c.NoInput+c.NoOrigin, c.Records)
-	case lackOrigins:
-		return min(c.NoOrigin, c.Records)
+		return min(c.NoInput, c.Records)
 	case lackStart, lackClock: // its bytes come with records of other minutes, so it lacks something also when it has none
 		return max(c.Records, 1)
 	}

@@ -1,0 +1,84 @@
+about = "S06 measures both directions on its LANs, but nobody has turned on what leaves by them. So nothing measures what the Internet answers over its line, and the coverage says so"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 24
+
+[network]
+centers = 1
+gateways = 1
+site_list = [1, 2, 5, 6, 10]
+lans = [6]
+
+[[flow]]
+from = "S06 users 1"
+to = "internet 1"
+start = 1
+length = 1400
+bytes = 6000001
+packets = 6010
+count = 6
+reply_bytes = 9900000
+reply_packets = 9000
+via = ["line"]
+reply_via = ["line"]
+
+[[flow]]
+from = "S06 servers 1"
+to = "internet 20"
+start = 3
+length = 1380
+bytes = 6000002
+packets = 6010
+count = 3
+reply_bytes = 9900001
+reply_packets = 9000
+via = ["line"]
+reply_via = ["line"]
+
+[[flow]]
+from = "S06 users 20"
+to = "DC1 servers 1"
+start = 4
+length = 1300
+bytes = 6000003
+packets = 6010
+count = 4
+reply_bytes = 9900002
+reply_packets = 9000
+
+[[flow]]
+from = "S06 users 30"
+to = "S06 servers 5"
+start = 5
+length = 1300
+bytes = 6000004
+packets = 6010
+count = 2
+reply_bytes = 9900003
+reply_packets = 9000
+
+[[flow]]
+from = "S01 users 5"
+to = "S06 servers 2"
+start = 6
+length = 1300
+bytes = 6000005
+packets = 6010
+count = 2
+reply_bytes = 9900004
+reply_packets = 9000
+
+[[flow]]
+from = "S01 users 9"
+to = "internet 40"
+start = 7
+length = 1300
+bytes = 6000006
+packets = 6010
+count = 2
+reply_bytes = 9900005
+reply_packets = 9000
+
+[[fault]]
+kind = "no-output"
+router = "s06-wan-r01"

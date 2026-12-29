@@ -4,16 +4,17 @@ import nf "github.com/netsampler/goflow2/v2/decoders/netflow"
 
 // Numbers of the fields that flo uses in more than one place. The registry of IPFIX has the same ones as NetFlow v9.
 const (
-	inBytes  = 1
-	srcV4    = 8
-	ifIndex  = 10
-	dstV4    = 12
-	outIndex = 14
-	outBytes = 23
-	srcV6    = 27
-	dstV6    = 28
-	appID    = 95
-	bootTime = 160
+	inBytes   = 1
+	srcV4     = 8
+	ifIndex   = 10
+	dstV4     = 12
+	outIndex  = 14
+	outBytes  = 23
+	srcV6     = 27
+	dstV6     = 28
+	direction = 61
+	appID     = 95
+	bootTime  = 160
 
 	endReason = 136
 )
@@ -71,7 +72,7 @@ func FieldName(f nf.Field) string {
 // asked are the fields of the published router settings (docs/design/requirements.md). Any number of a row will do.
 var asked = [][]uint16{
 	{srcV4, srcV6}, {dstV4, dstV6}, {7}, {11}, {4}, {ifIndex}, {outIndex}, starts, ends,
-	{inBytes}, {2}, {6}, {5, 195}, {15, 62}, {61},
+	{inBytes}, {2}, {6}, {5, 195}, {15, 62}, {direction},
 }
 
 // MissingFields names the fields that flo asks for and that no flow template in the list has.

@@ -59,6 +59,16 @@ func TestAnInterfaceMeasuredWhereTrafficLeaves(t *testing.T) {
 	if n := b.count("SELECT count(*) FROM job WHERE kind = 'rebuild' AND input->>'reason' = 'New role: firewall, measured as traffic is leaving' AND input->'interfaces' @> to_jsonb($1::bigint)", line.Id); n != 1 {
 		t.Errorf("%d jobs count the stored flows again", n)
 	}
+	if p, err = b.SetRoles(b.ctx, b.admin, apitypes.RoleChange{Measured: "leaving", Interfaces: []int64{line.Id, lan.Id}, RebuildFrom: time.Now().Add(-time.Hour)}, false); err != nil || b.roleOf("Te0/0/1") != model.RoleFirewall || b.roleOf("Te0/0/0") != model.RoleHosts || !b.leaves("Te0/0/0") {
+		t.Errorf("without a role: %+v, %v", p, err)
+	}
+	if n := b.count("SELECT count(*) FROM job WHERE kind = 'rebuild' AND input->>'reason' = 'Measured as traffic is leaving'"); n != 1 {
+		t.Errorf("%d jobs count the stored flows again", n)
+	}
+	_, err = b.SetRoles(b.ctx, b.admin, apitypes.RoleChange{Measured: "arriving", Interfaces: []int64{lan.Id}}, false)
+	must(t, err)
+	_, err = b.SetRoles(b.ctx, b.admin, apitypes.RoleChange{Interfaces: []int64{line.Id}, RebuildFrom: time.Now().Add(-time.Hour)}, false)
+	b.wants(err, "invalid")
 	b.setRole("Te0/0/1", "tunnel") // says nothing of it
 	b.observe(r.Id, "snmp", model.ImportedInterface{Name: "Te0/0/1", Index: 9, Description: "Another text"})
 	if !b.leaves("Te0/0/1") {

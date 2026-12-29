@@ -42,7 +42,9 @@ type Router struct {
 	interfaces map[uint32]decode.Interface
 	news       []model.RouterInterface
 	events     []model.RouterEvent
-	too, mute  []uint32 // interfaces that the router does not measure as the settings say: see compare
+	unlike     unlike         // how the router measures unlike the settings say: see compare
+	undirected int64          // ms: the last record that does not say whether it is of an arrival
+	deaf       map[int64]bool // by the first of ten minutes: counting.NoAnswers says so of them
 	silent     bool
 	stopped    int64                        // the minute in which the flod before this one stopped, until it went out
 	sent       map[int64]model.RouterMinute // while it has no domain
@@ -60,7 +62,7 @@ type tally struct {
 // newRouter makes a router that is accepted from a time in ms on.
 func (g *Group) newRouter(id uint32, since int64) *Router {
 	return &Router{id: id, membership: membership{since: since, parts: map[int64]model.RouterPart{}}, in: newQueue(g.budget.limit / 2), group: g, domains: map[uint32]*domain{},
-		copies: newCopies(), long: longFlows{flows: map[uint64]longRecord{}, most: mostLong}, from: map[int64]map[uint32]bool{}, unmetered: map[int64]bool{}, useless: map[uint16]bool{}, interfaces: map[uint32]decode.Interface{},
+		copies: newCopies(), long: longFlows{flows: map[uint64]longRecord{}, most: mostLong}, from: map[int64]map[uint32]bool{}, unmetered: map[int64]bool{}, deaf: map[int64]bool{}, useless: map[uint16]bool{}, interfaces: map[uint32]decode.Interface{},
 		batch: make([]model.Flow, 0, batchFlows)}
 }
 
@@ -299,7 +301,7 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 		r.batch = append(r.batch, model.Flow{})
 		f := &r.batch[len(r.batch)-1]
 		r.group.Enricher.Enrich(rec, f)
-		r.look(d, c, f, note.Lack, at)
+		r.look(d, c, f, note, at)
 	}
 	if d.Totals {
 		c.Lack = max(c.Lack, lackTotals)
@@ -325,12 +327,12 @@ func (r *Router) take(d *domain, s *stream, c *counts, at int64) {
 }
 
 // look counts what a stored flow says about the router and its settings.
-func (r *Router) look(d *domain, c *counts, f *model.Flow, lack decode.Lack, at int64) {
+func (r *Router) look(d *domain, c *counts, f *model.Flow, note *decode.Note, at int64) {
 	p := r.group.plan.Load()
-	asked, both := p.asks(&f.Record), p.leaving[r.id]
+	asked, both, lack := p.asks(&f.Record), p.leaving[r.id], note.Lack
 	switch {
 	case asked:
-	case both && f.Leaving && lack == decode.LackInput: // nobody can say whether it is one of those that count
+	case p.unplaced(f):
 		lack = lackOrigins
 	default:
 		lack = decode.None // it counts nowhere, so nothing is missing without what it lacks
@@ -341,19 +343,21 @@ func (r *Router) look(d *domain, c *counts, f *model.Flow, lack decode.Lack, at 
 			r.event(d, at, model.EventEgress, "The router also reports traffic as it leaves. flo stores these records and counts none of them: meter arriving traffic only. Or say of the interface that the traffic comes in by that it is measured where it leaves.")
 		}
 	}
-	if lack.Counts() {
-		c.ends(f, both)
-	}
-	if f.InRole == model.RoleNotSet && f.Mark != model.Extra {
+	c.ends(f, lack)
+	if f.InRole == model.RoleNotSet && (f.Mark != model.Extra || both && f.Leaving && !f.Dst.IsMulticast() && !f.Impossible()) {
 		c.NotSet++
 	}
-	if asked {
+	switch {
+	case asked:
 		r.ports.asked(f.InIf, at)
-	} else {
+	case f.Leaving || f.OutIf != 0: // else it ended here, and no record of its leaving can come
 		r.ports.other(f.InIf, f.InRole.Entry(), at)
 	}
 	if both {
-		r.ports.both(f, asked, at)
+		r.both(p, c, f, asked, at)
+	}
+	if note.Undirected {
+		r.undirected = at
 	}
 	r.port(d, f.InIf, at)
 	r.port(d, f.OutIf, at)
