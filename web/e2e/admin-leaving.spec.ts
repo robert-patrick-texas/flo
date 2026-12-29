@@ -49,32 +49,55 @@ test('a person says that an interface is measured where its traffic leaves', asy
 	]);
 });
 
-test('several interfaces at once, and the past again', async ({ page }) => {
-	await ports(page);
+test('the form begins with the role of now, and sends only what a person changes', async ({
+	page
+}) => {
+	await changes<Schema['InterfaceList']>(page, '/interfaces?*', (list) => {
+		list.items = list.items.slice(0, 3);
+		list.total = 3;
+		const now = [
+			{ role: 'firewall', suggested_role: 'tunnel', measured: 'arriving' }, // to a cloud security service
+			{ role: 'firewall', measured: 'arriving' },
+			{ role: 'tunnel', measured: 'leaving' }
+		];
+		for (const [i, r] of list.items.entries()) Object.assign(r, now[i]);
+	});
 	const bodies = sent(page, 'POST', '/interfaces/roles');
 	await open(page, '/admin/interfaces');
 	const boxes = page.getByRole('checkbox', { name: /^Choose/ });
-	await boxes.nth(0).check();
-	await boxes.nth(1).check();
-	await page.getByRole('button', { name: 'Give a role' }).click();
 	const form = page.getByRole('dialog');
+	const role = form.getByLabel('On the far side is');
 	const measured = form.getByLabel('What arrives there is measured');
-	await expect(measured).toHaveValue(''); // the two differ
-	await form.getByLabel('On the far side is').selectOption('firewall');
+	const give = async (...rows: number[]): Promise<void> => {
+		for (const i of [0, 1, 2]) await boxes.nth(i).setChecked(rows.includes(i));
+		await page.getByRole('button', { name: 'Give a role' }).click();
+	};
+	await give(0);
+	await expect(role).toHaveValue('firewall');
+	await expect(measured).toHaveValue('arriving');
+	await measured.selectOption('leaving');
 	await form.getByRole('button', { name: 'Check' }).click();
-	await expect.poll(() => bodies.length).toBe(1);
-	expect(bodies[0]?.body).not.toHaveProperty('measured');
+	await expect
+		.poll(() => bodies.at(-1)?.body)
+		.toMatchObject({ role: 'firewall', measured: 'leaving' });
+	await page.keyboard.press('Escape');
+
+	await give(0, 1, 2); // they differ in both
+	await expect(role).toHaveValue('');
+	await expect(measured).toHaveValue('');
+	await expect(role.getByRole('option', { name: 'Not changed' })).toHaveCount(1);
+	await expect(form.getByRole('button', { name: 'Check' })).toBeDisabled(); // nothing changes yet
 	await measured.selectOption('leaving');
 	await form.getByLabel('Count stored flows again too').check();
 	await form.getByLabel('From').fill('2026-12-24T00:00');
+	await accessible(page);
 	await form.getByRole('button', { name: 'Check' }).click();
 	await form.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByText('2 interfaces changed.')).toBeVisible();
-	expect(bodies.at(-1)?.body).toMatchObject({
-		role: 'firewall',
-		measured: 'leaving',
-		rebuild_from: '2026-12-24T05:00:00.000Z'
-	});
+	await expect(page.getByText('3 interfaces changed.')).toBeVisible();
+	expect(bodies.at(-1)?.dry).toBe(false);
+	const { interfaces, ...rest } = bodies.at(-1)?.body as Schema['RoleChange'];
+	expect(interfaces).toHaveLength(3);
+	expect(rest).toEqual({ measured: 'leaving', rebuild_from: '2026-12-24T05:00:00.000Z' });
 });
 
 test('the page of the router says whether it measures what the settings ask for', async ({

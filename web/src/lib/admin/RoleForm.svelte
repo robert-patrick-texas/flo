@@ -12,18 +12,18 @@
 
 	interface Props {
 		rows: readonly Schema['Interface'][];
-		role: Schema['InterfaceRole'];
+		/** The one that a person chose these interfaces by. Without it the form begins with what they have. */
+		role: Schema['InterfaceRole'] | undefined;
 		onclose: () => void;
 		onsaved: () => void;
 	}
 	let { rows, role: first, onclose, onsaved }: Props = $props();
-	let role = $state<string>(untrack(() => first));
 	/** Empty where the interfaces differ: then each one stays as it is. */
-	let measured = $state<string>(
-		untrack(() =>
-			rows.every((r) => r.measured === rows[0]?.measured) ? (rows[0]?.measured ?? '') : ''
-		)
-	);
+	const common = (of: (r: Schema['Interface']) => string): string =>
+		rows.every((r) => of(r) === of(rows[0] ?? r)) && rows[0] ? of(rows[0]) : '';
+	let role = $state<string>(untrack(() => first ?? common((r) => r.role)));
+	let measured = $state<string>(untrack(() => common((r) => r.measured)));
+	const stays = [{ value: '', name: 'Not changed' }];
 	const again = new Again();
 	/** The first few by name: a list of 300 says nothing. */
 	const NAMED = 4;
@@ -40,13 +40,13 @@
 	said="{plural(rows.length, 'interface')} changed."
 	{onclose}
 	{onsaved}
-	stop={again.wrong !== undefined}
+	stop={again.wrong !== undefined || (role === '' && measured === '')}
 	send={(dry_run) =>
 		api.POST('/interfaces/roles', {
 			params: { query: { dry_run } },
 			body: {
 				interfaces: rows.map((r) => r.id),
-				role: role as Schema['InterfaceRole'],
+				...(role === '' ? {} : { role: role as Schema['InterfaceRole'] }),
 				...(measured === '' ? {} : { measured: measured as Schema['Measured'] }),
 				...(again.since === undefined ? {} : { rebuild_from: again.since })
 			}
@@ -57,14 +57,14 @@
 		<Field
 			label="On the far side is"
 			bind:value={role}
-			options={roleChoices}
+			options={[...stays, ...roleChoices]}
 			error={wrong.of('role')}
 			help="The role decides whether the traffic that arrives counts. A wrong one counts it twice, or not at all."
 		/>
 		<Field
 			label="What arrives there is measured"
 			bind:value={measured}
-			options={measured === '' ? [{ value: '', name: 'Not changed' }, ...MEASURED] : MEASURED}
+			options={[...stays, ...MEASURED]}
 			error={wrong.of('measured')}
 			help={measuredHelp}
 		/>

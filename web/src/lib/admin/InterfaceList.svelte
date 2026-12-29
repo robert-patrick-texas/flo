@@ -24,7 +24,9 @@
 	let find = $state('');
 	const chosen = new Picks();
 	let editing = $state.raw<Row | null>(null);
-	let giving = $state.raw<{ rows: Row[]; role: Role } | null>(null);
+	let giving = $state.raw<{ rows: Row[]; role: Role | undefined } | null>(null);
+	/** The suggestion that a person chose rows by. The form begins with it while each of them has it, and with the role of now otherwise. */
+	let by = $state<Role>();
 	const role = $derived(focus.option('role') as Role | null);
 	const of = $derived(router ?? (Number(focus.option('router')) || undefined));
 	const interfaces = usePages(
@@ -45,11 +47,15 @@
 	);
 	const rows = $derived(interfaces.data?.items ?? []);
 	const picked = $derived(rows.filter((r) => chosen.has(r.id)));
+	const start = $derived(
+		picked.every((r) => r.role === 'not-set' && r.suggested_role === by) ? by : undefined
+	);
 	/** The rows whose suggestion differs from the role that they have. */
 	const suggested = $derived(rows.filter((r) => r.suggested_role && r.role === 'not-set'));
 	const pickRole = (r: Role): void => {
 		const same = suggested.filter((x) => x.suggested_role === r).slice(0, MOST);
 		chosen.only(same.map((x) => x.id));
+		by = r;
 	};
 	const some = $derived(picked.length > 0 && picked.length <= MOST);
 	const groups = $derived(
@@ -138,10 +144,7 @@
 			<button
 				class="control"
 				aria-disabled={!some}
-				onclick={() =>
-					some &&
-					picked[0] &&
-					(giving = { rows: picked, role: picked[0].suggested_role ?? 'hosts' })}
+				onclick={() => some && (giving = { rows: picked, role: start })}
 			>
 				Give a role
 			</button>
@@ -162,7 +165,7 @@
 		rows={giving.rows}
 		role={giving.role}
 		onclose={() => (giving = null)}
-		onsaved={() => chosen.clear()}
+		onsaved={() => (chosen.clear(), (by = undefined))}
 	/>{/if}
 
 <style>
