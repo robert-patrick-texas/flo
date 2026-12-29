@@ -245,47 +245,50 @@ func TestLeavingTrafficWithoutAnInputInterface(t *testing.T) {
 	}
 }
 
+// halfHours are ways in which a router sends for 30 minutes.
+var halfHours = []struct {
+	name string
+	sent func(r *rig, m int) []byte // in a minute, of 30
+	want string                     // of each minute: the coverage of what S01 sends and gets
+}{
+	{"2 a minute", func(r *rig, _ int) []byte { return r.flows(2, s01, 1) }, "000000000000000000000000000000"},
+	{"1 a minute", func(r *rig, _ int) []byte { return r.flows(1, s01, 1) }, "111111111111111111111111111111"},
+	{"an answer now and then", func(r *rig, m int) []byte {
+		if m%9 == 4 {
+			return append(r.flows(5, s01, 1), r.flows(1, s01, 2, left(1), answers)...)
+		}
+		return r.flows(5, s01, 1)
+	}, "111111111111111111111111111111"},
+	{"the monitor goes at minute 8, and comes back at 22", func(r *rig, m int) []byte {
+		if m < 8 || m >= 22 {
+			return append(r.flows(5, s01, 1), r.flows(1, dc1, 2, left(1))...)
+		}
+		return r.flows(5, s01, 1)
+	}, "111111110000000000000011111111"},
+	{"the first answer comes a minute after the first packet", func(r *rig, m int) []byte {
+		if m == 0 {
+			return r.flows(30, s01, 1)
+		}
+		return append(r.flows(5, s01, 1), r.flows(1, s01, 2, left(1), answers)...)
+	}, "111111111111111111111111111111"},
+	{"to the data center only", func(r *rig, _ int) []byte { return r.flows(5, s01, 1, func(f *wire.Flow) { f.Out = 9 }) }, "111111111111111111111111111111"},
+	{"dropped, or for the router itself", func(r *rig, _ int) []byte { return r.flows(5, s01, 1, func(f *wire.Flow) { f.Out = 0 }) }, "111111111111111111111111111111"},
+	{"multicast", func(r *rig, _ int) []byte {
+		return r.flows(5, s01, 1, func(f *wire.Flow) { f.Dst = netip.MustParseAddr("239.1.1.1") })
+	}, "111111111111111111111111111111"},
+	{"input on the line, and only the packets of the tunnel come, for the router itself", func(r *rig, m int) []byte {
+		b := r.flows(5, s01, 2, answers, func(f *wire.Flow) { f.Out = 0 })
+		if m < 1 {
+			b = append(append(b, r.flows(5, s01, 1)...), r.flows(5, s01, 2, left(1), answers)...)
+		}
+		return b
+	}, "111111111111111111111111111111"},
+}
+
 // Ten minutes in which 20 records went out by the line, and not one of leaving traffic came, are ten minutes without the answers of the Internet.
 // Less than that says nothing, and neither do records that can have no answer.
 func TestTenMinutesWithoutAnAnswer(t *testing.T) {
-	for _, x := range []struct {
-		name string
-		sent func(r *rig, m int) []byte // in a minute, of 30
-		want string                     // of each minute: the coverage of what S01 sends and gets
-	}{
-		{"2 a minute", func(r *rig, _ int) []byte { return r.flows(2, s01, 1) }, "000000000000000000000000000000"},
-		{"1 a minute", func(r *rig, _ int) []byte { return r.flows(1, s01, 1) }, "111111111111111111111111111111"},
-		{"an answer now and then", func(r *rig, m int) []byte {
-			if m%9 == 4 {
-				return append(r.flows(5, s01, 1), r.flows(1, s01, 2, left(1), answers)...)
-			}
-			return r.flows(5, s01, 1)
-		}, "111111111111111111111111111111"},
-		{"the monitor goes at minute 8, and comes back at 22", func(r *rig, m int) []byte {
-			if m < 8 || m >= 22 {
-				return append(r.flows(5, s01, 1), r.flows(1, dc1, 2, left(1))...)
-			}
-			return r.flows(5, s01, 1)
-		}, "111111110000000000000011111111"},
-		{"the first answer comes a minute after the first packet", func(r *rig, m int) []byte {
-			if m == 0 {
-				return r.flows(30, s01, 1)
-			}
-			return append(r.flows(5, s01, 1), r.flows(1, s01, 2, left(1), answers)...)
-		}, "111111111111111111111111111111"},
-		{"to the data center only", func(r *rig, _ int) []byte { return r.flows(5, s01, 1, func(f *wire.Flow) { f.Out = 9 }) }, "111111111111111111111111111111"},
-		{"dropped, or for the router itself", func(r *rig, _ int) []byte { return r.flows(5, s01, 1, func(f *wire.Flow) { f.Out = 0 }) }, "111111111111111111111111111111"},
-		{"multicast", func(r *rig, _ int) []byte {
-			return r.flows(5, s01, 1, func(f *wire.Flow) { f.Dst = netip.MustParseAddr("239.1.1.1") })
-		}, "111111111111111111111111111111"},
-		{"input on the line, and only the packets of the tunnel come, for the router itself", func(r *rig, m int) []byte {
-			b := r.flows(5, s01, 2, answers, func(f *wire.Flow) { f.Out = 0 })
-			if m < 1 {
-				b = append(append(b, r.flows(5, s01, 1)...), r.flows(5, s01, 2, left(1), answers)...)
-			}
-			return b
-		}, "111111111111111111111111111111"},
-	} {
+	for _, x := range halfHours {
 		for _, again := range []int{-1, 14, 24} { // flod starts again in between, or not
 			r := lanRig(t, "leaving")
 			for m := range 30 {
