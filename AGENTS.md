@@ -54,6 +54,9 @@ vakr, sunstone and karvi, and covers what those tools don't. The work now is the
 ## Code
 
 - `make check` and `make web-check` pass before a handover.
+- `make docs` passes after a change to a document. Every Markdown file is a page of the
+  [website](https://robert-patrick-texas.github.io/flo/), so each link must work there too. Link to a
+  folder by its address on GitHub.
 - A Go file has 400 lines at most, a function 60, a web file 300.
 - Standard library first. The simplest code that does the job. One place for each thing.
 - Generated files are never edited: `contract/openapi.json`, `internal/apitypes/types.gen.go`,

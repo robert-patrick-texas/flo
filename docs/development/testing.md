@@ -19,17 +19,19 @@ changed.
 | `make pilot-test` | The pilot as a whole: install it, import a network, take an hour of its flows, and look at its pages in a browser (`web/e2e-server`) | Docker |
 | `make demo-test` | The demo network on an installed flo: every page opens in three themes, each name opens its thing, and the demo goes away again (`web/e2e-demo`) | Docker |
 | `make release-test` | The release tool | uv |
+| `make docs` | The documentation as a site, in `_site/`. It stops at a broken link | uv |
+| `make docs-test` | The tool that makes the site | uv |
 
 A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fails instead.
 
 ## On GitHub
 
-A push to `main` starts two workflows, and 20 machines share the work. `CI` has the checks, the tests with databases and the
-browser tests. `Package` has `make package-test`.
+A push to `main` starts three workflows, and 20 machines share the work. `CI` has the checks, the tests with databases and the
+browser tests. `Package` has `make package-test`. `Pages` publishes the documentation, and stops at a broken link.
 
 - **The race detector is off for a push,** because it makes the Go tests up to six times slower. Each night `CI` runs with it, and `Package` runs with a test server that is made anew. `make check` and `make test-db`
   on your own machine have it always. `RACE=` leaves it out, and `gh workflow run ci.yml -f race=true` turns it on.
-- **A commit that changes only texts that no test reads starts nothing:** those in the first folder, in `docs/` itself and in `docs/development/`. The guides and the design start
+- **A commit that changes only texts that no test reads starts `Pages` alone:** those in the first folder, in `docs/` itself and in `docs/development/`. The guides and the design start
   everything, because tests take their commands from there.
 - **`tools/db-part.sh` splits the packages with databases into five parts.** A new package is in the part `others` until somebody names it elsewhere.
 

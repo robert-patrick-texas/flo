@@ -143,11 +143,23 @@ demo-test: ## The demo network: every page of it in a browser, in three themes, 
 release-test: ## The release tool
 	uv run --no-project --python 3.15 --with pytest pytest -q -p no:cacheprovider --import-mode=importlib tools/release
 
+# Every Markdown file is a page, and README.md is the first one. Left out: the license of the copied exchange format, and CLAUDE.md,
+# which only names AGENTS.md. What git ignores is never a page.
+SITE ?= _site
+.PHONY: docs docs-test
+docs: ## The documentation as a site, in _site/. It stops at a broken link. .github/workflows/pages.yml publishes the same
+	uv run tools/md2html/md2html.py . $(SITE) --title flo --release "$$(cat VERSION)" --check \
+		--repo-url https://github.com/robert-patrick-texas/flo --exclude contract/netops/LICENSE.md --exclude CLAUDE.md
+
+docs-test: ## The tool that makes the site
+	uv run --no-project --python 3.15 --with pytest --with-requirements tools/md2html/md2html.py pytest -q -p no:cacheprovider tools/md2html
+
 .PHONY: outdated upgrade
 outdated: ## What has a newer release
 	@go list -m -u -f '{{if and .Update (not .Indirect)}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}' all
 	@go list -modfile=tools/build.mod -m -u -f '{{if .Update}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}' honnef.co/go/tools golang.org/x/vuln github.com/oapi-codegen/oapi-codegen/v2
 	@npm --prefix web outdated || true
+	@uv tree --quiet --script tools/md2html/md2html.py --outdated --depth 1 | awk '/^[a-z].*latest: / { sub(/\)/, "", $$4); print $$1, $$2, "->", $$4 }'
 
 upgrade: ## Take the newest release of every Go module. For the web pages, edit web/package.json by the list of outdated
 	go get -u ./...

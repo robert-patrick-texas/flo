@@ -8,6 +8,8 @@
 # Build output
 /bin/
 /dist/
+/_site/
+__pycache__/
 *.test
 *.deb
 

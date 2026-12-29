@@ -1,7 +1,8 @@
 # Data model
 
 What flo stores, and when each fact is added. The tables are in
-[`contract/clickhouse`](../../contract/clickhouse) and [`contract/postgres`](../../contract/postgres),
+[`contract/clickhouse`](https://github.com/robert-patrick-texas/flo/tree/main/contract/clickhouse)
+and [`contract/postgres`](https://github.com/robert-patrick-texas/flo/tree/main/contract/postgres),
 and the Go types in `internal/model`. They follow this page; where one differs, that is a
 fault. A trial on December 26, 2026 settled the sort order, the summaries and the way to
 write each batch once, with one billion made-up records in ClickHouse 26.8.
