@@ -277,6 +277,49 @@ func TestADatabaseThatForgot(t *testing.T) {
 	}
 }
 
+// A quiet minute has a batch with measures of the routers alone. The database cannot say whether it has that one. After a loss it comes
+// again with the first lost flows: without it the time would count as not measured for good.
+func TestMeasuresWithoutFlowsComeBack(t *testing.T) {
+	// Batch 1 and 3 have measures alone, 2 and 4 have flows.
+	for from, want := range map[uint64]int{1: 2, 4: 1} {
+		synctest.Test(t, func(t *testing.T) {
+			db := newMemory()
+			o := options(t.TempDir(), small, db)
+			s := open(t, o)
+			stop := run(t, s)
+			for i := range uint64(2) {
+				quiet := model.Health{Coverage: []model.CoverageMinute{{Time: int64(60 * i), Direction: model.In, Share: 1}}}
+				if err := errors.Join(s.PutHealth(t.Context(), quiet), s.Drain(t.Context())); err != nil {
+					t.Fatal(err)
+				}
+				put(t, s, i, 100)
+				if err := s.Drain(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			stop()
+			db.set(func() {
+				lose(db.flows, from)
+				lose(db.sums, from)
+				db.measures = nil
+			})
+			s = open(t, o)
+			stop = run(t, s)
+			put(t, s, 7, 100) // flod looks back when a new batch comes
+			time.Sleep(5 * time.Second)
+			synctest.Wait()
+			stop()
+			came := 0
+			for _, h := range db.measures {
+				came += len(h.Coverage)
+			}
+			if came != want || db.stored() != 300 {
+				t.Errorf("lost from batch %d on: %d measures came again, want %d, and the database has %d flows", from, came, want, db.stored())
+			}
+		})
+	}
+}
+
 // lose takes the batches from a number on.
 func lose(batches map[uint64]int, from uint64) {
 	maps.DeleteFunc(batches, func(n uint64, _ int) bool { return n >= from })
