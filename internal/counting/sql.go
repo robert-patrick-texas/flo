@@ -17,7 +17,7 @@ const Multicast = "(dst_addr BETWEEN toIPv6('::ffff:224.0.0.0') AND toIPv6('::ff
 // arrives on the interface that the record came in by is measured where it leaves. Multicast that leaves, and an amount that cannot be, have the
 // mark extra either way.
 func OtherWay(leaves string) string {
-	return fmt.Sprintf("(((leaving = 1) != (mark = %d)) != (%s) AND NOT (leaving = 1 AND mark = %[1]d AND %s) AND NOT %s)", model.Extra, leaves, Multicast, model.ImpossibleSQL)
+	return fmt.Sprintf("(((leaving = 1) != (mark = %[1]d)) != (%[2]s) AND NOT (leaving = 1 AND mark = %[1]d AND %[3]s) AND NOT %[4]s)", model.Extra, leaves, Multicast, model.ImpossibleSQL)
 }
 
 // Otherwise is the condition of a record that came in by an interface and counts in another way than one of now: with another role, or by the other
