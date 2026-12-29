@@ -65,7 +65,9 @@ model before wide use. Two checks are on the router, because the collector canno
 ## Rules
 
 - **Report a sampling rate other than 1** as an error. Totals from sampled flows are wrong.
-- **Report egress metering** as an error. Metering both directions doubles traffic within one router.
+- **Report egress metering** as an error, unless an interface asks for it. Metering both directions doubles traffic within one router.
+- **Where a router measures [both directions on its LANs](operations/routers.md#both-directions-on-the-lans), ask it first** which input interface it names for traffic that came out of the
+  tunnel, also with an MPLS label, and whether the destination of what came by its own line is the person or the router. The names must be those of the tunnel and of the line.
 - **Keep each router on one worker.** Its templates and data must not be separated.
 - **Bound everything:** templates remembered for unknown senders, queues, and packets waiting for a template.
 - **Treat every packet as hostile.** Fuzz tests cover the path from packet to record.

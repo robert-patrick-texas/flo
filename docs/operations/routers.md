@@ -10,7 +10,7 @@ outside your busy hours, and compare its totals with its interface counters. A c
 | Setting | Value | Why |
 |---|---|---|
 | Format | NetFlow v9 to UDP 2055, or IPFIX to UDP 4739 | flo reads no NetFlow v5 and no sFlow |
-| Metering | **Arriving traffic only**, on every routed interface, IPv4 and IPv6 | With both directions, traffic counts twice inside one router |
+| Metering | **Arriving traffic only**, on every routed interface, IPv4 and IPv6. The one exception is a router that measures [both directions on its LANs](#both-directions-on-the-lans) | Each packet passes a router once, and must count once |
 | Sampling | **Off** | flo never multiplies what it was sent. Totals from samples are wrong, and flo says so |
 | Byte and packet counters | 8 bytes, such as `counter bytes long` | One with 4 bytes begins again after 4.3 GB |
 | Active timeout | 60 seconds | A page cannot be newer than this |
@@ -90,7 +90,7 @@ interface GigabitEthernet0/0/0
  ipv6 flow monitor FLO-V6 input
 ```
 
-The last three lines go on **every** routed interface, and never with `output`. On a router with NBAR, `collect application name` in both records and
+The last three lines go on **every** routed interface, and never with `output`, but for [the form with both directions on the LANs](#both-directions-on-the-lans). On a router with NBAR, `collect application name` in both records and
 `option application-table timeout 300` in the exporter also give the application.
 
 Look at it on the router:
@@ -159,6 +159,11 @@ router as **Setting to change**: once for each case, and again when it comes bac
 | Leaves out an address, or sends only a prefix | It cannot store the records. They count as missing | Send the full source and destination address |
 | Leaves out the input interface, the bytes, the packets, the start or the end | It stores the records and counts none | Send all of them |
 | Sends the input interface 0 in most records of a minute | The same, for that minute | Send the interface that the traffic arrived on |
+| Also reports traffic as it leaves, and no interface asks for that | It stores these records and counts none. **Metered when leaving too** | Take the monitor with `output` away, or use [the form for both directions](#both-directions-on-the-lans) |
+| Reports what comes in by an interface at the wrong end only | That traffic counts nowhere, and the coverage is 0 after ten minutes. **Not metered where it counts** | Measure it as it arrives, or say in flo that it is measured where it leaves |
+| Has a LAN with `input` and without `output`, and an interface that is measured where its traffic leaves | It names the LAN after ten minutes: **Not metered when leaving**. The coverage does not show it, because nobody knows how much is missing | Add `output` on that LAN |
+| Has a monitor with `input` on an interface that is measured where its traffic leaves | It leaves these records out, and names the interface: **Metered on arrival too** | Take that monitor away |
+| Does not say in the records with `output` where the traffic came in | It counts none of them, and the coverage falls | Add `match interface input` to the flow record |
 | Has a 4-byte counter, and a flow with more than 466,000 packets | That record does not count: with packets of 9,216 bytes, the counter can have begun again | Use 8-byte counters |
 | Says an amount that cannot be, such as 18 exabytes in 3 packets | That record is stored, and is in no sum | Look for a newer version of its software |
 | Puts both ways of a conversation in one record | It counts the way out. The way back is missing | Send a record for each way |
@@ -176,6 +181,72 @@ Three things need no change:
   interface, and look for a second one in the settings of the router.
 - **A long flow that names its first start in each record,** as the standard allows. flo begins each record where the one before ended.
 - **A clock that is wrong by more than 5 seconds.** flo corrects the times and names the router. Set NTP all the same.
+
+## Both directions on the LANs
+
+**Not tested on a router yet.** Use this form where a monitor on the tunnel or on the line to the Internet is of no use. One case is a site whose tunnel to the data centers
+carries several VRFs with MPLS labels: there NetFlow on the tunnel sees labels, and not the packets of people.
+
+The router then measures on its LANs only, in both directions:
+
+```text
+interface GigabitEthernet0/0/1
+ description Users
+ ip flow monitor FLO-V4 input
+ ip flow monitor FLO-V4 output
+ ipv6 flow monitor FLO-V6 input
+ ipv6 flow monitor FLO-V6 output
+```
+
+1. **Put these lines on every LAN,** also on one for printers or cameras. A LAN without `output` loses all that comes to it from the tunnel and from the Internet.
+2. **Put no monitor on the tunnel and none on the line.**
+3. **Use the flow records from above.** They have `match interface input` and `match flow direction`. Without the first one, flo cannot tell where traffic came in, and counts none of it.
+   **Without the second one, a record of leaving traffic looks like one of arriving traffic, and traffic counts twice.**
+4. **Give each interface its role,** as for every router. The LANs are `hosts`, the tunnel is `tunnel`, and the line is `firewall`.
+5. **Say in flo that the tunnel and the line are measured where their traffic leaves:** Admin, Interfaces, "What arrives there is measured". Or write `leaving` in the column
+   `measured` of `interfaces.csv`. Leave the LANs as they are.
+6. **Count the past again** if you want it: "Count stored flows again too", in the same form.
+
+| Traffic | The router reports it | It counts |
+|---|---|---|
+| A person sends, to any place | As it arrives on the LAN | Yes |
+| The Internet answers over the line of the site | As it leaves by the LAN | Yes |
+| The data center answers through the tunnel | As it leaves by the LAN | No, it is kept: it has counted at the data center |
+| One LAN sends to the other one | At both | Once, as it arrives |
+
+**`input` on every interface is better wherever it works.** It measures all that comes in, it needs half as many entries in the flow table, and multicast counts too. In the form
+for both directions, these are in no total:
+
+- **what comes in by the tunnel or the line and does not leave by a LAN with `output`,** such as people on a cloud security service who go on to the data center;
+- **multicast that comes in by the tunnel or the line.** It can leave by several LANs, with a record for each, and flo cannot tell how many that are.
+
+**Look at two things on the first router,** in `show flow monitor FLO-V4 cache`, at traffic that came from the data center:
+
+- **Its input interface must be the tunnel.** When it is empty or 0, flo counts nothing of it and says so. **When it is the line, do not use this form:** traffic of the Internet
+  that comes through the data center would count there and here again.
+- **Its destination can be the address of the person or the public one of the router.** Both count for the site when the public one [has a range](#a-site-with-several-ways-out). Only the first one
+  shows the person.
+
+**The staff can look at the router itself:**
+
+```text
+show flow monitor FLO-V4 cache sort highest counter bytes long top 10
+```
+
+Some versions of IOS XE have no `sort`.
+
+**Do your people want to see leaving traffic where flo needs only `input`?** Give them a second monitor without an exporter. It sends nothing to flo:
+
+```text
+flow monitor LOCAL-V4
+ cache timeout active 60
+ cache timeout inactive 15
+ cache entries 50000
+ record FLO-V4
+!
+interface GigabitEthernet0/0/1
+ ip flow monitor LOCAL-V4 output
+```
 
 ## Accept a router
 
@@ -233,6 +304,7 @@ One router can carry the WAN and the Internet at once. That is no problem, becau
 - **flo suggests `tunnel` for each interface with a name such as `Tunnel1`.** Change it for a cloud security service, or what people there get from the Internet counts nowhere.
 - **Give the far end of each tunnel a range,** with the scope `registered-no-nat` and a site. Else its encrypted packets count too, beside what is in them.
 - **Give the public address of the router a range** of the same kind, with the site. Answers on this line can carry that address and not that of the person: then they count for the site, and for no single host.
+- **Does the router measure only its LANs, in both directions?** Then say of each tunnel and of the line that they are [measured where their traffic leaves](#both-directions-on-the-lans). The roles stay the same.
 - **The outside totals do not have this traffic.** They come from Internet edge routers only, whose interfaces all have the role `outside`.
 
 - **People who come in through such a service,** such as with its client on a laptop, arrive on that tunnel with an address of yours. Make them a site, such as

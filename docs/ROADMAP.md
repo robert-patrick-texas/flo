@@ -21,6 +21,7 @@ What the pilot teaches in a real network comes first, and changes this list.
 | A damaged file of the flow database is a fault of flo, but the period does not say "incomplete" | `flo status` names the table. Bring its rows back from a backup |
 | After the flow database lost flows, a corrected day can show its old total and "complete" until its correction ran again | The page Admin, Jobs shows when that is done. It begins within a minute |
 | A correction that somebody cancelled half way is not repeated after such a loss | Start it again |
+| At a router that measures on its LANs only, what comes in by the tunnel or the line and leaves by an interface without a monitor counts nowhere, and so does multicast from there | Measure arriving traffic on every interface where the router can. [Routers](operations/routers.md#both-directions-on-the-lans) says when |
 | Infoblox, Palo Alto, Junos and each model of router are tested with made-up answers only | The first use proves them. [Phase 0](PHASE-0.md) says how |
 | The browser takes the file of an export whole before it saves it, and shows no progress | Keep the page open. For a gigabyte or more, take shorter periods, one after the other |
 

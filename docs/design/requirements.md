@@ -47,7 +47,7 @@ Router settings to start from. Test them on each model before wide use:
 | Inactive timeout | 15 seconds |
 | Send templates again | Every 60 seconds |
 | Sampling | Off |
-| Metering | Arriving traffic only, on every routed interface, IPv4 and IPv6 |
+| Metering | Arriving traffic only, on every routed interface, IPv4 and IPv6. Or both directions on the LANs only ([routers](../operations/routers.md#both-directions-on-the-lans)) |
 | Sending address | A loopback address that does not change |
 | Clock | Set by NTP |
 | Port | UDP 2055 for NetFlow v9, UDP 4739 for IPFIX |

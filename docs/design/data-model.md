@@ -72,7 +72,7 @@ One table, `flow`, one partition for each day, kept 10, 15 or 30 days.
 | Amount | bytes, packets |
 | Interfaces | input, output, role of the input interface |
 | Meaning | category, the rule that chose it, the application that the router named, who started it, tags |
-| Counting | the mark: counted, kept, outside or extra |
+| Counting | the mark: counted, kept, outside or extra; and whether the router metered the record as it left |
 | Versions | version of the settings used |
 
 **Sort order:** 5 minutes, mark, source site, destination site, source address, destination
@@ -265,6 +265,9 @@ translates the addresses.
 its measured clock, also where that is wrong by less than 5 seconds. When a changed index is published late, the records in between have the role of the
 old one. So the worker rebuilds the marks from that time on.
 
+**An interface says whether it is measured as traffic arrives, which is usual, or where it leaves the router** ([counting](counting.md#measured-where-it-leaves)). The role holds for both.
+The published settings have it only where it is not the usual way, as `"measured": "leaving"`.
+
 A router with an interface whose role is `hosts`, `cloud` or `firewall` is a *counting
 router*. When it is silent, totals are incomplete.
 
@@ -303,7 +306,7 @@ this, so a page can show a gap as a gap.
   interface, the bytes, the packets, the start or the end (flo stores them, and nothing can count them), records
   given up because the spool was full, records from an interface without a role, and sampling. A record
   that also holds the way back of its conversation (RFC 5103) counts as two, one of them missing: flo reads the way out only. A
-  router that meters traffic only as it leaves has the share 0. `internal/exporter/lacks.go` has all that flo cannot count as a router
+  router that meters traffic only at the end that does not count has the share 0: as it leaves, as a rule. `internal/exporter/lacks.go` has all that flo cannot count as a router
   sends it.
 - **When the clock of the collector goes ahead at once,** nobody measured the minutes in between. They get no row, and the rows
   that an earlier run wrote for them stay.
@@ -314,7 +317,8 @@ this, so a page can show a gap as a gap.
   connected yet. The page of the site says that nothing measures what leaves it.
 - **After a role is set, or a firewall for a site, and old flows are counted again,** the worker writes the coverage of that
   time again too, for all sites by the settings of now. So it also gives a new mark to all that the sites behind a firewall sent in that
-  time: two routers report such a packet, and their marks must go by the same settings.
+  time: two routers report such a packet, and their marks must go by the same settings. For the same reason it gives a new mark to all records of a site where one still goes by
+  another way of measuring. What a record lacked is counted as it came: a record that counted nowhere then, and counts now, lacks nothing in the coverage of old minutes.
 
 ## Settings (PostgreSQL)
 
@@ -324,7 +328,7 @@ this, so a page can show a gap as a gap.
 | Site | code, name, region, kind (field site, data center, Internet gateway), latitude, longitude, the site whose firewall it lies behind, hirdir key |
 | Location | site, name. Information only |
 | Router | name, sending address, site, location, position, hirdir key, vakr ID, where its interface names come from, state (accepted, ignored, retired). A waiting sender is not here: the flow database lists it |
-| Interface | router, name, description, speed, role, default class. Its index has rows of its own, **each with valid from and valid to**: the interface stays the same when the router renumbers |
+| Interface | router, name, description, speed, role, where it is measured, default class. Its index has rows of its own, **each with valid from and valid to**: the interface stays the same when the router renumbers |
 | Circuit | name, carrier, rate in, rate out, main or backup, interface |
 | Address range | prefix, source, site, scope, class, organization, function, `overrule`, expires |
 | Organization | code, name, parent |

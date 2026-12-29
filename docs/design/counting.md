@@ -16,6 +16,8 @@ In a typical hub-and-spoke enterprise, an Internet flow crosses at least four ro
 - **Separate:** the outside view of the same traffic, never added to inside totals.
 
 
+A router can also measure what comes in by an interface [where it leaves](#measured-where-it-leaves). The role of that interface decides all the same.
+
 Every record is stored. The `counted` flag is set at ingest, so summary tables only add rows. Changing an interface role later means rebuilding the summaries for the affected period from stored records.
 
 ## Interface roles by router position
@@ -129,6 +131,32 @@ An example, with the address of a person on the VPN, 198.51.100.10 (VPN East, be
 
 [flows.md](../../contract/flows.md) has the cases 21 to 23, and 11 for what a firewall turns back.
 
+## Measured where it leaves
+
+A router can make a record of a packet as it arrives, and one as it leaves. The first one counts, as a rule. But on some interfaces the router cannot measure what arrives, such
+as on a tunnel whose packets carry MPLS labels. **An interface can say that what arrives there is measured where it leaves** (D-66):
+
+| The record is made | The interface that the packet came in by is measured | Mark |
+| --- | --- | --- |
+| On arrival | As it arrives, which is usual | By the role of that interface |
+| On leaving | As it arrives | *extra* |
+| On leaving | Where it leaves | By the role of that interface, as if it had been made on arrival |
+| On arrival | Where it leaves | *extra* |
+
+- **It is about the interface that the packet comes in by,** and not the one that it leaves by. So one LAN to another counts by its arrival, and the answer of the Internet by its leaving, in
+  one router and by one monitor on each LAN.
+- **One of the two records counts, whatever the router sends.** When somebody adds the monitor that was missing, nothing doubles.
+- **All other rules hold:** the scope of the source, the site behind a firewall, the peer router.
+- **The mark hangs on the record and the settings alone,** and not on what a router measured at some time. So the record says at which end of the router it was made. Both records of a packet
+  can have other addresses, because the router can translate between the two. So when old flows are counted again, for a range or a site too, all records of a site come along of which one
+  still goes by an older setting.
+- **Multicast that leaves is *extra* each time.** It has a record for each interface that it leaves by. As it arrives, it counts once.
+- **The coverage:** a router lacks something when only the other end of it reports. A LAN that sends and never reports what leaves by it is named on Data quality, and the coverage stays: nobody
+  knows whether anything goes there.
+- **The price:** what comes in by such an interface and leaves by one without a monitor counts nowhere.
+
+[flows.md](../../contract/flows.md) has the cases 24 to 27. [Routers](../operations/routers.md#both-directions-on-the-lans) says how to set the router.
+
 ## Where matching flows still helps
 
 With no sampling, perfect matching inside the NAT gives the same totals as entry counting. Entry counting is simpler because it decides from one record and never revisits it. Matching earns its place in two jobs inside the NAT: tracing the path, and filling a gap when a counting router is silent.
@@ -155,7 +183,7 @@ Entry counting has one cost: when a counting router goes silent, its traffic dis
 | A second router passes traffic from the WAN on over the user LAN, or both report one multicast packet | Counts twice. A known limit, on Data quality as `wrong-site` where the source shows it ([why](../../contract/flows.md)) |
 | Traffic leaves to a firewall and comes back | Give firewall-facing interfaces a service role; count only sources outside the enterprise, and those of [sites behind that firewall](#sites-behind-a-firewall) |
 | Proxy or load balancer rewrites addresses | Both legs count: each one is traffic that crossed the network. Give the address a label, so that a page can say so. Leaving one leg out of totals is open (O-13) |
-| A router meters traffic when it leaves, beside or instead of when it arrives | Such a record gets the mark *extra*: stored, and in no summary and no total. The router is reported. Where the interface that the traffic entered by is not metered at all, nothing counts, so the coverage of the router is 0 |
+| A router meters traffic when it leaves, beside or instead of when it arrives | Such a record gets the mark *extra*: stored, and in no summary and no total. The router is reported. Where the interface that the traffic entered by is not metered at all, nothing counts, so the coverage of the router is 0. An interface can ask for these records: [measured where it leaves](#measured-where-it-leaves) |
 | A router samples | Its records are stored as sent and never multiplied. Its coverage is 1 divided by the rate, so each total that it touches is incomplete, and says so |
 | Copies of an export packet | Drop when router, domain, sequence number, export time and a hash of the packet are all the same. The sequence number alone is not enough: in IPFIX it counts data records, so a template and the next data packet can share one, and it starts again after a restart. A router sends each packet once, so a copy is a fault: the page of the router and Data quality say how many came, and `flo status` names the router while they come |
 | A router has two exporters or two monitors that both lead to flo, such as an old one that was left in its settings | The same record comes again within 15 to 30 seconds, with the same start, amounts and length: drop the second one, and name the router. A router with several chips can make two such records of a moment, and both count: so a record of less than a second is a double only while longer ones come twice too. Two flow monitors with other timeouts make other records, and flo cannot tell: that counts twice |
