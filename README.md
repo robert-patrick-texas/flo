@@ -2,7 +2,7 @@
 
 A NetFlow monitoring and analytics tool.
 
-**Status:** being built. The first release will be a [pilot](docs/PILOT.md): one server with a collector, a command line and a web interface.
+**Status:** a [pilot](docs/PILOT.md): one server with a collector, a command line and a web interface. Every 0.x release is a preview. No real router has sent flows to flo yet.
 
 ## Start here
 
