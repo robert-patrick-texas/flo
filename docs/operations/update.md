@@ -34,6 +34,9 @@ Each day at 04:00 in your time zone, by itself: `sudo systemctl enable --now flo
 To go back by hand: `sudo flo self-update --rollback`. This also puts back the copy of the settings database, so changes that people made after the
 update are lost. flo lists them first, and says when `flo audit clear` has made that list incomplete. Everybody must sign in again. A correction of stored flows that has begun goes on, with the older settings.
 
+**There is no way back to 0.2.0 or older.** Those versions do not know how flo keeps its data now, so `--rollback` refuses and changes nothing. An update that fails still goes
+back by itself. When it could not, because flo had no package of the older version, give flo that package: then `--rollback` works. To keep a second way, run `sudo flo backup` before the update: on a new server with the older version, `flo restore` brings the settings back, and no flows.
+
 To stay below a release: `update.hold_version` in `flo config edit`.
 
 ## From a file

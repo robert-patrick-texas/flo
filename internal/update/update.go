@@ -119,7 +119,7 @@ func (u *Updater) Update(ctx context.Context, q Request) (Outcome, error) {
 	if err != nil || out.Status != "" {
 		return out, err
 	}
-	if why := u.rather(r.Version); why != "" {
+	if why := u.rather(state, r.Version); why != "" {
 		return u.outcome(Refused, r, why), nil
 	}
 	if err := u.ready(ctx); err != nil {
@@ -161,7 +161,7 @@ func (u *Updater) InstallFiles(ctx context.Context, q Request, given Files) (Out
 	if err != nil {
 		return u.refuse(state, r, err)
 	}
-	if why := u.rather(v); why != "" { // the package is on the disk now, for that way back
+	if why := u.rather(state, v); why != "" { // the package is on the disk now, for that way back
 		return u.outcome(Refused, r, why), nil
 	}
 	return u.install(ctx, q, r, files, nil, state)
@@ -214,8 +214,11 @@ func (u *Updater) begin() (State, func(), error) {
 
 const unfinished = "the last update did not end. First run: sudo flo self-update --rollback"
 
-// rather says why --rollback is the way to an older version: there is a backup of its own settings.
-func (u *Updater) rather(to Version) string {
+// rather says why --rollback is the way to an older version: there is a backup of its own settings. Or that there is no way.
+func (u *Updater) rather(last State, to Version) string {
+	if why := u.noWayBack(last, to); why != "" {
+		return why
+	}
 	if _, a, err := u.lastUpdateTo(u.Current); err != nil || to.Compare(u.Current) >= 0 || a.From != to.String() {
 		return ""
 	}
