@@ -192,6 +192,33 @@ paths:
         '404': {$ref: '#/components/responses/Error404'}
         '503': {$ref: '#/components/responses/Error503'}
         default: {$ref: '#/components/responses/ErrorOther'}
+
+  /flows/remove:
+    post:
+      operationId: removeFlows
+      summary: Remove the older flow records before their time
+      description: >-
+        For flo flows remove: the pages have no button for it. The answer says what will go, and flo-worker then does the work in the job
+        job_id. The day of now always stays, by UTC. One removal at a time: while a job of this kind waits or runs, the answer is 409. The audit gets
+        its entry at once.
+      tags: [quality]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FlowRemoval'}}}
+      responses:
+        '200':
+          description: Done
+          content: {application/json: {schema: {$ref: '#/components/schemas/FlowsRemoved'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
 components:
   schemas:
     Quality:
@@ -445,7 +472,53 @@ components:
         spool_records: {type: integer, format: int64, example: 0}
         write_ms: {type: number, format: double, example: 210}
         searchable_ms: {type: number, format: double, description: From arrival to searchable, example: 4100}
-        disk_days_left: {type: number, format: double, nullable: true, description: 'Days until the flow disk is full. null: it does not grow, or there is less than a day of measures', example: 41}
+        limit_by:
+          type: string
+          nullable: true
+          enum: [disk_percent, disk_free, max_size]
+          description: >-
+            The option retention.* that is nearest to its end: there flo begins to remove data before its time. null, here and in limit_bytes,
+            limit_used, disk_bytes, record_bytes, summary_bytes and record_days: flod has not measured it yet, as in a minute of an older version or right after a start
+          example: disk_percent
+        limit_bytes:
+          type: integer
+          format: int64
+          nullable: true
+          description: How much that option allows
+          example: 966367641600
+        limit_used:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            How much counts against it. For disk_percent and disk_free: all that is used on the disk, whoever uses it. For max_size: the flow
+            data of flo, with the demo
+          example: 871878361088
+        disk_bytes: {type: integer, format: int64, nullable: true, description: Size of the disk of the flow database, example: 1380525201920}
+        record_bytes:
+          type: integer
+          format: int64
+          nullable: true
+          description: What the flow records take on the disk, with those of the demo
+          example: 536870912000
+        summary_bytes: {type: integer, format: int64, nullable: true, description: The same for the summaries, example: 214748364800}
+        record_days: {type: integer, format: int64, nullable: true, description: 'Whole days of flow records that are there, without the day of now', example: 10}
+        record_days_wanted: {type: integer, format: int64, description: The option retention.flow_days, example: 10}
+        shortened:
+          type: array
+          items: {$ref: '#/components/schemas/SummaryGone'}
+          maxItems: 20
+          description: Summaries that flo shortened because of the limit. Not those that only a person shortened
+          example: []
+        disk_days_left:
+          type: number
+          format: double
+          nullable: true
+          description: >-
+            Days until flo begins to remove data before its time. 0: the limit of the disk is reached. null: it does not grow, or there is less
+            than a day of measures since the last removal. Only the newest collector has it, and shortened: the limit is about the one flow
+            database
+          example: 41
         buffer_asked: {type: integer, format: int64, example: 134217728}
         buffer_got:
           type: integer
@@ -471,10 +544,61 @@ components:
         - spool_records
         - write_ms
         - searchable_ms
+        - limit_by
+        - limit_bytes
+        - limit_used
+        - disk_bytes
+        - record_bytes
+        - summary_bytes
+        - record_days
+        - record_days_wanted
+        - shortened
         - disk_days_left
         - buffer_asked
         - buffer_got
         - warnings
+
+    SummaryGone:
+      type: object
+      description: A summary whose older part is gone, or would go.
+      properties:
+        table: {type: string, description: 'Which summary, in words', example: Ranges by the hour}
+        before: {type: string, format: date-time, description: What is older is gone. From here on the summary is whole, example: '2026-06-01T00:00:00Z'}
+      required: [table, before]
+
+    FlowRemoval:
+      type: object
+      description: ''
+      properties:
+        before:
+          type: string
+          format: date-time
+          description: Days that end by then go. It is not in the future
+          example: '2026-12-20T00:00:00Z'
+        summaries: {type: boolean, description: 'true: the older part of each summary goes too. Else all summaries stay', example: false}
+        reason: {type: string, maxLength: 500, description: For the audit. Only a dry run needs none, example: The disk is needed for something else}
+      required: [before]
+
+    FlowsRemoved:
+      type: object
+      description: What will go. Or, with dry_run, what would go. When nothing is that old, the numbers are 0.
+      properties:
+        before:
+          type: string
+          format: date-time
+          description: 'The moment that holds. Only whole days go, by UTC, so it can be earlier than the one asked for'
+          example: '2026-12-20T00:00:00Z'
+        days: {type: integer, format: int64, description: Days of flow records, example: 4}
+        records: {type: integer, format: int64, description: Flow records of these days, example: 2811456000}
+        oldest: {type: string, format: date-time, nullable: true, description: 'The oldest of these records. null: there is none', example: '2026-12-16T00:00:00Z'}
+        newest: {type: string, format: date-time, nullable: true, description: The newest of them, example: '2026-12-19T23:59:59Z'}
+        summaries:
+          type: array
+          items: {$ref: '#/components/schemas/SummaryGone'}
+          maxItems: 20
+          description: 'The summaries that lose a part. One by the hour goes by whole months, so more of it can stay. Missing: none loses any'
+        job_id: {type: integer, format: int64, nullable: true, description: 'GET /jobs/{id} says how it goes. null: a dry run', example: 41}
+      required: [before, days, records, oldest, newest, job_id]
 
     CollectorList:
       type: object

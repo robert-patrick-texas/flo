@@ -437,6 +437,11 @@
       "example": "s01-ph-073.example.com",
       "type": "string"
      },
+     "name_given": {
+      "description": "true: a person or a file gave the name. false: a name server said it, or there is none",
+      "example": false,
+      "type": "boolean"
+     },
      "notes": {
       "description": "What the answer lacks, each a sentence, such as why first_seen and last_seen are not there",
       "example": [],
@@ -477,6 +482,7 @@
     "required": [
      "address",
      "name",
+     "name_given",
      "site",
      "range",
      "scope",
@@ -1772,8 +1778,15 @@
       "format": "int64",
       "type": "integer"
      },
+     "disk_bytes": {
+      "description": "Size of the disk of the flow database",
+      "example": 1380525201920,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
      "disk_days_left": {
-      "description": "Days until the flow disk is full. null: it does not grow, or there is less than a day of measures",
+      "description": "Days until flo begins to remove data before its time. 0: the limit of the disk is reached. null: it does not grow, or there is less than a day of measures since the last removal. Only the newest collector has it, and shortened: the limit is about the one flow database",
       "example": 41,
       "format": "double",
       "nullable": true,
@@ -1787,6 +1800,31 @@
      "kernel_drops_hour": {
       "example": 0,
       "format": "int64",
+      "type": "integer"
+     },
+     "limit_by": {
+      "description": "The option retention.* that is nearest to its end: there flo begins to remove data before its time. null, here and in limit_bytes, limit_used, disk_bytes, record_bytes, summary_bytes and record_days: flod has not measured it yet, as in a minute of an older version or right after a start",
+      "enum": [
+       "disk_percent",
+       "disk_free",
+       "max_size"
+      ],
+      "example": "disk_percent",
+      "nullable": true,
+      "type": "string"
+     },
+     "limit_bytes": {
+      "description": "How much that option allows",
+      "example": 966367641600,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
+     "limit_used": {
+      "description": "How much counts against it. For disk_percent and disk_free: all that is used on the disk, whoever uses it. For max_size: the flow data of flo, with the demo",
+      "example": 871878361088,
+      "format": "int64",
+      "nullable": true,
       "type": "integer"
      },
      "name": {
@@ -1815,6 +1853,26 @@
       "format": "date-time",
       "type": "string"
      },
+     "record_bytes": {
+      "description": "What the flow records take on the disk, with those of the demo",
+      "example": 536870912000,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
+     "record_days": {
+      "description": "Whole days of flow records that are there, without the day of now",
+      "example": 10,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
+     "record_days_wanted": {
+      "description": "The option retention.flow_days",
+      "example": 10,
+      "format": "int64",
+      "type": "integer"
+     },
      "records_per_second": {
       "description": "Mean of its last full minute. 0 when it has not reported for some minutes: a warning says so",
       "example": 8120,
@@ -1835,6 +1893,15 @@
       "format": "double",
       "type": "number"
      },
+     "shortened": {
+      "description": "Summaries that flo shortened because of the limit. Not those that only a person shortened",
+      "example": [],
+      "items": {
+       "$ref": "#/components/schemas/SummaryGone"
+      },
+      "maxItems": 20,
+      "type": "array"
+     },
      "spool_bytes": {
       "example": 1048576,
       "format": "int64",
@@ -1848,6 +1915,13 @@
      "spool_records": {
       "example": 0,
       "format": "int64",
+      "type": "integer"
+     },
+     "summary_bytes": {
+      "description": "The same for the summaries",
+      "example": 214748364800,
+      "format": "int64",
+      "nullable": true,
       "type": "integer"
      },
      "unknown_hour": {
@@ -1892,6 +1966,15 @@
      "spool_records",
      "write_ms",
      "searchable_ms",
+     "limit_by",
+     "limit_bytes",
+     "limit_used",
+     "disk_bytes",
+     "record_bytes",
+     "summary_bytes",
+     "record_days",
+     "record_days_wanted",
+     "shortened",
      "disk_days_left",
      "buffer_asked",
      "buffer_got",
@@ -3252,7 +3335,7 @@
       "type": "string"
      },
      "name": {
-      "description": "From reverse DNS, or \"\"",
+      "description": "The name that somebody gave, else the one from reverse DNS, or \"\"",
       "example": "s01-ws-025.example.com",
       "type": "string"
      },
@@ -3532,6 +3615,93 @@
      "tags",
      "router_app",
      "settings_version"
+    ],
+    "type": "object"
+   },
+   "FlowRemoval": {
+    "description": "",
+    "properties": {
+     "before": {
+      "description": "Days that end by then go. It is not in the future",
+      "example": "2026-12-20T00:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "reason": {
+      "description": "For the audit. Only a dry run needs none",
+      "example": "The disk is needed for something else",
+      "maxLength": 500,
+      "type": "string"
+     },
+     "summaries": {
+      "description": "true: the older part of each summary goes too. Else all summaries stay",
+      "example": false,
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "before"
+    ],
+    "type": "object"
+   },
+   "FlowsRemoved": {
+    "description": "What will go. Or, with dry_run, what would go. When nothing is that old, the numbers are 0.",
+    "properties": {
+     "before": {
+      "description": "The moment that holds. Only whole days go, by UTC, so it can be earlier than the one asked for",
+      "example": "2026-12-20T00:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "days": {
+      "description": "Days of flow records",
+      "example": 4,
+      "format": "int64",
+      "type": "integer"
+     },
+     "job_id": {
+      "description": "GET /jobs/{id} says how it goes. null: a dry run",
+      "example": 41,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
+     "newest": {
+      "description": "The newest of them",
+      "example": "2026-12-19T23:59:59Z",
+      "format": "date-time",
+      "nullable": true,
+      "type": "string"
+     },
+     "oldest": {
+      "description": "The oldest of these records. null: there is none",
+      "example": "2026-12-16T00:00:00Z",
+      "format": "date-time",
+      "nullable": true,
+      "type": "string"
+     },
+     "records": {
+      "description": "Flow records of these days",
+      "example": 2811456000,
+      "format": "int64",
+      "type": "integer"
+     },
+     "summaries": {
+      "description": "The summaries that lose a part. One by the hour goes by whole months, so more of it can stay. Missing: none loses any",
+      "items": {
+       "$ref": "#/components/schemas/SummaryGone"
+      },
+      "maxItems": 20,
+      "type": "array"
+     }
+    },
+    "required": [
+     "before",
+     "days",
+     "records",
+     "oldest",
+     "newest",
+     "job_id"
     ],
     "type": "object"
    },
@@ -4075,6 +4245,143 @@
     ],
     "type": "object"
    },
+   "HostName": {
+    "description": "The name of one address.",
+    "properties": {
+     "address": {
+      "example": "192.0.2.73",
+      "type": "string"
+     },
+     "changed_at": {
+      "description": "When somebody changed it, or when flo asked the name server",
+      "example": "2026-12-20T14:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "given": {
+      "description": "true: a person or a file gave it. Only such a name can be changed or deleted",
+      "example": true,
+      "type": "boolean"
+     },
+     "id": {
+      "description": "No other row of this list has it, given or looked up",
+      "example": 12,
+      "format": "int64",
+      "type": "integer"
+     },
+     "name": {
+      "example": "s01-ph-073.example.com",
+      "type": "string"
+     },
+     "revision": {
+      "description": "For the next change. null: a looked-up name",
+      "example": 3,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
+     "source": {
+      "description": "flo: somebody gave it in flo. dns: a name server said it",
+      "enum": [
+       "flo",
+       "csv",
+       "dns"
+      ],
+      "example": "flo",
+      "type": "string"
+     },
+     "updated_by": {
+      "description": "Shown name of the person. Missing for a looked-up name",
+      "example": "Example Admin",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "address",
+     "name",
+     "given",
+     "source",
+     "changed_at",
+     "revision"
+    ],
+    "type": "object"
+   },
+   "HostNameClearing": {
+    "description": "",
+    "properties": {
+     "range": {
+      "description": "Only names of addresses in this range. Empty or missing: all",
+      "example": "192.0.2.0/24",
+      "maxLength": 50,
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "HostNameInput": {
+    "description": "",
+    "properties": {
+     "address": {
+      "description": "One address, also one outside. flo asks no name server about it",
+      "example": "192.0.2.73",
+      "maxLength": 45,
+      "type": "string"
+     },
+     "name": {
+      "description": "Letters, digits, dots, hyphens and underscores. flo keeps it in small letters",
+      "example": "s01-ph-073.example.com",
+      "maxLength": 253,
+      "type": "string"
+     }
+    },
+    "required": [
+     "address",
+     "name"
+    ],
+    "type": "object"
+   },
+   "HostNameList": {
+    "description": "A page of HostName.",
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/HostName"
+      },
+      "type": "array"
+     },
+     "next": {
+      "description": "Give this as cursor for the next page. Missing on the last one",
+      "type": "string"
+     },
+     "total": {
+      "description": "All that match, not only this page",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
+    ],
+    "type": "object"
+   },
+   "HostNamesCleared": {
+    "description": "What went. Or, with dry_run, what would go.",
+    "properties": {
+     "names": {
+      "description": "Looked-up names, also those that a given name hides",
+      "example": 214,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "names"
+    ],
+    "type": "object"
+   },
    "HostPage": {
     "description": "",
     "properties": {
@@ -4341,6 +4648,7 @@
        "organizations",
        "labels",
        "published-servers",
+       "hosts",
        "hirdir",
        "palo-alto"
       ],
@@ -11190,7 +11498,7 @@
       "type": "number"
      },
      "disk_days_left": {
-      "description": "Days until the flow disk is full. null: it does not grow, or there is less than a day of measures",
+      "description": "Days until flo begins to remove data before its time. 0: the limit of the disk is reached. null: it does not grow, or there is less than a day of measures since the last removal",
       "example": 41,
       "format": "double",
       "nullable": true,
@@ -11347,6 +11655,27 @@
     },
     "required": [
      "items"
+    ],
+    "type": "object"
+   },
+   "SummaryGone": {
+    "description": "A summary whose older part is gone, or would go.",
+    "properties": {
+     "before": {
+      "description": "What is older is gone. From here on the summary is whole",
+      "example": "2026-06-01T00:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "table": {
+      "description": "Which summary, in words",
+      "example": "Ranges by the hour",
+      "type": "string"
+     }
+    },
+    "required": [
+     "table",
+     "before"
     ],
     "type": "object"
    },
@@ -14715,7 +15044,7 @@
   },
   "/csv/{kind}": {
    "get": {
-    "description": "The same columns that an import takes. organizations and labels are for everyone; the others need an admin.",
+    "description": "The same columns that an import takes. organizations and labels are for everyone; the others need an admin. hosts has the given names only: an import would make a given name of a looked-up one.",
     "operationId": "getCsv",
     "parameters": [
      {
@@ -15545,6 +15874,65 @@
     "x-role": "read-only"
    }
   },
+  "/flows/remove": {
+   "post": {
+    "description": "For flo flows remove: the pages have no button for it. The answer says what will go, and flo-worker then does the work in the job job_id. The day of now always stays, by UTC. One removal at a time: while a job of this kind waits or runs, the answer is 409. The audit gets its entry at once.",
+    "operationId": "removeFlows",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/DryRun"
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FlowRemoval"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FlowsRemoved"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error409"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error429"
+     },
+     "503": {
+      "$ref": "#/components/responses/Error503"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Remove the older flow records before their time",
+    "tags": [
+     "quality"
+    ],
+    "x-role": "admin"
+   }
+  },
   "/groups": {
    "get": {
     "operationId": "listGroups",
@@ -15886,6 +16274,314 @@
      "define"
     ],
     "x-role": "read-only"
+   }
+  },
+  "/host-names": {
+   "get": {
+    "description": "One row for each address with a name. A given name hides the looked-up one of the same address.",
+    "operationId": "listHostNames",
+    "parameters": [
+     {
+      "description": "A part of a name, an address, or a range",
+      "example": "192.0.2.0/24",
+      "in": "query",
+      "name": "find",
+      "schema": {
+       "maxLength": 200,
+       "type": "string"
+      }
+     },
+     {
+      "description": "true: only names that a person or a file gave. false: only looked-up ones. Not given: both",
+      "in": "query",
+      "name": "given",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Cursor"
+     },
+     {
+      "$ref": "#/components/parameters/Limit"
+     },
+     {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "address",
+        "-address",
+        "name",
+        "-name",
+        "given",
+        "-given",
+        "changed_at",
+        "-changed_at"
+       ],
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostNameList"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "List the names of hosts, given and looked up",
+    "tags": [
+     "addresses"
+    ],
+    "x-role": "read-only"
+   },
+   "post": {
+    "description": "409 when the address has a given name already. A looked-up one is no conflict: the given name wins, and flo no longer asks a name server about this address.",
+    "operationId": "createHostName",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/DryRun"
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HostNameInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostName"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Effect"
+        }
+       }
+      },
+      "description": "With dry_run: nothing is saved. What it would do"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error409"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error422"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Give a host a name",
+    "tags": [
+     "addresses"
+    ],
+    "x-role": "operator"
+   }
+  },
+  "/host-names/clear": {
+   "post": {
+    "description": "Given names stay. It also forgets for which hosts there was no name: names does not count those. With worker.reverse_dns on, flo asks the name servers again for hosts with traffic, some at a time.",
+    "operationId": "clearHostNames",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/DryRun"
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HostNameClearing"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostNamesCleared"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Forget looked-up names",
+    "tags": [
+     "addresses"
+    ],
+    "x-role": "admin"
+   }
+  },
+  "/host-names/{id}": {
+   "delete": {
+    "description": "Only a given one, as in PUT. A name that was looked up for the address then shows again.",
+    "operationId": "deleteHostName",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Id"
+     },
+     {
+      "$ref": "#/components/parameters/Revision"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "404": {
+      "$ref": "#/components/responses/Error404"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error409"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Delete a given name",
+    "tags": [
+     "addresses"
+    ],
+    "x-role": "admin"
+   },
+   "put": {
+    "description": "Only a given one: 404 for the ID of a looked-up one. To replace that, give its address a name.",
+    "operationId": "updateHostName",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Id"
+     },
+     {
+      "$ref": "#/components/parameters/Revision"
+     },
+     {
+      "$ref": "#/components/parameters/DryRun"
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HostNameInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HostName"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Effect"
+        }
+       }
+      },
+      "description": "With dry_run: nothing is saved. What it would do"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "404": {
+      "$ref": "#/components/responses/Error404"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error409"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error422"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Change a given name",
+    "tags": [
+     "addresses"
+    ],
+    "x-role": "operator"
    }
   },
   "/hosts/{address}": {

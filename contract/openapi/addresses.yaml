@@ -1,5 +1,5 @@
-# Address ranges, the sources that they come from, imports, conflicts, and servers behind the
-# firewall. Watched and threat ranges are in the part security: here a read-only account does not
+# Address ranges, the sources that they come from, imports, conflicts, servers behind the
+# firewall, and names of hosts. Watched and threat ranges are in the part security: here a read-only account does not
 # see them, and nobody sees a masked value but an admin.
 paths:
   /ranges:
@@ -418,7 +418,7 @@ paths:
       summary: The current data as CSV
       description: >-
         The same columns that an import takes. organizations and labels are for everyone; the
-        others need an admin.
+        others need an admin. hosts has the given names only: an import would make a given name of a looked-up one.
       tags: [addresses]
       x-role: read-only
       parameters:
@@ -536,6 +536,122 @@ paths:
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
         '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /host-names:
+    get:
+      operationId: listHostNames
+      summary: List the names of hosts, given and looked up
+      description: >-
+        One row for each address with a name. A given name hides the looked-up one of the same address.
+      tags: [addresses]
+      x-role: read-only
+      parameters:
+        - name: find
+          in: query
+          description: A part of a name, an address, or a range
+          schema: {type: string, maxLength: 200}
+          example: 192.0.2.0/24
+        - name: given
+          in: query
+          description: 'true: only names that a person or a file gave. false: only looked-up ones. Not given: both'
+          schema: {type: boolean}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list'
+          schema: {type: string, enum: [address, -address, name, -name, given, -given, changed_at, -changed_at]}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/HostNameList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createHostName
+      summary: Give a host a name
+      description: >-
+        409 when the address has a given name already. A looked-up one is no conflict: the given name wins, and flo no longer asks a name
+        server about this address.
+      tags: [addresses]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/HostNameInput'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/HostName'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /host-names/{id}:
+    put:
+      operationId: updateHostName
+      summary: Change a given name
+      description: 'Only a given one: 404 for the ID of a looked-up one. To replace that, give its address a name.'
+      tags: [addresses]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/HostNameInput'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/HostName'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteHostName
+      summary: Delete a given name
+      description: 'Only a given one, as in PUT. A name that was looked up for the address then shows again.'
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /host-names/clear:
+    post:
+      operationId: clearHostNames
+      summary: Forget looked-up names
+      description: >-
+        Given names stay. It also forgets for which hosts there was no name: names does not count those. With worker.reverse_dns on, flo asks the
+        name servers again for hosts with traffic, some at a time.
+      tags: [addresses]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/HostNameClearing'}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/HostNamesCleared'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
         default: {$ref: '#/components/responses/ErrorOther'}
 components:
   schemas:
@@ -758,6 +874,7 @@ components:
             - organizations
             - labels
             - published-servers
+            - hosts
             - hirdir
             - palo-alto
           description: >-
@@ -883,3 +1000,51 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/PublishedServer'}}
         total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
         next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    HostNameInput:
+      type: object
+      description: ''
+      properties:
+        address: {type: string, maxLength: 45, description: 'One address, also one outside. flo asks no name server about it', example: 192.0.2.73}
+        name:
+          type: string
+          maxLength: 253
+          description: 'Letters, digits, dots, hyphens and underscores. flo keeps it in small letters'
+          example: s01-ph-073.example.com
+      required: [address, name]
+
+    HostName:
+      type: object
+      description: The name of one address.
+      properties:
+        id: {type: integer, format: int64, description: 'No other row of this list has it, given or looked up', example: 12}
+        address: {type: string, example: 192.0.2.73}
+        name: {type: string, example: s01-ph-073.example.com}
+        given: {type: boolean, description: 'true: a person or a file gave it. Only such a name can be changed or deleted', example: true}
+        source: {type: string, enum: [flo, csv, dns], description: 'flo: somebody gave it in flo. dns: a name server said it', example: flo}
+        changed_at: {type: string, format: date-time, description: 'When somebody changed it, or when flo asked the name server', example: '2026-12-20T14:00:00Z'}
+        updated_by: {type: string, description: Shown name of the person. Missing for a looked-up name, example: Example Admin}
+        revision: {type: integer, format: int64, nullable: true, description: 'For the next change. null: a looked-up name', example: 3}
+      required: [id, address, name, given, source, changed_at, revision]
+
+    HostNameList:
+      type: object
+      description: A page of HostName.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/HostName'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    HostNameClearing:
+      type: object
+      description: ''
+      properties:
+        range: {type: string, maxLength: 50, description: 'Only names of addresses in this range. Empty or missing: all', example: 192.0.2.0/24}
+
+    HostNamesCleared:
+      type: object
+      description: What went. Or, with dry_run, what would go.
+      properties:
+        names: {type: integer, format: int64, description: 'Looked-up names, also those that a given name hides', example: 214}
+      required: [names]

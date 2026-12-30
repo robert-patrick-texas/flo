@@ -309,7 +309,27 @@ max = 95
 default = 70
 since = "0.1.0"
 reload = "live"
-description = "When the disk of the flow database is fuller than this, flo removes the oldest day of flow records early, one day at a time, and says so. It removes none when flow records take less than a tenth of the used space: then other files fill the disk."
+description = "When the disk of the flow database is fuller than this, flo removes the oldest day of flow records early, one every ten minutes, and says so. When only the newest day is left, the oldest part of the largest summary goes. It removes nothing when what it may remove takes less than a tenth of the used space: then other files fill the disk. The strictest one of disk_percent, disk_free and max_size counts."
+
+[[options]]
+key = "retention.disk_free"
+type = "size"
+min = "0 B"
+max = "1000 TB"
+default = "0 B"
+since = "0.3.0"
+reload = "live"
+description = "This much of the disk of the flow database stays free, such as 100 GB. When less is free, flo removes data early, as for disk_percent. 0 B: no such limit."
+
+[[options]]
+key = "retention.max_size"
+type = "size"
+min = "0 B"
+max = "1000 TB"
+default = "0 B"
+since = "0.3.0"
+reload = "live"
+description = "The most that the flow records and summaries of flo take on the disk, with those of the demo network. When they take more, flo removes data early, as for disk_percent. Coverage and other measures are small and do not count. 0 B: no such limit."
 
 [[options]]
 key = "query.timeout"
@@ -558,6 +578,16 @@ default = []
 since = "0.1.0"
 reload = "live"
 description = "Name servers for that, such as 192.0.2.53:53. flo asks them in turn. Empty: the first one of this server."
+
+[[options]]
+key = "worker.names_kept"
+type = "duration"
+min = "1h"
+max = "90d"
+default = "7d"
+since = "0.3.0"
+reload = "live"
+description = "How long a looked-up name is good. Then flo asks again, when the host has traffic. Where there was no name, it asks again after a day, or sooner when this is shorter."
 
 [[options]]
 key = "snmp.discover_at"

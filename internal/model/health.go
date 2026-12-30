@@ -200,6 +200,11 @@ type CollectorMinute struct {
 	CPUPercent             float32 // of the whole host
 	MemoryUsed, MemoryAll  uint64
 	DiskUsed, DiskAll      uint64 // where the flows are
+	LimitBy                string // the option retention.* that is nearest to its end: disk_percent, disk_free or max_size. "": not measured, and then the next five say nothing
+	LimitBytes, LimitUsed  uint64 // how much that option allows, and how much counts against it
+	RecordBytes            uint64 // what the flow records take, with those of the demo
+	SummaryBytes           uint64 // and the summaries
+	RecordDays             uint16 // whole days of flow records that are there: without the day of now, and without the demo
 	BufferAsked, BufferGot uint64 // receive buffer of the sockets
 }
 

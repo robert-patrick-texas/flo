@@ -515,7 +515,7 @@ export interface paths {
         };
         /**
          * The current data as CSV
-         * @description The same columns that an import takes. organizations and labels are for everyone; the others need an admin.
+         * @description The same columns that an import takes. organizations and labels are for everyone; the others need an admin. hosts has the given names only: an import would make a given name of a looked-up one.
          */
         get: operations["getCsv"];
         put?: never;
@@ -735,6 +735,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/flows/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove the older flow records before their time
+         * @description For flo flows remove: the pages have no button for it. The answer says what will go, and flo-worker then does the work in the job job_id. The day of now always stays, by UTC. One removal at a time: while a job of this kind waits or runs, the answer is 409. The audit gets its entry at once.
+         */
+        post: operations["removeFlows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups": {
         parameters: {
             query?: never;
@@ -810,6 +830,74 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the names of hosts, given and looked up
+         * @description One row for each address with a name. A given name hides the looked-up one of the same address.
+         */
+        get: operations["listHostNames"];
+        put?: never;
+        /**
+         * Give a host a name
+         * @description 409 when the address has a given name already. A looked-up one is no conflict: the given name wins, and flo no longer asks a name server about this address.
+         */
+        post: operations["createHostName"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host-names/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forget looked-up names
+         * @description Given names stay. It also forgets for which hosts there was no name: names does not count those. With worker.reverse_dns on, flo asks the name servers again for hosts with traffic, some at a time.
+         */
+        post: operations["clearHostNames"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/host-names/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a given name
+         * @description Only a given one: 404 for the ID of a looked-up one. To replace that, give its address a name.
+         */
+        put: operations["updateHostName"];
+        post?: never;
+        /**
+         * Delete a given name
+         * @description Only a given one, as in PUT. A name that was looked up for the address then shows again.
+         */
+        delete: operations["deleteHostName"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2742,6 +2830,11 @@ export interface components {
             /** @example s01-ph-073.example.com */
             name: string;
             /**
+             * @description true: a person or a file gave the name. false: a name server said it, or there is none
+             * @example false
+             */
+            name_given: boolean;
+            /**
              * @description What the answer lacks, each a sentence, such as why first_seen and last_seen are not there
              * @example []
              */
@@ -3434,8 +3527,14 @@ export interface components {
              */
             buffer_got: number;
             /**
+             * Format: int64
+             * @description Size of the disk of the flow database
+             * @example 1380525201920
+             */
+            disk_bytes: number | null;
+            /**
              * Format: double
-             * @description Days until the flow disk is full. null: it does not grow, or there is less than a day of measures
+             * @description Days until flo begins to remove data before its time. 0: the limit of the disk is reached. null: it does not grow, or there is less than a day of measures since the last removal. Only the newest collector has it, and shortened: the limit is about the one flow database
              * @example 41
              */
             disk_days_left: number | null;
@@ -3449,6 +3548,24 @@ export interface components {
              * @example 0
              */
             kernel_drops_hour: number;
+            /**
+             * @description The option retention.* that is nearest to its end: there flo begins to remove data before its time. null, here and in limit_bytes, limit_used, disk_bytes, record_bytes, summary_bytes and record_days: flod has not measured it yet, as in a minute of an older version or right after a start
+             * @example disk_percent
+             * @enum {string|null}
+             */
+            limit_by: "disk_percent" | "disk_free" | "max_size" | null;
+            /**
+             * Format: int64
+             * @description How much that option allows
+             * @example 966367641600
+             */
+            limit_bytes: number | null;
+            /**
+             * Format: int64
+             * @description How much counts against it. For disk_percent and disk_free: all that is used on the disk, whoever uses it. For max_size: the flow data of flo, with the demo
+             * @example 871878361088
+             */
+            limit_used: number | null;
             /** @example flo01 */
             name: string;
             /**
@@ -3474,6 +3591,24 @@ export interface components {
              */
             peak_at: string;
             /**
+             * Format: int64
+             * @description What the flow records take on the disk, with those of the demo
+             * @example 536870912000
+             */
+            record_bytes: number | null;
+            /**
+             * Format: int64
+             * @description Whole days of flow records that are there, without the day of now
+             * @example 10
+             */
+            record_days: number | null;
+            /**
+             * Format: int64
+             * @description The option retention.flow_days
+             * @example 10
+             */
+            record_days_wanted: number;
+            /**
              * Format: double
              * @description Mean of its last full minute. 0 when it has not reported for some minutes: a warning says so
              * @example 8120
@@ -3491,6 +3626,11 @@ export interface components {
              */
             searchable_ms: number;
             /**
+             * @description Summaries that flo shortened because of the limit. Not those that only a person shortened
+             * @example []
+             */
+            shortened: components["schemas"]["SummaryGone"][];
+            /**
              * Format: int64
              * @example 1048576
              */
@@ -3505,6 +3645,12 @@ export interface components {
              * @example 0
              */
             spool_records: number;
+            /**
+             * Format: int64
+             * @description The same for the summaries
+             * @example 214748364800
+             */
+            summary_bytes: number | null;
             /**
              * Format: int64
              * @description Packets from unregistered senders
@@ -4206,7 +4352,7 @@ export interface components {
              */
             class: string;
             /**
-             * @description From reverse DNS, or ""
+             * @description The name that somebody gave, else the one from reverse DNS, or ""
              * @example s01-ws-025.example.com
              */
             name: string;
@@ -4356,6 +4502,65 @@ export interface components {
              * @example It arrived on an interface that faces hosts.
              */
             why_mark: string;
+        };
+        FlowRemoval: {
+            /**
+             * Format: date-time
+             * @description Days that end by then go. It is not in the future
+             * @example 2026-12-20T00:00:00Z
+             */
+            before: string;
+            /**
+             * @description For the audit. Only a dry run needs none
+             * @example The disk is needed for something else
+             */
+            reason?: string;
+            /**
+             * @description true: the older part of each summary goes too. Else all summaries stay
+             * @example false
+             */
+            summaries?: boolean;
+        };
+        /** @description What will go. Or, with dry_run, what would go. When nothing is that old, the numbers are 0. */
+        FlowsRemoved: {
+            /**
+             * Format: date-time
+             * @description The moment that holds. Only whole days go, by UTC, so it can be earlier than the one asked for
+             * @example 2026-12-20T00:00:00Z
+             */
+            before: string;
+            /**
+             * Format: int64
+             * @description Days of flow records
+             * @example 4
+             */
+            days: number;
+            /**
+             * Format: int64
+             * @description GET /jobs/{id} says how it goes. null: a dry run
+             * @example 41
+             */
+            job_id: number | null;
+            /**
+             * Format: date-time
+             * @description The newest of them
+             * @example 2026-12-19T23:59:59Z
+             */
+            newest: string | null;
+            /**
+             * Format: date-time
+             * @description The oldest of these records. null: there is none
+             * @example 2026-12-16T00:00:00Z
+             */
+            oldest: string | null;
+            /**
+             * Format: int64
+             * @description Flow records of these days
+             * @example 2811456000
+             */
+            records: number;
+            /** @description The summaries that lose a part. One by the hour goes by whole months, so more of it can stay. Missing: none loses any */
+            summaries?: components["schemas"]["SummaryGone"][];
         };
         /** @description What a page looks at. It stays the same from page to page. A dashboard, a share, an alert and an investigation keep one. */
         Focus: {
@@ -4622,6 +4827,87 @@ export interface components {
              */
             usual_bytes: number | null;
         };
+        /** @description The name of one address. */
+        HostName: {
+            /** @example 192.0.2.73 */
+            address: string;
+            /**
+             * Format: date-time
+             * @description When somebody changed it, or when flo asked the name server
+             * @example 2026-12-20T14:00:00Z
+             */
+            changed_at: string;
+            /**
+             * @description true: a person or a file gave it. Only such a name can be changed or deleted
+             * @example true
+             */
+            given: boolean;
+            /**
+             * Format: int64
+             * @description No other row of this list has it, given or looked up
+             * @example 12
+             */
+            id: number;
+            /** @example s01-ph-073.example.com */
+            name: string;
+            /**
+             * Format: int64
+             * @description For the next change. null: a looked-up name
+             * @example 3
+             */
+            revision: number | null;
+            /**
+             * @description flo: somebody gave it in flo. dns: a name server said it
+             * @example flo
+             * @enum {string}
+             */
+            source: "flo" | "csv" | "dns";
+            /**
+             * @description Shown name of the person. Missing for a looked-up name
+             * @example Example Admin
+             */
+            updated_by?: string;
+        };
+        HostNameClearing: {
+            /**
+             * @description Only names of addresses in this range. Empty or missing: all
+             * @example 192.0.2.0/24
+             */
+            range?: string;
+        };
+        HostNameInput: {
+            /**
+             * @description One address, also one outside. flo asks no name server about it
+             * @example 192.0.2.73
+             */
+            address: string;
+            /**
+             * @description Letters, digits, dots, hyphens and underscores. flo keeps it in small letters
+             * @example s01-ph-073.example.com
+             */
+            name: string;
+        };
+        /** @description A page of HostName. */
+        HostNameList: {
+            items: components["schemas"]["HostName"][];
+            /** @description Give this as cursor for the next page. Missing on the last one */
+            next?: string;
+            /**
+             * Format: int64
+             * @description All that match, not only this page
+             * @example 1
+             */
+            total: number;
+        };
+        /** @description What went. Or, with dry_run, what would go. */
+        HostNamesCleared: {
+            /**
+             * Format: int64
+             * @description Looked-up names, also those that a given name hides
+             * @example 214
+             */
+            names: number;
+        };
         HostPage: {
             about: components["schemas"]["AddressExplained"];
             /**
@@ -4767,7 +5053,7 @@ export interface components {
              * @example ranges
              * @enum {string}
              */
-            kind: "sites" | "routers" | "interfaces" | "circuits" | "ranges" | "organizations" | "labels" | "published-servers" | "hirdir" | "palo-alto";
+            kind: "sites" | "routers" | "interfaces" | "circuits" | "ranges" | "organizations" | "labels" | "published-servers" | "hosts" | "hirdir" | "palo-alto";
             /**
              * @description File name
              * @example ranges.csv
@@ -8826,7 +9112,7 @@ export interface components {
             coverage_hour: number | null;
             /**
              * Format: double
-             * @description Days until the flow disk is full. null: it does not grow, or there is less than a day of measures
+             * @description Days until flo begins to remove data before its time. 0: the limit of the disk is reached. null: it does not grow, or there is less than a day of measures since the last removal
              * @example 41
              */
             disk_days_left: number | null;
@@ -8926,6 +9212,20 @@ export interface components {
         };
         Suggestions: {
             items: components["schemas"]["Suggestion"][];
+        };
+        /** @description A summary whose older part is gone, or would go. */
+        SummaryGone: {
+            /**
+             * Format: date-time
+             * @description What is older is gone. From here on the summary is whole
+             * @example 2026-06-01T00:00:00Z
+             */
+            before: string;
+            /**
+             * @description Which summary, in words
+             * @example Ranges by the hour
+             */
+            table: string;
         };
         /** @description TagInput as stored. */
         Tag: components["schemas"]["TagInput"] & components["schemas"]["Stored"] & {
@@ -11550,6 +11850,40 @@ export interface operations {
             default: components["responses"]["ErrorOther"];
         };
     };
+    removeFlows: {
+        parameters: {
+            query?: {
+                /** @description Change nothing. Answer with the effect */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlowRemoval"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowsRemoved"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
     listGroups: {
         parameters: {
             query?: {
@@ -11780,6 +12114,199 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    listHostNames: {
+        parameters: {
+            query?: {
+                /**
+                 * @description A part of a name, an address, or a range
+                 * @example 192.0.2.0/24
+                 */
+                find?: string;
+                /** @description true: only names that a person or a file gave. false: only looked-up ones. Not given: both */
+                given?: boolean;
+                /** @description From next of the page before, with the same filters and the same order */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 200, unless said otherwise */
+                limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list */
+                order?: "address" | "-address" | "name" | "-name" | "given" | "-given" | "changed_at" | "-changed_at";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostNameList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    createHostName: {
+        parameters: {
+            query?: {
+                /** @description Change nothing. Answer with the effect */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostNameInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostName"];
+                };
+            };
+            /** @description With dry_run: nothing is saved. What it would do */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Effect"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    clearHostNames: {
+        parameters: {
+            query?: {
+                /** @description Change nothing. Answer with the effect */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostNameClearing"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostNamesCleared"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    updateHostName: {
+        parameters: {
+            query: {
+                /**
+                 * @description The revision that you changed. 409 when it is no longer the newest
+                 * @example 3
+                 */
+                revision: components["parameters"]["Revision"];
+                /** @description Change nothing. Answer with the effect */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostNameInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostName"];
+                };
+            };
+            /** @description With dry_run: nothing is saved. What it would do */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Effect"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    deleteHostName: {
+        parameters: {
+            query: {
+                /**
+                 * @description The revision that you changed. 409 when it is no longer the newest
+                 * @example 3
+                 */
+                revision: components["parameters"]["Revision"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
             default: components["responses"]["ErrorOther"];
         };
     };

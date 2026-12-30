@@ -523,7 +523,7 @@ components:
       properties:
         address: {type: string, maxLength: 45, example: 192.0.2.25}
         port: {type: integer, format: int64, example: 51234}
-        name: {type: string, description: 'From reverse DNS, or ""', example: s01-ws-025.example.com}
+        name: {type: string, description: 'The name that somebody gave, else the one from reverse DNS, or ""', example: s01-ws-025.example.com}
         site: {$ref: '#/components/schemas/Ref'}
         range: {$ref: '#/components/schemas/Ref'}
         scope: {type: string, example: private}
@@ -709,6 +709,7 @@ components:
       properties:
         address: {type: string, maxLength: 45, example: 192.0.2.73}
         name: {type: string, example: s01-ph-073.example.com}
+        name_given: {type: boolean, description: 'true: a person or a file gave the name. false: a name server said it, or there is none', example: false}
         site: {$ref: '#/components/schemas/Ref'}
         range: {$ref: '#/components/schemas/Ref'}
         scope: {type: string, example: private}
@@ -737,7 +738,7 @@ components:
           items: {type: string}
           description: What the answer lacks, each a sentence, such as why first_seen and last_seen are not there
           example: []
-      required: [address, name, site, range, scope, class, as_number, as_name, groups, facts, ranges, notes]
+      required: [address, name, name_given, site, range, scope, class, as_number, as_name, groups, facts, ranges, notes]
 
     Fact:
       type: object

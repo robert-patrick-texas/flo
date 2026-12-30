@@ -116,7 +116,7 @@ components:
           type: number
           format: double
           nullable: true
-          description: 'Days until the flow disk is full. null: it does not grow, or there is less than a day of measures'
+          description: 'Days until flo begins to remove data before its time. 0: the limit of the disk is reached. null: it does not grow, or there is less than a day of measures since the last removal'
           example: 41
         alerts_open: {type: integer, format: int64, description: Only those that your role may see, example: 2}
         alert_rules_on: {type: integer, format: int64, description: 'Alert rules that are on. 0: no alert can open, and that is no fault', example: 4}

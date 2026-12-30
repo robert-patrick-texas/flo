@@ -157,8 +157,10 @@ minutes are is not known yet: `coverage` leaves them out, and a list of them alo
 **An hour in which the index of an interface changed** is read from the minutes: `interface_1h` has the index, and one index then
 stood for two interfaces. When the minutes are gone, a note says that the hour mixes two interfaces.
 
-**A day of records can go early,** because the disk was too full. The table `removed_day` names it. A few late records can fill a
-part of such a day again, so no answer comes from them: the summaries answer, or a note says that the records are gone.
+**A part of the records or of a summary can go early,** because of a limit of the disk, or because a person asked for it. The table
+`removed_part` names each one, and `until` is the first moment after it: days of records and of the summaries by minutes, and months of
+those by the hour. A few late records can fill a piece of such a part again, so flo reads each table only from the end of its last removed
+part on. Another table answers for the time before, or a note says that it is gone.
 
 **The first hour of the oldest day of records is not whole.** A record is stored in the day in which it begins, and lasts up to an
 hour. When a day goes, so do the parts of its records that belong to the next day. So flo reads records from one hour after the

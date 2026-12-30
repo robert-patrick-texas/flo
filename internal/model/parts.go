@@ -88,6 +88,8 @@ type RangeConflict struct {
 // uses it for names. Package settings. A name that is not known is missing from the map, and is no error.
 type Directory interface {
 	HostNames(context.Context, []netip.Addr) (map[netip.Addr]string, error)
+	// NameGiven says whether a person or a file gave the name of an address. Else a name server said it, or it has none.
+	NameGiven(context.Context, netip.Addr) (bool, error)
 	// FindHosts gives the addresses of the names that begin with a text, 100 at most.
 	FindHosts(ctx context.Context, begin string) ([]netip.Addr, error)
 	ASNames(context.Context, []uint32) (map[uint32]string, error)

@@ -49,7 +49,11 @@ An area belongs to the part of flo that serves it. That part may add to its file
 - A file has a name such as `0010_store.sql`. It runs once. Any number that is missing runs, also a lower one than
   the last, so no file may need one with a higher number.
 - In ClickHouse, write `IF NOT EXISTS`: a file that stopped half way runs again from its start.
-- A release only adds columns and tables to ClickHouse. The release before must still read them.
+- A release only adds columns and tables to ClickHouse. The release before must still read them, because an update that fails goes back to it.
+- **`removed_part` lists what went before its time:** days of `flow` and of the summaries by minutes, and months of those by the hour.
+  `chstore` writes a part down before it goes. Late rows can fill a piece of it again, so whoever reads such a table looks at the end of
+  its last removed part first. The query layer does. `removed_day` stays for the release before: `flod` takes over its days at
+  each start, and nobody else reads it.
 - In PostgreSQL, text that is sorted or compared has `COLLATE "C"`. A list that a person sorts by a column has `COLLATE flo_natural` instead: the order
   of the pages, in a collation that flo makes itself (`0457_order.sql`). No index has it.
 - A row that PostgreSQL gives as JSON is read with `internal/pgjson`: it turns each time into UTC.

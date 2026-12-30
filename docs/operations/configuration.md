@@ -83,7 +83,9 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `range_hour_days` | `90` | 1 to 3660 | Days that the summary of range pairs by hour is kept. It is the largest one. Filters by group, label and organization reach back this far. |
 | `health_days` | `400` | 7 to 3660 | Days that coverage, interface counters and the measures of routers are kept. Keep it as long as the longest summary: without coverage a page cannot say how complete a total is. |
 | `audit_days` | `730` | 30 to 3660 | Days that the audit, the log of searches, the list of imports and closed alerts are kept. An admin can clear the first two earlier: flo audit clear. |
-| `disk_percent` | `70` | 30 to 95 | When the disk of the flow database is fuller than this, flo removes the oldest day of flow records early, one day at a time, and says so. It removes none when flow records take less than a tenth of the used space: then other files fill the disk. |
+| `disk_percent` | `70` | 30 to 95 | When the disk of the flow database is fuller than this, flo removes the oldest day of flow records early, one every ten minutes, and says so. When only the newest day is left, the oldest part of the largest summary goes. It removes nothing when what it may remove takes less than a tenth of the used space: then other files fill the disk. The strictest one of disk_percent, disk_free and max_size counts. |
+| `disk_free` | `"0 B"` | 0 B to 1000 TB | This much of the disk of the flow database stays free, such as 100 GB. When less is free, flo removes data early, as for disk_percent. 0 B: no such limit. |
+| `max_size` | `"0 B"` | 0 B to 1000 TB | The most that the flow records and summaries of flo take on the disk, with those of the demo network. When they take more, flo removes data early, as for disk_percent. Coverage and other measures are small and do not count. 0 B: no such limit. |
 
 ## [query]
 
@@ -130,6 +132,7 @@ A size is a number with B, KB, MB, GB or TB. A duration is a number with s, m, h
 | `stop_percent` | `5` | 1 to 100 | An import that would remove more than this share of what a source supplies waits for an admin. |
 | `reverse_dns` | `false` | bool | Look up the names of enterprise addresses, in the background. One host is one question to one name server, with one second for the answer. flo never asks about an outside address: its owner could see that. |
 | `dns_servers` | `[]` | address:port | Name servers for that, such as 192.0.2.53:53. flo asks them in turn. Empty: the first one of this server. |
+| `names_kept` | `"7d"` | 1h to 90d | How long a looked-up name is good. Then flo asks again, when the host has traffic. Where there was no name, it asks again after a day, or sooner when this is shorter. |
 
 ## [snmp]
 

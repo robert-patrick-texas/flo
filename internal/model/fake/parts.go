@@ -72,6 +72,7 @@ func (s *Sink) Counters() []model.InterfaceCounters {
 // Directory answers from its maps.
 type Directory struct {
 	Hosts map[netip.Addr]string
+	Given map[netip.Addr]bool // of Hosts: the names that somebody gave
 	AS    map[uint32]string
 	Rows  []model.SourceRange
 }
@@ -79,6 +80,8 @@ type Directory struct {
 func (d Directory) HostNames(context.Context, []netip.Addr) (map[netip.Addr]string, error) {
 	return d.Hosts, nil
 }
+
+func (d Directory) NameGiven(_ context.Context, a netip.Addr) (bool, error) { return d.Given[a], nil }
 
 func (d Directory) FindHosts(_ context.Context, begin string) ([]netip.Addr, error) {
 	var out []netip.Addr

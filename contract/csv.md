@@ -20,6 +20,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | `organizations` | **`code`**, **`name`**, `parent` |
 | `labels` | **`label`**, **`range`** |
 | `published-servers` | **`application`**, **`protocol`**, **`public_address`**, **`public_port`**, **`server_address`**, **`server_port`**, `site` |
+| `hosts` | **`address`**, **`name`** |
 | `as-data` | **`prefix`**, **`as`**, `name` |
 
 | Column | Value |
@@ -27,6 +28,8 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | `kind` | `field` (the default), `data-center` or `gateway`: a data center or place that leads to the Internet. A cloud network is a site of the kind `data-center` |
 | `behind` | The code of the site whose firewall this one lies behind, such as `DC1` for a DMZ or a VPN there. What comes from its addresses then [counts only where it arrives from that firewall](flows.md). That site lies behind none itself. `none` takes it away. The other site can have a later line |
 | `address` of a router | The one that it sends flows from |
+| `address` of a host | One address, IPv4 or IPv6, also one outside. Each address stands in one row |
+| `name` of a host | Letters, digits, dots, hyphens and underscores, such as `s01-ph-073.example.com`. flo keeps it in small letters. It wins over the name that a name server says. A file that flo writes has no names from a name server |
 | `position` | `site-core`, `site-edge`, `hub`, `cloud-edge`, `inside` or `internet-edge` |
 | `interfaces_from` | `vakr`, `snmp`, `router` or `csv`. `snmp` takes the default credential |
 | `role` | `hosts`, `cloud`, `firewall`, `wan`, `router`, `tunnel`, `outside`, `unused`: [what each one means](../docs/design/data-model.md#interface-roles) |

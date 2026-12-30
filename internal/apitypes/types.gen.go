@@ -202,6 +202,27 @@ func (e CircuitUseFills) Valid() bool {
 	}
 }
 
+// Defines values for CollectorLimitBy.
+const (
+	CollectorLimitByDiskFree    CollectorLimitBy = "disk_free"
+	CollectorLimitByDiskPercent CollectorLimitBy = "disk_percent"
+	CollectorLimitByMaxSize     CollectorLimitBy = "max_size"
+)
+
+// Valid indicates whether the value is a known member of the CollectorLimitBy enum.
+func (e CollectorLimitBy) Valid() bool {
+	switch e {
+	case CollectorLimitByDiskFree:
+		return true
+	case CollectorLimitByDiskPercent:
+		return true
+	case CollectorLimitByMaxSize:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CollectorRole.
 const (
 	CollectorRoleBackup  CollectorRole = "backup"
@@ -730,6 +751,27 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for HostNameSource.
+const (
+	HostNameSourceCsv HostNameSource = "csv"
+	HostNameSourceDns HostNameSource = "dns"
+	HostNameSourceFlo HostNameSource = "flo"
+)
+
+// Valid indicates whether the value is a known member of the HostNameSource enum.
+func (e HostNameSource) Valid() bool {
+	switch e {
+	case HostNameSourceCsv:
+		return true
+	case HostNameSourceDns:
+		return true
+	case HostNameSourceFlo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ImportState.
 const (
 	ImportStateApplied    ImportState = "applied"
@@ -788,6 +830,7 @@ func (e ImportHealthState) Valid() bool {
 const (
 	ImportInputKindCircuits         ImportInputKind = "circuits"
 	ImportInputKindHirdir           ImportInputKind = "hirdir"
+	ImportInputKindHosts            ImportInputKind = "hosts"
 	ImportInputKindInterfaces       ImportInputKind = "interfaces"
 	ImportInputKindLabels           ImportInputKind = "labels"
 	ImportInputKindOrganizations    ImportInputKind = "organizations"
@@ -804,6 +847,8 @@ func (e ImportInputKind) Valid() bool {
 	case ImportInputKindCircuits:
 		return true
 	case ImportInputKindHirdir:
+		return true
+	case ImportInputKindHosts:
 		return true
 	case ImportInputKindInterfaces:
 		return true
@@ -2596,6 +2641,42 @@ func (e ListGroupsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for ListHostNamesParamsOrder.
+const (
+	ListHostNamesParamsOrderAddress        ListHostNamesParamsOrder = "address"
+	ListHostNamesParamsOrderChangedAt      ListHostNamesParamsOrder = "changed_at"
+	ListHostNamesParamsOrderGiven          ListHostNamesParamsOrder = "given"
+	ListHostNamesParamsOrderMinusAddress   ListHostNamesParamsOrder = "-address"
+	ListHostNamesParamsOrderMinusChangedAt ListHostNamesParamsOrder = "-changed_at"
+	ListHostNamesParamsOrderMinusGiven     ListHostNamesParamsOrder = "-given"
+	ListHostNamesParamsOrderMinusName      ListHostNamesParamsOrder = "-name"
+	ListHostNamesParamsOrderName           ListHostNamesParamsOrder = "name"
+)
+
+// Valid indicates whether the value is a known member of the ListHostNamesParamsOrder enum.
+func (e ListHostNamesParamsOrder) Valid() bool {
+	switch e {
+	case ListHostNamesParamsOrderAddress:
+		return true
+	case ListHostNamesParamsOrderChangedAt:
+		return true
+	case ListHostNamesParamsOrderGiven:
+		return true
+	case ListHostNamesParamsOrderMinusAddress:
+		return true
+	case ListHostNamesParamsOrderMinusChangedAt:
+		return true
+	case ListHostNamesParamsOrderMinusGiven:
+		return true
+	case ListHostNamesParamsOrderMinusName:
+		return true
+	case ListHostNamesParamsOrderName:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListInterfacesParamsState.
 const (
 	ListInterfacesParamsStateAll      ListInterfacesParamsState = "all"
@@ -3418,6 +3499,11 @@ type AddressExplained struct {
 
 	// Name Example: s01-ph-073.example.com
 	Name string `json:"name"`
+
+	// NameGiven true: a person or a file gave the name. false: a name server said it, or there is none
+	//
+	// Example: false
+	NameGiven bool `json:"name_given"`
 
 	// Notes What the answer lacks, each a sentence, such as why first_seen and last_seen are not there
 	//
@@ -4292,7 +4378,12 @@ type Collector struct {
 	// Example: 134217728
 	BufferGot int64 `json:"buffer_got"`
 
-	// DiskDaysLeft Days until the flow disk is full. null: it does not grow, or there is less than a day of measures
+	// DiskBytes Size of the disk of the flow database
+	//
+	// Example: 1380525201920
+	DiskBytes *int64 `json:"disk_bytes"`
+
+	// DiskDaysLeft Days until flo begins to remove data before its time. 0: the limit of the disk is reached. null: it does not grow, or there is less than a day of measures since the last removal. Only the newest collector has it, and shortened: the limit is about the one flow database
 	//
 	// Example: 41
 	DiskDaysLeft *float64 `json:"disk_days_left"`
@@ -4302,6 +4393,21 @@ type Collector struct {
 
 	// KernelDropsHour Example: 0
 	KernelDropsHour int64 `json:"kernel_drops_hour"`
+
+	// LimitBy The option retention.* that is nearest to its end: there flo begins to remove data before its time. null, here and in limit_bytes, limit_used, disk_bytes, record_bytes, summary_bytes and record_days: flod has not measured it yet, as in a minute of an older version or right after a start
+	//
+	// Example: disk_percent
+	LimitBy *CollectorLimitBy `json:"limit_by"`
+
+	// LimitBytes How much that option allows
+	//
+	// Example: 966367641600
+	LimitBytes *int64 `json:"limit_bytes"`
+
+	// LimitUsed How much counts against it. For disk_percent and disk_free: all that is used on the disk, whoever uses it. For max_size: the flow data of flo, with the demo
+	//
+	// Example: 871878361088
+	LimitUsed *int64 `json:"limit_used"`
 
 	// Name Example: flo01
 	Name string `json:"name"`
@@ -4322,6 +4428,21 @@ type Collector struct {
 	// PeakAt Example: 2026-12-26T14:10:00Z
 	PeakAt time.Time `json:"peak_at"`
 
+	// RecordBytes What the flow records take on the disk, with those of the demo
+	//
+	// Example: 536870912000
+	RecordBytes *int64 `json:"record_bytes"`
+
+	// RecordDays Whole days of flow records that are there, without the day of now
+	//
+	// Example: 10
+	RecordDays *int64 `json:"record_days"`
+
+	// RecordDaysWanted The option retention.flow_days
+	//
+	// Example: 10
+	RecordDaysWanted int64 `json:"record_days_wanted"`
+
 	// RecordsPerSecond Mean of its last full minute. 0 when it has not reported for some minutes: a warning says so
 	//
 	// Example: 8120
@@ -4335,6 +4456,11 @@ type Collector struct {
 	// Example: 4100
 	SearchableMs float64 `json:"searchable_ms"`
 
+	// Shortened Summaries that flo shortened because of the limit. Not those that only a person shortened
+	//
+	// Example: []
+	Shortened []SummaryGone `json:"shortened"`
+
 	// SpoolBytes Example: 1048576
 	SpoolBytes int64 `json:"spool_bytes"`
 
@@ -4343,6 +4469,11 @@ type Collector struct {
 
 	// SpoolRecords Example: 0
 	SpoolRecords int64 `json:"spool_records"`
+
+	// SummaryBytes The same for the summaries
+	//
+	// Example: 214748364800
+	SummaryBytes *int64 `json:"summary_bytes"`
 
 	// UnknownHour Packets from unregistered senders
 	//
@@ -4358,6 +4489,11 @@ type Collector struct {
 	// WriteMs Example: 210
 	WriteMs float64 `json:"write_ms"`
 }
+
+// CollectorLimitBy The option retention.* that is nearest to its end: there flo begins to remove data before its time. null, here and in limit_bytes, limit_used, disk_bytes, record_bytes, summary_bytes and record_days: flod has not measured it yet, as in a minute of an older version or right after a start
+//
+// Example: disk_percent
+type CollectorLimitBy string
 
 // CollectorRole Example: primary
 type CollectorRole string
@@ -5148,7 +5284,7 @@ type FlowEnd struct {
 	// Example: internal
 	Class string `json:"class"`
 
-	// Name From reverse DNS, or ""
+	// Name The name that somebody gave, else the one from reverse DNS, or ""
 	//
 	// Example: s01-ws-025.example.com
 	Name string `json:"name"`
@@ -5323,6 +5459,60 @@ type FlowRecordInitiator string
 
 // FlowRecordMark Example: counted
 type FlowRecordMark string
+
+// FlowRemoval defines model for FlowRemoval.
+type FlowRemoval struct {
+	// Before Days that end by then go. It is not in the future
+	//
+	// Example: 2026-12-20T00:00:00Z
+	Before time.Time `json:"before"`
+
+	// Reason For the audit. Only a dry run needs none
+	//
+	// Example: The disk is needed for something else
+	Reason string `json:"reason,omitempty,omitzero"`
+
+	// Summaries true: the older part of each summary goes too. Else all summaries stay
+	//
+	// Example: false
+	Summaries bool `json:"summaries,omitempty,omitzero"`
+}
+
+// FlowsRemoved What will go. Or, with dry_run, what would go. When nothing is that old, the numbers are 0.
+type FlowsRemoved struct {
+	// Before The moment that holds. Only whole days go, by UTC, so it can be earlier than the one asked for
+	//
+	// Example: 2026-12-20T00:00:00Z
+	Before time.Time `json:"before"`
+
+	// Days Days of flow records
+	//
+	// Example: 4
+	Days int64 `json:"days"`
+
+	// JobId GET /jobs/{id} says how it goes. null: a dry run
+	//
+	// Example: 41
+	JobId *int64 `json:"job_id"`
+
+	// Newest The newest of them
+	//
+	// Example: 2026-12-19T23:59:59Z
+	Newest *time.Time `json:"newest"`
+
+	// Oldest The oldest of these records. null: there is none
+	//
+	// Example: 2026-12-16T00:00:00Z
+	Oldest *time.Time `json:"oldest"`
+
+	// Records Flow records of these days
+	//
+	// Example: 2811456000
+	Records int64 `json:"records"`
+
+	// Summaries The summaries that lose a part. One by the hour goes by whole months, so more of it can stay. Missing: none loses any
+	Summaries []SummaryGone `json:"summaries,omitempty,omitzero"`
+}
 
 // Focus What a page looks at. It stays the same from page to page. A dashboard, a share, an alert and an investigation keep one.
 type Focus struct {
@@ -5676,6 +5866,92 @@ type HostFanOut struct {
 	//
 	// Example: 84000
 	UsualBytes *float64 `json:"usual_bytes"`
+}
+
+// HostName The name of one address.
+type HostName struct {
+	// Address Example: 192.0.2.73
+	Address string `json:"address"`
+
+	// ChangedAt When somebody changed it, or when flo asked the name server
+	//
+	// Example: 2026-12-20T14:00:00Z
+	ChangedAt time.Time `json:"changed_at"`
+
+	// Given true: a person or a file gave it. Only such a name can be changed or deleted
+	//
+	// Example: true
+	Given bool `json:"given"`
+
+	// Id No other row of this list has it, given or looked up
+	//
+	// Example: 12
+	Id int64 `json:"id"`
+
+	// Name Example: s01-ph-073.example.com
+	Name string `json:"name"`
+
+	// Revision For the next change. null: a looked-up name
+	//
+	// Example: 3
+	Revision *int64 `json:"revision"`
+
+	// Source flo: somebody gave it in flo. dns: a name server said it
+	//
+	// Example: flo
+	Source HostNameSource `json:"source"`
+
+	// UpdatedBy Shown name of the person. Missing for a looked-up name
+	//
+	// Example: Example Admin
+	UpdatedBy string `json:"updated_by,omitempty,omitzero"`
+}
+
+// HostNameSource flo: somebody gave it in flo. dns: a name server said it
+//
+// Example: flo
+type HostNameSource string
+
+// HostNameClearing defines model for HostNameClearing.
+type HostNameClearing struct {
+	// Range Only names of addresses in this range. Empty or missing: all
+	//
+	// Example: 192.0.2.0/24
+	Range string `json:"range,omitempty,omitzero"`
+}
+
+// HostNameInput defines model for HostNameInput.
+type HostNameInput struct {
+	// Address One address, also one outside. flo asks no name server about it
+	//
+	// Example: 192.0.2.73
+	Address string `json:"address"`
+
+	// Name Letters, digits, dots, hyphens and underscores. flo keeps it in small letters
+	//
+	// Example: s01-ph-073.example.com
+	Name string `json:"name"`
+}
+
+// HostNameList A page of HostName.
+type HostNameList struct {
+	Items []HostName `json:"items"`
+
+	// Next Give this as cursor for the next page. Missing on the last one
+	Next string `json:"next,omitempty,omitzero"`
+
+	// Total All that match, not only this page
+	//
+	// Example: 1
+	Total int64 `json:"total"`
+}
+
+// HostNamesCleared What went. Or, with dry_run, what would go.
+type HostNamesCleared struct {
+	// Names Looked-up names, also those that a given name hides
+	//
+	// Example: 214
+	Names int64 `json:"names"`
 }
 
 // HostPage defines model for HostPage.
@@ -9472,7 +9748,7 @@ type Status struct {
 	// Example: 0.998
 	CoverageHour *float64 `json:"coverage_hour"`
 
-	// DiskDaysLeft Days until the flow disk is full. null: it does not grow, or there is less than a day of measures
+	// DiskDaysLeft Days until flo begins to remove data before its time. 0: the limit of the disk is reached. null: it does not grow, or there is less than a day of measures since the last removal
 	//
 	// Example: 41
 	DiskDaysLeft *float64 `json:"disk_days_left"`
@@ -9560,6 +9836,19 @@ type Suggestion struct {
 // Suggestions defines model for Suggestions.
 type Suggestions struct {
 	Items []Suggestion `json:"items"`
+}
+
+// SummaryGone A summary whose older part is gone, or would go.
+type SummaryGone struct {
+	// Before What is older is gone. From here on the summary is whole
+	//
+	// Example: 2026-06-01T00:00:00Z
+	Before time.Time `json:"before"`
+
+	// Table Which summary, in words
+	//
+	// Example: Ranges by the hour
+	Table string `json:"table"`
 }
 
 // Tag TagInput as stored.
@@ -10617,6 +10906,12 @@ type ExplainInterfaceParams struct {
 	At time.Time `form:"at,omitempty" json:"at,omitempty,omitzero"`
 }
 
+// RemoveFlowsParams defines parameters for RemoveFlows.
+type RemoveFlowsParams struct {
+	// DryRun Change nothing. Answer with the effect
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
+
 // ListGroupsParams defines parameters for ListGroups.
 type ListGroupsParams struct {
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
@@ -10648,6 +10943,54 @@ type DeleteGroupParams struct {
 
 // UpdateGroupParams defines parameters for UpdateGroup.
 type UpdateGroupParams struct {
+	// Revision The revision that you changed. 409 when it is no longer the newest
+	Revision Revision `form:"revision" json:"revision"`
+
+	// DryRun Change nothing. Answer with the effect
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
+
+// ListHostNamesParams defines parameters for ListHostNames.
+type ListHostNamesParams struct {
+	// Find A part of a name, an address, or a range
+	Find string `form:"find,omitempty" json:"find,omitempty,omitzero"`
+
+	// Given true: only names that a person or a file gave. false: only looked-up ones. Not given: both
+	Given bool `form:"given,omitempty" json:"given,omitempty,omitzero"`
+
+	// Cursor From next of the page before, with the same filters and the same order
+	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
+
+	// Limit 200, unless said otherwise
+	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list
+	Order ListHostNamesParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
+}
+
+// ListHostNamesParamsOrder defines parameters for ListHostNames.
+type ListHostNamesParamsOrder string
+
+// CreateHostNameParams defines parameters for CreateHostName.
+type CreateHostNameParams struct {
+	// DryRun Change nothing. Answer with the effect
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
+
+// ClearHostNamesParams defines parameters for ClearHostNames.
+type ClearHostNamesParams struct {
+	// DryRun Change nothing. Answer with the effect
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
+
+// DeleteHostNameParams defines parameters for DeleteHostName.
+type DeleteHostNameParams struct {
+	// Revision The revision that you changed. 409 when it is no longer the newest
+	Revision Revision `form:"revision" json:"revision"`
+}
+
+// UpdateHostNameParams defines parameters for UpdateHostName.
+type UpdateHostNameParams struct {
 	// Revision The revision that you changed. 409 when it is no longer the newest
 	Revision Revision `form:"revision" json:"revision"`
 
@@ -11512,11 +11855,23 @@ type CreateExportJSONRequestBody = ExportRequest
 // ListFlowsJSONRequestBody defines body for ListFlows for application/json ContentType.
 type ListFlowsJSONRequestBody = FlowQuery
 
+// RemoveFlowsJSONRequestBody defines body for RemoveFlows for application/json ContentType.
+type RemoveFlowsJSONRequestBody = FlowRemoval
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = GroupInput
 
 // UpdateGroupJSONRequestBody defines body for UpdateGroup for application/json ContentType.
 type UpdateGroupJSONRequestBody = GroupInput
+
+// CreateHostNameJSONRequestBody defines body for CreateHostName for application/json ContentType.
+type CreateHostNameJSONRequestBody = HostNameInput
+
+// ClearHostNamesJSONRequestBody defines body for ClearHostNames for application/json ContentType.
+type ClearHostNamesJSONRequestBody = HostNameClearing
+
+// UpdateHostNameJSONRequestBody defines body for UpdateHostName for application/json ContentType.
+type UpdateHostNameJSONRequestBody = HostNameInput
 
 // GetHostJSONRequestBody defines body for GetHost for application/json ContentType.
 type GetHostJSONRequestBody = Focus
