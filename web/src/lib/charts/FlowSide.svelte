@@ -66,7 +66,11 @@
 	const frame = $derived({ x, x0, x1, size });
 	const head = $derived(headSpot(side, HEADS[side.dir], frame, keep));
 	const taken = $derived(keep ? [keep, head.box] : [head.box]);
-	const missing = $derived(gapSpot(side, gap, frame, keep ? [keep] : [], head.box));
+	const spot = $derived((text: string) => gapSpot(side, text, frame, keep ? [keep] : [], head.box));
+	/** The full words, or the short ones where those have no room. */
+	const said = $derived(gap && !spot(gap) ? 'No data' : gap);
+	const missing = $derived(spot(said));
+	const cut = $derived(first ? cutWords(series, (x1 - x0) / size) : '');
 	const names = $derived(
 		namesOf(series.bands, rest, { ...frame, n, most }, missing ? [...taken, missing.box] : taken)
 	);
@@ -86,8 +90,8 @@
 			{unit.unit}
 		</text>
 	{/if}
-	{#if first && cutWords(series)}
-		<text class="tick" x={x1} y={side.top - 15 * size} text-anchor="end">{cutWords(series)}</text>
+	{#if cut}
+		<text class="tick" x={x1} y={side.top - 15 * size} text-anchor="end">{cut}</text>
 	{/if}
 	{#each side.gaps as [a, b] (a)}
 		<rect
@@ -136,7 +140,7 @@
 	{/each}
 	<text class="side" x={head.x} y={head.y} text-anchor={head.anchor}>{HEADS[side.dir]}</text>
 	{#if missing}
-		<text class="side" x={missing.x} y={missing.y} text-anchor={missing.anchor}>{gap}</text>
+		<text class="side" x={missing.x} y={missing.y} text-anchor={missing.anchor}>{said}</text>
 	{/if}
 </g>
 

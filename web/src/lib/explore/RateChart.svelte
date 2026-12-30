@@ -5,6 +5,7 @@
 	 */
 	import FlowSide from '../charts/FlowSide.svelte';
 	import { NEARLY } from '../charts/circuit.ts';
+	import { textWidth } from '../charts/labels.ts';
 	import type { Series } from '../charts/series.ts';
 	import { sides, yOf, type Side } from '../charts/stack.ts';
 	import { percent, step, words } from '../format.ts';
@@ -33,8 +34,8 @@
 	const id = $props.id();
 	const TOP = 26;
 	const BETWEEN = 34;
-	/** Above the rate: its words, and which way this is. */
-	const HEAD = 26;
+	/** Above the rate: its words, and which way this is, with what is missing. */
+	const HEAD = 34;
 	const each = $derived((height - TOP - 22 - BETWEEN) / 2);
 
 	/** The scale is the rate, and more only where the traffic was above it. */
@@ -55,6 +56,7 @@
 		const v = series.total[dir][i];
 		return v == null ? 'no data' : `${percent(v / rate[dir])}, ${words(v, series.measure)}`;
 	};
+	const ofLine = (side: { rate: number }): string => `${words(side.rate)}, the whole line`;
 	const saying = $derived.by(() => {
 		if (at === null) return 'Arrows move in time';
 		const i = at;
@@ -78,12 +80,17 @@
 				{gap}
 				most={18}
 				slide={0}
-				keep={null}
+				keep={{
+					x0: x1 - textWidth(ofLine(side), 12),
+					x1,
+					y0: yOf(side, side.rate) - 17,
+					y1: yOf(side, side.rate * NEARLY)
+				}}
 				first
 			/>
 			<line class="full" x1={x0} x2={x1} y1={yOf(side, side.rate)} y2={yOf(side, side.rate)} />
 			<text class="side" x={x1} y={yOf(side, side.rate) - 5} text-anchor="end">
-				{words(side.rate)}, the whole line
+				{ofLine(side)}
 			</text>
 			<line
 				class="nearly"

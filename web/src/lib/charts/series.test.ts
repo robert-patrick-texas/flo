@@ -62,6 +62,11 @@ test('an amount of a step that the period cuts is marked, and a rate is not', ()
 	expect(cutWords(bytes)).toBe(
 		'First point: 3 minutes of 5 minutes. Last point: 2 minutes of 5 minutes'
 	);
+	expect(cutWords(bytes, 290)).toBe('First and last point: not full');
+	const one = seriesOf(
+		answer({ ...cut, info: { ...cut.info, from: cut.start }, measure: 'bytes' })
+	);
+	expect(cutWords(one, 200)).toBe('Last point: 2 minutes of 5 minutes');
 	expect(cutWords(seriesOf(answer(cut)))).toBe('');
 	expect(cutWords(seriesOf(answer({ measure: 'bytes' })))).toBe('');
 	expect(cutWords(seriesOf(answer({ ...cut, measure: 'bytes', points: 0 })))).toBe('');

@@ -1,5 +1,5 @@
 /** What a chart makes clear: which band is whose, how high it is, and what a person is on. */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { answers, block, open } from './open.ts';
 
@@ -114,42 +114,76 @@ for (const width of [390, 1440])
 		expect(twice(await key.allInnerTexts())).toEqual([]);
 	});
 
-for (const width of [390, 1440])
-	test(`the words of a gap at the left stand clear of the name of the direction at ${width}`, async ({
-		page
-	}) => {
+/** Takes these points of every line away. */
+const without = (page: Page, gap: (i: number, n: number) => boolean) =>
+	answers(page, (a, q) => {
+		if (q.kind !== 'series') return;
+		for (const r of [...a.rows, a.rest?.row, a.total])
+			for (const way of ['points_in', 'points_out'] as const)
+				if (r?.[way]) r[way] = r[way].map((v, i, all) => (gap(i, all.length) ? null : v));
+		delete a.peak;
+	});
+
+/** The words of a chart that touch each other. The box of a text is some pixels higher than its letters. */
+const touching = (chart: Locator): Promise<string[]> =>
+	chart.locator('text:is(.side, .name, .tick)').evaluateAll((all) => {
+		const boxes = all.map((t) => ({ text: t.textContent.trim(), at: t.getBoundingClientRect() }));
+		return boxes.flatMap((a, i) =>
+			boxes
+				.slice(i + 1)
+				.filter(
+					(b) =>
+						a.at.left < b.at.right + 3 &&
+						b.at.left < a.at.right + 3 &&
+						a.at.top + 3 < b.at.bottom - 3 &&
+						b.at.top + 3 < a.at.bottom - 3
+				)
+				.map((b) => `${a.text} | ${b.text}`)
+		);
+	});
+
+for (const width of [390, 1440]) {
+	test(`a gap has its words, and they touch no others, at ${width}`, async ({ page }) => {
 		let from = 0;
-		await answers(page, (a, q) => {
-			if (q.kind !== 'series') return;
-			for (const r of [...a.rows, a.rest?.row, a.total])
-				for (const way of ['points_in', 'points_out'] as const)
-					if (r?.[way]) r[way] = r[way].map((v, i) => (i >= from && i < from + 4 ? null : v));
-			delete a.peak;
-		});
-		// From the left edge to past the name: at each place the words are there, and touch nothing.
-		for (from of width < 520 ? [2, 20, 50, 70] : [1, 6, 14, 18, 24]) {
+		await without(page, (i) => i >= from && i < from + 6);
+		// From the left edge to past the name of the direction, and in the middle, where a phone has room for two words only.
+		for (from of [1, 6, 14, 18, 24, 50, 70, 140, 200]) {
 			await open(page, '/parts?t=24h', { scene: 'state=partial', width });
 			const chart = block(page, TRAFFIC);
 			await expect(chart.locator('rect[data-gap="out"]').first()).toBeVisible();
-			const words = await chart.locator('text.side').evaluateAll((all) =>
-				all.map((t) => {
-					const { left, right, top, bottom } = t.getBoundingClientRect();
-					return { text: t.textContent.trim(), left, right, top, bottom };
-				})
-			);
-			for (const name of ['↑ Inbound', '↓ Outbound']) {
-				const head = words.find((w) => w.text === name);
-				const gap = words.find(
-					(w) =>
-						w.text.startsWith('No data from') &&
-						w.top < (head?.bottom ?? 0) &&
-						w.bottom > (head?.top ?? 0)
-				);
-				const room = (gap?.left ?? NaN) - (head?.right ?? NaN);
-				expect(room, `${name}, a gap at ${from}`).toBeGreaterThan(6);
-			}
+			await expect(chart.locator('text.side', { hasText: /No data/ })).toHaveCount(2);
+			expect(await touching(chart), `a gap at ${from}`).toEqual([]);
 		}
 	});
+
+	test(`the words of a line and of a gap at its end do not touch at ${width}`, async ({ page }) => {
+		await without(page, (i, n) => i > n * 0.9);
+		await open(page, '/explore/line?is=interface:501&t=24h', { scene: 'state=partial', width });
+		const chart = block(page, 'Against its rate');
+		await expect(chart.locator('text.side', { hasText: /No data/ })).toHaveCount(2);
+		await expect(chart.locator('text.side', { hasText: 'the whole line' })).toHaveCount(2);
+		expect(await touching(chart)).toEqual([]);
+	});
+
+	test(`the words about a cut first and last point stay on the chart at ${width}`, async ({
+		page
+	}) => {
+		await answers(page, (a, q) => {
+			if (q.kind !== 'series' || !a.info.step) return;
+			a.info.from = new Date(Date.parse(a.info.from) + 120_000).toISOString();
+			a.info.to = new Date(Date.parse(a.info.to) - 120_000).toISOString();
+		});
+		await open(page, '/explore/time?t=24h&m=bytes', { width });
+		const chart = block(page, TRAFFIC);
+		const cut = chart.locator('text.tick', { hasText: /point/ });
+		await expect(cut).toHaveText(
+			width < 520 ? /^\s*First and last point: not full/ : /First point: .* Last/
+		);
+		expect(await touching(chart)).toEqual([]);
+		const [words, panel] = [await cut.boundingBox(), await chart.boundingBox()];
+		expect(words?.x).toBeGreaterThan(panel?.x ?? NaN);
+	});
+}
 
 test('names in the time chart do not run about after a click', async ({ page }) => {
 	// A site has quite other traffic than all of them.

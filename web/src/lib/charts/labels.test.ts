@@ -98,8 +98,8 @@ test('the words of a gap near an edge stand clear of the name of the direction',
 		const before = gapSpot(far as never, words, frame, [], right);
 		expect(after, `a gap at ${a}`).not.toBeNull();
 		expect(before, `a gap at ${a} from the end`).not.toBeNull();
-		if (after!.anchor === 'start') expect(after!.box.x0 - left.x1).toBeGreaterThanOrEqual(8);
-		if (before!.anchor === 'end') expect(right.x0 - before!.box.x1).toBeGreaterThanOrEqual(8);
+		expect(after!.box.x0 - left.x1).toBeGreaterThanOrEqual(8);
+		expect(right.x0 - before!.box.x1).toBeGreaterThanOrEqual(8);
 	}
 	// They do not go past the peak: there they would be too far from their gap.
 	const near = { ...down!, gaps: [[12, 16]] as const };

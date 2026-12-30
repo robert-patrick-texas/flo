@@ -122,16 +122,18 @@ export interface Words {
 	anchor: 'start' | 'end';
 	box: Box;
 }
-/** The name of a direction: at the left, or at the right when the peak stands there. */
-export function headSpot(side: Side, text: string, f: Frame, keep: Box | null): Words {
+/** Words on the outer edge of a side, where its name stands. */
+function wordsAt(side: Side, text: string, f: Frame, anchor: Words['anchor'], x: number): Words {
 	const wide = text.length * 12 * f.size * LETTER;
 	const y = side.up ? side.top + 12 * f.size : side.bottom - 8 * f.size;
-	const at = (anchor: Words['anchor'], x: number): Words => {
-		const x0 = anchor === 'end' ? x - wide : x;
-		return { x, y, anchor, box: { x0, x1: x0 + wide, y0: y - 12 * f.size, y1: y + 4 * f.size } };
-	};
-	const left = at('start', f.x0 + 8);
-	return keep && meet(keep, left.box) ? at('end', f.x1 - 8) : left;
+	const x0 = anchor === 'end' ? x - wide : x;
+	return { x, y, anchor, box: { x0, x1: x0 + wide, y0: y - 12 * f.size, y1: y + 4 * f.size } };
+}
+
+/** The name of a direction: at the left, or at the right when the peak stands there. */
+export function headSpot(side: Side, text: string, f: Frame, keep: Box | null): Words {
+	const left = wordsAt(side, text, f, 'start', f.x0 + 8);
+	return keep && meet(keep, left.box) ? wordsAt(side, text, f, 'end', f.x1 - 8) : left;
 }
 /** How much of a box the bands of a side cover, as a number of points. */
 function covered(side: Side, box: Box, x: (i: number) => number): number {
@@ -161,35 +163,32 @@ export function gapSpot(
 ): Words | null {
 	const gap = side.gaps[0];
 	if (!gap || text === '') return null;
-	const wide = text.length * 12 * f.size * LETTER;
-	const y = side.up ? side.top + 12 * f.size : side.bottom - 8 * f.size;
 	const room = ROOM * f.size;
+	const near = (k: Box, b: Box) => meet(k, { ...b, x0: b.x0 - room, x1: b.x1 + room });
 	let best: (Words & { cost: number }) | null = null;
 	for (const anchor of ['end', 'start'] as const) {
-		const at = (x: number): Box => {
-			const x0 = anchor === 'end' ? x - wide : x;
-			return { x0, x1: x0 + wide, y0: y - 12 * f.size, y1: y + 4 * f.size };
-		};
-		const near = (k: Box, b: Box) => meet(k, { ...b, x0: b.x0 - room, x1: b.x1 + room });
-		let x = anchor === 'end' ? f.x(Math.max(0, gap[0] - 1)) - 6 : f.x(gap[1] + 1) + 6;
-		if (head && near(head, at(x))) x = anchor === 'end' ? head.x0 - room : head.x1 + room;
-		const box = at(x);
+		const at = (x: number) => wordsAt(side, text, f, anchor, x);
+		let spot = at(anchor === 'end' ? f.x(Math.max(0, gap[0] - 1)) - 6 : f.x(gap[1] + 1) + 6);
+		if (head && near(head, spot.box)) spot = at(anchor === 'end' ? head.x0 - room : head.x1 + room);
+		const { box } = spot;
 		if (box.x0 < f.x0 || box.x1 > f.x1 || keep.some((k) => near(k, box))) continue;
 		const cost = covered(side, box, f.x);
-		if (!best || cost < best.cost) best = { x, y, anchor, box, cost };
+		if (!best || cost < best.cost) best = { ...spot, cost };
 	}
 	return best;
 }
 
-/** "Last point: 2 minutes of 5 minutes", for a chart of amounts. */
-export const cutWords = (s: Series): string =>
-	[...new Set([0, s.n - 1])]
+/** "Last point: 2 minutes of 5 minutes", for a chart of amounts. Both points in fewer words where there is no room for more. */
+export function cutWords(s: Series, room = Infinity): string {
+	const cut = [...new Set([0, s.n - 1])]
 		.filter((i) => s.n > 0 && isCut(s, i))
 		.map((i) => {
 			const [has, all] = [s.inside(i), s.step].map((ms) => length(ms / 1000));
 			return `${i === 0 ? 'First' : 'Last'} point: ${has} of ${all}`;
-		})
-		.join('. ');
+		});
+	const all = cut.join('. ');
+	return cut.length < 2 || textWidth(all, 11.5) <= room ? all : 'First and last point: not full';
+}
 
 /** The period from one point to another, with both: long enough to draw, and inside the chart. */
 export function chosen(series: Series, a: number, b: number): Part {
