@@ -17,7 +17,7 @@ This takes some minutes. Then every page shows a company with 40 sites and ten d
 traffic comes each minute. The header says **Demo network** all the time.
 
 **It needs 3 GB on the disk of the flow database,** and about 1 GB of it stays in use. It stops a
-little before that disk is as full as `retention.disk_percent` allows. So your own flows keep their days.
+little before the flows reach [their limit on that disk](admin.md#the-space-for-the-flows), and then its oldest days go. So your own flows keep their days.
 
 Things to find in it:
 

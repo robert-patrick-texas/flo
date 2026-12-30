@@ -23,9 +23,13 @@ What the pilot teaches in a real network comes first, and changes this list.
 | A damaged file of the flow database is a fault of flo, but the period does not say "incomplete" | `flo status` names the table. Bring its rows back from a backup |
 | After the flow database lost flows, a corrected day can show its old total and "complete" until its correction ran again | The page Admin, Jobs shows when that is done. It begins within a minute |
 | A correction that somebody cancelled half way is not repeated after such a loss | Start it again |
-| A correction of stored flows that failed is called mended when a later one over the same time was good, also when that one corrected something else | Start the failed one again before you start another |
+| When a correction of stored flows failed, and its tag, range or site was deleted since, nobody can start it again. Its warning stays for 30 days | The warning says which one it was, and for which time |
 | At a router that measures on its LANs only, what comes in by its own line to the Internet and leaves by an interface without a monitor counts nowhere, and so does multicast from there | Measure arriving traffic on every interface where the router can. [Routers](operations/routers.md#both-directions-on-the-lans) says when |
 | Infoblox, Palo Alto, Junos and each model of router are tested with made-up answers only | The first use proves them. [Phase 0](PHASE-0.md) says how |
+| Data quality, "In against out" and "Unknown traffic", add up what is left when the flow records of a part of the period went by their age | Choose a period within `retention.flow_days`. For records that went early, flo refuses the period and says from when on they are whole |
+| A period of more than 3 days begins where the summaries by the hour begin, also when those by the minute reach further back. Only a long `retention.minute_days` leads to this | The page says from when on it has numbers |
+| When a correction stopped half way and the records of its day then went by their age, the pages say for that day that a correction is not done | The next correction of any day ends it |
+| When `flo-worker` is killed during `flo flows remove`, the result names only what went after that | The audit has the numbers from before the start |
 | The browser takes the file of an export whole before it saves it, and shows no progress | Keep the page open. For a gigabyte or more, take shorter periods, one after the other |
 
 ## Next
@@ -38,15 +42,13 @@ What the pilot teaches in a real network comes first, and changes this list.
 
 ## Wishes from the first look at the pilot
 
-From the maintainer, 2026-12-28. "Small" is a change in one place, "middle" touches the API or the settings, "large" needs a design first. The numbers that are missing here, and part (a) of F-02, are built: the [changelog](../CHANGELOG.md) has them. Decided: F-06 marks new flows only (D-30).
+From the maintainer, 2026-12-28. "Small" is a change in one place, "middle" touches the API or the settings, "large" needs a design first. The numbers that are missing here are built: the [changelog](../CHANGELOG.md) has them. Decided: F-06 marks new flows only (D-30).
 
 | No. | Wish | What flo does today | What to do | Size |
 |---|---|---|---|---|
-| F-01 | Keep a share or an amount of the disk free | `retention.disk_percent` (70 as shipped) says how full the disk may get. flo looks each minute. When the disk is fuller, it removes the oldest day of flow records, one every ten minutes. 25% free is 75 there. It takes no amount such as 100 GB, and it never shortens the summaries | Take an amount too. Add a largest size for the data of flo itself. When the flow records are not enough, shorten the largest summary next. Show the limit in Collector health, beside the days that are left. Add a command that removes old flow records: while no router sends, nothing removes them today | Middle |
-| F-02 | Careful name lookups | Lookups are off as shipped. They ask only about enterprise addresses, in the background and never when a page opens: one question to one name server, with one second for the answer. A name is kept for 7 days, "no name" for one, and renewed only while the host has traffic. There is no list of names and no way to clear | (b) Names from a CSV or a table come first. (c) A button and a command to clear the names, all or by range, and an option for how long they stay | Middle |
 | F-06 | Enterprise servers: a name for addresses and ranges, with a protocol and ports if wanted | A label names addresses and ranges, without ports, and works for past flows too. A tag takes addresses, protocols and ports together, but marks new flows only. Neither is called a server | One page Servers for both kinds, with and without a public address. An entry marks the flows that arrive from then on (D-30). The page says so, and leads to the same addresses in Explore for the time before. To mark stored flows again can come later | Large |
 
-**A good order:** first F-01 and the rest of F-02. F-06 last: it needs its design first.
+F-06 needs its design first.
 
 ## Wishes from the first answers about a real network
 

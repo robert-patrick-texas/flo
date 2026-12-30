@@ -4,7 +4,7 @@
 
 ![The routers of the demo network](pictures/routers.png)
 
-- **Collector health:** flows a second, memory, disk, and how each router sends.
+- **Collector health:** flows a second, memory, how each router sends, and [how much space the flows have](#the-space-for-the-flows).
 - **Routers:** a router that sends flows and is not known waits here. Accept it, or ignore it. Then set
   the roles of its interfaces: flo suggests one from the description.
 - **A DMZ or a VPN is a site of its own.** Say under Places whose firewall it lies behind, or what it sends counts nowhere
@@ -12,16 +12,18 @@
 - **A router that measures only its LANs, in both directions:** say under Interfaces that what arrives on its tunnel and on its line is measured where it leaves, or the answers of the
   Internet count nowhere ([how](../operations/routers.md#both-directions-on-the-lans)).
 - **Places and Address data:** import a CSV. flo first shows what the file changes, and changes nothing
-  until you apply it. You can take an import back. [The files](../../contract/csv.md) have their own page.
+  until you apply it. You can take an import back, but not one of host names, published servers or AS data. Before you import names, save those of
+  now: `flo import download hosts > hosts.csv`. For servers write `published-servers` in place of `hosts`. [The files](../../contract/csv.md) have their own page.
   The page of a past import has "Save the file": change it, and import it again. flo keeps the file and the plan of the newest
   20 of each source and kind. Older ones stay in the list without them.
 - **Sources:** connect hirdir, vakr, Infoblox, or the address lists of cloud providers. What a source
   supplies is changed there.
 - **SNMP credentials:** flo asks routers for the names and the counters of their interfaces with these. It needs
   one before a router with `snmp` in its file has names.
-- **Names of hosts:** off as shipped, so the pages show addresses. With `reverse_dns = true` under `[worker]` in
-  `/etc/flo/config.toml`, flo looks up the names of your own hosts in the background, and never one from outside. A host is one
-  question to one name server, with one second for the answer.
+- **Names of hosts:** you can [give them](definitions.md#host-names), and flo can look them up. Lookups are off as shipped. With
+  `reverse_dns = true` under `[worker]` in `/etc/flo/config.toml`, flo asks for the names of your own hosts in the background, and
+  never for one from outside. A host is one question to one name server, with one second for the answer. flo asks again after
+  `names_kept`, 7 days as shipped.
 - **Users and Tokens:** three roles. Everybody can look, operators change definitions and dashboards, and
   admins do all. A token is for a program, or for [a screen on a wall](dashboards.md#put-one-on-a-wall).
 - **Jobs:** what flo does in the background. First comes what waits or runs, what people asked for, and what failed and has not
@@ -37,6 +39,38 @@
 whole list, also the rows that are not loaded. A few columns take 5,000 rows at most, such as the traffic of the past day. With
 more, choose fewer with a filter or a search. Audit, Versions and Jobs are always newest first, and so
 is a list of more than 500 imports.
+
+## The space for the flows
+
+**flo removes the oldest flow records before the disk is full.** Collector health shows the limit that holds, how near it is, and for
+how many days there is space. Three options set limits, and the strictest one counts. Change them with `sudo flo config edit`:
+
+| Option under `[retention]` | Means | As shipped |
+|---|---|---|
+| `disk_percent` | How full the disk may get | 70 |
+| `disk_free` | How much of the disk stays free, such as `"100 GB"` | Off |
+| `max_size` | The most that the flows and their summaries take, such as `"500 GB"` | Off |
+
+- **First the oldest day of flow records goes,** one each ten minutes while a limit is exceeded. The summaries stay, so the totals of
+  sites, ranges and applications reach back as before.
+- **When only the newest day is left,** flo shortens the largest summary. It keeps 7 days by the minute, and this month and the last
+  one by the hour. The pages say from when on they have numbers.
+- **To reach the limit is no fault.** flo warns when it keeps fewer whole days than `flow_days` asks for: give the disk more space, or ask
+  for fewer days. The day of now does not count, also not in the days that Collector health shows. `flo doctor` reports an error when a summary had to go, or when nothing more can go.
+- **When other files fill the disk,** flo removes nothing, and says so. Make space there, or give flo a disk of its own.
+
+## Remove flow records
+
+Only an admin can, and only on the command line. Look first:
+
+```
+sudo flo flows remove --before 2026-12-20 --dry-run
+sudo flo flows remove --before 2026-12-20 --reason "Space for a test"
+```
+
+This removes the days before that day for good. flo says how many days and records go, and then asks. Only whole days go, by UTC, and today
+always stays. It works also when no router sends. With `--summaries` the older part of the summaries goes too: those by the hour go by
+whole months. The audit says who did it and why. `flo backup` has no flows, so nothing brings them back.
 
 ## Clear the audit
 

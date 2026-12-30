@@ -55,8 +55,9 @@ quality, Admin.** Insight and Definitions open a menu.
 | **Definitions: Tags** | Rules that mark flows on arrival, with an optional period | The same |
 | **Definitions: Organizations** (new) | The list with parent, ranges and traffic; add, change, assign ranges; import and export CSV; share with no organization | Everyone sees; **only admins change** |
 | **Definitions: Published servers** | Which server inside answers for a public address, since when and until when; add and change; a way to the traffic of each one | Everyone sees; operators and admins change; **only admins delete and import** |
+| **Definitions: Host names** | The name of each address, and whether somebody gave it, a file brought it or a name server said it; add and change; clear the looked-up ones | Everyone sees; operators and admins change; **only admins delete, import and clear** |
 | **Data quality** (new) | Can I trust these numbers? See below | Everyone |
-| **Admin: Collector health** | Flows a second, processor, memory, disk, spool, and each router | Admins |
+| **Admin: Collector health** | Flows a second, processor, memory, disk and its limit, spool, and each router | Admins |
 | **Admin: Routers** | Waiting senders, accept, discover, interfaces and their roles | Admins |
 | **Admin: Jobs** | What waits or runs, what people asked for, and what failed and has not worked since. Under it one row for each kind of routine work, with its runs, its failures and the last good run | Admins |
 | **Admin: Places, Address data, Sources, SNMP credentials, Users, Tokens, Settings, Disabled objects, Dashboards, Audit** | Lists, imports with a preview, conflicts between sources, and forms | Admins |

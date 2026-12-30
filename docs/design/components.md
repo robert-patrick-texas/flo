@@ -87,6 +87,8 @@ flo import infoblox --plan
 flo import history
 flo import rollback 42
 flo audit clear --before 2026-06-01 --dry-run
+flo flows remove --before 2026-12-20 --dry-run
+flo names clear --range 192.0.2.0/24 --dry-run
 flo firewall extract running-config.xml
 flo spool status
 flo tui
@@ -278,12 +280,15 @@ The Admin page answers one question first: is every router still sending? Silent
 | Shown | Detail |
 | --- | --- |
 | Flows received per second | Recent, average and peak, with a graph of the average and the highest 10 seconds |
-| CPU, memory and disk space | One graph each, with a line for every collector and the database, and a warning at 85% |
+| CPU, memory and disk space | One graph each, with a line for every collector and the database. Processor and memory have a warning at 85%. The disk has a line at the limit that holds |
+| Space for the flows | Which limit holds and how near it is, what flow records and summaries take, how many whole days of records are there of those wanted, and the days until flo begins to remove data early |
 | Each router | Recent, average, low, max with its time, records lost, last record and a small trend |
 
 - **Keep the true peak.** An hourly average hides a burst that fills a buffer. Store the highest 10 seconds beside each average.
 - **Loss has three places.** Gaps in a router’s sequence numbers show loss before the collector reads the packet. Kernel receive drops show how much of that happened on the server itself. A full spool shows a slow database.
 - **Silent is not the same as quiet.** A small site can have few flows at night. Compare the time since the last record with the router’s own export interval.
+- **To reach the limit of the disk is no fault** (D-43, D-70). flo warns when it keeps fewer days of flow records than wanted.
+  `flo doctor` reports an error when flo had to shorten a summary, or when nothing more can go.
 - **Watch from outside too.** A collector that is down cannot report itself. Offer the same numbers to an existing monitoring system.
 
 ## Routers
@@ -328,10 +333,12 @@ The list is kept in flo, or synced from hirdir. vakr supplies interfaces only (D
 | Search, open dashboards, share a view, export | Yes | Yes | Yes |
 | Create, edit, disable and enable labels, groups, applications and tags | No | Yes | Yes |
 | Add, change and end published servers (D-68) | No | Yes | Yes |
+| Give names to hosts, and change them (D-71) | No | Yes | Yes |
 | Create and change dashboards | No | Yes | Yes |
-| Delete shared objects, published servers too | No | No | Yes |
+| Delete shared objects, published servers and names of hosts too | No | No | Yes |
 | Import labels from a CSV | No | Yes | Yes |
-| Import any other list, such as sites, ranges or published servers | No | No | Yes |
+| Import any other list, such as sites, ranges, published servers or names of hosts | No | No | Yes |
+| Clear looked-up names. Remove flow records, on the command line | No | No | Yes |
 | Open the Admin page and run its commands | No | No | Yes |
 
 - **Only listed people can sign in,** even when single sign-on knows them.

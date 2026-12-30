@@ -126,9 +126,35 @@ Each has its own table for each step, such as `site_pair_1h`, written from the s
 
 **Old data goes only while flows come in.** By a clock that is far ahead, all data would be too old. So
 flo removes nothing by its age unless the table `flow` has records of both days before today, or had them
-until the disk was too full. When the routers stop sending for good, the last records stay, past the
-limit that the options set, and `flo spool status` says so. The settings database has the same guard: its daily
+until they went early. When the routers stop sending for good, the last records stay, past the
+limit that the options set, and `flo spool status` says so. An admin can remove them:
+[`flo flows remove`](../guide/admin.md#remove-flow-records). The settings database has the same guard: its daily
 clean-up removes nothing unless it also ran the day before.
+
+### What goes before its time
+
+Three options limit the space, and the strictest one counts (D-70): `retention.disk_percent` and `retention.disk_free` are about
+all that is on the disk, and `retention.max_size` is about the flow records and the summaries alone. `flod` looks each minute.
+While a limit is exceeded, one part goes each ten minutes, in this order:
+
+1. The oldest day of flow records.
+2. When only the newest day is left: the oldest part of the largest summary. That is a day of a summary by minutes, and a month of
+   one by the hour.
+
+| Never goes early | Why |
+|---|---|
+| The newest day of flow records | It answers what happens now |
+| 7 days of the summaries by minutes, this month and the last one of those by the hour | Each page compares with the week or the month before |
+| Coverage, counters, the state of routers | They are small, and without coverage nobody knows how complete a total is |
+
+- **When all that may go takes less than a tenth of the used space, nothing goes.** Then other files fill the disk, and all
+  history would go for nothing. `flo spool status` says so.
+- **The demo network goes first.** It stays 2 percent below each limit.
+- **A summary goes only while the flow records confirm the clock,** as for its age.
+- **Each part is written down before it goes,** in the table `removed_part`: which one, up to when, and whether a limit or a person
+  was the reason. So a stop in the middle does no harm. What comes late for such a part goes at the next clean-up, and a correction
+  of stored flows does not fill it again. Pages read each table only from the end of its last removed part on. They say what is
+  not kept, and never show it as zero.
 
 **Why hours have tables of their own.** With 25 questions at once over 10 days, 95 of 100 took
 under 14.2 seconds from the minutes, and under 4.4 from the hours.
