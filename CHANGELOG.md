@@ -2,6 +2,43 @@
 
 What changed for the people who run and use flo. The newest version comes first.
 
+## 0.2.0 - 2026-12-30
+
+This release sorts long lists in full, lets operators look after the published servers, and shows first the jobs that need a look.
+
+### New
+
+- **Long lists sort in full.** With more than 500 rows, a click on a column sorts the whole list, and not only the rows that are loaded. This holds for the lists under Admin, for published servers, and for watched and threat ranges. S2 stands before S10, and what is not known stands last. Audit, versions, jobs and a long list of imports stay newest first.
+- **Published servers stand under Definitions, and everybody can see them.** Operators and admins add and change them. Only admins delete them and import a file. The old address leads to the new page.
+- **Show traffic beside a published server** opens Explore with its address, its protocol and its port.
+- **Admin, Jobs begins with what needs a look:** what waits or runs, what people asked for, and what failed and has not worked since. Under it, routine work has one row for each kind, with its runs, its failures and the last good run. A click on a kind shows its runs.
+
+### Changed
+
+- **Long lists open faster.** With 50,000 rows the first page of circuits, interfaces, published servers and ranges comes 3 to 15 times as fast as before. The list of jobs is about 12 times as fast with 4,300 jobs.
+- **The list of published servers says when a server ends,** and the form says how to end one.
+- **A table goes back to its top when you sort it.**
+- **SNMP credentials** sort by their version in the column How.
+
+### Fixed
+
+- **An import no longer takes away the end of a published server.** When the file changed the name or the site of the server, the server stayed published for good.
+- **The CSV of published servers has each one that is still published,** also when it ends later. Before, it left that one out, and importing the whole file again ended it at once.
+- **"Show more" works after a long name with letters such as "ö".** Before, the next page failed.
+- **An alert behind some routers can say again that the traffic stopped.** It never did when one part of the router sends only templates and no flows.
+- **Sorting more than 5,000 interfaces by traffic says at once that these are too many.** Before, it could say that the database was away.
+- **A chart with several gaps names the longest one that has room for the words.** Before, it said nothing when the first gap had no room.
+- **IPv6 ranges sort by their address,** and not as text.
+- **Jobs that a person asked for carry their name,** also when flo had planned the same work already, and also the check of a file that root or a token brought.
+- **The question before you delete a published server** no longer tells you to disable it first, which was not possible.
+
+### Additional Notes
+
+- **Operators have a new right:** they add, change and end published servers. Before you update, look at which people and which tokens have this role, under Admin, Users and Admin, Tokens.
+- An import that still names a published server that ended adds it again. Take it out of the file too.
+- The update adds a collation, `flo_natural`, and four indexes to the settings database. It changes no setting of PostgreSQL, and no option of flo.
+- TypeScript stays at version 6 for now, because the tools of Svelte do not take version 7 yet.
+
 ## 0.1.1 - 2026-12-29
 
 This release corrects what flo says about the newest minutes, first of all on the page Security. It also corrects words on the charts that ran into each other or were left out.
