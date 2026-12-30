@@ -145,6 +145,13 @@ export const HELP: Readonly<Record<string, Help>> = {
 		'Which server inside answers for a public address.',
 		'To end a server, give it a time in Until. Older flows keep it.'
 	),
+	'/host-names': help(
+		'definitions',
+		'Host names',
+		'Which name stands beside an address.',
+		'flo asks no name server about an address with a given name.',
+		'Delete a given name, and the looked-up one shows again.'
+	),
 	'/quality': help(
 		'quality',
 		'Data quality',
@@ -172,7 +179,7 @@ export const HELP: Readonly<Record<string, Help>> = {
 		'explore',
 		'Host',
 		'What one host is, who it talks to, and what changed.',
-		'Its site comes from your address ranges. It has a name when an admin turned on reverse DNS.'
+		'Its site comes from your address ranges. Its name is the one under Definitions, Host names.'
 	),
 	'/servers': help(
 		'explore',

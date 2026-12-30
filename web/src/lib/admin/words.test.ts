@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, expect, test } from 'vitest';
 import { at, setZone } from '../time.ts';
 import {
-	diskFull,
+	spaceFor,
 	listOf,
 	lines,
 	milliseconds,
@@ -80,13 +80,20 @@ test('figures of a machine', () => {
 	]);
 });
 
-test('the days until the disk is full are whole, and null is not "never"', () => {
-	expect(diskFull(1.3)).toMatchObject({ value: '1 day', tone: 'error' });
-	expect(diskFull(0.4)).toMatchObject({ value: 'Less than a day', tone: 'error' });
-	// The same limit as in flo doctor and in the warnings of the API.
-	expect(diskFull(6.9)).toMatchObject({ value: '6 days', tone: 'error' });
-	expect(diskFull(7)).toEqual({ name: 'Disk full in', value: '7 days' });
-	expect(diskFull(null).value).toBe('Not known');
+test('the days until flo removes data early are whole, and 0 is no fault', () => {
+	expect(spaceFor(1.3)).toMatchObject({ name: 'Space for', value: '1 day' });
+	expect(spaceFor(0.4).value).toBe('Less than a day');
+	expect(spaceFor(0)).toEqual({
+		name: 'Space for',
+		value: 'No more days',
+		note: 'The limit of the disk is reached'
+	});
+	// The API gives null for data that does not grow, and while flod has measured the growth for less than a day: also in a flo of a year ago.
+	expect(spaceFor(null)).toEqual({
+		name: 'Space for',
+		value: 'Not known',
+		note: 'Known after a day of growth'
+	});
 });
 
 test('a share of nothing is not known', () => {

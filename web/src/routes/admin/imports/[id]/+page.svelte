@@ -77,7 +77,7 @@
 					? 'The plan of this import is'
 					: 'The file and the plan of this import are'} gone: flo keeps those of the newest 20 of each source and kind."
 			/>{/if}
-		{#if x.state === 'applied'}<p>
+		{#if x.state === 'applied' && x.settings_version}<p>
 				<button class="control" onclick={() => (taking = true)}>Take it back</button>
 			</p>{/if}
 	{/if}

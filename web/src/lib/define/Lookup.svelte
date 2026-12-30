@@ -59,7 +59,7 @@
 				['Organization', a.organization ? [a.organization] : 'None'],
 				['Class', a.class],
 				['Scope', a.scope],
-				['Host name', a.name],
+				['Host name', a.name && `${a.name}, ${a.name_given ? 'given' : 'looked up'}`],
 				['Provider', a.provider?.name ?? ''],
 				['AS', a.as_number > 0 ? `${a.as_number} ${a.as_name}` : ''],
 				['Groups', a.groups],

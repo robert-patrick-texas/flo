@@ -212,7 +212,7 @@
 		text-decoration: none;
 	}
 	.group {
-		margin: 8px 10px 2px;
+		margin: 6px 10px 2px;
 		color: var(--ink-muted);
 		font-size: 12px;
 	}

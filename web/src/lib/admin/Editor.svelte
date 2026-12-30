@@ -13,6 +13,7 @@
 	import Buttons from '../forms/Buttons.svelte';
 	import Check from '../forms/Check.svelte';
 	import Dialog from '../forms/Dialog.svelte';
+	import { once } from '../forms/once.ts';
 	import { notices } from '../state/notices.svelte.ts';
 	import { Change } from './change.svelte.ts';
 	import EffectWords from './EffectWords.svelte';
@@ -62,10 +63,6 @@
 		effect = null;
 		approved = false;
 	}
-	/** "Check" becomes "Save" in its place, so the second click of a double click would save what nobody has read. */
-	function once(e: MouseEvent): void {
-		if (e.detail > 1 && (e.target as Element).closest('button')) e.preventDefault();
-	}
 	async function submit(e: SubmitEvent): Promise<void> {
 		e.preventDefault();
 		if (stop) return;
@@ -95,7 +92,7 @@
 </script>
 
 <Dialog {title} {onclose}>
-	<form onsubmit={submit} oninput={touched} onchange={touched} onclickcapture={once}>
+	<form onsubmit={submit} oninput={touched} onchange={touched} {...once}>
 		{@render children?.(wrong)}
 		<div class="would" role="status" tabindex="-1" bind:this={would}>
 			{#if effect}<EffectWords {effect} />{/if}

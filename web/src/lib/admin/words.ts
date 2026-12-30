@@ -27,22 +27,21 @@ export function moment(text: string): string | undefined {
 export const shareIn = (q: Pick<Schema['Quality'], 'coverage'>, share: number | null): string =>
 	q.coverage === null || share === null ? 'Not known' : percent(share);
 
-/** The days until the disk of the flows is full. Below a week it needs a look, as in flo doctor and in the API. */
-export function diskFull(days: number | null): {
-	name: string;
-	value: string;
-	note?: string;
-	tone?: Tone;
-} {
-	const name = 'Disk full in';
-	// The API also gives null while a collector has less than a day of data to measure by.
+/** The days until flo begins to remove data before its time. 0: the limit is reached, and that is no fault. Perhaps flo can remove nothing: a warning says so. */
+export function spaceFor(days: number | null): { name: string; value: string; note: string } {
+	const name = 'Space for';
 	if (days === null)
-		return { name, value: 'Not known', note: 'It does not grow, or flo began less than a day ago' };
+		return {
+			name,
+			value: 'Not known',
+			note: 'Known after a day of growth'
+		};
+	if (days <= 0) return { name, value: 'No more days', note: 'The limit of the disk is reached' };
 	const whole = Math.floor(days);
 	return {
 		name,
 		value: whole < 1 ? 'Less than a day' : plural(whole, 'day'),
-		...(days < 7 ? { tone: 'error' as const } : {})
+		note: 'Then flo removes the oldest data early'
 	};
 }
 
@@ -263,12 +262,13 @@ export const KINDS_AUDIT: readonly Choice[] = [
 	{ value: 'interface', name: 'Interfaces' },
 	{ value: 'range', name: 'Address ranges' },
 	{ value: 'published-server', name: 'Published servers' },
+	{ value: 'host-name', name: 'Host names' },
 	{ value: 'provider', name: 'Provider lists' },
 	{ value: 'as-file', name: 'AS data' },
 	{ value: 'conflict', name: 'Conflicts' },
 	{ value: 'ranking', name: 'Ranking of the sources' },
 	{ value: 'sender', name: 'Senders' },
-	{ value: 'flows', name: 'Stored flows, counted again' },
+	{ value: 'flows', name: 'Stored flows' },
 	{ value: 'investigation', name: 'Investigations' },
 	{ value: 'export', name: 'Exports' },
 	{ value: 'csv', name: 'Saved files' },

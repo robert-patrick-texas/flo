@@ -71,6 +71,9 @@
 		background: var(--surface);
 		color: var(--ink);
 	}
+	[readonly] {
+		background: var(--surface-alt);
+	}
 	[aria-invalid='true'] {
 		border-color: var(--edge-error);
 	}

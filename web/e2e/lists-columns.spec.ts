@@ -17,6 +17,7 @@ const LISTS = [
 	['/admin/snmp', '/snmp-credentials', 'Credentials', 'name'],
 	['/admin/dashboards', '/dashboards', 'Dashboards', 'name'],
 	['/published-servers', '/published-servers', 'Published servers', 'name'],
+	['/host-names', '/host-names', 'Host names', 'address'],
 	['/insight/security?view=ranges', '/watch-ranges', 'Watched and threat ranges', null]
 ] as const;
 

@@ -37,6 +37,7 @@ export const KINDS: readonly { value: Kind; name: string; columns: string }[] = 
 		name: 'Published servers',
 		columns: 'application, protocol, public_address, public_port, server_address, server_port, site'
 	},
+	{ value: 'hosts', name: 'Host names', columns: 'address, name' },
 	{ value: 'hirdir', name: 'Exchange file of hirdir', columns: '' },
 	{ value: 'palo-alto', name: 'Extract of a Palo Alto firewall', columns: '' }
 ];

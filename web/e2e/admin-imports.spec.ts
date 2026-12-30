@@ -173,6 +173,14 @@ test('an applied import can be taken back', async ({ page }) => {
 	expect(back).toHaveLength(1);
 });
 
+test('names of hosts are in no version, so nobody can take them back', async ({ page }) => {
+	const applied_at = '2026-12-26T14:05:00Z';
+	await says(page, '/imports/12', made({ kind: 'hosts', state: 'applied', applied_at }));
+	await open(page, '/admin/imports/12');
+	await expect(page.getByRole('region', { name: 'Changes' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Take it back' })).toHaveCount(0);
+});
+
 test('a file that takes long can be looked at again', async ({ page }) => {
 	let state: Schema['Import']['state'] = 'checking';
 	await page.route('**/api/v1/imports/12', (route) => route.fulfill({ json: made({ state }) }));

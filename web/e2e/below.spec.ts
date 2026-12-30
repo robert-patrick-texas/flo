@@ -20,6 +20,7 @@ const PAGES = [
 	'/applications',
 	'/organizations',
 	'/published-servers',
+	'/host-names',
 	'/quality',
 	'/alerts',
 	'/sites/101',

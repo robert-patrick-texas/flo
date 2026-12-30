@@ -6,6 +6,7 @@
 	import { tick, type Snippet } from 'svelte';
 	import { ApiProblem, type Schema } from '../api/client.ts';
 	import Buttons from '../forms/Buttons.svelte';
+	import { once } from '../forms/once.ts';
 	import { Wrong } from '../forms/wrong.svelte.ts';
 	import Effect from './Effect.svelte';
 	import type { Difference } from './facts.ts';
@@ -84,19 +85,9 @@
 	async function newest(): Promise<void> {
 		if (onnewest && (await wrong.during(onnewest))) stale = false;
 	}
-	/** A second press of a double click, or a key that is held, must not save what nobody has read. */
-	const once = (e: MouseEvent | KeyboardEvent): void => {
-		const again = e instanceof KeyboardEvent ? e.repeat && e.key === 'Enter' : e.detail > 1;
-		if (again && (e.target as Element).closest('button.main, input')) e.preventDefault();
-	};
 </script>
 
-<form
-	onsubmit={submit}
-	oninvalidcapture={(e) => reveal(e.target as Element)}
-	onclickcapture={once}
-	onkeydowncapture={once}
->
+<form onsubmit={submit} oninvalidcapture={(e) => reveal(e.target as Element)} {...once}>
 	{@render fields(wrong)}
 	{#if effect}<Effect {effect} {differs} bind:approved />{/if}
 	<Buttons
