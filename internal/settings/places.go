@@ -44,6 +44,7 @@ var refSite = ref("site", "s.id", "s.code", "s.name")
 func (s *Store) places() {
 	s.Regions = &Set[apitypes.RegionInput, apitypes.Region]{s: s, kind: "region", op: "Region", table: "region", publishes: true,
 		fields: storedFields + ", x.name, x.code", order: "x.name", find: "concat_ws(' ', x.name, x.code)",
+		sorts: map[string]string{"name": natural("x.name"), "code": natural("x.code"), "updated_at": "x.updated_at"},
 		uses:  used("site", "site", "code", "o.region_id = {id}"),
 		taken: map[string]string{"region_name_key": "name"},
 		check: func(_ context.Context, _ *Tx, _ *apitypes.Region, in *apitypes.RegionInput) error {
@@ -57,7 +58,8 @@ func (s *Store) places() {
 		}}
 	s.Sites = s.sites()
 	s.Locations = &Set[apitypes.LocationInput, apitypes.Location]{s: s, kind: "location", op: "Location", table: "location",
-		fields: storedFields + ", x.name, x.site_id", order: "x.name", find: "x.name",
+		fields: storedFields + ", x.name, x.site_id", from: joinSite, order: "x.name", find: "x.name",
+		sorts:   map[string]string{"name": natural("x.name"), "site": natural("s.code"), "updated_at": "x.updated_at"},
 		filters: map[string]string{"site": "x.site_id = @site"},
 		uses:    used("router", "router", "name", "o.location_id = {id}"),
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Location, in *apitypes.LocationInput) error {
@@ -127,12 +129,18 @@ func (tx *Tx) suppliedElsewhere(source, word string) error {
 	return conflict("supplied", "This "+word+" comes from "+source+".", "Change it there. The next run of the source brings the change here.")
 }
 
+const (
+	siteRouters = "(SELECT count(*) FROM router o WHERE o.site_id = x.id AND o.deleted_at IS NULL AND o.state = 'accepted')"
+	siteRanges  = "(SELECT count(DISTINCT e.prefix) FROM range_entry e WHERE upper(e.site) = upper(x.code))"
+)
+
 func (s *Store) sites() *Set[apitypes.SiteInput, apitypes.Site] {
 	return &Set[apitypes.SiteInput, apitypes.Site]{s: s, kind: "site", op: "Site", table: "site", publishes: true, sourced: true,
 		fields: storedFields + `, x.code, x.name, x.kind, x.latitude, x.longitude, x.region_id, x.behind_id, x.source, ` + ref("region", "r.id", "r.name", "NULL") + ` AS region, ` + ref("site", "b.id", "b.code", "b.name") + ` AS behind,
-			(SELECT count(*) FROM router o WHERE o.site_id = x.id AND o.deleted_at IS NULL AND o.state = 'accepted') AS routers,
-			(SELECT count(DISTINCT e.prefix) FROM range_entry e WHERE upper(e.site) = upper(x.code)) AS ranges`,
+			` + siteRouters + ` AS routers, ` + siteRanges + ` AS ranges`,
 		from: "LEFT JOIN region r ON r.id = x.region_id LEFT JOIN site b ON b.id = x.behind_id", order: "x.code", find: "concat_ws(' ', x.code, x.name)",
+		sorts: map[string]string{"code": natural("x.code"), "kind": inTurn("x.kind", "data-center", "gateway", "field"), "region": natural("r.name"), "behind": natural("b.code"),
+			"routers": siteRouters, "ranges": siteRanges, "source": natural("x.source")},
 		filters: map[string]string{"region": "x.region_id = @region", "kind": "x.kind = @kind"},
 		uses: union(used("router", "router", "name", "o.site_id = {id}"), used("location", "location", "name", "o.site_id = {id}"),
 			used("published-server", "published_server", "name", "o.site_id = {id}"), used("site", "site", "code", "o.behind_id = {id}"), inGroups("sites"), inRules("sites"),

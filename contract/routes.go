@@ -19,7 +19,8 @@ type Route struct {
 	Area      string // the file in contract/openapi
 	Public    bool   // nobody needs to sign in
 	Role      apitypes.AccountRole
-	Display   bool // a wall screen may use it
+	Display   bool     // a wall screen may use it
+	Orders    []string // what the parameter order of a list can be
 }
 
 // Allows says that a role may use the route.
@@ -33,6 +34,10 @@ func Routes() ([]Route, error) {
 			Role        string   `json:"x-role"`
 			Display     bool     `json:"x-display"`
 			Tags        []string `json:"tags"`
+			Parameters  []struct {
+				Name   string
+				Schema struct{ Enum []string }
+			}
 		} `json:"paths"`
 	}
 	if err := json.Unmarshal(OpenAPI, &doc); err != nil {
@@ -44,6 +49,11 @@ func Routes() ([]Route, error) {
 			r := Route{Method: strings.ToUpper(verb), Path: path, Operation: op.OperationID, Area: op.Tags[0], Public: op.Role == "public", Display: op.Display}
 			if !r.Public {
 				r.Role = apitypes.AccountRole(op.Role)
+			}
+			for _, p := range op.Parameters {
+				if p.Name == "order" {
+					r.Orders = p.Schema.Enum
+				}
 			}
 			routes = append(routes, r)
 		}

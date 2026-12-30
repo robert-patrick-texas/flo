@@ -59,7 +59,7 @@ func (s *Store) kinds() []switchKind {
 func (t *Set[In, Out]) disabledOnes(ctx context.Context, who audit.Actor, before time.Time) ([]apitypes.Disabled, error) {
 	args := t.args(who.Viewer)
 	args["before"] = before
-	rows, err := t.s.db.Query(ctx, t.body(t.where()+" AND x.disabled_at <= @before", fmt.Sprintf(" ORDER BY x.disabled_at, %s LIMIT %d", t.id(), maxDisabled)), args)
+	rows, err := t.s.db.Query(ctx, t.body(t.order, t.where()+" AND x.disabled_at <= @before", fmt.Sprintf(" ORDER BY x.disabled_at, %s LIMIT %d", t.id(), maxDisabled)), args)
 	if err != nil {
 		return nil, err
 	}

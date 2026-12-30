@@ -2293,6 +2293,42 @@ func (e ListAccountsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for ListAccountsParamsOrder.
+const (
+	ListAccountsParamsOrderLastSignIn      ListAccountsParamsOrder = "last_sign_in"
+	ListAccountsParamsOrderMinusLastSignIn ListAccountsParamsOrder = "-last_sign_in"
+	ListAccountsParamsOrderMinusName       ListAccountsParamsOrder = "-name"
+	ListAccountsParamsOrderMinusRole       ListAccountsParamsOrder = "-role"
+	ListAccountsParamsOrderMinusSessions   ListAccountsParamsOrder = "-sessions"
+	ListAccountsParamsOrderName            ListAccountsParamsOrder = "name"
+	ListAccountsParamsOrderRole            ListAccountsParamsOrder = "role"
+	ListAccountsParamsOrderSessions        ListAccountsParamsOrder = "sessions"
+)
+
+// Valid indicates whether the value is a known member of the ListAccountsParamsOrder enum.
+func (e ListAccountsParamsOrder) Valid() bool {
+	switch e {
+	case ListAccountsParamsOrderLastSignIn:
+		return true
+	case ListAccountsParamsOrderMinusLastSignIn:
+		return true
+	case ListAccountsParamsOrderMinusName:
+		return true
+	case ListAccountsParamsOrderMinusRole:
+		return true
+	case ListAccountsParamsOrderMinusSessions:
+		return true
+	case ListAccountsParamsOrderName:
+		return true
+	case ListAccountsParamsOrderRole:
+		return true
+	case ListAccountsParamsOrderSessions:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAlertRulesParamsState.
 const (
 	ListAlertRulesParamsStateAll      ListAlertRulesParamsState = "all"
@@ -2377,6 +2413,90 @@ func (e ListCircuitsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for ListCircuitsParamsOrder.
+const (
+	ListCircuitsParamsOrderMinusName    ListCircuitsParamsOrder = "-name"
+	ListCircuitsParamsOrderMinusRateIn  ListCircuitsParamsOrder = "-rate_in"
+	ListCircuitsParamsOrderMinusRateOut ListCircuitsParamsOrder = "-rate_out"
+	ListCircuitsParamsOrderMinusRouter  ListCircuitsParamsOrder = "-router"
+	ListCircuitsParamsOrderMinusSite    ListCircuitsParamsOrder = "-site"
+	ListCircuitsParamsOrderMinusSource  ListCircuitsParamsOrder = "-source"
+	ListCircuitsParamsOrderName         ListCircuitsParamsOrder = "name"
+	ListCircuitsParamsOrderRateIn       ListCircuitsParamsOrder = "rate_in"
+	ListCircuitsParamsOrderRateOut      ListCircuitsParamsOrder = "rate_out"
+	ListCircuitsParamsOrderRouter       ListCircuitsParamsOrder = "router"
+	ListCircuitsParamsOrderSite         ListCircuitsParamsOrder = "site"
+	ListCircuitsParamsOrderSource       ListCircuitsParamsOrder = "source"
+)
+
+// Valid indicates whether the value is a known member of the ListCircuitsParamsOrder enum.
+func (e ListCircuitsParamsOrder) Valid() bool {
+	switch e {
+	case ListCircuitsParamsOrderMinusName:
+		return true
+	case ListCircuitsParamsOrderMinusRateIn:
+		return true
+	case ListCircuitsParamsOrderMinusRateOut:
+		return true
+	case ListCircuitsParamsOrderMinusRouter:
+		return true
+	case ListCircuitsParamsOrderMinusSite:
+		return true
+	case ListCircuitsParamsOrderMinusSource:
+		return true
+	case ListCircuitsParamsOrderName:
+		return true
+	case ListCircuitsParamsOrderRateIn:
+		return true
+	case ListCircuitsParamsOrderRateOut:
+		return true
+	case ListCircuitsParamsOrderRouter:
+		return true
+	case ListCircuitsParamsOrderSite:
+		return true
+	case ListCircuitsParamsOrderSource:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListConflictsParamsOrder.
+const (
+	ListConflictsParamsOrderFirstAt          ListConflictsParamsOrder = "first_at"
+	ListConflictsParamsOrderLoserValue       ListConflictsParamsOrder = "loser_value"
+	ListConflictsParamsOrderMinusFirstAt     ListConflictsParamsOrder = "-first_at"
+	ListConflictsParamsOrderMinusLoserValue  ListConflictsParamsOrder = "-loser_value"
+	ListConflictsParamsOrderMinusObject      ListConflictsParamsOrder = "-object"
+	ListConflictsParamsOrderMinusWinnerValue ListConflictsParamsOrder = "-winner_value"
+	ListConflictsParamsOrderObject           ListConflictsParamsOrder = "object"
+	ListConflictsParamsOrderWinnerValue      ListConflictsParamsOrder = "winner_value"
+)
+
+// Valid indicates whether the value is a known member of the ListConflictsParamsOrder enum.
+func (e ListConflictsParamsOrder) Valid() bool {
+	switch e {
+	case ListConflictsParamsOrderFirstAt:
+		return true
+	case ListConflictsParamsOrderLoserValue:
+		return true
+	case ListConflictsParamsOrderMinusFirstAt:
+		return true
+	case ListConflictsParamsOrderMinusLoserValue:
+		return true
+	case ListConflictsParamsOrderMinusObject:
+		return true
+	case ListConflictsParamsOrderMinusWinnerValue:
+		return true
+	case ListConflictsParamsOrderObject:
+		return true
+	case ListConflictsParamsOrderWinnerValue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListDashboardsParamsState.
 const (
 	ListDashboardsParamsStateAll      ListDashboardsParamsState = "all"
@@ -2392,6 +2512,42 @@ func (e ListDashboardsParamsState) Valid() bool {
 	case ListDashboardsParamsStateDisabled:
 		return true
 	case ListDashboardsParamsStateOn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDashboardsParamsOrder.
+const (
+	ListDashboardsParamsOrderMinusName     ListDashboardsParamsOrder = "-name"
+	ListDashboardsParamsOrderMinusOpenedAt ListDashboardsParamsOrder = "-opened_at"
+	ListDashboardsParamsOrderMinusOwner    ListDashboardsParamsOrder = "-owner"
+	ListDashboardsParamsOrderMinusShared   ListDashboardsParamsOrder = "-shared"
+	ListDashboardsParamsOrderName          ListDashboardsParamsOrder = "name"
+	ListDashboardsParamsOrderOpenedAt      ListDashboardsParamsOrder = "opened_at"
+	ListDashboardsParamsOrderOwner         ListDashboardsParamsOrder = "owner"
+	ListDashboardsParamsOrderShared        ListDashboardsParamsOrder = "shared"
+)
+
+// Valid indicates whether the value is a known member of the ListDashboardsParamsOrder enum.
+func (e ListDashboardsParamsOrder) Valid() bool {
+	switch e {
+	case ListDashboardsParamsOrderMinusName:
+		return true
+	case ListDashboardsParamsOrderMinusOpenedAt:
+		return true
+	case ListDashboardsParamsOrderMinusOwner:
+		return true
+	case ListDashboardsParamsOrderMinusShared:
+		return true
+	case ListDashboardsParamsOrderName:
+		return true
+	case ListDashboardsParamsOrderOpenedAt:
+		return true
+	case ListDashboardsParamsOrderOwner:
+		return true
+	case ListDashboardsParamsOrderShared:
 		return true
 	default:
 		return false
@@ -2463,16 +2619,55 @@ func (e ListInterfacesParamsState) Valid() bool {
 
 // Defines values for ListInterfacesParamsOrder.
 const (
-	ListInterfacesParamsOrderName    ListInterfacesParamsOrder = "name"
-	ListInterfacesParamsOrderTraffic ListInterfacesParamsOrder = "traffic"
+	ListInterfacesParamsOrderBytesDay        ListInterfacesParamsOrder = "bytes_day"
+	ListInterfacesParamsOrderCountedDay      ListInterfacesParamsOrder = "counted_day"
+	ListInterfacesParamsOrderMinusBytesDay   ListInterfacesParamsOrder = "-bytes_day"
+	ListInterfacesParamsOrderMinusCountedDay ListInterfacesParamsOrder = "-counted_day"
+	ListInterfacesParamsOrderMinusName       ListInterfacesParamsOrder = "-name"
+	ListInterfacesParamsOrderMinusRole       ListInterfacesParamsOrder = "-role"
+	ListInterfacesParamsOrderName            ListInterfacesParamsOrder = "name"
+	ListInterfacesParamsOrderRole            ListInterfacesParamsOrder = "role"
+	ListInterfacesParamsOrderTraffic         ListInterfacesParamsOrder = "traffic"
 )
 
 // Valid indicates whether the value is a known member of the ListInterfacesParamsOrder enum.
 func (e ListInterfacesParamsOrder) Valid() bool {
 	switch e {
+	case ListInterfacesParamsOrderBytesDay:
+		return true
+	case ListInterfacesParamsOrderCountedDay:
+		return true
+	case ListInterfacesParamsOrderMinusBytesDay:
+		return true
+	case ListInterfacesParamsOrderMinusCountedDay:
+		return true
+	case ListInterfacesParamsOrderMinusName:
+		return true
+	case ListInterfacesParamsOrderMinusRole:
+		return true
 	case ListInterfacesParamsOrderName:
 		return true
+	case ListInterfacesParamsOrderRole:
+		return true
 	case ListInterfacesParamsOrderTraffic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListJobsParamsView.
+const (
+	ListJobsParamsViewAll     ListJobsParamsView = "all"
+	ListJobsParamsViewNotable ListJobsParamsView = "notable"
+)
+
+// Valid indicates whether the value is a known member of the ListJobsParamsView enum.
+func (e ListJobsParamsView) Valid() bool {
+	switch e {
+	case ListJobsParamsViewAll:
+		return true
+	case ListJobsParamsViewNotable:
 		return true
 	default:
 		return false
@@ -2521,6 +2716,36 @@ func (e ListLocationsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for ListLocationsParamsOrder.
+const (
+	ListLocationsParamsOrderMinusName      ListLocationsParamsOrder = "-name"
+	ListLocationsParamsOrderMinusSite      ListLocationsParamsOrder = "-site"
+	ListLocationsParamsOrderMinusUpdatedAt ListLocationsParamsOrder = "-updated_at"
+	ListLocationsParamsOrderName           ListLocationsParamsOrder = "name"
+	ListLocationsParamsOrderSite           ListLocationsParamsOrder = "site"
+	ListLocationsParamsOrderUpdatedAt      ListLocationsParamsOrder = "updated_at"
+)
+
+// Valid indicates whether the value is a known member of the ListLocationsParamsOrder enum.
+func (e ListLocationsParamsOrder) Valid() bool {
+	switch e {
+	case ListLocationsParamsOrderMinusName:
+		return true
+	case ListLocationsParamsOrderMinusSite:
+		return true
+	case ListLocationsParamsOrderMinusUpdatedAt:
+		return true
+	case ListLocationsParamsOrderName:
+		return true
+	case ListLocationsParamsOrderSite:
+		return true
+	case ListLocationsParamsOrderUpdatedAt:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListOrganizationsParamsState.
 const (
 	ListOrganizationsParamsStateAll      ListOrganizationsParamsState = "all"
@@ -2536,6 +2761,90 @@ func (e ListOrganizationsParamsState) Valid() bool {
 	case ListOrganizationsParamsStateDisabled:
 		return true
 	case ListOrganizationsParamsStateOn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListPublishedServersParamsOrder.
+const (
+	ListPublishedServersParamsOrderFrom               ListPublishedServersParamsOrder = "from"
+	ListPublishedServersParamsOrderMinusFrom          ListPublishedServersParamsOrder = "-from"
+	ListPublishedServersParamsOrderMinusName          ListPublishedServersParamsOrder = "-name"
+	ListPublishedServersParamsOrderMinusPublicAddress ListPublishedServersParamsOrder = "-public_address"
+	ListPublishedServersParamsOrderMinusServerAddress ListPublishedServersParamsOrder = "-server_address"
+	ListPublishedServersParamsOrderMinusSite          ListPublishedServersParamsOrder = "-site"
+	ListPublishedServersParamsOrderMinusSource        ListPublishedServersParamsOrder = "-source"
+	ListPublishedServersParamsOrderName               ListPublishedServersParamsOrder = "name"
+	ListPublishedServersParamsOrderPublicAddress      ListPublishedServersParamsOrder = "public_address"
+	ListPublishedServersParamsOrderServerAddress      ListPublishedServersParamsOrder = "server_address"
+	ListPublishedServersParamsOrderSite               ListPublishedServersParamsOrder = "site"
+	ListPublishedServersParamsOrderSource             ListPublishedServersParamsOrder = "source"
+)
+
+// Valid indicates whether the value is a known member of the ListPublishedServersParamsOrder enum.
+func (e ListPublishedServersParamsOrder) Valid() bool {
+	switch e {
+	case ListPublishedServersParamsOrderFrom:
+		return true
+	case ListPublishedServersParamsOrderMinusFrom:
+		return true
+	case ListPublishedServersParamsOrderMinusName:
+		return true
+	case ListPublishedServersParamsOrderMinusPublicAddress:
+		return true
+	case ListPublishedServersParamsOrderMinusServerAddress:
+		return true
+	case ListPublishedServersParamsOrderMinusSite:
+		return true
+	case ListPublishedServersParamsOrderMinusSource:
+		return true
+	case ListPublishedServersParamsOrderName:
+		return true
+	case ListPublishedServersParamsOrderPublicAddress:
+		return true
+	case ListPublishedServersParamsOrderServerAddress:
+		return true
+	case ListPublishedServersParamsOrderSite:
+		return true
+	case ListPublishedServersParamsOrderSource:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListRangeEntriesParamsOrder.
+const (
+	ListRangeEntriesParamsOrderExpires        ListRangeEntriesParamsOrder = "expires"
+	ListRangeEntriesParamsOrderMinusExpires   ListRangeEntriesParamsOrder = "-expires"
+	ListRangeEntriesParamsOrderMinusPrefix    ListRangeEntriesParamsOrder = "-prefix"
+	ListRangeEntriesParamsOrderMinusSource    ListRangeEntriesParamsOrder = "-source"
+	ListRangeEntriesParamsOrderMinusUpdatedBy ListRangeEntriesParamsOrder = "-updated_by"
+	ListRangeEntriesParamsOrderPrefix         ListRangeEntriesParamsOrder = "prefix"
+	ListRangeEntriesParamsOrderSource         ListRangeEntriesParamsOrder = "source"
+	ListRangeEntriesParamsOrderUpdatedBy      ListRangeEntriesParamsOrder = "updated_by"
+)
+
+// Valid indicates whether the value is a known member of the ListRangeEntriesParamsOrder enum.
+func (e ListRangeEntriesParamsOrder) Valid() bool {
+	switch e {
+	case ListRangeEntriesParamsOrderExpires:
+		return true
+	case ListRangeEntriesParamsOrderMinusExpires:
+		return true
+	case ListRangeEntriesParamsOrderMinusPrefix:
+		return true
+	case ListRangeEntriesParamsOrderMinusSource:
+		return true
+	case ListRangeEntriesParamsOrderMinusUpdatedBy:
+		return true
+	case ListRangeEntriesParamsOrderPrefix:
+		return true
+	case ListRangeEntriesParamsOrderSource:
+		return true
+	case ListRangeEntriesParamsOrderUpdatedBy:
 		return true
 	default:
 		return false
@@ -2563,6 +2872,48 @@ func (e ListRangesParamsState) Valid() bool {
 	}
 }
 
+// Defines values for ListRangesParamsOrder.
+const (
+	ListRangesParamsOrderBytesDay          ListRangesParamsOrder = "bytes_day"
+	ListRangesParamsOrderClass             ListRangesParamsOrder = "class"
+	ListRangesParamsOrderMinusBytesDay     ListRangesParamsOrder = "-bytes_day"
+	ListRangesParamsOrderMinusClass        ListRangesParamsOrder = "-class"
+	ListRangesParamsOrderMinusOrganization ListRangesParamsOrder = "-organization"
+	ListRangesParamsOrderMinusPrefix       ListRangesParamsOrder = "-prefix"
+	ListRangesParamsOrderMinusSite         ListRangesParamsOrder = "-site"
+	ListRangesParamsOrderOrganization      ListRangesParamsOrder = "organization"
+	ListRangesParamsOrderPrefix            ListRangesParamsOrder = "prefix"
+	ListRangesParamsOrderSite              ListRangesParamsOrder = "site"
+)
+
+// Valid indicates whether the value is a known member of the ListRangesParamsOrder enum.
+func (e ListRangesParamsOrder) Valid() bool {
+	switch e {
+	case ListRangesParamsOrderBytesDay:
+		return true
+	case ListRangesParamsOrderClass:
+		return true
+	case ListRangesParamsOrderMinusBytesDay:
+		return true
+	case ListRangesParamsOrderMinusClass:
+		return true
+	case ListRangesParamsOrderMinusOrganization:
+		return true
+	case ListRangesParamsOrderMinusPrefix:
+		return true
+	case ListRangesParamsOrderMinusSite:
+		return true
+	case ListRangesParamsOrderOrganization:
+		return true
+	case ListRangesParamsOrderPrefix:
+		return true
+	case ListRangesParamsOrderSite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListRegionsParamsState.
 const (
 	ListRegionsParamsStateAll      ListRegionsParamsState = "all"
@@ -2578,6 +2929,36 @@ func (e ListRegionsParamsState) Valid() bool {
 	case ListRegionsParamsStateDisabled:
 		return true
 	case ListRegionsParamsStateOn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListRegionsParamsOrder.
+const (
+	ListRegionsParamsOrderCode           ListRegionsParamsOrder = "code"
+	ListRegionsParamsOrderMinusCode      ListRegionsParamsOrder = "-code"
+	ListRegionsParamsOrderMinusName      ListRegionsParamsOrder = "-name"
+	ListRegionsParamsOrderMinusUpdatedAt ListRegionsParamsOrder = "-updated_at"
+	ListRegionsParamsOrderName           ListRegionsParamsOrder = "name"
+	ListRegionsParamsOrderUpdatedAt      ListRegionsParamsOrder = "updated_at"
+)
+
+// Valid indicates whether the value is a known member of the ListRegionsParamsOrder enum.
+func (e ListRegionsParamsOrder) Valid() bool {
+	switch e {
+	case ListRegionsParamsOrderCode:
+		return true
+	case ListRegionsParamsOrderMinusCode:
+		return true
+	case ListRegionsParamsOrderMinusName:
+		return true
+	case ListRegionsParamsOrderMinusUpdatedAt:
+		return true
+	case ListRegionsParamsOrderName:
+		return true
+	case ListRegionsParamsOrderUpdatedAt:
 		return true
 	default:
 		return false
@@ -2605,6 +2986,54 @@ func (e ListRoutersParamsState) Valid() bool {
 	}
 }
 
+// Defines values for ListRoutersParamsOrder.
+const (
+	ListRoutersParamsOrderDiscoveredAt        ListRoutersParamsOrder = "discovered_at"
+	ListRoutersParamsOrderInterfacesFrom      ListRoutersParamsOrder = "interfaces_from"
+	ListRoutersParamsOrderMinusDiscoveredAt   ListRoutersParamsOrder = "-discovered_at"
+	ListRoutersParamsOrderMinusInterfacesFrom ListRoutersParamsOrder = "-interfaces_from"
+	ListRoutersParamsOrderMinusName           ListRoutersParamsOrder = "-name"
+	ListRoutersParamsOrderMinusSite           ListRoutersParamsOrder = "-site"
+	ListRoutersParamsOrderMinusState          ListRoutersParamsOrder = "-state"
+	ListRoutersParamsOrderMinusWithoutRole    ListRoutersParamsOrder = "-without_role"
+	ListRoutersParamsOrderName                ListRoutersParamsOrder = "name"
+	ListRoutersParamsOrderSite                ListRoutersParamsOrder = "site"
+	ListRoutersParamsOrderState               ListRoutersParamsOrder = "state"
+	ListRoutersParamsOrderWithoutRole         ListRoutersParamsOrder = "without_role"
+)
+
+// Valid indicates whether the value is a known member of the ListRoutersParamsOrder enum.
+func (e ListRoutersParamsOrder) Valid() bool {
+	switch e {
+	case ListRoutersParamsOrderDiscoveredAt:
+		return true
+	case ListRoutersParamsOrderInterfacesFrom:
+		return true
+	case ListRoutersParamsOrderMinusDiscoveredAt:
+		return true
+	case ListRoutersParamsOrderMinusInterfacesFrom:
+		return true
+	case ListRoutersParamsOrderMinusName:
+		return true
+	case ListRoutersParamsOrderMinusSite:
+		return true
+	case ListRoutersParamsOrderMinusState:
+		return true
+	case ListRoutersParamsOrderMinusWithoutRole:
+		return true
+	case ListRoutersParamsOrderName:
+		return true
+	case ListRoutersParamsOrderSite:
+		return true
+	case ListRoutersParamsOrderState:
+		return true
+	case ListRoutersParamsOrderWithoutRole:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListSitesParamsState.
 const (
 	ListSitesParamsStateAll      ListSitesParamsState = "all"
@@ -2620,6 +3049,60 @@ func (e ListSitesParamsState) Valid() bool {
 	case ListSitesParamsStateDisabled:
 		return true
 	case ListSitesParamsStateOn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListSitesParamsOrder.
+const (
+	ListSitesParamsOrderBehind       ListSitesParamsOrder = "behind"
+	ListSitesParamsOrderCode         ListSitesParamsOrder = "code"
+	ListSitesParamsOrderKind         ListSitesParamsOrder = "kind"
+	ListSitesParamsOrderMinusBehind  ListSitesParamsOrder = "-behind"
+	ListSitesParamsOrderMinusCode    ListSitesParamsOrder = "-code"
+	ListSitesParamsOrderMinusKind    ListSitesParamsOrder = "-kind"
+	ListSitesParamsOrderMinusRanges  ListSitesParamsOrder = "-ranges"
+	ListSitesParamsOrderMinusRegion  ListSitesParamsOrder = "-region"
+	ListSitesParamsOrderMinusRouters ListSitesParamsOrder = "-routers"
+	ListSitesParamsOrderMinusSource  ListSitesParamsOrder = "-source"
+	ListSitesParamsOrderRanges       ListSitesParamsOrder = "ranges"
+	ListSitesParamsOrderRegion       ListSitesParamsOrder = "region"
+	ListSitesParamsOrderRouters      ListSitesParamsOrder = "routers"
+	ListSitesParamsOrderSource       ListSitesParamsOrder = "source"
+)
+
+// Valid indicates whether the value is a known member of the ListSitesParamsOrder enum.
+func (e ListSitesParamsOrder) Valid() bool {
+	switch e {
+	case ListSitesParamsOrderBehind:
+		return true
+	case ListSitesParamsOrderCode:
+		return true
+	case ListSitesParamsOrderKind:
+		return true
+	case ListSitesParamsOrderMinusBehind:
+		return true
+	case ListSitesParamsOrderMinusCode:
+		return true
+	case ListSitesParamsOrderMinusKind:
+		return true
+	case ListSitesParamsOrderMinusRanges:
+		return true
+	case ListSitesParamsOrderMinusRegion:
+		return true
+	case ListSitesParamsOrderMinusRouters:
+		return true
+	case ListSitesParamsOrderMinusSource:
+		return true
+	case ListSitesParamsOrderRanges:
+		return true
+	case ListSitesParamsOrderRegion:
+		return true
+	case ListSitesParamsOrderRouters:
+		return true
+	case ListSitesParamsOrderSource:
 		return true
 	default:
 		return false
@@ -2662,6 +3145,42 @@ func (e ListSnmpCredentialsParamsState) Valid() bool {
 	case ListSnmpCredentialsParamsStateDisabled:
 		return true
 	case ListSnmpCredentialsParamsStateOn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListSnmpCredentialsParamsOrder.
+const (
+	ListSnmpCredentialsParamsOrderMinusName      ListSnmpCredentialsParamsOrder = "-name"
+	ListSnmpCredentialsParamsOrderMinusRouters   ListSnmpCredentialsParamsOrder = "-routers"
+	ListSnmpCredentialsParamsOrderMinusUpdatedAt ListSnmpCredentialsParamsOrder = "-updated_at"
+	ListSnmpCredentialsParamsOrderMinusVersion   ListSnmpCredentialsParamsOrder = "-version"
+	ListSnmpCredentialsParamsOrderName           ListSnmpCredentialsParamsOrder = "name"
+	ListSnmpCredentialsParamsOrderRouters        ListSnmpCredentialsParamsOrder = "routers"
+	ListSnmpCredentialsParamsOrderUpdatedAt      ListSnmpCredentialsParamsOrder = "updated_at"
+	ListSnmpCredentialsParamsOrderVersion        ListSnmpCredentialsParamsOrder = "version"
+)
+
+// Valid indicates whether the value is a known member of the ListSnmpCredentialsParamsOrder enum.
+func (e ListSnmpCredentialsParamsOrder) Valid() bool {
+	switch e {
+	case ListSnmpCredentialsParamsOrderMinusName:
+		return true
+	case ListSnmpCredentialsParamsOrderMinusRouters:
+		return true
+	case ListSnmpCredentialsParamsOrderMinusUpdatedAt:
+		return true
+	case ListSnmpCredentialsParamsOrderMinusVersion:
+		return true
+	case ListSnmpCredentialsParamsOrderName:
+		return true
+	case ListSnmpCredentialsParamsOrderRouters:
+		return true
+	case ListSnmpCredentialsParamsOrderUpdatedAt:
+		return true
+	case ListSnmpCredentialsParamsOrderVersion:
 		return true
 	default:
 		return false
@@ -2719,6 +3238,42 @@ func (e ListWatchRangesParamsState) Valid() bool {
 	case ListWatchRangesParamsStateDisabled:
 		return true
 	case ListWatchRangesParamsStateOn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWatchRangesParamsOrder.
+const (
+	ListWatchRangesParamsOrderContactsWeek      ListWatchRangesParamsOrder = "contacts_week"
+	ListWatchRangesParamsOrderExpires           ListWatchRangesParamsOrder = "expires"
+	ListWatchRangesParamsOrderMinusContactsWeek ListWatchRangesParamsOrder = "-contacts_week"
+	ListWatchRangesParamsOrderMinusExpires      ListWatchRangesParamsOrder = "-expires"
+	ListWatchRangesParamsOrderMinusPrefix       ListWatchRangesParamsOrder = "-prefix"
+	ListWatchRangesParamsOrderMinusReason       ListWatchRangesParamsOrder = "-reason"
+	ListWatchRangesParamsOrderPrefix            ListWatchRangesParamsOrder = "prefix"
+	ListWatchRangesParamsOrderReason            ListWatchRangesParamsOrder = "reason"
+)
+
+// Valid indicates whether the value is a known member of the ListWatchRangesParamsOrder enum.
+func (e ListWatchRangesParamsOrder) Valid() bool {
+	switch e {
+	case ListWatchRangesParamsOrderContactsWeek:
+		return true
+	case ListWatchRangesParamsOrderExpires:
+		return true
+	case ListWatchRangesParamsOrderMinusContactsWeek:
+		return true
+	case ListWatchRangesParamsOrderMinusExpires:
+		return true
+	case ListWatchRangesParamsOrderMinusPrefix:
+		return true
+	case ListWatchRangesParamsOrderMinusReason:
+		return true
+	case ListWatchRangesParamsOrderPrefix:
+		return true
+	case ListWatchRangesParamsOrderReason:
 		return true
 	default:
 		return false
@@ -5805,6 +6360,50 @@ type Job struct {
 
 // JobState Example: done
 type JobState string
+
+// JobKind The jobs of one kind that flo began by itself, in the past 30 days.
+type JobKind struct {
+	// Error Of the newest run, when it failed and the same work was not good since
+	Error string `json:"error,omitempty,omitzero"`
+
+	// Failed How many of them failed
+	//
+	// Example: 2
+	Failed int64 `json:"failed"`
+
+	// Kind Example: host-names
+	Kind string `json:"kind"`
+
+	// LastAt When the newest run began, or was asked for while it still waits
+	//
+	// Example: 2026-12-26T14:50:00Z
+	LastAt time.Time `json:"last_at"`
+
+	// LastGoodAt End of the last good run, also before these 30 days. Missing: flo knows of none
+	//
+	// Example: 2026-12-26T14:50:20Z
+	LastGoodAt time.Time `json:"last_good_at,omitempty,omitzero"`
+
+	// Running One of them runs now
+	//
+	// Example: false
+	Running bool `json:"running"`
+
+	// Runs How many
+	//
+	// Example: 4320
+	Runs int64 `json:"runs"`
+}
+
+// JobKindList All kinds of routine work. It has no pages.
+type JobKindList struct {
+	Items []JobKind `json:"items"`
+
+	// Total How many kinds
+	//
+	// Example: 1
+	Total int64 `json:"total"`
+}
 
 // JobList A page of jobs.
 type JobList struct {
@@ -9696,15 +10295,21 @@ type ListAccountsParams struct {
 	// State on, unless said otherwise
 	State ListAccountsParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list
+	Order ListAccountsParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
 }
 
 // ListAccountsParamsState defines parameters for ListAccounts.
 type ListAccountsParamsState string
+
+// ListAccountsParamsOrder defines parameters for ListAccounts.
+type ListAccountsParamsOrder string
 
 // CreateAccountParams defines parameters for CreateAccount.
 type CreateAccountParams struct {
@@ -9740,7 +10345,7 @@ type ListAlertRulesParams struct {
 	// State on, unless said otherwise
 	State ListAlertRulesParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
@@ -9779,7 +10384,7 @@ type ListAlertsParams struct {
 	From  time.Time             `form:"from,omitempty" json:"from,omitempty,omitzero"`
 	To    time.Time             `form:"to,omitempty" json:"to,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
@@ -9802,7 +10407,7 @@ type ListAuditParams struct {
 	From time.Time `form:"from,omitempty" json:"from,omitempty,omitzero"`
 	To   time.Time `form:"to,omitempty" json:"to,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
@@ -9836,7 +10441,7 @@ type ListCategoriesParams struct {
 	// State on, unless said otherwise
 	State ListCategoriesParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
@@ -9880,16 +10485,22 @@ type ListCircuitsParams struct {
 	// State on, unless said otherwise
 	State ListCircuitsParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
-	Site  int64 `form:"site,omitempty" json:"site,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list
+	Order ListCircuitsParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
+	Site  int64                   `form:"site,omitempty" json:"site,omitempty,omitzero"`
 }
 
 // ListCircuitsParamsState defines parameters for ListCircuits.
 type ListCircuitsParamsState string
+
+// ListCircuitsParamsOrder defines parameters for ListCircuits.
+type ListCircuitsParamsOrder string
 
 // CreateCircuitParams defines parameters for CreateCircuit.
 type CreateCircuitParams struct {
@@ -9925,12 +10536,18 @@ type ListConflictsParams struct {
 	Find     Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 	Accepted bool `form:"accepted,omitempty" json:"accepted,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list
+	Order ListConflictsParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
 }
+
+// ListConflictsParamsOrder defines parameters for ListConflicts.
+type ListConflictsParamsOrder string
 
 // ListDashboardsParams defines parameters for ListDashboards.
 type ListDashboardsParams struct {
@@ -9939,11 +10556,14 @@ type ListDashboardsParams struct {
 	// State on, unless said otherwise
 	State ListDashboardsParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. shared puts those that come with flo first, then personal ones, then shared ones
+	Order ListDashboardsParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
 
 	// Of everyone is for admins
 	Of ListDashboardsParamsOf `form:"of,omitempty" json:"of,omitempty,omitzero"`
@@ -9951,6 +10571,9 @@ type ListDashboardsParams struct {
 
 // ListDashboardsParamsState defines parameters for ListDashboards.
 type ListDashboardsParamsState string
+
+// ListDashboardsParamsOrder defines parameters for ListDashboards.
+type ListDashboardsParamsOrder string
 
 // ListDashboardsParamsOf defines parameters for ListDashboards.
 type ListDashboardsParamsOf string
@@ -10001,7 +10624,7 @@ type ListGroupsParams struct {
 	// State on, unless said otherwise
 	State ListGroupsParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
@@ -10036,7 +10659,7 @@ type UpdateGroupParams struct {
 type ListImportsParams struct {
 	Kind string `form:"kind,omitempty" json:"kind,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
@@ -10050,7 +10673,7 @@ type ListInterfacesParams struct {
 	// State on, unless said otherwise
 	State ListInterfacesParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
@@ -10061,7 +10684,7 @@ type ListInterfacesParams struct {
 	Site   int64         `form:"site,omitempty" json:"site,omitempty,omitzero"`
 	Role   InterfaceRole `form:"role,omitempty" json:"role,omitempty,omitzero"`
 
-	// Order name, unless said otherwise
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. name sorts by router and name. bytes_day and counted_day take 5,000 interfaces at most: 422 when there are more. traffic is -bytes_day
 	Order ListInterfacesParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
 }
 
@@ -10093,7 +10716,7 @@ type ListInvestigationsParams struct {
 	// Open true: those that are open. false: those that are closed. Without it: all
 	Open bool `form:"open,omitempty" json:"open,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 50, unless said otherwise
@@ -10132,12 +10755,18 @@ type ListJobsParams struct {
 	Kind  string `form:"kind,omitempty" json:"kind,omitempty,omitzero"`
 	State string `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// View notable: what waits or runs, what a person asked for, and the newest failure of work that had no good run since. all, unless said otherwise
+	View ListJobsParamsView `form:"view,omitempty" json:"view,omitempty,omitzero"`
+
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
 }
+
+// ListJobsParamsView defines parameters for ListJobs.
+type ListJobsParamsView string
 
 // ListLabelsParams defines parameters for ListLabels.
 type ListLabelsParams struct {
@@ -10146,7 +10775,7 @@ type ListLabelsParams struct {
 	// State on, unless said otherwise
 	State ListLabelsParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
@@ -10184,11 +10813,14 @@ type ListLocationsParams struct {
 	// State on, unless said otherwise
 	State ListLocationsParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. site sorts by the code of the site
+	Order ListLocationsParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
 
 	// Site Only this site
 	Site int64 `form:"site,omitempty" json:"site,omitempty,omitzero"`
@@ -10196,6 +10828,9 @@ type ListLocationsParams struct {
 
 // ListLocationsParamsState defines parameters for ListLocations.
 type ListLocationsParamsState string
+
+// ListLocationsParamsOrder defines parameters for ListLocations.
+type ListLocationsParamsOrder string
 
 // CreateLocationParams defines parameters for CreateLocation.
 type CreateLocationParams struct {
@@ -10225,7 +10860,7 @@ type ListOrganizationsParams struct {
 	// State on, unless said otherwise
 	State ListOrganizationsParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
@@ -10275,12 +10910,18 @@ type UpdateProviderParams struct {
 type ListPublishedServersParams struct {
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list
+	Order ListPublishedServersParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
 }
+
+// ListPublishedServersParamsOrder defines parameters for ListPublishedServers.
+type ListPublishedServersParamsOrder string
 
 // CreatePublishedServerParams defines parameters for CreatePublishedServer.
 type CreatePublishedServerParams struct {
@@ -10355,11 +10996,14 @@ type ListUnknownTrafficParams struct {
 type ListRangeEntriesParams struct {
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list
+	Order ListRangeEntriesParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
 
 	// Source Only this source. The first one holds CSV rows and edits
 	Source int64 `form:"source,omitempty" json:"source,omitempty,omitzero"`
@@ -10367,6 +11011,9 @@ type ListRangeEntriesParams struct {
 	// Overrule Only those that win over smaller ranges
 	Overrule bool `form:"overrule,omitempty" json:"overrule,omitempty,omitzero"`
 }
+
+// ListRangeEntriesParamsOrder defines parameters for ListRangeEntries.
+type ListRangeEntriesParamsOrder string
 
 // CreateRangeEntryParams defines parameters for CreateRangeEntry.
 type CreateRangeEntryParams struct {
@@ -10396,12 +11043,15 @@ type ListRangesParams struct {
 	// State on, unless said otherwise
 	State ListRangesParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
-	Site  int64 `form:"site,omitempty" json:"site,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. class sorts by class and scope
+	Order ListRangesParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
+	Site  int64                 `form:"site,omitempty" json:"site,omitempty,omitzero"`
 
 	// Organization 0: ranges with none
 	Organization int64 `form:"organization,omitempty" json:"organization,omitempty,omitzero"`
@@ -10418,6 +11068,9 @@ type ListRangesParams struct {
 // ListRangesParamsState defines parameters for ListRanges.
 type ListRangesParamsState string
 
+// ListRangesParamsOrder defines parameters for ListRanges.
+type ListRangesParamsOrder string
+
 // CreateRebuildParams defines parameters for CreateRebuild.
 type CreateRebuildParams struct {
 	// DryRun Change nothing. Answer with the effect
@@ -10431,15 +11084,21 @@ type ListRegionsParams struct {
 	// State on, unless said otherwise
 	State ListRegionsParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list
+	Order ListRegionsParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
 }
 
 // ListRegionsParamsState defines parameters for ListRegions.
 type ListRegionsParamsState string
+
+// ListRegionsParamsOrder defines parameters for ListRegions.
+type ListRegionsParamsOrder string
 
 // CreateRegionParams defines parameters for CreateRegion.
 type CreateRegionParams struct {
@@ -10469,7 +11128,7 @@ type ListRouterEventsParams struct {
 	From   time.Time `form:"from,omitempty" json:"from,omitempty,omitzero"`
 	To     time.Time `form:"to,omitempty" json:"to,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
@@ -10483,11 +11142,14 @@ type ListRoutersParams struct {
 	// State on, unless said otherwise
 	State ListRoutersParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. state sorts by never, reporting, silent, unknown, and then disabled. It takes 5,000 routers at most: 422 when there are more
+	Order ListRoutersParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
 
 	// Site Only this site
 	Site int64 `form:"site,omitempty" json:"site,omitempty,omitzero"`
@@ -10498,6 +11160,9 @@ type ListRoutersParams struct {
 
 // ListRoutersParamsState defines parameters for ListRouters.
 type ListRoutersParamsState string
+
+// ListRoutersParamsOrder defines parameters for ListRouters.
+type ListRoutersParamsOrder string
 
 // CreateRouterParams defines parameters for CreateRouter.
 type CreateRouterParams struct {
@@ -10528,7 +11193,7 @@ type ListSendersParams struct {
 
 // ListSettingsVersionsParams defines parameters for ListSettingsVersions.
 type ListSettingsVersionsParams struct {
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
@@ -10548,11 +11213,14 @@ type ListSitesParams struct {
 	// State on, unless said otherwise
 	State ListSitesParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list
+	Order ListSitesParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
 
 	// Region Only this region
 	Region int64               `form:"region,omitempty" json:"region,omitempty,omitzero"`
@@ -10564,6 +11232,9 @@ type ListSitesParams struct {
 
 // ListSitesParamsState defines parameters for ListSites.
 type ListSitesParamsState string
+
+// ListSitesParamsOrder defines parameters for ListSites.
+type ListSitesParamsOrder string
 
 // ListSitesParamsKind defines parameters for ListSites.
 type ListSitesParamsKind string
@@ -10602,15 +11273,21 @@ type ListSnmpCredentialsParams struct {
 	// State on, unless said otherwise
 	State ListSnmpCredentialsParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list
+	Order ListSnmpCredentialsParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
 }
 
 // ListSnmpCredentialsParamsState defines parameters for ListSnmpCredentials.
 type ListSnmpCredentialsParamsState string
+
+// ListSnmpCredentialsParamsOrder defines parameters for ListSnmpCredentials.
+type ListSnmpCredentialsParamsOrder string
 
 // CreateSnmpCredentialParams defines parameters for CreateSnmpCredential.
 type CreateSnmpCredentialParams struct {
@@ -10676,7 +11353,7 @@ type ListTagsParams struct {
 	// State on, unless said otherwise
 	State ListTagsParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
@@ -10726,15 +11403,21 @@ type ListWatchRangesParams struct {
 	// State on, unless said otherwise
 	State ListWatchRangesParamsState `form:"state,omitempty" json:"state,omitempty,omitzero"`
 
-	// Cursor From next of the page before
+	// Cursor From next of the page before, with the same filters and the same order
 	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
 
 	// Limit 200, unless said otherwise
 	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. contacts_week takes 5,000 ranges at most: 422 when there are more
+	Order ListWatchRangesParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
 }
 
 // ListWatchRangesParamsState defines parameters for ListWatchRanges.
 type ListWatchRangesParamsState string
+
+// ListWatchRangesParamsOrder defines parameters for ListWatchRanges.
+type ListWatchRangesParamsOrder string
 
 // CreateWatchRangeParams defines parameters for CreateWatchRange.
 type CreateWatchRangeParams struct {

@@ -11,6 +11,10 @@ paths:
         - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. state sorts by never, reporting, silent, unknown, and then disabled. It takes 5,000 routers at most: 422 when there are more'
+          schema: {type: string, enum: [name, -name, state, -state, site, -site, without_role, -without_role, interfaces_from, -interfaces_from, discovered_at, -discovered_at]}
         - {name: site, in: query, description: Only this site, schema: {type: integer, format: int64}}
         - name: trouble
           in: query
@@ -218,8 +222,8 @@ paths:
         - {name: role, in: query, schema: {$ref: '#/components/schemas/InterfaceRole'}}
         - name: order
           in: query
-          description: name, unless said otherwise
-          schema: {type: string, enum: [name, traffic]}
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. name sorts by router and name. bytes_day and counted_day take 5,000 interfaces at most: 422 when there are more. traffic is -bytes_day'
+          schema: {type: string, enum: [name, -name, role, -role, bytes_day, -bytes_day, counted_day, -counted_day, traffic]}
       responses:
         '200':
           description: Done
@@ -298,6 +302,10 @@ paths:
         - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list'
+          schema: {type: string, enum: [name, -name, site, -site, router, -router, rate_in, -rate_in, rate_out, -rate_out, source, -source]}
         - {name: site, in: query, schema: {type: integer, format: int64}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/CircuitList'}}}}
@@ -395,6 +403,10 @@ paths:
         - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list'
+          schema: {type: string, enum: [name, -name, version, -version, routers, -routers, updated_at, -updated_at]}
       responses:
         '200':
           description: Done

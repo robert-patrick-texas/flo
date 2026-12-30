@@ -50,11 +50,15 @@ func CredentialOf(router string) string {
 // routersOf is a condition: the router o is asked with the credential.
 func routersOf(id string) string { return "o.state = 'accepted' AND " + CredentialOf("o") + " = " + id }
 
+// routersAsked counts the routers that are asked with the credential x.
+var routersAsked = "(SELECT count(*) FROM router o WHERE o.deleted_at IS NULL AND " + routersOf("x.id") + ")"
+
 func (s *Store) credentials() *Set[apitypes.SnmpCredentialInput, apitypes.SnmpCredential] {
 	return &Set[apitypes.SnmpCredentialInput, apitypes.SnmpCredential]{s: s, kind: "snmp_credential", word: "credential", op: "SnmpCredential", table: "snmp_credential",
 		fields: storedFields + ", x.name, x.version, x.user_name, x.level, x.auth_protocol, x.priv_protocol, coalesce(" + defaultID + ` = x.id, false) AS default,
-			(SELECT count(*) FROM router o WHERE o.deleted_at IS NULL AND ` + routersOf("x.id") + `) AS routers`,
+			` + routersAsked + ` AS routers`,
 		order: "x.name", find: "concat_ws(' ', x.name, x.user_name)",
+		sorts:  map[string]string{"name": natural("x.name"), "version": natural("x.version"), "routers": routersAsked, "updated_at": "x.updated_at"},
 		uses:   used("router", "router", "name", routersOf("{id}")),
 		taken:  map[string]string{"snmp_credential_name_key": "name"},
 		secret: func(in *apitypes.SnmpCredentialInput) bool { return in.Community+in.AuthSecret+in.PrivSecret != "" },

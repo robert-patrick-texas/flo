@@ -12,6 +12,10 @@ paths:
         - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list'
+          schema: {type: string, enum: [name, -name, code, -code, updated_at, -updated_at]}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/RegionList'}}}}
         '400': {$ref: '#/components/responses/Error400'}
@@ -104,6 +108,10 @@ paths:
         - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list'
+          schema: {type: string, enum: [code, -code, kind, -kind, region, -region, behind, -behind, routers, -routers, ranges, -ranges, source, -source]}
         - {name: region, in: query, description: Only this region, schema: {type: integer, format: int64}}
         - {name: kind, in: query, schema: {type: string, enum: [field, data-center, gateway]}}
         - name: busy
@@ -205,6 +213,10 @@ paths:
         - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. site sorts by the code of the site'
+          schema: {type: string, enum: [name, -name, site, -site, updated_at, -updated_at]}
         - {name: site, in: query, description: Only this site, schema: {type: integer, format: int64}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/LocationList'}}}}

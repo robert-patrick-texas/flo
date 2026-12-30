@@ -26,16 +26,23 @@ func (s *Server) securityRoutes() handlers {
 		weeks.fill(c.ctx(), items)
 		return s.searched(c.ctx(), items)
 	}
-	crud(h, "WatchRange", "WatchRanges", s.Settings.Watched, kind[apitypes.WatchRange]{fill: fill, list: func(c *call) (*listOf[apitypes.WatchRange], error) {
-		this := look{c.who.Key, c.r.URL.RawQuery, c.actor().Address, s.Settings.Current().Version}
-		f := settings.Filter{Find: c.text("find"), State: c.text("state"), Cursor: c.text("cursor"), Limit: int(c.number("limit")), Logged: looks.holds(this)}
-		p, err := s.Settings.Watched.List(c.ctx(), c.actor(), f)
-		if err != nil {
-			return nil, err
+	watched := kind[apitypes.WatchRange]{fill: fill, sort: map[string]func(*apitypes.WatchRange) *float64{"contacts_week": func(x *apitypes.WatchRange) *float64 {
+		if x.ContactsWeek == nil {
+			return nil
 		}
-		looks.fresh(this) // now the audit has it. A look that was refused, or that failed, has no line there
-		return &listOf[apitypes.WatchRange]{p.Items, p.Next, p.Total}, fill(c, pointers(p.Items))
-	}})
+		return new(float64(*x.ContactsWeek))
+	}}}
+	watched.list = func(c *call) (*listOf[apitypes.WatchRange], error) {
+		this := look{c.who.Key, c.r.URL.RawQuery, c.actor().Address, s.Settings.Current().Version}
+		f := filterOf(c, nil)
+		f.Logged = looks.holds(this)
+		l, err := listKind(c, s.Settings.Watched, watched, f)
+		if err == nil {
+			looks.fresh(this) // the audit has it now. One that was refused has no line there, and one that failed is written down again
+		}
+		return l, err
+	}
+	crud(h, "WatchRange", "WatchRanges", s.Settings.Watched, watched)
 	same := func(in *apitypes.Focus) apitypes.Focus { return *in }
 	h["listContacts"] = func(c *call) (any, error) {
 		return asked(s, same, func(ctx context.Context, _ model.Viewer, in apitypes.Focus) (*apitypes.Contacts, error) {

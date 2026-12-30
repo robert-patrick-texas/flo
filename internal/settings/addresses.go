@@ -35,7 +35,8 @@ func (s *Store) entries() *Set[apitypes.RangeEntryInput, apitypes.RangeEntry] {
 		fields: `x.id, x.revision, x.created_at, x.updated_at, (SELECT a.name FROM account a WHERE a.id = x.updated_by) AS updated_by, x.prefix, x.site, x.scope, x.class, x.organization,
 			x.function, x.tags, x.overrule, x.expires, x.reason, x.origin, ` + ref("source", "o.id", "o.name", "o.kind") + " AS source",
 		from: "JOIN source o ON o.id = x.source_id", order: byAddress("x.prefix"),
-		find: "concat_ws(' ', x.prefix::text, x.site, x.organization, x.function, x.reason, x.tags::text)", around: "x.prefix && @range",
+		sorts: map[string]string{"prefix": "x.prefix", "source": natural("o.name"), "expires": "x.expires", "updated_by": natural("(SELECT a.name FROM account a WHERE a.id = x.updated_by)")},
+		find:  "concat_ws(' ', x.prefix::text, x.site, x.organization, x.function, x.reason, x.tags::text)", around: "x.prefix && @range",
 		filters: map[string]string{"source": "x.source_id = @source", "overrule": "(x.overrule IS NOT NULL) = @overrule",
 			"site": "upper(x.site) = upper(@site)", "organization": "lower(x.organization) = lower(@organization)"},
 		taken:   map[string]string{"range_entry_source_id_prefix_key": "prefix"},
@@ -267,6 +268,8 @@ func (s *Store) conflicts() *Set[apitypes.ConflictChoice, apitypes.Conflict] {
 	return &Set[apitypes.ConflictChoice, apitypes.Conflict]{s: s, kind: "conflict", op: "Conflict", table: "conflict", hard: true,
 		fields: `x.id, x.kind, x.object, x.field, x.winner_source AS winner, x.winner_value, x.loser_source AS loser, x.loser_value, x.first_at, x.accepted_at IS NOT NULL AS accepted`, // only admins see them, so also what an overruling row masks
 		order:  "concat_ws(' ', x.kind, x.object, x.field)", find: "concat_ws(' ', x.object, x.field, x.winner_value)",
+		sorts: map[string]string{"object": natural("x.object"), "winner_value": natural("left(coalesce(x.winner_value, ''), " + longest + ")"),
+			"loser_value": natural("left(coalesce(x.loser_value, ''), " + longest + ")"), "first_at": "x.first_at"},
 		filters: map[string]string{"accepted": "(x.accepted_at IS NOT NULL) = @accepted"}}
 }
 

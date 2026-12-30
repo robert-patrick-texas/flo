@@ -17,6 +17,7 @@ import (
 
 	"github.com/ClickHouse/ch-go"
 	"github.com/ClickHouse/ch-go/proto"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -321,4 +322,58 @@ func TestALongErrorIsCut(t *testing.T) {
 	if got := words(errors.New("a" + strings.Repeat("é", maxError))); len(got) != maxError-1 {
 		t.Errorf("%d bytes stay where the cut is inside a letter", len(got))
 	}
+}
+
+// TestTheCorrectionThatRanLast says whether the totals are right. One that has to wait and tries again has the lower number, and still it can
+// run after the other one.
+func TestTheCorrectionThatRanLast(t *testing.T) {
+	db := testdb.Postgres(t)
+	const hour = `{"from": "2026-12-14T10:00:00Z", "to": "2026-12-14T11:00:00Z"}`
+	for _, x := range []struct{ last, says string }{{"failed", "The correction of stored flows failed"}, {"done", ""}} {
+		_, err := db.Exec(t.Context(), "DELETE FROM job")
+		must(t, err)
+		_, err = db.Exec(t.Context(), "INSERT INTO job (kind, input) VALUES ('rebuild', $1), ('rebuild', $1)", hour)
+		must(t, err)
+		runs := 0
+		r := New(Options{DB: db, Log: slog.New(slog.DiscardHandler), Kinds: map[string]model.JobFunc{"rebuild": func(context.Context, []byte, func(float64)) (any, error) {
+			switch runs++; {
+			case runs == 1:
+				return nil, Away(errors.New("flod does not answer"), time.Minute)
+			case (runs == 3) == (x.last == "failed"): // the other one runs in between, and ends in the other way
+				return nil, errors.New("no space is left")
+			}
+			return Result{Summary: "good"}, nil
+		}}})
+		must(t, r.Once(t.Context()))
+		_, err = db.Exec(t.Context(), "UPDATE job SET run_at = now() WHERE state = 'waiting'")
+		must(t, err)
+		must(t, r.Once(t.Context()))
+		if last := text(t, db, "SELECT state FROM job ORDER BY id LIMIT 1"); runs != 3 || last != x.last {
+			t.Fatalf("%d runs, and the first job is %s", runs, last)
+		}
+		said, err := Failed(t.Context(), db)
+		must(t, err)
+		if !strings.HasPrefix(said, x.says) || x.says == "" && said != "" {
+			t.Errorf("the last run is %s: %q", x.last, said)
+		}
+	}
+}
+
+// TestTheIndexOfRuns: the last good run is found by it. Else each job of a list reads the whole table.
+func TestTheIndexOfRuns(t *testing.T) {
+	db := testdb.Postgres(t)
+	must(t, pgx.BeginFunc(t.Context(), db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), "SET LOCAL enable_seqscan = off"); err != nil {
+			return err
+		}
+		rows, err := tx.Query(t.Context(), "EXPLAIN SELECT "+LastGood+" FROM job j")
+		if err != nil {
+			return err
+		}
+		plan, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if text := strings.Join(plan, "\n"); err == nil && !strings.Contains(text, "Index Cond: ((kind = j.kind) AND (unique_key = j.unique_key) AND (state = 'done'::text))") {
+			t.Errorf("the plan does not use it:\n%s", text)
+		}
+		return err
+	}))
 }

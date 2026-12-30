@@ -31,14 +31,18 @@ func (m *mistakes) address(field string, s *string) {
 	*s = a.Unmap().String()
 }
 
+// withoutRole counts the interfaces of the router x that nobody gave a role.
+const withoutRole = "(SELECT count(*) FROM interface i WHERE i.router_id = x.id AND i.deleted_at IS NULL AND i.role = 'not-set')"
+
 func (s *Store) routers() *Set[apitypes.RouterInput, apitypes.Router] {
 	return &Set[apitypes.RouterInput, apitypes.Router]{s: s, kind: "router", op: "Router", table: "router", publishes: true, sourced: true,
 		fields: storedFields + `, x.name, x.address, x.site_id, x.location_id, x.position, x.interfaces_from, x.snmp_address, x.snmp_credential_id, x.note, x.source,
 			x.discovered_at, x.discover_error, ` + refSite + ` AS site,
 			jsonb_build_object('state', '', 'faults', '[]'::jsonb, 'trend', '[]'::jsonb) AS health,
 			(SELECT count(*) FROM interface i WHERE i.router_id = x.id AND i.deleted_at IS NULL) AS interfaces,
-			(SELECT count(*) FROM interface i WHERE i.router_id = x.id AND i.deleted_at IS NULL AND i.role = 'not-set') AS without_role`,
+			` + withoutRole + ` AS without_role`,
 		from: joinSite, order: "x.name", find: "concat_ws(' ', x.name, host(x.address), s.code, s.name)",
+		sorts:   map[string]string{"name": natural("x.name"), "site": natural("s.code"), "without_role": withoutRole, "interfaces_from": natural("x.interfaces_from"), "discovered_at": "x.discovered_at"},
 		visible: "x.state <> 'ignored'",
 		filters: map[string]string{"site": "x.site_id = @site"},
 		uses: union("SELECT "+ref("circuit", "o.id", "o.name", "NULL")+" FROM circuit o JOIN interface i ON i.id = o.interface_id WHERE o.deleted_at IS NULL AND i.router_id = {id}",
@@ -169,6 +173,7 @@ func (s *Store) circuits() *Set[apitypes.CircuitInput, apitypes.Circuit] {
 			ref("interface", "i.id", "i.name", "i.description") + " AS interface, " + ref("router", "o.id", "o.name", "NULL") + " AS router, " + refSite + " AS site",
 		from:  "LEFT JOIN interface i ON i.id = x.interface_id LEFT JOIN router o ON o.id = i.router_id LEFT JOIN site s ON s.id = o.site_id",
 		order: "x.name", find: "concat_ws(' ', x.name, x.carrier, o.name, s.code)",
+		sorts:   map[string]string{"name": natural("x.name"), "site": natural("s.code"), "router": natural("o.name"), "rate_in": "x.rate_in", "rate_out": "x.rate_out", "source": natural("x.source")},
 		filters: map[string]string{"site": "s.id = @site"},
 		uses:    used("alert_rule", "alert_rule", "name", "o.content->'circuits' @> to_jsonb({id})"),
 		taken:   map[string]string{"circuit_name_key": "name"},

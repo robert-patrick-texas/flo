@@ -12,6 +12,10 @@ paths:
         - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. contacts_week takes 5,000 ranges at most: 422 when there are more'
+          schema: {type: string, enum: [prefix, -prefix, reason, -reason, expires, -expires, contacts_week, -contacts_week]}
       responses:
         '200':
           description: Done

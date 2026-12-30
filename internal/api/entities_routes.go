@@ -116,7 +116,7 @@ func (s *Server) routerPage(c *call, f model.Focus) (*apitypes.RouterPage, error
 		return nil, err
 	}
 	of := c.about(url.Values{"router": {id}, "from": {total.Info.From.Format(time.RFC3339)}, "to": {total.Info.To.Format(time.RFC3339)}, "limit": {"100"}})
-	interfaces, err := all(of, s.Settings.Interfaces, numbers("router"))
+	interfaces, err := all(of, s.Settings.Interfaces, filterOf(of, numbers("router")))
 	if err != nil {
 		return nil, err
 	}

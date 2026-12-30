@@ -13,6 +13,10 @@ paths:
         - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. class sorts by class and scope'
+          schema: {type: string, enum: [prefix, -prefix, site, -site, organization, -organization, class, -class, bytes_day, -bytes_day]}
         - {name: site, in: query, schema: {type: integer, format: int64}}
         - {name: organization, in: query, description: '0: ranges with none', schema: {type: integer, format: int64}}
         - {name: label, in: query, schema: {type: integer, format: int64}}
@@ -44,6 +48,10 @@ paths:
         - {$ref: '#/components/parameters/Find'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list'
+          schema: {type: string, enum: [prefix, -prefix, source, -source, expires, -expires, updated_by, -updated_by]}
         - name: source
           in: query
           description: Only this source. The first one holds CSV rows and edits
@@ -263,6 +271,10 @@ paths:
         - {name: accepted, in: query, schema: {type: boolean}, example: false}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list'
+          schema: {type: string, enum: [object, -object, winner_value, -winner_value, loser_value, -loser_value, first_at, -first_at]}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/ConflictList'}}}}
         '400': {$ref: '#/components/responses/Error400'}
@@ -429,6 +441,10 @@ paths:
         - {$ref: '#/components/parameters/Find'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list'
+          schema: {type: string, enum: [name, -name, public_address, -public_address, server_address, -server_address, site, -site, from, -from, source, -source]}
       responses:
         '200':
           description: Done
@@ -441,7 +457,7 @@ paths:
       operationId: createPublishedServer
       summary: Add a published server
       tags: [addresses]
-      x-role: admin
+      x-role: operator
       parameters:
         - {$ref: '#/components/parameters/DryRun'}
       requestBody:
@@ -482,7 +498,7 @@ paths:
       operationId: updatePublishedServer
       summary: Change a published server
       tags: [addresses]
-      x-role: admin
+      x-role: operator
       parameters:
         - {$ref: '#/components/parameters/Id'}
         - {$ref: '#/components/parameters/Revision'}

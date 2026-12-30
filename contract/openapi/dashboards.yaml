@@ -12,6 +12,10 @@ paths:
         - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. shared puts those that come with flo first, then personal ones, then shared ones'
+          schema: {type: string, enum: [name, -name, owner, -owner, shared, -shared, opened_at, -opened_at]}
         - name: of
           in: query
           description: everyone is for admins

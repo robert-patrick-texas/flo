@@ -209,19 +209,20 @@ func (tx *Tx) Enqueue(ctx context.Context, kind string, input any, key string) (
 	if err != nil {
 		return 0, err
 	}
-	var unique *string
+	var id int64
+	var unique, actor *string // actor is the one who asked for it, also root and a token, which have no account
+	if tx.Who.Key != audit.System.Key {
+		actor = new(tx.Who.Shown())
+	}
 	if key != "" {
 		unique = &key
-		var id int64
 		err := tx.QueryRow(ctx, "SELECT id FROM job WHERE kind = $1 AND unique_key = $2 AND state IN ('waiting', 'running')", kind, key).Scan(&id)
+		if err == nil && actor != nil { // routine work that a person asks for too is that person's from now on
+			_, err = tx.Exec(ctx, "UPDATE job SET created_by = $2, actor = $3 WHERE id = $1 AND num_nonnulls(created_by, actor) = 0", id, tx.Who.ID(), actor)
+		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return id, err
 		}
-	}
-	var id int64
-	var actor *string // the one who began it, also root and a token, which have no account
-	if tx.Who.Key != audit.System.Key {
-		actor = new(tx.Who.Shown())
 	}
 	err = tx.QueryRow(ctx, "INSERT INTO job (kind, input, unique_key, created_by, actor) VALUES ($1, $2, $3, $4, $5) RETURNING id", kind, raw, unique, tx.Who.ID(), actor).Scan(&id)
 	return id, err

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"slices"
 	"strconv"
@@ -36,7 +37,9 @@ func (s *Server) addressRoutes() handlers {
 	crud(h, "RangeEntry", "RangeEntries", st.Entries, kind[apitypes.RangeEntry]{by: filters(numbers("source"), flags("overrule"))})
 	crud(h, "PublishedServer", "PublishedServers", st.Servers, kind[apitypes.PublishedServer]{})
 	crud(h, "Source", "Sources", st.Sources, kind[apitypes.Source]{skip: "get"})
-	h["listConflicts"] = func(c *call) (any, error) { return listSet(c, st.Conflicts, flags("accepted")) }
+	h["listConflicts"] = func(c *call) (any, error) {
+		return listKind(c, st.Conflicts, kind[apitypes.Conflict]{}, filterOf(c, flags("accepted")))
+	}
 	h["settleConflict"] = func(c *call) (any, error) {
 		in, err := read[apitypes.ConflictChoice](c)
 		if err != nil {
@@ -234,6 +237,10 @@ func (s *Server) listRanges(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	amounts, _ := s.amounts(c.ctx(), c.who.Viewer, "range")
+	if err := s.inOrder(c, list, amounts); err != nil {
+		return nil, err
+	}
 	some, err := page(c, list)
 	if err != nil {
 		return nil, err
@@ -267,7 +274,6 @@ func (s *Server) listRanges(c *call) (any, error) {
 			return nil, err
 		}
 	}
-	amounts, _ := s.amounts(c.ctx(), c.who.Viewer, "range")
 	now := s.Settings.Current()
 	out := &listOf[apitypes.Range]{Items: []apitypes.Range{}, Next: some.Next, Total: some.Total}
 	for _, r := range some.Items {
@@ -285,12 +291,62 @@ func (s *Server) listRanges(c *call) (any, error) {
 	return out, nil
 }
 
-func (s *Server) rangeRow(r *model.Range, reader bool) apitypes.Range {
-	class := r.Class
-	if reader {
-		class = class.ForReader()
+// inOrder sorts ranges by the column that the request names. They come in the order of their addresses, and equal ones stay in it.
+func (s *Server) inOrder(c *call, list []*model.Range, amounts map[uint32]float64) error {
+	column, down := strings.CutPrefix(c.text("order"), "-")
+	text := func(r *model.Range) string { return "" }
+	switch column {
+	case "":
+		return nil
+	case "prefix":
+		if down {
+			slices.Reverse(list)
+		}
+		return nil
+	case "bytes_day":
+		sortBy(list, func(r *model.Range) *float64 { return known(amounts, int64(r.Number)) }, down)
+		return nil
+	case "site":
+		text = func(r *model.Range) string { return s.Questions.Ref("site", r.Site).Name }
+	case "organization":
+		text = func(r *model.Range) string {
+			if r.Organization == 0 {
+				return ""
+			}
+			return s.Questions.Ref("organization", r.Organization).Name
+		}
+	case "class":
+		text = func(r *model.Range) string { return shownClass(r, c.reader()) + " " + r.Scope.String() }
 	}
-	x := apitypes.Range{Prefix: r.Prefix.String(), Number: int64(r.Number), Since: r.Since, Site: s.Questions.Ref("site", r.Site), Scope: r.Scope.String(), Class: class.String(), Function: r.Function, Tags: map[string]string{}, Sources: map[string]string{}}
+	places := map[string]*float64{}
+	for _, r := range list {
+		places[text(r)] = nil
+	}
+	delete(places, "") // not known
+	// Go has no collation of its own, so PostgreSQL says how these few texts follow one another.
+	rows, err := s.DB.Query(c.ctx(), "SELECT t, dense_rank() OVER (ORDER BY t COLLATE flo_natural)::float8 FROM unnest($1::text[]) t", slices.Collect(maps.Keys(places)))
+	if err != nil {
+		return err
+	}
+	var name string
+	var at float64
+	if _, err := pgx.ForEachRow(rows, []any{&name, &at}, func() error { places[name] = new(at); return nil }); err != nil {
+		return err
+	}
+	sortBy(list, func(r *model.Range) *float64 { return places[text(r)] }, down)
+	return nil
+}
+
+// shownClass is the class as this person may see it: a read-only account learns of no watched range, not even by its place in the list.
+func shownClass(r *model.Range, reader bool) string {
+	if reader {
+		return r.Class.ForReader().String()
+	}
+	return r.Class.String()
+}
+
+func (s *Server) rangeRow(r *model.Range, reader bool) apitypes.Range {
+	x := apitypes.Range{Prefix: r.Prefix.String(), Number: int64(r.Number), Since: r.Since, Site: s.Questions.Ref("site", r.Site), Scope: r.Scope.String(), Class: shownClass(r, reader), Function: r.Function, Tags: map[string]string{}, Sources: map[string]string{}}
 	for k, v := range r.Tags {
 		x.Tags[k] = v
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // A file comes back byte for byte, also what a spreadsheet would run and what an import refuses. The oldest of more than 20 is gone.
@@ -64,5 +65,22 @@ func TestARunOfASourceHasNoFile(t *testing.T) {
 	}
 	if _, _, err := b.File(b.ctx, b.admin, id); codeOf(err) != "file_gone" || !strings.Contains(err.Error(), "run of a source") {
 		t.Errorf("its file: %v", err)
+	}
+}
+
+// The check of a file is the work of who brought it, also when that is root or a token, which have no account. Else the page Jobs calls it routine.
+func TestTheCheckIsOfWhoBroughtTheFile(t *testing.T) {
+	b := newBench(t)
+	for want, who := range map[string]audit.Actor{
+		"Example admin": b.admin,
+		"root":          {Viewer: model.Viewer{Key: "root", Name: "root", Role: model.Admin}},
+		"token nightly": {Viewer: model.Viewer{Key: "token:1", Name: "nightly", Role: model.Admin}},
+	} {
+		i, err := b.Create(b.ctx, who, inputOf("sites", sitesFile))
+		must(t, err)
+		must(t, b.Begin(b.ctx))
+		if got := b.text("SELECT coalesce(actor, '') FROM job WHERE kind = $1 AND unique_key = $2::bigint::text", checkJob, i.Id); got != want {
+			t.Errorf("the check is by %q, want %q", got, want)
+		}
 	}
 }

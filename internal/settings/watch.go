@@ -25,6 +25,7 @@ func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
 			(SELECT jsonb_build_object('state', CASE j.state WHEN 'cancelled' THEN 'failed' ELSE j.state END, 'progress', j.progress) FROM job j
 				WHERE j.kind = '` + SearchBackward + `' AND j.unique_key = ` + searchKey + ` ORDER BY j.id DESC LIMIT 1) AS search`,
 		order: byAddress("x.prefix") + " || x.class", find: "concat_ws(' ', x.prefix::text, x.owner, x.reason, x.class)", around: "x.prefix && @range",
+		sorts:   map[string]string{"prefix": "x.prefix", "reason": natural("x.reason"), "expires": "x.expires"},
 		filters: map[string]string{"class": "x.class = @class"},
 		uses:    used("alert_rule", "alert_rule", "name", "o.content->'ranges' @> to_jsonb({id})"),
 		taken:   map[string]string{"watch_range_prefix_key": "prefix"},
@@ -96,6 +97,8 @@ func (s *Store) servers() *Set[apitypes.PublishedServerInput, apitypes.Published
 	return &Set[apitypes.PublishedServerInput, apitypes.PublishedServer]{s: s, kind: "published-server", word: "published server", op: "PublishedServer", table: "published_server", sourced: true,
 		fields: storedFields + ", x.name, x.protocol, x.public_address, x.public_port, x.server_address, x.server_port, x.site_id, x.source, lower(x.valid) AS from, upper(x.valid) AS to, " + refSite + " AS site",
 		from:   joinSite, order: "x.name", find: "concat_ws(' ', x.name, host(x.public_address), host(x.server_address), s.code)",
+		sorts: map[string]string{"name": natural("x.name"), "public_address": "x.public_address", "server_address": "x.server_address", "site": natural("s.code"),
+			"from": "lower(x.valid)", "source": natural("x.source")},
 		check: func(ctx context.Context, tx *Tx, old *apitypes.PublishedServer, in *apitypes.PublishedServerInput) error {
 			var m mistakes
 			m.line("name", &in.Name, 1)

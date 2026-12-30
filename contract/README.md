@@ -50,7 +50,8 @@ An area belongs to the part of flo that serves it. That part may add to its file
   the last, so no file may need one with a higher number.
 - In ClickHouse, write `IF NOT EXISTS`: a file that stopped half way runs again from its start.
 - A release only adds columns and tables to ClickHouse. The release before must still read them.
-- In PostgreSQL, text that is sorted or compared has `COLLATE "C"`.
+- In PostgreSQL, text that is sorted or compared has `COLLATE "C"`. A list that a person sorts by a column has `COLLATE flo_natural` instead: the order
+  of the pages, in a collation that flo makes itself (`0457_order.sql`). No index has it.
 - A row that PostgreSQL gives as JSON is read with `internal/pgjson`: it turns each time into UTC.
 
 ## Stand-ins for tests

@@ -289,3 +289,30 @@ func TestAChangeWaitsForItsTurnAndNotForEver(t *testing.T) {
 		t.Error("two changes ran at once")
 	}
 }
+
+// TestWhoAsksForWorkThatWaits: work that flo began by itself, and that a person asks for before its end, is that person's from then on.
+func TestWhoAsksForWorkThatWaits(t *testing.T) {
+	b := newBench(t)
+	_, err := b.Change(b.ctx, b.admin, false, func(ctx context.Context, tx *Tx) error {
+		var first int64
+		for _, x := range []struct {
+			who  audit.Actor
+			want string
+		}{{audit.System, ""}, {b.admin, b.admin.Shown()}, {audit.System, b.admin.Shown()}, {audit.Actor{Key: "root", Name: "root"}, b.admin.Shown()}} {
+			tx.Who = x.who
+			id, err := tx.Enqueue(ctx, "read-source", map[string]int{"source": 5}, "5")
+			if err != nil {
+				return err
+			}
+			if first == 0 {
+				first = id
+			}
+			var by string
+			if err := tx.QueryRow(ctx, "SELECT coalesce(actor, '') FROM job WHERE id = $1", id).Scan(&by); err != nil || id != first || by != x.want {
+				t.Errorf("%s asks: job %d of %d is by %q, want %q (%v)", x.who.Name, id, first, by, x.want, err)
+			}
+		}
+		return nil
+	})
+	must(t, err)
+}

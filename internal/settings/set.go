@@ -2,7 +2,6 @@ package settings
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/pgjson"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
@@ -33,7 +33,8 @@ type Set[In, Out any] struct {
 
 	fields  string            // SELECT list with the JSON names of Out, for the row x. {uses} becomes the list of its users
 	from    string            // joins after "table x"
-	order   string            // a text: lists are sorted by it
+	order   string            // a text: lists are sorted by it, when nobody says otherwise
+	sorts   map[string]string // name of Filter.Order to the value to sort by. A text goes through natural
 	find    string            // a text: where Filter.Find looks
 	around  string            // a condition with @range: a search for an address or a range finds what is around it, or inside, too
 	filters map[string]string // name of Filter.By to a condition with @name
@@ -66,8 +67,10 @@ type Set[In, Out any] struct {
 type Filter struct {
 	Find   string
 	State  string // on, disabled or all
+	Order  string // a column, by the names of the contract, with - in front for the largest first. "" is the usual order of the list
 	Cursor string
 	Limit  int
+	Most   int            // a list with more rows is refused, before the audit has the look at it. 0: any number
 	By     map[string]any // further conditions of the kind, by the names of the contract's parameters
 	Logged bool           // this look at a list that is watched is in the audit already
 }
@@ -114,64 +117,94 @@ func (t *Set[In, Out]) where() string {
 	return w
 }
 
-func (t *Set[In, Out]) body(where, tail string) string {
+// body reads rows. key is the text that the cursor keeps of each.
+func (t *Set[In, Out]) body(key, where, tail string) string {
 	fields := strings.ReplaceAll(t.fields, "{uses}", "coalesce((SELECT jsonb_agg(u.r) FROM (SELECT * FROM ("+strings.ReplaceAll(t.uses, "{id}", t.id())+") v (r) LIMIT 100) u), '[]')")
-	return "SELECT to_jsonb(q) - '~key', q.\"~key\", q.id FROM (SELECT " + t.order + " AS \"~key\", " + fields + " FROM " + t.table + " x " + t.from + " WHERE " + where + tail + ") q"
+	return "SELECT to_jsonb(q) - '~key', q.\"~key\", q.id FROM (SELECT " + key + " AS \"~key\", " + fields + " FROM " + t.table + " x " + t.from + " WHERE " + where + tail + ") q"
 }
 
-// List gives a page, sorted by name or place.
+// rows reads a page. It finds the rows first, and makes the JSON of those alone: PostgreSQL would make it for each row that it sorts.
+func (t *Set[In, Out]) rows(o order, where string) string {
+	page := "SELECT " + t.id() + " FROM " + t.table + " x " + t.from + " WHERE " + where + o.clause(t.id()) + " LIMIT @limit"
+	return t.body(o.key, t.id()+" = ANY(ARRAY("+page+"))", o.clause(t.id()))
+}
+
+// List gives a page, sorted by the order of the filter.
 func (t *Set[In, Out]) List(ctx context.Context, who audit.Actor, f Filter) (*Page[Out], error) {
 	if err := Check(who.Viewer, "list"+plural(t.op)); err != nil {
 		return nil, err
 	}
-	where, args, err := t.conditions(who.Viewer, f)
+	p, err := t.page(ctx, who.Viewer, f)
+	if f.Cursor != "" && madeUp(err) {
+		return nil, apitypes.BadCursor()
+	}
+	if err != nil {
+		return nil, explain(err, t.name(), nil)
+	}
+	if t.watched && !f.Logged {
+		err = audit.Write(ctx, t.s.db, audit.Entry{Who: who, Action: audit.Viewed, Kind: t.kind, Name: f.Find})
+	}
+	if err == nil && t.listed != nil {
+		err = t.listed(ctx, who, p.Items)
+	}
+	return p, err
+}
+
+func (t *Set[In, Out]) page(ctx context.Context, v model.Viewer, f Filter) (*Page[Out], error) {
+	o, err := t.sorted(f.Order)
 	if err != nil {
 		return nil, err
 	}
-	p := &Page[Out]{Items: []Out{}}
-	if err := t.s.db.QueryRow(ctx, "SELECT count(*) FROM "+t.table+" x "+t.from+" WHERE "+where, args).Scan(&p.Total); err != nil {
-		return nil, explain(err, t.name(), nil)
+	where, args, err := t.conditions(v, f)
+	if err != nil {
+		return nil, err
 	}
+	last := place{Total: notCounted}
 	if f.Cursor != "" {
-		if args["key"], args["after"], err = readCursor(f.Cursor); err != nil {
+		if last, err = readPlace(f.Cursor, o); err != nil {
 			return nil, err
 		}
-		where += " AND ((" + t.order + ") COLLATE \"C\", " + t.id() + ") > (@key, @after::bigint)"
+	}
+	if last.Total < 0 {
+		if err := t.s.db.QueryRow(ctx, "SELECT count(*) FROM "+t.table+" x "+t.from+" WHERE "+where, args).Scan(&last.Total); err != nil {
+			return nil, err
+		}
+	}
+	if f.Most > 0 && last.Total > int64(f.Most) {
+		return nil, apitypes.NotPossible("These are more than "+format.Plural(f.Most, "row")+", too many to sort by this column.", "Choose fewer of them, with a filter or a search, or sort by another column.")
+	}
+	if f.Cursor != "" {
+		more, of := o.after(t.id(), last)
+		where += more
+		maps.Copy(args, of)
 	}
 	limit := f.Limit
 	if limit < 1 || limit > maxPage {
 		limit = usualPage
 	}
 	args["limit"] = limit + 1
-	rows, err := t.s.db.Query(ctx, t.body(where, " ORDER BY ("+t.order+") COLLATE \"C\", "+t.id()+" LIMIT @limit"), args)
+	rows, err := t.s.db.Query(ctx, t.rows(o, where), args)
 	if err != nil {
-		return nil, explain(err, t.name(), nil)
+		return nil, err
 	}
-	var key, last string
-	var id int64
+	p := &Page[Out]{Items: []Out{}, Total: last.Total}
+	last.Order = o.name
 	var raw []byte
+	var key *string
+	var id int64
 	_, err = pgx.ForEachRow(rows, []any{&raw, &key, &id}, func() error {
 		if len(p.Items) == limit {
-			p.Next = "more"
+			p.Next = last.cursor()
 			return nil
 		}
-		out, err := t.read(who.Viewer, raw)
+		out, err := t.read(v, raw)
 		if err != nil {
 			return err
 		}
 		p.Items = append(p.Items, *out)
-		last = cursor(key, id)
+		last.Key, last.ID = key, id
 		return nil
 	})
-	if p.Next != "" {
-		p.Next = last
-	}
-	if err == nil && t.watched && !f.Logged {
-		err = audit.Write(ctx, t.s.db, audit.Entry{Who: who, Action: audit.Viewed, Kind: t.kind, Name: f.Find})
-	}
-	if err == nil && t.listed != nil {
-		err = t.listed(ctx, who, p.Items)
-	}
 	return p, err
 }
 
@@ -243,7 +276,7 @@ func (t *Set[In, Out]) one(ctx context.Context, db querier, v model.Viewer, id i
 	args := t.args(v)
 	args["id"] = id
 	var raw []byte
-	if err := db.QueryRow(ctx, t.body(t.where()+" AND "+t.id()+" = @id", ""), args).Scan(&raw, nil, nil); err != nil {
+	if err := db.QueryRow(ctx, t.body(t.order, t.where()+" AND "+t.id()+" = @id", ""), args).Scan(&raw, nil, nil); err != nil {
 		return nil, explain(err, t.name(), nil)
 	}
 	return t.read(v, raw)
@@ -295,23 +328,4 @@ func list[T any](ctx context.Context, db querier, sql string, args ...any) ([]T,
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgjson.Row[T])
-}
-
-func cursor(key string, id int64) string {
-	raw, _ := json.Marshal([]string{key, strconv.FormatInt(id, 10)}) // two strings
-	return base64.RawURLEncoding.EncodeToString(raw)
-}
-
-func readCursor(text string) (key string, id int64, err error) {
-	var parts []string
-	raw, err := base64.RawURLEncoding.DecodeString(text)
-	if err == nil {
-		err = json.Unmarshal(raw, &parts)
-	}
-	if err == nil && len(parts) == 2 {
-		if id, err = strconv.ParseInt(parts[1], 10, 64); err == nil {
-			return parts[0], id, nil
-		}
-	}
-	return "", 0, apitypes.BadCursor()
 }

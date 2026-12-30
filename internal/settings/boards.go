@@ -34,6 +34,8 @@ func (s *Store) dashboards() *Set[apitypes.DashboardInput, apitypes.Dashboard] {
 	return &Set[apitypes.DashboardInput, apitypes.Dashboard]{s: s, kind: "dashboard", op: "Dashboard", table: "dashboard", history: true,
 		fields: storedFields + ", x.name, x.key, x.key IS NOT NULL AS builtin, x.shared OR x.key IS NOT NULL AS shared, x.content, x.opened_at, " + mineAndViewer + " AS mine, " + ownerOfX + " AS owner",
 		order:  "x.name", find: "x.name",
+		sorts: map[string]string{"name": natural("x.name"), "owner": natural(ownerOfX), "opened_at": "x.opened_at",
+			"shared": "CASE WHEN x.key IS NOT NULL THEN 0 WHEN x.shared THEN 2 ELSE 1 END"}, // comes with flo, personal, shared: as the page words them
 		visible: "(x.shared OR x.key IS NOT NULL OR " + mineAndViewer + " OR @viewer_role::text = 'admin') AND (x.disabled_at IS NULL AND NOT x.restricted OR " + canEdit + ")",
 		fix:     s.hidePanels,
 		listed:  s.sawPersonal,

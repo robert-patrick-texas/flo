@@ -38,11 +38,27 @@ func Stopped(ctx context.Context, db *pgxpool.Pool) (string, error) {
 	return "flo-worker has done nothing for " + format.Length(long) + ": no alert rule is judged, and no import runs. On the server: systemctl status flo-worker.", nil
 }
 
-// Failed says in words that a correction of stored flows failed, or nothing. One that ran later over the same time ends it.
+// ByPerson says in SQL that somebody asked for the job j. The rest is routine work: flo began it by itself.
+const ByPerson = "num_nonnulls(j.created_by, j.actor) > 0"
+
+// The same work is one kind with one key. One of it waits or runs at most, so the later run has the higher number, also when the clock was
+// ahead for a time.
+
+// LastGood gives in SQL when the work of the job j was good last. A date of the future does not count: the clock was ahead then.
+const LastGood = `(SELECT g.ended_at FROM job g WHERE g.kind = j.kind AND g.unique_key = j.unique_key AND g.state = 'done' AND g.ended_at <= now() ORDER BY g.id DESC LIMIT 1)`
+
+// Unmended says in SQL that the job j failed, and that it is the newest run of its work that ended. A correction of stored flows has no key:
+// only a good one over the same time that ran after it mends it. One of them can wait and try again while others run, so its end says when it
+// ran, and not its number. A date of the future says nothing: the clock was ahead then.
+const Unmended = `j.state = 'failed' AND CASE WHEN j.unique_key IS NOT NULL
+	THEN j.id IN (SELECT max(id) FROM job WHERE state IN ('done', 'failed') AND unique_key IS NOT NULL GROUP BY kind, unique_key)
+	ELSE NOT EXISTS (SELECT FROM job n WHERE n.kind = j.kind AND n.unique_key IS NULL AND n.state = 'done' AND CASE WHEN greatest(n.ended_at, j.ended_at) > now() THEN n.id > j.id ELSE n.ended_at > j.ended_at END
+		AND (n.input->>'from')::timestamptz <= (j.input->>'from')::timestamptz AND (n.input->>'to')::timestamptz >= (j.input->>'to')::timestamptz) END`
+
+// Failed says in words that a correction of stored flows failed, or nothing.
 func Failed(ctx context.Context, db *pgxpool.Pool) (string, error) {
 	var text string
-	err := db.QueryRow(ctx, `SELECT coalesce((SELECT 'The correction of stored flows failed (job ' || j.id || '), so totals can be wrong: start it again. ' || coalesce(j.error, '') FROM job j WHERE j.kind = 'rebuild' AND j.state = 'failed'
-		AND NOT EXISTS (SELECT FROM job n WHERE n.kind = 'rebuild' AND n.state = 'done' AND n.ended_at > j.ended_at AND (n.input->>'from')::timestamptz <= (j.input->>'from')::timestamptz AND (n.input->>'to')::timestamptz >= (j.input->>'to')::timestamptz)
-		ORDER BY j.id DESC LIMIT 1), '')`).Scan(&text)
+	err := db.QueryRow(ctx, `SELECT coalesce((SELECT 'The correction of stored flows failed (job ' || j.id || '), so totals can be wrong: start it again. ' || coalesce(j.error, '') FROM job j
+		WHERE j.kind = 'rebuild' AND `+Unmended+` ORDER BY j.id DESC LIMIT 1), '')`).Scan(&text)
 	return text, err
 }

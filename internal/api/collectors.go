@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -155,19 +156,28 @@ func page[T any](c *call, all []T) (*listOf[T], error) {
 	to := min(from+limit, len(all))
 	out := &listOf[T]{Items: slices.Clip(all[from:to]), Total: int64(len(all))}
 	if to < len(all) {
-		out.Next = fmt.Sprint(to)
+		out.Next = c.placed(to)
 	}
 	return out, nil
 }
 
-// place reads a cursor that is a place in a list. Without one it is the start.
+// placed makes a cursor that is a place in a list. It names the order of the list, if somebody chose one: in another order it is another row.
+func (c *call) placed(n int) string {
+	if order := c.text("order"); order != "" {
+		return fmt.Sprintf("%d.%s", n, order)
+	}
+	return strconv.Itoa(n)
+}
+
+// place reads such a cursor. Without one it is the start.
 func (c *call) place() (int, error) {
 	text := c.text("cursor")
 	if text == "" {
 		return 0, nil
 	}
-	n, err := strconv.ParseUint(text, 10, 31)
-	if err != nil {
+	number, order, _ := strings.Cut(text, ".")
+	n, err := strconv.ParseUint(number, 10, 31)
+	if err != nil || order != c.text("order") {
 		return 0, apitypes.BadCursor()
 	}
 	return int(n), nil

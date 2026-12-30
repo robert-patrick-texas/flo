@@ -2,7 +2,6 @@ package api
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -14,8 +13,8 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
-	"github.com/robert-patrick-texas/flo/internal/pgjson"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
@@ -72,7 +71,7 @@ func (s *Server) adminRoutes() handlers {
 		return st.SetToolLinks(c.ctx(), c.actor(), in)
 	}
 	h["listOptions"], h["listPageUse"] = s.options, s.pageUse
-	h["listJobs"], h["getJob"], h["cancelJob"] = s.jobs, s.job, s.cancelJob
+	h["listJobs"], h["listJobKinds"], h["getJob"], h["cancelJob"] = s.jobs, s.jobKinds, s.job, s.cancelJob
 	return h
 }
 
@@ -94,72 +93,6 @@ func (s *Server) options(*call) (any, error) {
 	}
 	out.Total = int64(len(out.Items))
 	return out, nil
-}
-
-// jobRows gives a job in the form of the contract. A job that repeats says when it was good last.
-const jobRows = `SELECT to_jsonb(q) FROM (SELECT j.id, j.kind, j.state, j.progress, coalesce(j.result->>'summary', '') AS summary, j.error, coalesce(a.name, j.actor, 'flo') AS by, j.created_at, j.started_at, j.ended_at,
-	CASE WHEN j.unique_key = 'repeat' THEN (SELECT max(g.ended_at) FROM job g WHERE g.kind = j.kind AND g.state = 'done') END AS last_good_at
-	FROM job j LEFT JOIN account a ON a.id = j.created_by WHERE `
-
-func (s *Server) jobs(c *call) (any, error) {
-	args := pgx.NamedArgs{"kind": c.text("kind"), "state": c.text("state"), "before": nil, "limit": cmp.Or(c.number("limit"), usualPage) + 1}
-	const where = "(@kind = '' OR j.kind = @kind) AND (@state = '' OR j.state = @state)"
-	out := &listOf[apitypes.Job]{}
-	if err := s.DB.QueryRow(c.ctx(), "SELECT count(*) FROM job j WHERE "+where, args).Scan(&out.Total); err != nil {
-		return nil, err
-	}
-	if text := c.text("cursor"); text != "" {
-		n, err := strconv.ParseInt(text, 10, 64)
-		if err != nil {
-			return nil, apitypes.BadCursor()
-		}
-		args["before"] = n
-	}
-	rows, err := s.DB.Query(c.ctx(), jobRows+where+" AND (@before::bigint IS NULL OR j.id < @before) ORDER BY j.id DESC LIMIT @limit) q", args)
-	if err != nil {
-		return nil, err
-	}
-	if out.Items, err = pgx.AppendRows([]apitypes.Job{}, rows, pgjson.Row[apitypes.Job]); err != nil {
-		return nil, err
-	}
-	if limit := int(args["limit"].(int64)) - 1; len(out.Items) > limit {
-		out.Items = out.Items[:limit]
-		out.Next = strconv.FormatInt(out.Items[limit-1].Id, 10)
-	}
-	return out, nil
-}
-
-func (s *Server) job(c *call) (any, error) {
-	rows, err := s.DB.Query(c.ctx(), jobRows+"j.id = $1) q", c.id())
-	if err != nil {
-		return nil, err
-	}
-	out, err := pgx.CollectExactlyOneRow(rows, pgjson.Row[apitypes.Job])
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, apitypes.NotFound("job")
-	}
-	return out, err
-}
-
-// cancelJob marks a job as stopped. Who runs it sees that with its next sign of life, and ends.
-func (s *Server) cancelJob(c *call) (any, error) {
-	return nil, pgx.BeginFunc(c.ctx(), s.DB, func(tx pgx.Tx) error {
-		var kind, state string
-		err := tx.QueryRow(c.ctx(), "SELECT kind, state FROM job WHERE id = $1 FOR UPDATE", c.id()).Scan(&kind, &state)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return apitypes.NotFound("job")
-		}
-		if err != nil {
-			return err
-		}
-		if state != "waiting" && state != "running" {
-			return apitypes.Problem{Code: "ended", Status: http.StatusConflict, Title: "The job has ended already: " + state + ".", Next: "There is nothing to stop."}
-		}
-		if _, err := tx.Exec(c.ctx(), "UPDATE job SET state = 'cancelled', ended_at = now() WHERE id = $1", c.id()); err != nil {
-			return err
-		}
-		return audit.Write(c.ctx(), tx, audit.Entry{Who: c.actor(), Action: audit.Changed, Kind: "job", ObjectID: strconv.FormatInt(c.id(), 10), Name: kind, After: map[string]any{"state": "cancelled"}})
-	})
 }
 
 // createRebuild starts the correction of stored flows. The dry run says how many records change, where flo can know that before.
@@ -189,7 +122,7 @@ func (s *Server) createRebuild(c *call) (any, error) {
 	var id int64
 	err = pgx.BeginFunc(c.ctx(), s.DB, func(tx pgx.Tx) error {
 		var running bool
-		if err := tx.QueryRow(c.ctx(), "SELECT pg_advisory_xact_lock(hashtext('flo rebuild')) IS NULL, EXISTS (SELECT FROM job WHERE kind = 'rebuild' AND coalesce(created_by::text, actor) IS NOT NULL AND state IN ('waiting', 'running'))").Scan(nil, &running); err != nil {
+		if err := tx.QueryRow(c.ctx(), "SELECT pg_advisory_xact_lock(hashtext('flo rebuild')) IS NULL, EXISTS (SELECT FROM job j WHERE kind = 'rebuild' AND "+jobs.ByPerson+" AND state IN ('waiting', 'running'))").Scan(nil, &running); err != nil {
 			return err
 		}
 		if running {

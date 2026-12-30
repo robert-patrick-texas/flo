@@ -1,7 +1,6 @@
 package api
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -30,20 +29,20 @@ func (s *Server) networkRoutes() handlers {
 	}})
 	crud(h, "Circuit", "Circuits", st.Circuits, kind[apitypes.Circuit]{by: numbers("site")})
 	crud(h, "SnmpCredential", "SnmpCredentials", st.Credentials, kind[apitypes.SnmpCredential]{})
-	crud(h, "Router", "Routers", st.Routers, kind[apitypes.Router]{by: numbers("site"), fill: s.fillRouters, list: func(c *call) (*listOf[apitypes.Router], error) {
-		if !c.yes("trouble") {
-			return nil, nil
-		}
-		routers, err := all(c, st.Routers, numbers("site"))
-		if err != nil {
-			return nil, err
-		}
-		if err := s.fillRouters(c, pointers(routers)); err != nil {
-			return nil, err
-		}
-		return page(c, slices.DeleteFunc(routers, func(r apitypes.Router) bool { return r.Health.State == "reporting" && len(r.Health.Faults) == 0 }))
-	}})
-	crud(h, "Interface", "Interfaces", st.Interfaces, kind[apitypes.Interface]{skip: "create delete", by: filters(numbers("router", "site"), texts("role")), fill: s.fillInterfaces, list: s.busyInterfaces})
+	crud(h, "Router", "Routers", st.Routers, kind[apitypes.Router]{by: numbers("site"), fill: s.fillRouters,
+		keep: map[string]func(*apitypes.Router) bool{"trouble": func(r *apitypes.Router) bool { return r.Health.State != "reporting" || len(r.Health.Faults) > 0 }},
+		sort: map[string]func(*apitypes.Router) *float64{"state": stateRank}})
+	crud(h, "Interface", "Interfaces", st.Interfaces, kind[apitypes.Interface]{skip: "create delete", by: filters(numbers("router", "site"), texts("role")), fill: s.fillInterfaces,
+		sort: map[string]func(*apitypes.Interface) *float64{
+			"bytes_day":   func(x *apitypes.Interface) *float64 { return x.BytesDay },
+			"counted_day": func(x *apitypes.Interface) *float64 { return x.CountedDay },
+			"traffic": func(x *apitypes.Interface) *float64 { // the largest first
+				if x.BytesDay == nil {
+					return nil
+				}
+				return new(-*x.BytesDay)
+			},
+		}})
 	s.networkActions(h)
 	return h
 }
@@ -169,6 +168,15 @@ func (s *Server) fillRouters(c *call, items []*apitypes.Router) error {
 	return nil
 }
 
+// stateRank is the order of the contract: by the word of the state, and the disabled ones last.
+func stateRank(r *apitypes.Router) *float64 {
+	states := []apitypes.RouterHealthState{apitypes.RouterHealthStateNever, apitypes.RouterHealthStateReporting, apitypes.RouterHealthStateSilent, apitypes.RouterHealthStateUnknown}
+	if at := slices.Index(states, r.Health.State); r.Enabled && at >= 0 {
+		return new(float64(at))
+	}
+	return new(float64(len(states)))
+}
+
 // fillInterfaces adds what arrived in the past day, and which part of it was counted.
 func (s *Server) fillInterfaces(c *call, items []*apitypes.Interface) error {
 	if len(items) == 0 || !s.figures.ready(c.ctx()) {
@@ -234,33 +242,6 @@ func (s *Server) countedShares(ctx context.Context) (map[uint32]float64, error) 
 	}
 	return out, err
 }
-
-// busyInterfaces lists the interfaces by traffic, the busiest first. The settings database cannot sort by it.
-func (s *Server) busyInterfaces(c *call) (*listOf[apitypes.Interface], error) {
-	if c.text("order") != "traffic" {
-		return nil, nil
-	}
-	items, err := all(c, s.Settings.Interfaces, filters(numbers("router", "site"), texts("role")))
-	if err != nil {
-		return nil, err
-	}
-	if len(items) > maxSorted {
-		return nil, apitypes.NotPossible("These are too many interfaces to sort by traffic.", "Choose a site, a router or a role first.")
-	}
-	if err := s.fillInterfaces(c, pointers(items)); err != nil {
-		return nil, err
-	}
-	amount := func(x apitypes.Interface) float64 {
-		if x.BytesDay == nil {
-			return -1
-		}
-		return *x.BytesDay
-	}
-	slices.SortStableFunc(items, func(a, b apitypes.Interface) int { return cmp.Compare(amount(b), amount(a)) })
-	return page(c, items)
-}
-
-const maxSorted = 5000
 
 // busiest finds the circuit of each site that is nearest to its rate, by what the page Capacity says of the past day.
 func (s *Server) busiest(c *call, items []*apitypes.Site) {

@@ -2,11 +2,11 @@
  "components": {
   "parameters": {
    "Cursor": {
-    "description": "From next of the page before",
+    "description": "From next of the page before, with the same filters and the same order",
     "in": "query",
     "name": "cursor",
     "schema": {
-     "maxLength": 200,
+     "maxLength": 5000,
      "type": "string"
     }
    },
@@ -5786,6 +5786,78 @@
      "progress",
      "summary",
      "created_at"
+    ],
+    "type": "object"
+   },
+   "JobKind": {
+    "description": "The jobs of one kind that flo began by itself, in the past 30 days.",
+    "properties": {
+     "error": {
+      "description": "Of the newest run, when it failed and the same work was not good since",
+      "type": "string"
+     },
+     "failed": {
+      "description": "How many of them failed",
+      "example": 2,
+      "format": "int64",
+      "type": "integer"
+     },
+     "kind": {
+      "example": "host-names",
+      "type": "string"
+     },
+     "last_at": {
+      "description": "When the newest run began, or was asked for while it still waits",
+      "example": "2026-12-26T14:50:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "last_good_at": {
+      "description": "End of the last good run, also before these 30 days. Missing: flo knows of none",
+      "example": "2026-12-26T14:50:20Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "running": {
+      "description": "One of them runs now",
+      "example": false,
+      "type": "boolean"
+     },
+     "runs": {
+      "description": "How many",
+      "example": 4320,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "kind",
+     "runs",
+     "failed",
+     "running",
+     "last_at"
+    ],
+    "type": "object"
+   },
+   "JobKindList": {
+    "description": "All kinds of routine work. It has no pages.",
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/JobKind"
+      },
+      "type": "array"
+     },
+     "total": {
+      "description": "How many kinds",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
     ],
     "type": "object"
    },
@@ -12412,6 +12484,24 @@
      },
      {
       "$ref": "#/components/parameters/Limit"
+     },
+     {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "name",
+        "-name",
+        "role",
+        "-role",
+        "last_sign_in",
+        "-last_sign_in",
+        "sessions",
+        "-sessions"
+       ],
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -14062,6 +14152,28 @@
       "$ref": "#/components/parameters/Limit"
      },
      {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "name",
+        "-name",
+        "site",
+        "-site",
+        "router",
+        "-router",
+        "rate_in",
+        "-rate_in",
+        "rate_out",
+        "-rate_out",
+        "source",
+        "-source"
+       ],
+       "type": "string"
+      }
+     },
+     {
       "in": "query",
       "name": "site",
       "schema": {
@@ -14443,6 +14555,24 @@
      },
      {
       "$ref": "#/components/parameters/Limit"
+     },
+     {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "object",
+        "-object",
+        "winner_value",
+        "-winner_value",
+        "loser_value",
+        "-loser_value",
+        "first_at",
+        "-first_at"
+       ],
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -14678,6 +14808,24 @@
      },
      {
       "$ref": "#/components/parameters/Limit"
+     },
+     {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. shared puts those that come with flo first, then personal ones, then shared ones",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "name",
+        "-name",
+        "owner",
+        "-owner",
+        "shared",
+        "-shared",
+        "opened_at",
+        "-opened_at"
+       ],
+       "type": "string"
+      }
      },
      {
       "description": "everyone is for admins",
@@ -16147,12 +16295,19 @@
       }
      },
      {
-      "description": "name, unless said otherwise",
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. name sorts by router and name. bytes_day and counted_day take 5,000 interfaces at most: 422 when there are more. traffic is -bytes_day",
       "in": "query",
       "name": "order",
       "schema": {
        "enum": [
         "name",
+        "-name",
+        "role",
+        "-role",
+        "bytes_day",
+        "-bytes_day",
+        "counted_day",
+        "-counted_day",
         "traffic"
        ],
        "type": "string"
@@ -16981,6 +17136,18 @@
       }
      },
      {
+      "description": "notable: what waits or runs, what a person asked for, and the newest failure of work that had no good run since. all, unless said otherwise",
+      "in": "query",
+      "name": "view",
+      "schema": {
+       "enum": [
+        "notable",
+        "all"
+       ],
+       "type": "string"
+      }
+     },
+     {
       "$ref": "#/components/parameters/Cursor"
      },
      {
@@ -17012,6 +17179,37 @@
      }
     },
     "summary": "Jobs, newest first",
+    "tags": [
+     "admin"
+    ],
+    "x-role": "admin"
+   }
+  },
+  "/jobs/kinds": {
+   "get": {
+    "operationId": "listJobKinds",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobKindList"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Routine work of the past 30 days, one row for each kind",
     "tags": [
      "admin"
     ],
@@ -17414,6 +17612,22 @@
      },
      {
       "$ref": "#/components/parameters/Limit"
+     },
+     {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. site sorts by the code of the site",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "name",
+        "-name",
+        "site",
+        "-site",
+        "updated_at",
+        "-updated_at"
+       ],
+       "type": "string"
+      }
      },
      {
       "description": "Only this site",
@@ -18362,6 +18576,28 @@
      },
      {
       "$ref": "#/components/parameters/Limit"
+     },
+     {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "name",
+        "-name",
+        "public_address",
+        "-public_address",
+        "server_address",
+        "-server_address",
+        "site",
+        "-site",
+        "from",
+        "-from",
+        "source",
+        "-source"
+       ],
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -18455,7 +18691,7 @@
     "tags": [
      "addresses"
     ],
-    "x-role": "admin"
+    "x-role": "operator"
    }
   },
   "/published-servers/{id}": {
@@ -18609,7 +18845,7 @@
     "tags": [
      "addresses"
     ],
-    "x-role": "admin"
+    "x-role": "operator"
    }
   },
   "/quality": {
@@ -19108,6 +19344,24 @@
       "$ref": "#/components/parameters/Limit"
      },
      {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "prefix",
+        "-prefix",
+        "source",
+        "-source",
+        "expires",
+        "-expires",
+        "updated_by",
+        "-updated_by"
+       ],
+       "type": "string"
+      }
+     },
+     {
       "description": "Only this source. The first one holds CSV rows and edits",
       "in": "query",
       "name": "source",
@@ -19391,6 +19645,26 @@
       "$ref": "#/components/parameters/Limit"
      },
      {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. class sorts by class and scope",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "prefix",
+        "-prefix",
+        "site",
+        "-site",
+        "organization",
+        "-organization",
+        "class",
+        "-class",
+        "bytes_day",
+        "-bytes_day"
+       ],
+       "type": "string"
+      }
+     },
+     {
       "in": "query",
       "name": "site",
       "schema": {
@@ -19561,6 +19835,22 @@
      },
      {
       "$ref": "#/components/parameters/Limit"
+     },
+     {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "name",
+        "-name",
+        "code",
+        "-code",
+        "updated_at",
+        "-updated_at"
+       ],
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -19956,6 +20246,28 @@
      },
      {
       "$ref": "#/components/parameters/Limit"
+     },
+     {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. state sorts by never, reporting, silent, unknown, and then disabled. It takes 5,000 routers at most: 422 when there are more",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "name",
+        "-name",
+        "state",
+        "-state",
+        "site",
+        "-site",
+        "without_role",
+        "-without_role",
+        "interfaces_from",
+        "-interfaces_from",
+        "discovered_at",
+        "-discovered_at"
+       ],
+       "type": "string"
+      }
      },
      {
       "description": "Only this site",
@@ -21314,6 +21626,30 @@
       "$ref": "#/components/parameters/Limit"
      },
      {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "code",
+        "-code",
+        "kind",
+        "-kind",
+        "region",
+        "-region",
+        "behind",
+        "-behind",
+        "routers",
+        "-routers",
+        "ranges",
+        "-ranges",
+        "source",
+        "-source"
+       ],
+       "type": "string"
+      }
+     },
+     {
       "description": "Only this region",
       "in": "query",
       "name": "region",
@@ -21680,6 +22016,24 @@
      },
      {
       "$ref": "#/components/parameters/Limit"
+     },
+     {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "name",
+        "-name",
+        "version",
+        "-version",
+        "routers",
+        "-routers",
+        "updated_at",
+        "-updated_at"
+       ],
+       "type": "string"
+      }
      }
     ],
     "responses": {
@@ -22920,6 +23274,24 @@
      },
      {
       "$ref": "#/components/parameters/Limit"
+     },
+     {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. contacts_week takes 5,000 ranges at most: 422 when there are more",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "prefix",
+        "-prefix",
+        "reason",
+        "-reason",
+        "expires",
+        "-expires",
+        "contacts_week",
+        "-contacts_week"
+       ],
+       "type": "string"
+      }
      }
     ],
     "responses": {

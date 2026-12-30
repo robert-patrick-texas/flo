@@ -217,7 +217,7 @@ func (i *Imports) Begin(ctx context.Context) error {
 	if err := i.refuse(ctx); err != nil {
 		return err
 	}
-	if _, err := i.o.DB.Exec(ctx, `INSERT INTO job (kind, input, unique_key, created_by) SELECT $1, jsonb_build_object('import', id), id::text, account_id FROM import WHERE state = 'checking' ON CONFLICT DO NOTHING`, checkJob); err != nil {
+	if _, err := i.o.DB.Exec(ctx, `INSERT INTO job (kind, input, unique_key, created_by, actor) SELECT $1, jsonb_build_object('import', id), id::text, account_id, actor FROM import WHERE state = 'checking' ON CONFLICT DO NOTHING`, checkJob); err != nil {
 		return err
 	}
 	kinds := []string{hirdirKind, vakrKind}

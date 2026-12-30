@@ -15,7 +15,8 @@ func TestAnEmptyListSaysSo(t *testing.T) {
 	for args, want := range map[string]string{
 		"tag list": "There is none.", "category list": "There is none.", "routers events": "There is none.", "routers list --waiting": "There is none.", "disabled list": "There is none.", "import sources": "There is none.", "user token list": "There is none.",
 		"security rare-ports": "No rare port is known.", "security fan-out": "No host stands out.", "security new-destinations": "No host is known to have contacted a new network.", "security contacts": "No contact with a watched or threat range is known.",
-		"alerts list": "No open alert to show here.", "alerts list --state closed": "No closed alert to show here.", "alerts list --state all": "No alert to show here.",
+		"internet servers": "No server was published in this period. Operators and admins add them on the page Published servers.",
+		"alerts list":      "No open alert to show here.", "alerts list --state closed": "No closed alert to show here.", "alerts list --state all": "No alert to show here.",
 	} {
 		out, errOut, code := runOver(t, demo, "state=empty", "", strings.Fields(args)...)
 		if first, _, _ := strings.Cut(out, "\n"); code != ExitOK || !strings.HasPrefix(first, want) {

@@ -11,6 +11,10 @@ paths:
         - {$ref: '#/components/parameters/State'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list'
+          schema: {type: string, enum: [name, -name, role, -role, last_sign_in, -last_sign_in, sessions, -sessions]}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/AccountList'}}}}
         '400': {$ref: '#/components/responses/Error400'}
@@ -203,11 +207,27 @@ paths:
       parameters:
         - {name: kind, in: query, schema: {type: string, maxLength: 32}}
         - {name: state, in: query, schema: {type: string, maxLength: 16}}
+        - name: view
+          in: query
+          description: 'notable: what waits or runs, what a person asked for, and the newest failure of work that had no good run since. all, unless said otherwise'
+          schema: {type: string, enum: [notable, all]}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/JobList'}}}}
         '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /jobs/kinds:
+    get:
+      operationId: listJobKinds
+      summary: Routine work of the past 30 days, one row for each kind
+      tags: [admin]
+      x-role: admin
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/JobKindList'}}}}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         default: {$ref: '#/components/responses/ErrorOther'}
@@ -560,6 +580,35 @@ components:
         ended_at: {type: string, format: date-time}
         last_good_at: {type: string, format: date-time, description: For a job that repeats}
       required: [id, kind, state, progress, summary, created_at]
+
+    JobKind:
+      type: object
+      description: The jobs of one kind that flo began by itself, in the past 30 days.
+      properties:
+        kind: {type: string, example: host-names}
+        runs: {type: integer, format: int64, description: How many, example: 4320}
+        failed: {type: integer, format: int64, description: How many of them failed, example: 2}
+        running: {type: boolean, description: One of them runs now, example: false}
+        last_at:
+          type: string
+          format: date-time
+          description: When the newest run began, or was asked for while it still waits
+          example: '2026-12-26T14:50:00Z'
+        last_good_at:
+          type: string
+          format: date-time
+          description: 'End of the last good run, also before these 30 days. Missing: flo knows of none'
+          example: '2026-12-26T14:50:20Z'
+        error: {type: string, description: 'Of the newest run, when it failed and the same work was not good since'}
+      required: [kind, runs, failed, running, last_at]
+
+    JobKindList:
+      type: object
+      description: All kinds of routine work. It has no pages.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/JobKind'}}
+        total: {type: integer, format: int64, description: How many kinds, example: 1}
 
     JobList:
       type: object

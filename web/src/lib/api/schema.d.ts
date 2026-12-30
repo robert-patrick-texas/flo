@@ -1136,6 +1136,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Routine work of the past 30 days, one row for each kind */
+        get: operations["listJobKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{id}": {
         parameters: {
             query?: never;
@@ -5789,6 +5806,52 @@ export interface components {
              */
             summary: string;
         };
+        /** @description The jobs of one kind that flo began by itself, in the past 30 days. */
+        JobKind: {
+            /** @description Of the newest run, when it failed and the same work was not good since */
+            error?: string;
+            /**
+             * Format: int64
+             * @description How many of them failed
+             * @example 2
+             */
+            failed: number;
+            /** @example host-names */
+            kind: string;
+            /**
+             * Format: date-time
+             * @description When the newest run began, or was asked for while it still waits
+             * @example 2026-12-26T14:50:00Z
+             */
+            last_at: string;
+            /**
+             * Format: date-time
+             * @description End of the last good run, also before these 30 days. Missing: flo knows of none
+             * @example 2026-12-26T14:50:20Z
+             */
+            last_good_at?: string;
+            /**
+             * @description One of them runs now
+             * @example false
+             */
+            running: boolean;
+            /**
+             * Format: int64
+             * @description How many
+             * @example 4320
+             */
+            runs: number;
+        };
+        /** @description All kinds of routine work. It has no pages. */
+        JobKindList: {
+            items: components["schemas"]["JobKind"][];
+            /**
+             * Format: int64
+             * @description How many kinds
+             * @example 1
+             */
+            total: number;
+        };
         /** @description A page of jobs. */
         JobList: {
             items: components["schemas"]["Job"][];
@@ -9596,7 +9659,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description From next of the page before */
+        /** @description From next of the page before, with the same filters and the same order */
         Cursor: string;
         /** @description Change nothing. Answer with the effect */
         DryRun: boolean;
@@ -9631,10 +9694,12 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list */
+                order?: "name" | "-name" | "role" | "-role" | "last_sign_in" | "-last_sign_in" | "sessions" | "-sessions";
             };
             header?: never;
             path?: never;
@@ -9926,7 +9991,7 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -10111,7 +10176,7 @@ export interface operations {
                 kind?: string;
                 from?: string;
                 to?: string;
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -10174,7 +10239,7 @@ export interface operations {
                 by?: number;
                 from?: string;
                 to?: string;
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -10368,7 +10433,7 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -10647,10 +10712,12 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list */
+                order?: "name" | "-name" | "site" | "-site" | "router" | "-router" | "rate_in" | "-rate_in" | "rate_out" | "-rate_out" | "source" | "-source";
                 site?: number;
             };
             header?: never;
@@ -10892,10 +10959,12 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @example false */
                 accepted?: boolean;
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list */
+                order?: "object" | "-object" | "winner_value" | "-winner_value" | "loser_value" | "-loser_value" | "first_at" | "-first_at";
             };
             header?: never;
             path?: never;
@@ -11036,10 +11105,12 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. shared puts those that come with flo first, then personal ones, then shared ones */
+                order?: "name" | "-name" | "owner" | "-owner" | "shared" | "-shared" | "opened_at" | "-opened_at";
                 /**
                  * @description everyone is for admins
                  * @example shared
@@ -11486,7 +11557,7 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -11750,7 +11821,7 @@ export interface operations {
         parameters: {
             query?: {
                 kind?: string;
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -11928,7 +11999,7 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -11936,8 +12007,8 @@ export interface operations {
                 router?: number;
                 site?: number;
                 role?: components["schemas"]["InterfaceRole"];
-                /** @description name, unless said otherwise */
-                order?: "name" | "traffic";
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. name sorts by router and name. bytes_day and counted_day take 5,000 interfaces at most: 422 when there are more. traffic is -bytes_day */
+                order?: "name" | "-name" | "role" | "-role" | "bytes_day" | "-bytes_day" | "counted_day" | "-counted_day" | "traffic";
             };
             header?: never;
             path?: never;
@@ -12204,7 +12275,7 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description true: those that are open. false: those that are closed. Without it: all */
                 open?: boolean;
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 50, unless said otherwise */
                 limit?: number;
@@ -12427,7 +12498,9 @@ export interface operations {
             query?: {
                 kind?: string;
                 state?: string;
-                /** @description From next of the page before */
+                /** @description notable: what waits or runs, what a person asked for, and the newest failure of work that had no good run since. all, unless said otherwise */
+                view?: "notable" | "all";
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -12448,6 +12521,29 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    listJobKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobKindList"];
+                };
+            };
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             default: components["responses"]["ErrorOther"];
@@ -12513,7 +12609,7 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -12720,10 +12816,12 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. site sorts by the code of the site */
+                order?: "name" | "-name" | "site" | "-site" | "updated_at" | "-updated_at";
                 /** @description Only this site */
                 site?: number;
             };
@@ -12952,7 +13050,7 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -13351,10 +13449,12 @@ export interface operations {
             query?: {
                 /** @example Text to look for in names and codes */
                 find?: components["parameters"]["Find"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list */
+                order?: "name" | "-name" | "public_address" | "-public_address" | "server_address" | "-server_address" | "site" | "-site" | "from" | "-from" | "source" | "-source";
             };
             header?: never;
             path?: never;
@@ -13785,10 +13885,12 @@ export interface operations {
             query?: {
                 /** @example Text to look for in names and codes */
                 find?: components["parameters"]["Find"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list */
+                order?: "prefix" | "-prefix" | "source" | "-source" | "expires" | "-expires" | "updated_by" | "-updated_by";
                 /** @description Only this source. The first one holds CSV rows and edits */
                 source?: number;
                 /**
@@ -13976,10 +14078,12 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. class sorts by class and scope */
+                order?: "prefix" | "-prefix" | "site" | "-site" | "organization" | "-organization" | "class" | "-class" | "bytes_day" | "-bytes_day";
                 site?: number;
                 /** @description 0: ranges with none */
                 organization?: number;
@@ -14067,10 +14171,12 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list */
+                order?: "name" | "-name" | "code" | "-code" | "updated_at" | "-updated_at";
             };
             header?: never;
             path?: never;
@@ -14282,7 +14388,7 @@ export interface operations {
                 router?: number;
                 from?: string;
                 to?: string;
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -14316,10 +14422,12 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. state sorts by never, reporting, silent, unknown, and then disabled. It takes 5,000 routers at most: 422 when there are more */
+                order?: "name" | "-name" | "state" | "-state" | "site" | "-site" | "without_role" | "-without_role" | "interfaces_from" | "-interfaces_from" | "discovered_at" | "-discovered_at";
                 /** @description Only this site */
                 site?: number;
                 /** @description Only silent, losing, sampled or wrong ones */
@@ -15020,7 +15128,7 @@ export interface operations {
     listSettingsVersions: {
         parameters: {
             query?: {
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -15140,10 +15248,12 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list */
+                order?: "code" | "-code" | "kind" | "-kind" | "region" | "-region" | "behind" | "-behind" | "routers" | "-routers" | "ranges" | "-ranges" | "source" | "-source";
                 /** @description Only this region */
                 region?: number;
                 kind?: "field" | "data-center" | "gateway";
@@ -15376,10 +15486,12 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list */
+                order?: "name" | "-name" | "version" | "-version" | "routers" | "-routers" | "updated_at" | "-updated_at";
             };
             header?: never;
             path?: never;
@@ -15801,7 +15913,7 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
@@ -16222,10 +16334,12 @@ export interface operations {
                 find?: components["parameters"]["Find"];
                 /** @description on, unless said otherwise */
                 state?: components["parameters"]["State"];
-                /** @description From next of the page before */
+                /** @description From next of the page before, with the same filters and the same order */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 200, unless said otherwise */
                 limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: the usual order of the list. contacts_week takes 5,000 ranges at most: 422 when there are more */
+                order?: "prefix" | "-prefix" | "reason" | "-reason" | "expires" | "-expires" | "contacts_week" | "-contacts_week";
             };
             header?: never;
             path?: never;

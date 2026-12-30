@@ -18,10 +18,14 @@ var signIn = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
 // otherAdmins is a condition: there is another admin beside x who can sign in.
 const otherAdmins = "SELECT EXISTS (SELECT FROM account WHERE id <> $1 AND role = 'admin' AND disabled_at IS NULL AND deleted_at IS NULL AND password_hash <> '" + NoPassword + "')"
 
+// openSessions counts the sessions of the account x.
+const openSessions = "(SELECT count(*) FROM session o WHERE o.account_id = x.id AND o.expires_at > now())"
+
 func (s *Store) people() {
 	s.Accounts = &Set[apitypes.AccountInput, apitypes.Account]{s: s, kind: "account", op: "Account", table: "account",
-		fields: storedFields + ", x.sign_in, x.name, x.role, x.last_sign_in, (SELECT count(*) FROM session o WHERE o.account_id = x.id AND o.expires_at > now()) AS sessions, (SELECT count(*) FROM token t WHERE t.created_by = x.id AND t.deleted_at IS NULL AND t.expires_at > now()) AS tokens",
+		fields: storedFields + ", x.sign_in, x.name, x.role, x.last_sign_in, " + openSessions + " AS sessions, (SELECT count(*) FROM token t WHERE t.created_by = x.id AND t.deleted_at IS NULL AND t.expires_at > now()) AS tokens",
 		order:  "x.sign_in", find: "concat_ws(' ', x.sign_in, x.name)",
+		sorts:   map[string]string{"name": natural("x.name"), "role": natural("x.role"), "last_sign_in": "x.last_sign_in", "sessions": openSessions},
 		filters: map[string]string{"role": "x.role = @role"},
 		taken:   map[string]string{"account_sign_in_key": "sign_in"},
 		check:   checkAccount,

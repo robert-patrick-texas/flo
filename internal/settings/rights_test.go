@@ -37,7 +37,7 @@ var rights = []struct {
 	{"alert_rule", model.ReadOnly, model.Operator, model.Operator, model.Admin},
 	{"watch", model.Operator, model.Operator, model.Operator, model.Admin},
 	{"range", model.Admin, model.Admin, model.Admin, model.Admin},
-	{"published-server", model.ReadOnly, model.Admin, model.Admin, model.Admin},
+	{"published-server", model.ReadOnly, model.Operator, model.Operator, model.Admin},
 	{"source", model.Admin, model.Admin, model.Admin, model.Admin},
 	{"account", model.Admin, model.Admin, model.Admin, model.Admin},
 }

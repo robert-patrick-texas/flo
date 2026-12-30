@@ -1,6 +1,8 @@
 package api
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -13,9 +15,11 @@ import (
 
 // kind is what the routes of one kind of thing have beside the usual: more filters, and figures that the settings do not hold.
 type kind[Out any] struct {
-	by   func(*call) map[string]any        // filters of the list, by the names of the contract
+	by   filter                            // filters of the list, by the names of the contract
 	fill func(*call, []*Out) error         // what stands beside the settings. It leaves null what it does not know
 	list func(*call) (*listOf[Out], error) // a list of another form, or nil for the usual one
+	keep map[string]func(*Out) bool        // a parameter that chooses by what fill wrote: it gives what stays when the parameter is true
+	sort map[string]func(*Out) *float64    // columns that fill wrote, to sort by. nil: not known
 	open func(*call) (*Out, error)         // reads one, in place of Get
 	skip string                            // operations that the kind does not have, such as "create delete"
 }
@@ -37,11 +41,7 @@ func crud[In, Out any](h handlers, op, plural string, set *settings.Set[In, Out]
 				return l, err
 			}
 		}
-		l, err := listSet(c, set, k.by)
-		if err != nil || k.fill == nil {
-			return l, err
-		}
-		return l, k.fill(c, pointers(l.Items))
+		return listKind(c, set, k, filterOf(c, k.by))
 	}
 	h["get"+op] = func(c *call) (any, error) {
 		if k.open != nil {
@@ -86,25 +86,18 @@ func changes[In, Out any](h handlers, op string, set *settings.Set[In, Out], dre
 	}
 }
 
-func listSet[In, Out any](c *call, set *settings.Set[In, Out], by func(*call) map[string]any) (*listOf[Out], error) {
-	f := settings.Filter{Find: c.text("find"), State: c.text("state"), Cursor: c.text("cursor"), Limit: int(c.number("limit"))}
+func filterOf(c *call, by filter) settings.Filter {
+	f := settings.Filter{Find: c.text("find"), State: c.text("state"), Order: c.text("order"), Cursor: c.text("cursor"), Limit: int(c.number("limit"))}
 	if by != nil {
 		f.By = by(c)
 	}
-	p, err := set.List(c.ctx(), c.actor(), f)
-	if err != nil {
-		return nil, err
-	}
-	return &listOf[Out]{p.Items, p.Next, p.Total}, nil
+	return f
 }
 
-// all reads every page of a list, for a filter that the settings database cannot answer.
-func all[In, Out any](c *call, set *settings.Set[In, Out], by func(*call) map[string]any) ([]Out, error) {
-	out, f := []Out{}, settings.Filter{Find: c.text("find"), State: c.text("state"), Limit: 1000}
-	if by != nil {
-		f.By = by(c)
-	}
-	for {
+// all reads every page of a list.
+func all[In, Out any](c *call, set *settings.Set[In, Out], f settings.Filter) ([]Out, error) {
+	out := []Out{}
+	for f.Cursor, f.Limit = "", 1000; ; {
 		p, err := set.List(c.ctx(), c.actor(), f)
 		if err != nil {
 			return nil, err
@@ -112,7 +105,74 @@ func all[In, Out any](c *call, set *settings.Set[In, Out], by func(*call) map[st
 		if out = append(out, p.Items...); p.Next == "" {
 			return out, nil
 		}
-		f.Cursor = p.Next
+		f.Cursor, f.Logged = p.Next, true // the audit has this look
+	}
+}
+
+const maxSorted = 5000
+
+// listKind gives a page of a list. When figures choose or sort it, flo-api reads the whole list: the settings database does not have them.
+func listKind[In, Out any](c *call, set *settings.Set[In, Out], k kind[Out], f settings.Filter) (*listOf[Out], error) {
+	column, down := strings.CutPrefix(f.Order, "-")
+	value := k.sort[column]
+	if value != nil {
+		f.Order, f.Most = "", maxSorted
+	}
+	var keep func(*Out) bool
+	for name, is := range k.keep {
+		if c.yes(name) {
+			keep = is
+		}
+	}
+	fill := func(items []Out) error {
+		if k.fill == nil {
+			return nil
+		}
+		return k.fill(c, pointers(items))
+	}
+	if value == nil && keep == nil {
+		p, err := set.List(c.ctx(), c.actor(), f)
+		if err != nil {
+			return nil, err
+		}
+		return &listOf[Out]{p.Items, p.Next, p.Total}, fill(p.Items)
+	}
+	items, err := all(c, set, f)
+	if err != nil {
+		return nil, err
+	}
+	if err := fill(items); err != nil {
+		return nil, err
+	}
+	if keep != nil {
+		items = slices.DeleteFunc(items, func(x Out) bool { return !keep(&x) })
+	}
+	if value != nil {
+		sortBy(items, func(x Out) *float64 { return value(&x) }, down)
+	}
+	return page(c, items)
+}
+
+// sortBy sorts by a number, and leaves rows with the same one as they are. What is not known stands last, whichever way it goes.
+func sortBy[T any](list []T, value func(T) *float64, down bool) {
+	type row struct {
+		of      T
+		by      float64
+		unknown int
+	}
+	rows := make([]row, len(list))
+	for i, x := range list {
+		rows[i] = row{of: x, unknown: 1}
+		if v := value(x); v != nil {
+			rows[i].by, rows[i].unknown = *v, 0
+		}
+		if down {
+			rows[i].by = -rows[i].by
+		}
+	}
+	slices.SortStableFunc(rows, func(a, b row) int { return cmp.Or(a.unknown-b.unknown, cmp.Compare(a.by, b.by)) })
+	for i := range rows {
+		list[i] = rows[i].of
 	}
 }
 

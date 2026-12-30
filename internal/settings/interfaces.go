@@ -23,6 +23,8 @@ func (s *Store) interfaces() *Set[apitypes.InterfaceInput, apitypes.Interface] {
 			` + ref("router", "o.id", "o.name", "NULL") + " AS router, " + refSite + " AS site",
 		from:  "JOIN router o ON o.id = x.router_id LEFT JOIN site s ON s.id = o.site_id",
 		order: "concat_ws(' ', o.name, x.name)", find: "concat_ws(' ', x.name, x.description, o.name, s.code)",
+		sorts: map[string]string{"name": natural("concat_ws(' ', o.name, x.name)"),
+			"role": inTurn("x.role", "router", "cloud", "tunnel", "firewall", "outside", "not-set", "unused", "hosts", "wan")}, // as the page words them, from Another router to WAN
 		filters: map[string]string{"router": "x.router_id = @router", "site": "o.site_id = @site", "role": "x.role = @role"},
 		uses:    used("circuit", "circuit", "name", "o.interface_id = {id}"),
 		check:   checkInterface,

@@ -58,7 +58,7 @@ func urgency(a apitypes.Alert) int {
 }
 
 func (s *Server) wallSites(c *call) (any, error) {
-	sites, err := all(c, s.Settings.Sites, nil)
+	sites, err := all(c, s.Settings.Sites, filterOf(c, nil))
 	if err != nil {
 		return nil, err
 	}

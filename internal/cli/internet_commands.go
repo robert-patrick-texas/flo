@@ -113,7 +113,7 @@ func internetServers(a *App) *cobra.Command {
 		case len(q.Focus.Selection) > 0 || q.Focus.Search != "":
 			t.Notes = append(t.Notes, "No published server has this site or address. Take it away to see all of them.")
 		default:
-			t.Notes = append(t.Notes, "No server was published in this period. An admin adds them, or imports them: flo import published-servers FILE.")
+			t.Notes = append(t.Notes, "No server was published in this period. Operators and admins add them on the page Published servers. An admin can import them: flo import published-servers FILE.")
 		}
 		if x.Total > int64(len(x.Items)) {
 			t.Notes = append(t.Notes, "These are the busiest "+format.Count(float64(len(x.Items)))+" of "+format.Count(float64(x.Total))+".")

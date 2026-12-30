@@ -384,8 +384,8 @@ components:
     Cursor:
       name: cursor
       in: query
-      description: From next of the page before
-      schema: {type: string, maxLength: 200}
+      description: From next of the page before, with the same filters and the same order
+      schema: {type: string, maxLength: 5000}
 
     Limit:
       name: limit
