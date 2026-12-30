@@ -316,4 +316,31 @@ func TestWhole(t *testing.T) {
 	if err != nil || len(runs[edge]) != 1 || !runs[edge][0].To.Equal(at(14, 54)) || late[edge] != 28*time.Minute+30*time.Second || late[inside] != 0 {
 		t.Errorf("%+v, late %v, %v", runs, late, err)
 	}
+	// Another part of the router sends templates alone. Its silence says nothing, and that of a part that had flows does.
+	part := func(domain uint32, records int, until time.Time) {
+		var rows []string
+		for m := at(12, 0); m.Before(at(15, 0)); m = m.Add(time.Minute) {
+			if !m.Before(until) {
+				records = 0
+			}
+			rows = append(rows, row(m.Unix(), edge, domain, dc1, 1, true, records, 1))
+		}
+		load(t, p, "router_1m", "time UInt32, router UInt32, domain UInt32, site UInt32, collector UInt16, reporting Bool, records UInt64, sampling UInt32", rows)
+	}
+	q = querier(p, s, func(o *Options) {
+		clock := new(model.TestClock)
+		clock.Set(at(14, 40))
+		o.Clock = clock
+	})
+	for _, x := range []struct {
+		domain  uint32
+		records int
+		want    time.Time
+	}{{7, 0, at(14, 50)}, {8, 50, at(14, 37)}} {
+		part(x.domain, x.records, at(14, 30))
+		runs, _, err := q.Whole(t.Context(), operator, []uint32{edge}, at(14, 0), at(14, 50))
+		if err != nil || len(runs[edge]) != 1 || !runs[edge][0].To.Equal(x.want) {
+			t.Errorf("with the part %d: %+v, want an end at %s, %v", x.domain, runs, x.want, err)
+		}
+	}
 }

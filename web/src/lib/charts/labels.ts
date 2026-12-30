@@ -4,7 +4,7 @@ import type { Part } from '../state/terms.ts';
 import { roomy } from '../state/window.ts';
 import { clock, DAY, day, length, period, ticks, when, type Tick } from '../time.ts';
 import { isCut, placeOf, PLAIN, type Band, type Series } from './series.ts';
-import { meet, place, valuesOf, yOf, type Box, type Side } from './stack.ts';
+import { meet, place, valuesOf, yOf, type Box, type Run, type Side } from './stack.ts';
 
 interface Frame {
 	x: (i: number) => number;
@@ -150,10 +150,7 @@ function covered(side: Side, box: Box, x: (i: number) => number): number {
 /** The least room between two words on one line. */
 const ROOM = 8;
 
-/**
- * Beside the first gap, on the side where the words cover the least of the bands. Near the name of the direction they stand just past
- * it. They never go past the words in keep.
- */
+/** Beside the longest gap that has room for the words. */
 export function gapSpot(
 	side: Side,
 	text: string,
@@ -161,8 +158,27 @@ export function gapSpot(
 	keep: readonly Box[],
 	head?: Box
 ): Words | null {
-	const gap = side.gaps[0];
-	if (!gap || text === '') return null;
+	if (text === '') return null;
+	const long = ([a, b]: Run): number => b - a;
+	for (const gap of side.gaps.toSorted((a, b) => long(b) - long(a))) {
+		const spot = besideGap(gap, side, text, f, keep, head);
+		if (spot) return spot;
+	}
+	return null;
+}
+
+/**
+ * Beside one gap, on the side where the words cover the least of the bands. Near the name of the direction they stand just past
+ * it. They never go past the words in keep.
+ */
+function besideGap(
+	gap: Run,
+	side: Side,
+	text: string,
+	f: Frame,
+	keep: readonly Box[],
+	head?: Box
+): Words | null {
 	const room = ROOM * f.size;
 	const near = (k: Box, b: Box) => meet(k, { ...b, x0: b.x0 - room, x1: b.x1 + room });
 	let best: (Words & { cost: number }) | null = null;

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/flogen"
@@ -297,6 +298,22 @@ func TestOlderFlowsKeepTheOlderServer(t *testing.T) {
 	b.load("published-servers", head+"Portal,tcp,198.51.100.80,443,192.0.2.216,8443,\n")
 	if got := b.text("SELECT string_agg(host(server_address) || ' ' || upper_inf(valid), ', ' ORDER BY lower(valid)) FROM published_server"); got != "192.0.2.215 false, 192.0.2.216 true" {
 		t.Error(got)
+	}
+}
+
+// An operator ends a server with a time in to. A file that says something new about the server does not take that away.
+func TestAnImportKeepsTheEndOfAServer(t *testing.T) {
+	b := newBench(t)
+	b.load("sites", sitesFile)
+	const row = "application,protocol,public_address,public_port,server_address,server_port,site\nPortal,tcp,198.51.100.80,443,192.0.2.215,8443,"
+	b.load("published-servers", row+"\n")
+	end := time.Now().UTC().Add(7 * 24 * time.Hour).Truncate(time.Second)
+	_, _, err := b.store.Servers.Update(b.ctx, b.operator, int64(b.count("SELECT id FROM published_server")), 1, apitypes.PublishedServerInput{
+		Name: "Portal", Protocol: 6, PublicAddress: "198.51.100.80", PublicPort: 443, ServerAddress: "192.0.2.215", ServerPort: 8443, To: end}, false)
+	must(t, err)
+	b.load("published-servers", row+"DC1\n")
+	if n := b.count("SELECT count(*) FROM published_server p JOIN site s ON s.id = p.site_id WHERE s.code = 'DC1' AND upper(p.valid) = $1", end); n != 1 {
+		t.Error("the server lost its end: " + b.text("SELECT valid::text FROM published_server"))
 	}
 }
 

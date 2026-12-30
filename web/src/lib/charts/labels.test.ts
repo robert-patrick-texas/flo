@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { setZone } from '../time.ts';
 import { chosen, gapSpot, headSpot, namesOf, peakSpot, saying } from './labels.ts';
 import { seriesOf, type Band, type Series } from './series.ts';
-import { meet, sides } from './stack.ts';
+import { meet, sides, type Box } from './stack.ts';
 
 const n = 200;
 const flat = (v: number) => new Array<number>(n).fill(v);
@@ -105,6 +105,24 @@ test('the words of a gap near an edge stand clear of the name of the direction',
 	const near = { ...down!, gaps: [[12, 16]] as const };
 	const peak = { x0: left.x1 + 20, x1: left.x1 + 120, y0: left.y0, y1: left.y1 };
 	expect(gapSpot(near as never, words, frame, [peak], left)).toBeNull();
+});
+
+test('the longest gap with room has the words', () => {
+	const of = (gaps: readonly (readonly [number, number])[], keep: readonly Box[] = []) =>
+		gapSpot({ ...all[0]!, gaps } as never, 'No data', frame, keep);
+	const [short, long, late] = [
+		[60, 62],
+		[100, 120],
+		[150, 155]
+	] as const;
+	expect(of([short, long, late])).toEqual(of([long]));
+	// The peak takes the place on both sides of the longest one, and then on both sides of the next.
+	const peak = (a: number, b: number): Box => ({ x0: frame.x(a), x1: frame.x(b), y0: 0, y1: 60 });
+	expect(of([long], [peak(90, 130)])).toBeNull();
+	expect(of([short, long, late], [peak(90, 130)])).toEqual(of([late]));
+	expect(of([short, long, late], [peak(90, 165)])).toEqual(of([short]));
+	// Of two that are as long, the first.
+	expect(of([[20, 25], late])).toEqual(of([[20, 25]]));
 });
 
 test('the words of a gap go where they cover no band', () => {

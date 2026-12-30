@@ -196,9 +196,10 @@ type Run struct{ From, To time.Time }
 // mostRuns is how many pieces of time are read. A router that is cut into more has no verdict for the rest.
 const mostRuns = 100_000
 
-// Whole gives the times in which each router sent everything that it saw, so that "it saw nothing" means that nothing was there. A new
-// minute without a packet counts only when its silence would show. late is how much longer than others a router takes to report a long
-// transfer, by its timeouts: so much more after the end is read.
+// Whole gives the times in which each router sent everything that it saw, so that "it saw nothing" means that nothing was there. Of the
+// newest minutes those count in which the router sent, and in which no part of it is silent that had flows in the hour before: a part that
+// sends only templates is silent as a rule. late is how much longer than others a router takes to report a long transfer, by its timeouts:
+// so much more after the end is read.
 func (q *Querier) Whole(ctx context.Context, v model.Viewer, routers []uint32, from, to time.Time) (out map[uint32][]Run, late map[uint32]time.Duration, err error) {
 	out, late = map[uint32][]Run{}, map[uint32]time.Duration{}
 	if len(routers) == 0 || !from.Before(to) {
@@ -215,11 +216,14 @@ func (q *Querier) Whole(ctx context.Context, v model.Viewer, routers []uint32, f
 			more := max(0, reach(t)-reach(timeouts{active: onTime}))
 			late[id], p.to = time.Duration(more)*time.Millisecond, max(p.to, to.UnixMilli()+more)
 		}
+		known := model.Known(q.o.Clock.Now())
+		silent := "packets + records = 0 AND (router, domain) IN (SELECT router, domain FROM router_1m WHERE time >= " + a.seconds(known.Add(-time.Hour).Unix()) + " AND time < " + a.seconds(known.Unix()) +
+			" AND records > 0 AND router IN " + a.ids(routers) + ")"
 		rows, err := rowsBy[struct {
 			Router uint32
 			A, Z   int64
 		}](ctx, q, "SELECT router, min(t) AS a, max(t) + 60 AS z FROM (SELECT router, t, t - 60 * row_number() OVER (PARTITION BY router ORDER BY t) AS g FROM (SELECT router, toInt64(toUnixTimestamp(time)) AS t FROM router_1m FINAL WHERE "+
-			p.minutes(a)+" AND router IN "+a.ids(routers)+" GROUP BY router, time HAVING "+routerShare+" = 1 AND (min(packets + records) > 0 OR time < "+a.seconds(model.Known(q.o.Clock.Now()).Unix())+"))) GROUP BY router, g ORDER BY router, a LIMIT "+itoa(mostRuns), a)
+			p.minutes(a)+" AND router IN "+a.ids(routers)+" GROUP BY router, time HAVING "+routerShare+" = 1 AND (sum(packets + records) > 0 AND countIf("+silent+") = 0 OR time < "+a.seconds(known.Unix())+"))) GROUP BY router, g ORDER BY router, a LIMIT "+itoa(mostRuns), a)
 		for _, r := range rows {
 			out[r.Router] = append(out[r.Router], Run{time.Unix(r.A, 0).UTC(), time.Unix(r.Z, 0).UTC()})
 		}

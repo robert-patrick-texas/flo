@@ -133,6 +133,7 @@ type server struct {
 	Site          string
 	From          time.Time
 	Source        string
+	To            time.Time // zero: no end
 }
 
 func serverKey(protocol int64, public string, port int64) string {
@@ -140,7 +141,7 @@ func serverKey(protocol int64, public string, port int64) string {
 }
 
 func (s *server) input() apitypes.PublishedServerInput {
-	return apitypes.PublishedServerInput{Name: s.Name, Protocol: s.Protocol, PublicAddress: s.PublicAddress, PublicPort: s.PublicPort, ServerAddress: s.ServerAddress, ServerPort: s.ServerPort, SiteId: s.SiteID, From: s.From}
+	return apitypes.PublishedServerInput{Name: s.Name, Protocol: s.Protocol, PublicAddress: s.PublicAddress, PublicPort: s.PublicPort, ServerAddress: s.ServerAddress, ServerPort: s.ServerPort, SiteId: s.SiteID, From: s.From, To: s.To}
 }
 
 // servers writes the servers behind the firewall. When a public port leads to another server now, the old mapping ends and a new
@@ -150,7 +151,7 @@ func (c *change) servers(ctx context.Context, list []model.ImportedServer) error
 		return nil
 	}
 	have, err := all(ctx, c.tx, func(s *server) string { return serverKey(s.Protocol, s.PublicAddress, s.PublicPort) }, `SELECT p.id, p.name, p.protocol::bigint, host(p.public_address), p.public_port::bigint, host(p.server_address), p.server_port::bigint,
-		p.site_id, coalesce(s.code, ''), lower(p.valid), p.source FROM published_server p LEFT JOIN site s ON s.id = p.site_id WHERE p.deleted_at IS NULL AND p.valid @> now()`)
+		p.site_id, coalesce(s.code, ''), lower(p.valid), p.source, coalesce(upper(p.valid), '0001-01-01Z') FROM published_server p LEFT JOIN site s ON s.id = p.site_id WHERE p.deleted_at IS NULL AND p.valid @> now()`)
 	if err != nil {
 		return err
 	}
@@ -213,9 +214,8 @@ func (c *change) server(ctx context.Context, s model.ImportedServer, old *server
 	}
 	return c.try(ctx, s.Line, object, func() error {
 		if old != nil && after["server"] == "" {
-			in := want.input()
-			in.From = old.From
-			_, err := c.store.Servers.UpdateIn(ctx, c.tx, old.ID, settings.Newest, in)
+			want.From, want.To = old.From, old.To // a file knows neither
+			_, err := c.store.Servers.UpdateIn(ctx, c.tx, old.ID, settings.Newest, want.input())
 			return err
 		}
 		if old != nil {
