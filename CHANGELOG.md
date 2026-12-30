@@ -2,6 +2,55 @@
 
 What changed for the people who run and use flo. The newest version comes first.
 
+## 0.3.0 - 2026-12-30
+
+This release keeps the flows within the space that you give them, and lets you give names to hosts. **There is no way back to 0.2.0 after this update:** see Additional Notes.
+
+### New
+
+- **Two more limits for the disk.** `retention.disk_free` keeps an amount free, such as 100 GB. `retention.max_size` is the most that the flows and their summaries take. Both are off as shipped, and the strictest one of the three counts.
+- **flo shortens a summary when nothing else helps.** When only the newest day of flow records is left and a limit is still exceeded, the oldest part of the largest summary goes. 7 days by the minute always stay, and so do this month and the last one by the hour. The pages say from when on they have numbers.
+- **Collector health shows the space for the flows:** which limit holds and how near it is, what flow records and summaries take, how many days of flow records are there, and for how many days there is space.
+- **Remove older flow records yourself:** `flo flows remove --before DATE`, with `--summaries` for the older part of the summaries too. Only an admin can. flo shows first what would go, and the audit keeps who did it and why. It also works when no router sends.
+- **Host names, a page under Definitions.** It lists the name of each address, and where it comes from. Operators and admins give a host a name of their own, also one outside. A given name wins over the one from a name server, on every page and in a search, and flo then asks no name server about that host.
+- **Import names of hosts from a CSV** with the columns `address` and `name`, up to 200,000 rows: under Admin, Imports, or with `flo import hosts`. `flo import download hosts` gives the file.
+- **Clear looked-up names,** all or those in a range, on the page Host names or with `flo names clear`. flo then asks the name servers again. Only an admin can, and given names stay.
+- **`worker.names_kept`** says how long a looked-up name is good before flo asks again: 1 hour to 90 days, 7 days as shipped.
+- **Four figures for Prometheus:** `flo_flow_limit_bytes`, `flo_flow_limit_used_bytes`, `flo_flow_record_days` and `flo_flow_record_days_wanted`.
+
+### Changed
+
+- **To reach the limit of the disk is no longer a fault.** The warning "The flow disk is full in less than a week" is gone. flo warns when it keeps fewer days of flow records than `retention.flow_days` asks for. `flo doctor` reports an error when flo had to shorten a summary, or when nothing more can go.
+- **When other files fill the disk,** flo removes nothing if all that it may remove takes less than a tenth of the used space. Before, only the flow records counted for this.
+- **The demo network gives way before your own flows do,** also while nobody looks at it.
+- **When flo removes data early, it says by how much the limit was exceeded.** `flo spool status` shows it.
+- **The warning about a failed correction of stored flows says which one it was:** its kind, its time, and why flo started it.
+- **flo asks first for the names of the hosts that wait the longest,** so each host with traffic gets its turn.
+
+### Fixed
+
+- **A good correction of stored flows no longer hides a failed one** of another kind, or for something else, over the same time. The warning stays until the same work is done.
+- **`flo tag add` refuses a search that it cannot use before it starts,** also with `--dry-run`. Before, the job failed and its warning stayed.
+- **After the clock of the server had been ahead, a full disk no longer removes the flow records of today.**
+- **At midnight flo no longer removes one day too many** when the disk is near its limit.
+- **A damaged file in the spool no longer keeps flo from sending lost flows again.**
+- **When flow records go while a correction of stored flows runs, the summaries of those days stay as they were.** Before, they could lose traffic.
+- **The days that are left on the disk are right again after a start.** They were far too few when the first minute of a collector had no measure of the disk.
+- **Lists, the plan of an import and Data quality show no amount for a time whose flow records went early.** Before, they showed what was left as if it were all.
+- **Compare says "No longer kept" when nothing is left of the other period.** Before, it said that the line did not load, and "Try again" never helped.
+- **A name that is none, such as `..`, is no longer taken** from a name server.
+- **An import of published servers or AS data no longer offers "Take it back":** that never worked. Correct single things on their pages.
+
+### Additional Notes
+
+- **There is no way back to 0.2.0.** `flo self-update --rollback` refuses it and changes nothing. An update that fails still goes back by itself. To keep a second way, run `sudo flo backup` before the update: `flo restore` on a new server with 0.2.0 brings the settings back, and no flows.
+- **`disk_days_left` has a new meaning,** in the API and as `flo_disk_days_left` for Prometheus: the days until flo begins to remove data early, and no longer until the disk is full. 0 means that the limit is reached, which is no fault. Change an alarm that you built on it.
+- **`flo status` calls the same figure SPACE FOR,** and no longer DISK FULL IN.
+- **The table `removed_day` in the flow database gets no more rows.** The new table `removed_part` lists all that went early. Change your own questions to the database that read the old one.
+- **Operators have a new right:** they give names to hosts and change them. Before you update, look at which people and which tokens have this role, under Admin, Users and Admin, Tokens.
+- flo keeps a looked-up name that it no longer asks for 120 days, and not 90.
+- TypeScript stays at version 6 for now, because the tools of Svelte do not take version 7 yet.
+
 ## 0.2.0 - 2026-12-30
 
 This release sorts long lists in full, lets operators look after the published servers, and shows first the jobs that need a look.
