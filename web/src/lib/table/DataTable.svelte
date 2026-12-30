@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { SortValue } from './sort.ts';
 
-	export interface Col<R> {
+	interface Head<R> {
 		id: string;
 		name: string;
 		/** The words of a cell. */
@@ -10,14 +10,15 @@
 		/** Or its content, for a badge, a switch or a button. */
 		cell?: Snippet<[R]>;
 		href?: (row: R) => string | undefined;
-		/** Without it the column cannot be sorted. */
-		sort?: (row: R) => SortValue;
 		right?: boolean;
 		/** Its words stay on one line, such as a time. */
 		whole?: boolean;
 		/** Goes first on a small screen. */
 		minor?: boolean;
 	}
+	/** Without `sort` a column cannot be sorted. Where the server sorts too, O has the names that it knows. */
+	export type Col<R, O extends string = string> = Head<R> &
+		({ sort?: undefined } | { id: O; sort: (row: R) => SortValue });
 </script>
 
 <script lang="ts" generics="R">
@@ -36,7 +37,7 @@
 		height?: number;
 		/** The column that sorts at first. "-3" is column 3, the largest first. */
 		order?: string;
-		/** The list comes in pages, so the server sorts it. */
+		/** The rows come in this order, and are not sorted here. */
 		onorder?: (order: string) => void;
 		/** In the place of the rows, when there are none. */
 		nothing?: string;
@@ -67,7 +68,9 @@
 		// Numbers begin with the largest, and names with A.
 		order = was ? (down ? c.id : `-${c.id}`) : c.right ? `-${c.id}` : c.id;
 		onorder?.(order);
+		box?.scrollTo({ top: 0 });
 	}
+	let box = $state<HTMLElement>();
 	/** Whether more of it stands at the right: there it fades. */
 	let cut = $state(false);
 	function watch(el: HTMLElement): () => void {
@@ -86,6 +89,7 @@
 <div
 	class={['scroll', { cut }]}
 	{@attach watch}
+	bind:this={box}
 	style:max-height={height ? `${height}px` : undefined}
 	tabindex="0"
 	role="region"

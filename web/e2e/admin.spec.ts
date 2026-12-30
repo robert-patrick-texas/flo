@@ -217,28 +217,30 @@ test('interfaces get the role that their description suggests, and older flows t
 	await expect(page.getByText('Choose interfaces first.')).toBeVisible();
 });
 
-test('a list in pages is not sorted by what is here, and brings the rest', async ({ page }) => {
-	await page.route('**/api/v1/circuits?*', async (route) => {
+test('a list that the server does not sort has no order until all of it is here', async ({
+	page
+}) => {
+	await page.route('**/api/v1/imports?*', async (route) => {
 		const url = new URL(route.request().url());
 		const second = url.searchParams.get('cursor') === 'more';
 		url.searchParams.delete('cursor');
 		const response = await route.fetch({ url: url.href });
-		const { items } = (await response.json()) as Schema['CircuitList'];
+		const [one] = ((await response.json()) as Schema['ImportList']).items;
+		const some = (...ids: number[]) => ids.map((id) => ({ ...one, id, name: `file-${id}.csv` }));
 		await route.fulfill({
 			response,
-			json: second
-				? { items: items.slice(2, 4), total: 4 }
-				: { items: items.slice(0, 2), total: 4, next: 'more' }
+			json: second ? { items: some(2, 1), total: 4 } : { items: some(4, 3), total: 4, next: 'more' }
 		});
 	});
-	await open(page, '/admin/circuits');
-	const table = page.getByRole('region', { name: 'Circuits' }).getByRole('table');
+	await open(page, '/admin/imports');
+	const table = page.getByRole('region', { name: 'Past imports' }).getByRole('table');
 	await expect(page.getByText('Showing 2 of 4')).toBeVisible();
 	await expect(table.locator('th button')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Show more' }).click();
 	await expect(table.locator('tbody tr')).toHaveCount(4);
 	await expect(page.getByText('Showing 2 of 4')).toHaveCount(0);
-	await expect(table.locator('th button')).not.toHaveCount(0);
+	await table.getByRole('button', { name: 'Import' }).click();
+	await expect(table.locator('tbody tr').first()).toContainText('file-1.csv');
 });
 
 test('only what is said in flo can be changed here', async ({ page }) => {

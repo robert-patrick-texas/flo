@@ -8,7 +8,7 @@
 	import Filter from '#lib/admin/Filter.svelte';
 	import Find from '#lib/admin/Find.svelte';
 	import Listing from '#lib/admin/Listing.svelte';
-	import { shownState, usePages } from '#lib/admin/lists.ts';
+	import { type OrderOf, shownState, usePages } from '#lib/admin/lists.ts';
 	import Remove from '#lib/admin/Remove.svelte';
 	import Title from '#lib/admin/Title.svelte';
 	import { KEEPERS } from '#lib/admin/words.ts';
@@ -19,10 +19,11 @@
 	import { at } from '#lib/time.ts';
 
 	type Row = Schema['Dashboard'];
+	type Order = OrderOf<'/dashboards'>;
 	let find = $state('');
 	let turning = $state.raw<Row | null>(null);
 	let removing = $state.raw<Row | null>(null);
-	const dashboards = usePages(
+	const dashboards = usePages<Row, Order>(
 		() => ['dashboards', 'everyone', find, shownState()],
 		(page, signal) =>
 			api.GET('/dashboards', {
@@ -35,7 +36,8 @@
 					}
 				},
 				signal
-			})
+			}),
+		'name'
 	);
 	const use = useGet(
 		() => ['page-use'],
@@ -43,12 +45,12 @@
 	);
 	const shared = (r: Row): string =>
 		r.builtin ? 'Comes with flo' : r.shared ? 'Shared' : 'Personal';
-	const cols: Col<Row>[] = [
+	const cols: Col<Row, Order>[] = [
 		{ id: 'name', name: 'Dashboard', cell: name, sort: (r) => r.name },
 		{ id: 'owner', name: 'Owner', text: (r) => r.owner, sort: (r) => r.owner },
 		{ id: 'shared', name: 'For', text: shared, sort: shared },
 		{
-			id: 'opened',
+			id: 'opened_at',
 			name: 'Last opened',
 			whole: true,
 			text: (r) => at(r.opened_at),
@@ -80,7 +82,6 @@
 	ask={dashboards}
 	{cols}
 	key={(r) => String(r.id)}
-	order="name"
 	nothing={find ? `No dashboard has "${find}" in it.` : 'No dashboard in this list.'}
 >
 	{#snippet filters()}

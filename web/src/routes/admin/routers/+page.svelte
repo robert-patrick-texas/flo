@@ -6,12 +6,13 @@
 	import Filter from '#lib/admin/Filter.svelte';
 	import Find from '#lib/admin/Find.svelte';
 	import Listing from '#lib/admin/Listing.svelte';
-	import { chosenWords, MOST, shownState, usePages } from '#lib/admin/lists.ts';
+	import { chosenWords, MOST, type OrderOf, shownState, usePages } from '#lib/admin/lists.ts';
 	import { Picks } from '#lib/admin/picks.ts';
 	import RouterForm from '#lib/admin/RouterForm.svelte';
 	import Senders from '#lib/admin/Senders.svelte';
 	import Title from '#lib/admin/Title.svelte';
 	import { KEEPERS, NAMERS, STATES } from '#lib/admin/words.ts';
+	import { distinct } from '#lib/explore/distinct.ts';
 	import { count, plural } from '#lib/format.ts';
 	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
@@ -20,12 +21,13 @@
 	import { at } from '#lib/time.ts';
 
 	type Row = Schema['Router'];
+	type Order = OrderOf<'/routers'>;
 	let find = $state('');
 	let adding = $state(false);
 	const chosen = new Picks();
 	const change = new Change();
 	const only = $derived(focus.option('only'));
-	const routers = usePages(
+	const routers = usePages<Row, Order>(
 		() => ['routers', find, shownState(), only],
 		(page, signal) =>
 			api.GET('/routers', {
@@ -38,10 +40,12 @@
 					}
 				},
 				signal
-			})
+			}),
+		'name'
 	);
+	const rows = $derived(distinct(routers.data?.items ?? [], (r) => String(r.id)));
 	/** Only those that are still on the page: nobody asks a router that they do not see. */
-	const picked = $derived((routers.data?.items ?? []).filter((r) => chosen.has(r.id)));
+	const picked = $derived(rows.filter((r) => chosen.has(r.id)));
 	const some = $derived(picked.length > 0 && picked.length <= MOST);
 	async function discover(): Promise<void> {
 		const ids = picked.map((r) => r.id);
@@ -54,26 +58,32 @@
 			link: { href: rooted('/admin/jobs'), text: 'Jobs' }
 		});
 	}
-	const cols: Col<Row>[] = [
+	const cols: Col<Row, Order>[] = [
 		{ id: 'pick', name: 'Choose', cell: pick },
 		{ id: 'name', name: 'Router', cell: name, sort: (r) => r.name },
 		{ id: 'state', name: 'State', cell: state, sort: (r) => (r.enabled ? r.health.state : 'z') },
 		{ id: 'site', name: 'Site', text: (r) => r.site.name, sort: (r) => r.site.name },
 		{
-			id: 'interfaces',
+			id: 'without_role',
 			name: 'Interfaces',
 			cell: interfaces,
 			sort: (r) => r.without_role,
 			right: true
 		},
 		{
-			id: 'from',
+			id: 'interfaces_from',
 			name: 'Names from',
 			text: (r) => NAMERS.find((n) => n.value === r.interfaces_from)?.name ?? '',
 			sort: (r) => r.interfaces_from,
 			minor: true
 		},
-		{ id: 'asked', name: 'Last asked', cell: asked, sort: (r) => r.discovered_at, minor: true }
+		{
+			id: 'discovered_at',
+			name: 'Last asked',
+			cell: asked,
+			sort: (r) => r.discovered_at,
+			minor: true
+		}
 	];
 </script>
 
@@ -113,7 +123,6 @@
 	ask={routers}
 	{cols}
 	key={(r) => String(r.id)}
-	order="name"
 	chosen={(r) => chosen.has(r.id)}
 	nothing={find
 		? `No router has "${find}" in it.`

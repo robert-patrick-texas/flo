@@ -6,7 +6,7 @@
 	import Filter from '#lib/admin/Filter.svelte';
 	import Find from '#lib/admin/Find.svelte';
 	import Listing from '#lib/admin/Listing.svelte';
-	import { usePages } from '#lib/admin/lists.ts';
+	import { type OrderOf, usePages } from '#lib/admin/lists.ts';
 	import Title from '#lib/admin/Title.svelte';
 	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
@@ -15,14 +15,16 @@
 	import { at } from '#lib/time.ts';
 
 	type Row = Schema['Conflict'];
+	type Order = OrderOf<'/conflicts'>;
 	let find = $state('');
 	const accepted = $derived(focus.option('seen') === '1');
 	const client = useQueryClient();
 	const change = new Change();
-	const conflicts = usePages(
+	const conflicts = usePages<Row, Order>(
 		() => ['conflicts', find, accepted],
 		(page, signal) =>
-			api.GET('/conflicts', { params: { query: { ...page, find, accepted } }, signal })
+			api.GET('/conflicts', { params: { query: { ...page, find, accepted } }, signal }),
+		''
 	);
 	async function settle(r: Row, use: 'winner' | 'loser'): Promise<void> {
 		const done = await change.during(async () => {
@@ -38,12 +40,12 @@
 				: `${r.object} has ${r.field} ${r.loser_value} now, as an edit in flo.`
 		);
 	}
-	const cols: Col<Row>[] = [
+	const cols: Col<Row, Order>[] = [
 		{ id: 'object', name: 'What', cell: what, sort: (r) => r.object },
-		{ id: 'winner', name: 'In force', cell: winner, sort: (r) => r.winner_value },
-		{ id: 'loser', name: 'Also said', cell: loser, sort: (r) => r.loser_value },
+		{ id: 'winner_value', name: 'In force', cell: winner, sort: (r) => r.winner_value },
+		{ id: 'loser_value', name: 'Also said', cell: loser, sort: (r) => r.loser_value },
 		{
-			id: 'since',
+			id: 'first_at',
 			name: 'Since',
 			whole: true,
 			text: (r) => at(r.first_at),

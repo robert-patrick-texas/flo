@@ -6,7 +6,7 @@
 	import Acts from './Acts.svelte';
 	import Badge from './Badge.svelte';
 	import Listing from './Listing.svelte';
-	import { usePages, useSites } from './lists.ts';
+	import { type OrderOf, type PageQuery, usePages, useSites } from './lists.ts';
 	import PlaceForm from './PlaceForm.svelte';
 	import Remove from './Remove.svelte';
 	import { at } from '../time.ts';
@@ -14,29 +14,39 @@
 	let { kind, adding = $bindable(false) }: { kind: 'region' | 'location'; adding?: boolean } =
 		$props();
 	type Row = Schema['Region'] | Schema['Location'];
+	type OfRegions = OrderOf<'/regions'>;
+	type OfLocations = OrderOf<'/locations'>;
 	const isRegion = $derived(kind === 'region');
 	let editing = $state.raw<Row | null>(null);
 	let removing = $state.raw<Row | null>(null);
 	const sites = useSites();
-	const places = usePages<Row>(
+	const all = { state: 'all' } as const;
+	const places = usePages<Row, OfRegions | OfLocations>(
 		() => [untrack(() => kind) + 's'],
-		(page, signal) => {
-			const params = { query: { ...page, state: 'all' as const } };
-			return kind === 'region'
-				? api.GET('/regions', { params, signal })
-				: api.GET('/locations', { params, signal });
-		}
+		(page, signal) =>
+			kind === 'region'
+				? api.GET('/regions', {
+						params: { query: { ...(page as PageQuery<OfRegions>), ...all } },
+						signal
+					})
+				: api.GET('/locations', {
+						params: { query: { ...(page as PageQuery<OfLocations>), ...all } },
+						signal
+					}),
+		'name'
 	);
 	/** A region has its code, and a location its site. */
 	const second = (r: Row): string =>
 		'site_id' in r
 			? (sites.data?.items.find((s) => s.id === r.site_id)?.code ?? `Site ${r.site_id}`)
 			: ('code' in r && r.code) || 'None';
-	const cols: Col<Row>[] = $derived([
+	const cols: Col<Row, OfRegions | OfLocations>[] = $derived([
 		{ id: 'name', name: isRegion ? 'Region' : 'Location', cell: name, sort: (r: Row) => r.name },
-		{ id: 'second', name: isRegion ? 'Code' : 'Site', text: second, sort: second },
+		isRegion
+			? { id: 'code', name: 'Code', text: second, sort: (r: Row) => ('code' in r ? r.code : null) }
+			: { id: 'site', name: 'Site', text: second, sort: second },
 		{
-			id: 'at',
+			id: 'updated_at',
 			name: 'Changed',
 			whole: true,
 			text: (r: Row) => at(r.updated_at),
@@ -60,7 +70,6 @@
 	ask={places}
 	{cols}
 	key={(r) => String(r.id)}
-	order="name"
 	nothing={isRegion
 		? 'No region yet.'
 		: 'No location yet. A location only says where in a site a router stands.'}

@@ -4,6 +4,7 @@
 	 * do to the totals.
 	 */
 	import { api, type Schema } from '../api/client.ts';
+	import { distinct } from '../explore/distinct.ts';
 	import { count, percent, words } from '../format.ts';
 	import { rooted } from '../root.ts';
 	import { focus } from '../state/focus.svelte.ts';
@@ -12,7 +13,7 @@
 	import Find from './Find.svelte';
 	import InterfaceForm from './InterfaceForm.svelte';
 	import Listing from './Listing.svelte';
-	import { chosenWords, MOST, usePages } from './lists.ts';
+	import { chosenWords, MOST, type OrderOf, usePages } from './lists.ts';
 	import { Picks } from './picks.ts';
 	import RoleForm from './RoleForm.svelte';
 	import { ROLES } from './words.ts';
@@ -20,6 +21,7 @@
 	/** Only this router. Without it, `router` in the address of the page may name one. */
 	let { router }: { router?: number } = $props();
 	type Row = Schema['Interface'];
+	type Order = OrderOf<'/interfaces'>;
 	type Role = Schema['InterfaceRole'];
 	let find = $state('');
 	const chosen = new Picks();
@@ -29,7 +31,7 @@
 	let by = $state<Role>();
 	const role = $derived(focus.option('role') as Role | null);
 	const of = $derived(router ?? (Number(focus.option('router')) || undefined));
-	const interfaces = usePages(
+	const interfaces = usePages<Row, Order>(
 		() => ['interfaces', of, role, find],
 		(page, signal) =>
 			api.GET('/interfaces', {
@@ -37,15 +39,16 @@
 					query: {
 						...page,
 						find,
-						order: 'traffic',
 						...(of ? { router: of } : {}),
 						...(role ? { role } : {})
 					}
 				},
 				signal
-			})
+			}),
+		'-bytes_day'
 	);
-	const rows = $derived(interfaces.data?.items ?? []);
+	/** Each once, as Listing shows them. */
+	const rows = $derived(distinct(interfaces.data?.items ?? [], (r) => String(r.id)));
 	const picked = $derived(rows.filter((r) => chosen.has(r.id)));
 	const start = $derived(
 		picked.every((r) => r.role === 'not-set' && r.suggested_role === by) ? by : undefined
@@ -63,20 +66,20 @@
 			r ? [{ role: r, n: suggested.filter((x) => x.suggested_role === r).length }] : []
 		)
 	);
-	const cols: Col<Row>[] = $derived([
+	const cols: Col<Row, Order>[] = $derived([
 		{ id: 'pick', name: 'Choose', cell: pick },
 		{ id: 'name', name: 'Interface', cell: name, sort: (r: Row) => `${r.router.name} ${r.name}` },
 		{ id: 'description', name: 'Description', text: (r: Row) => r.description, minor: true },
 		{ id: 'role', name: 'Role', cell: roleOf, sort: (r: Row) => ROLES[r.role].name },
 		{
-			id: 'bytes',
+			id: 'bytes_day',
 			name: 'Past day',
 			text: (r: Row) => words(r.bytes_day, 'bytes'),
 			sort: (r: Row) => r.bytes_day,
 			right: true
 		},
 		{
-			id: 'counted',
+			id: 'counted_day',
 			name: 'Counted',
 			text: (r: Row) => (r.counted_day === null ? 'not known' : percent(r.counted_day)),
 			sort: (r: Row) => r.counted_day,

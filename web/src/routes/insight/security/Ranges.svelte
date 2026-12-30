@@ -6,7 +6,7 @@
 	import Filter from '#lib/admin/Filter.svelte';
 	import Find from '#lib/admin/Find.svelte';
 	import Listing from '#lib/admin/Listing.svelte';
-	import { shownState, usePages } from '#lib/admin/lists.ts';
+	import { addressOrder, type OrderOf, shownState, usePages } from '#lib/admin/lists.ts';
 	import Remove from '#lib/admin/Remove.svelte';
 	import { KEEPERS } from '#lib/admin/words.ts';
 	import { api, type Schema } from '#lib/api/client.ts';
@@ -18,6 +18,7 @@
 	import { ending, searched } from './security.ts';
 
 	type Row = Schema['WatchRange'];
+	type Order = OrderOf<'/watch-ranges'>;
 	const SOON = 5000;
 	let find = $state('');
 	let adding = $state(false);
@@ -25,10 +26,11 @@
 	let turning = $state.raw<Row | null>(null);
 	let removing = $state.raw<Row | null>(null);
 	const kept = $derived(shownState());
-	const list = usePages(
+	const list = usePages<Row, Order>(
 		() => ['watch-ranges', find, kept],
 		(page, signal) =>
-			api.GET('/watch-ranges', { params: { query: { ...page, find, state: kept } }, signal })
+			api.GET('/watch-ranges', { params: { query: { ...page, find, state: kept } }, signal }),
+		''
 	);
 	/** A search goes on in the background, and the list says how far it is. */
 	const busy = $derived(
@@ -41,11 +43,17 @@
 		}, SOON);
 		return () => clearInterval(timer);
 	});
-	const cols: Col<Row>[] = [
-		{ id: 'prefix', name: 'Range', cell: range, sort: (r) => r.prefix },
-		{ id: 'why', name: 'Reason and owner', cell: why, sort: (r) => r.reason },
-		{ id: 'until', name: 'Watched until', cell: until, sort: (r) => r.expires, minor: true },
-		{ id: 'week', name: 'Records, 7 days', cell: week, sort: (r) => r.contacts_week, right: true },
+	const cols: Col<Row, Order>[] = [
+		{ id: 'prefix', name: 'Range', cell: range, sort: (r) => addressOrder(r.prefix) },
+		{ id: 'reason', name: 'Reason and owner', cell: why, sort: (r) => r.reason },
+		{ id: 'expires', name: 'Watched until', cell: until, sort: (r) => r.expires, minor: true },
+		{
+			id: 'contacts_week',
+			name: 'Records, 7 days',
+			cell: week,
+			sort: (r) => r.contacts_week,
+			right: true
+		},
 		{ id: 'search', name: 'Earlier contact', text: (r) => searched(r.search), minor: true },
 		{ id: 'do', name: 'Do', cell: act }
 	];

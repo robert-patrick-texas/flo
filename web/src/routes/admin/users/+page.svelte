@@ -8,7 +8,7 @@
 	import Filter from '#lib/admin/Filter.svelte';
 	import Find from '#lib/admin/Find.svelte';
 	import Listing from '#lib/admin/Listing.svelte';
-	import { usePages } from '#lib/admin/lists.ts';
+	import { type OrderOf, usePages } from '#lib/admin/lists.ts';
 	import PasswordForm from '#lib/admin/PasswordForm.svelte';
 	import Remove from '#lib/admin/Remove.svelte';
 	import Title from '#lib/admin/Title.svelte';
@@ -19,6 +19,7 @@
 	import { at } from '#lib/time.ts';
 
 	type Row = Schema['Account'];
+	type Order = OrderOf<'/accounts'>;
 	const STATES = [
 		{ value: 'all', name: 'All' },
 		{ value: 'on', name: 'Those who may sign in' },
@@ -28,7 +29,7 @@
 	let editing = $state.raw<Row | 'new' | null>(null);
 	let removing = $state.raw<Row | null>(null);
 	let password = $state.raw<Row | null>(null);
-	const accounts = usePages(
+	const accounts = usePages<Row, Order>(
 		() => ['accounts', find, focus.option('state')],
 		(page, signal) =>
 			api.GET('/accounts', {
@@ -40,13 +41,14 @@
 					}
 				},
 				signal
-			})
+			}),
+		'name'
 	);
-	const cols: Col<Row>[] = [
+	const cols: Col<Row, Order>[] = [
 		{ id: 'name', name: 'Name', cell: name, sort: (r) => r.name },
 		{ id: 'role', name: 'Role', text: (r) => ROLE_NAME[r.role], sort: (r) => r.role },
 		{
-			id: 'last',
+			id: 'last_sign_in',
 			name: 'Last sign-in',
 			whole: true,
 			text: (r) => at(r.last_sign_in),
@@ -93,7 +95,6 @@
 	ask={accounts}
 	{cols}
 	key={(r) => String(r.id)}
-	order="name"
 	nothing={find ? `Nobody has "${find}" in the name.` : 'Nobody here.'}
 >
 	{#snippet filters()}

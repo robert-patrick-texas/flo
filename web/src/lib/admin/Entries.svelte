@@ -9,22 +9,24 @@
 	import Filter from './Filter.svelte';
 	import Find from './Find.svelte';
 	import Listing from './Listing.svelte';
-	import { usePages } from './lists.ts';
+	import { addressOrder, type OrderOf, usePages } from './lists.ts';
 	import Remove from './Remove.svelte';
 
 	let { adding = $bindable(false) }: { adding?: boolean } = $props();
 	type Row = Schema['RangeEntry'];
+	type Order = OrderOf<'/range-entries'>;
 	let find = $state('');
 	let editing = $state.raw<Row | null>(null);
 	let removing = $state.raw<Row | null>(null);
 	const over = $derived(focus.option('overrule') === '1');
-	const entries = usePages(
+	const entries = usePages<Row, Order>(
 		() => ['range-entries', find, over],
 		(page, signal) =>
 			api.GET('/range-entries', {
 				params: { query: { ...page, find, ...(over ? { overrule: true } : {}) } },
 				signal
-			})
+			}),
+		''
 	);
 	/** A link from the page Data quality brings the range that nobody knows. */
 	const asked = $derived(focus.option('add') ?? '');
@@ -43,8 +45,8 @@
 		]
 			.filter(Boolean)
 			.join(', ') || 'Nothing';
-	const cols: Col<Row>[] = [
-		{ id: 'prefix', name: 'Range', text: (r) => r.prefix, sort: (r) => r.prefix },
+	const cols: Col<Row, Order>[] = [
+		{ id: 'prefix', name: 'Range', text: (r) => r.prefix, sort: (r) => addressOrder(r.prefix) },
 		{ id: 'says', name: 'Says', cell: what },
 		{ id: 'source', name: 'Source', cell: source, sort: (r) => r.source.name },
 		{
@@ -55,7 +57,7 @@
 			minor: true
 		},
 		{
-			id: 'by',
+			id: 'updated_by',
 			name: 'Changed by',
 			text: (r) => r.updated_by ?? '',
 			sort: (r) => r.updated_by,

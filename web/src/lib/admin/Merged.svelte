@@ -9,15 +9,16 @@
 	import Filter from './Filter.svelte';
 	import Find from './Find.svelte';
 	import Listing from './Listing.svelte';
-	import { choices, siteName, usePages, useSites } from './lists.ts';
+	import { addressOrder, choices, type OrderOf, siteName, usePages, useSites } from './lists.ts';
 	import { whoSays } from './words.ts';
 
 	type Row = Schema['Range'];
+	type Order = OrderOf<'/ranges'>;
 	let find = $state('');
 	const sites = useSites();
 	const site = $derived(Number(focus.option('site')) || undefined);
 	const quiet = $derived(focus.option('quiet') === '1');
-	const ranges = usePages(
+	const ranges = usePages<Row, Order>(
 		() => ['ranges', find, site, quiet],
 		(page, signal) =>
 			api.GET('/ranges', {
@@ -25,10 +26,11 @@
 					query: { ...page, find, ...(site ? { site } : {}), ...(quiet ? { quiet } : {}) }
 				},
 				signal
-			})
+			}),
+		''
 	);
-	const cols: Col<Row>[] = [
-		{ id: 'prefix', name: 'Range', cell: prefix, sort: (r) => r.prefix },
+	const cols: Col<Row, Order>[] = [
+		{ id: 'prefix', name: 'Range', cell: prefix, sort: (r) => addressOrder(r.prefix) },
 		{
 			id: 'site',
 			name: 'Site',
@@ -42,10 +44,10 @@
 			text: (r) => r.organization?.name ?? 'None',
 			sort: (r) => r.organization?.name
 		},
-		{ id: 'is', name: 'Is', cell: is, sort: (r) => `${r.class} ${r.scope}` },
+		{ id: 'class', name: 'Is', cell: is, sort: (r) => `${r.class} ${r.scope}` },
 		{ id: 'sources', name: 'Who says it', text: (r) => whoSays(r.sources), minor: true },
 		{
-			id: 'bytes',
+			id: 'bytes_day',
 			name: 'Past day',
 			text: (r) => words(r.bytes_day, 'bytes'),
 			sort: (r) => r.bytes_day,

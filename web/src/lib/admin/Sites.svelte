@@ -10,17 +10,18 @@
 	import Filter from './Filter.svelte';
 	import Find from './Find.svelte';
 	import Listing from './Listing.svelte';
-	import { shownState, usePages } from './lists.ts';
+	import { type OrderOf, shownState, usePages } from './lists.ts';
 	import Remove from './Remove.svelte';
 	import SiteForm from './SiteForm.svelte';
 	import { KEEPERS, SITE_KINDS } from './words.ts';
 
 	let { adding = $bindable(false) }: { adding?: boolean } = $props();
 	type Row = Schema['Site'];
+	type Order = OrderOf<'/sites'>;
 	let find = $state('');
 	let editing = $state.raw<Row | null>(null);
 	let removing = $state.raw<Row | null>(null);
-	const sites = usePages(
+	const sites = usePages<Row, Order>(
 		() => ['sites', find, shownState()],
 		(page, signal) =>
 			api.GET('/sites', {
@@ -32,10 +33,11 @@
 					}
 				},
 				signal
-			})
+			}),
+		'code'
 	);
 	const kind = (r: Row): string => SITE_KINDS.find((k) => k.value === r.kind)?.name ?? r.kind;
-	const cols: Col<Row>[] = [
+	const cols: Col<Row, Order>[] = [
 		{ id: 'code', name: 'Site', cell: site, sort: (r) => r.code },
 		{ id: 'kind', name: 'Kind', text: kind, sort: kind, minor: true },
 		{
@@ -92,7 +94,6 @@
 	ask={sites}
 	{cols}
 	key={(r) => String(r.id)}
-	order="code"
 	nothing={find ? `No site has "${find}" in it.` : 'No site yet. Add one, or import a file.'}
 >
 	{#snippet filters()}

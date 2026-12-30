@@ -7,7 +7,7 @@
 	import Filter from '#lib/admin/Filter.svelte';
 	import Find from '#lib/admin/Find.svelte';
 	import Listing from '#lib/admin/Listing.svelte';
-	import { shownState, usePages } from '#lib/admin/lists.ts';
+	import { type OrderOf, shownState, usePages } from '#lib/admin/lists.ts';
 	import Remove from '#lib/admin/Remove.svelte';
 	import Title from '#lib/admin/Title.svelte';
 	import { KEEPERS } from '#lib/admin/words.ts';
@@ -17,10 +17,11 @@
 	import type { Col } from '#lib/table/DataTable.svelte';
 
 	type Row = Schema['Circuit'];
+	type Order = OrderOf<'/circuits'>;
 	let find = $state('');
 	let editing = $state.raw<Row | 'new' | null>(null);
 	let removing = $state.raw<Row | null>(null);
-	const circuits = usePages(
+	const circuits = usePages<Row, Order>(
 		() => ['circuits', find, shownState()],
 		(page, signal) =>
 			api.GET('/circuits', {
@@ -32,9 +33,10 @@
 					}
 				},
 				signal
-			})
+			}),
+		'name'
 	);
-	const cols: Col<Row>[] = [
+	const cols: Col<Row, Order>[] = [
 		{ id: 'name', name: 'Circuit', cell: name, sort: (r) => r.name },
 		{
 			id: 'site',
@@ -44,16 +46,16 @@
 			sort: (r) => r.site?.name,
 			minor: true
 		},
-		{ id: 'where', name: 'Interface', cell: where, sort: (r) => r.router?.name, minor: true },
+		{ id: 'router', name: 'Interface', cell: where, sort: (r) => r.router?.name, minor: true },
 		{
-			id: 'in',
+			id: 'rate_in',
 			name: 'Rate in',
 			text: (r) => words(r.rate_in),
 			sort: (r) => r.rate_in,
 			right: true
 		},
 		{
-			id: 'out',
+			id: 'rate_out',
 			name: 'Rate out',
 			text: (r) => words(r.rate_out),
 			sort: (r) => r.rate_out,
@@ -95,7 +97,6 @@
 	ask={circuits}
 	{cols}
 	key={(r) => String(r.id)}
-	order="name"
 	nothing={find ? `No circuit has "${find}" in it.` : 'No circuit yet. Add one, or import a file.'}
 >
 	{#snippet filters()}

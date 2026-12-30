@@ -1,9 +1,12 @@
 /** Lists of the API: in pages, and as the choices of a form. */
-import { createInfiniteQuery } from '@tanstack/svelte-query';
+import { createInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/svelte-query';
 import { answer, api } from '../api/client.ts';
+import type { paths } from '../api/schema.d.ts';
 import { useGet, type Asked } from '../ask/ask.ts';
+import { net } from '../define/ranges.ts';
 import { count } from '../format.ts';
 import { focus } from '../state/focus.svelte.ts';
+import { Order } from './order.svelte.ts';
 import type { Choice } from './words.ts';
 
 interface Page<T> {
@@ -15,45 +18,91 @@ export interface List<T> {
 	items: T[];
 	/** All that match, also those that are not loaded. */
 	total: number;
+	/** Some of them are not loaded. */
+	more?: boolean;
 }
-export interface Listed<T> extends Asked<List<T>> {
+export interface Listed<T, O extends string = never> extends Asked<List<T>> {
+	/** Missing: the server does not sort this list. */
+	readonly by?: Order<O>;
 	readonly hasNextPage: boolean;
 	readonly isFetchingNextPage: boolean;
 	fetchNextPage(): unknown;
 }
-export interface PageQuery {
+export interface PageQuery<O extends string = never> {
 	limit: number;
 	cursor?: string;
+	order?: O;
 }
+/** The orders that a list of the contract takes: OrderOf<'/sites'>. A column has the same name as its ID. */
+export type OrderOf<P extends keyof paths> = paths[P] extends {
+	get: { parameters: { query?: { order?: infer O } } };
+}
+	? Extract<O, string>
+	: never;
 const AT_ONCE = 500;
 /** The most that the API gives in one answer, and takes in one change. */
 export const MOST = 1000;
 
-/** usePages(() => ['routers', find], (page, signal) => api.GET('/routers', { params: { query: { ...page, find } }, signal })) */
-export const usePages = <T>(
+/**
+ * A list in pages. `first` is the order that it begins with, where the server sorts it: '' is the usual one of the list.
+ *
+ *     const sites = usePages<Row, OrderOf<'/sites'>>(
+ *         () => ['sites', find],
+ *         (page, signal) => api.GET('/sites', { params: { query: { ...page, find } }, signal }),
+ *         'code'
+ *     );
+ */
+export function usePages<T, O extends string = never>(
 	key: () => readonly unknown[],
 	get: (
-		page: PageQuery,
+		page: PageQuery<O>,
 		signal: AbortSignal
-	) => Promise<{ data?: Page<T>; error?: unknown; response: Response }>
-): Listed<T> =>
-	createInfiniteQuery(() => ({
-		queryKey: [...key(), 'pages'],
-		queryFn: ({
-			pageParam,
-			signal
-		}: {
-			pageParam: string | undefined;
-			signal: AbortSignal;
-		}): Promise<Page<T>> =>
-			answer(get({ limit: AT_ONCE, ...(pageParam ? { cursor: pageParam } : {}) }, signal)),
-		initialPageParam: undefined as string | undefined,
-		getNextPageParam: (last: Page<T>) => last.next,
-		select: (all: { pages: Page<T>[] }): List<T> => ({
-			items: all.pages.flatMap((p) => p.items),
-			total: all.pages.at(-1)?.total ?? 0
-		})
-	}));
+	) => Promise<{ data?: Page<T>; error?: unknown; response: Response }>,
+	first?: O | ''
+): Listed<T, O> {
+	const client = useQueryClient();
+	const keyOf = (order: string): unknown[] => [...key(), order, 'pages'];
+	const by = first === undefined ? undefined : new Order<O>(first, sortHere);
+	const query = createInfiniteQuery(() => {
+		const order = by?.now;
+		return {
+			queryKey: keyOf(order ?? ''),
+			queryFn: ({
+				pageParam,
+				signal
+			}: {
+				pageParam: string | undefined;
+				signal: AbortSignal;
+			}): Promise<Page<T>> =>
+				answer(
+					get(
+						{
+							limit: AT_ONCE,
+							...(pageParam ? { cursor: pageParam } : {}),
+							...(order ? { order } : {})
+						},
+						signal
+					)
+				),
+			initialPageParam: undefined as string | undefined,
+			getNextPageParam: (last: Page<T>) => last.next,
+			select: (all: { pages: Page<T>[] }): List<T> => ({
+				items: all.pages.flatMap((p) => p.items),
+				total: all.pages.at(-1)?.total ?? 0,
+				more: all.pages.at(-1)?.next !== undefined
+			})
+		};
+	});
+	/** A list that is all here answers for the new order too, and the browser sorts it. Nothing is asked. */
+	function sortHere(was: string, order: string): void {
+		const all = client.getQueryData<InfiniteData<Page<T>>>(keyOf(was));
+		if (!all || all.pages.at(-1)?.next !== undefined) return;
+		// The answer that is on its way ends with the old order. So the new one asks for it.
+		client.setQueryData(keyOf(order), all, query.isFetching ? { updatedAt: 0 } : {});
+	}
+	// The result changes in place, so a copy of it would stand still.
+	return Object.create(query, { by: { value: by } }) as Listed<T, O>;
+}
 
 /** What the filter "Show" of a list says: KEEPERS has its words. */
 export const shownState = (): 'on' | 'disabled' | 'all' =>
@@ -112,5 +161,10 @@ export const siteName = (s: { code: string; name: string }): string => `${s.code
 /** Rows of a list whose things have no ID. Two of them can be the same in every field, and each needs a key of its own. */
 export const numbered = <T extends object>(rows: readonly T[]): (T & { n: number })[] =>
 	rows.map((row, n) => ({ ...row, n }));
+/** An address or a range as a value to sort by. The server sorts them so too. As text, 2001:db8:10:: stands before 2001:db8:a::. */
+export function addressOrder(text: string): string {
+	const at = net(text);
+	return at ? `${at.kind} ${at.first} ${at.bits}` : text;
+}
 /** The ID that a choice stands for, or null for none. */
 export const idOf = (value: string): number | null => (value === '' ? null : Number(value));
