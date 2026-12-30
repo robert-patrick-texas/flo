@@ -149,7 +149,11 @@ func TestAnExportOnAFullDisk(t *testing.T) {
 	b := newBench(t)
 	b.s.exports.busy.Store(exportsAtOnce) // so it does not begin
 	x := made[apitypes.Export](b, b.reader, "POST", "/exports", flowsOfADay)
-	job := int64(b.count("UPDATE job SET state = 'running' WHERE kind = 'export' RETURNING id"))
+	job := int64(b.count("SELECT id FROM job WHERE kind = 'export'"))
+	b.s.exports.mu.Lock()
+	b.s.exports.mine[job] = true // else the look of flo, which the new export woke, takes it for one that nobody works on
+	b.s.exports.mu.Unlock()
+	b.count("UPDATE job SET state = 'running' WHERE id = $1 RETURNING id", job)
 	must(t, b.s.exports.end(t.Context(), &exportJob{id: x.Id, job: job, name: x.FileName}, 0, 0, &fs.PathError{Op: "write", Path: "export-1.csv", Err: syscall.ENOSPC}))
 	if x = made[apitypes.Export](b, b.reader, "GET", "/exports/"+text(x.Id), nil); x.State != "failed" || !strings.Contains(x.Error, "The disk for exports has no space left.") {
 		t.Errorf("%+v", x)
