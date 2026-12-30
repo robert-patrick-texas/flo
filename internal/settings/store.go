@@ -57,6 +57,8 @@ type Store struct {
 	Entries        *Set[apitypes.RangeEntryInput, apitypes.RangeEntry]
 	Watched        *Set[apitypes.WatchRangeInput, apitypes.WatchRange]
 	Servers        *Set[apitypes.PublishedServerInput, apitypes.PublishedServer]
+	GivenNames     *Set[apitypes.HostNameInput, apitypes.HostName] // creates, changes and deletes one
+	Names          *Set[apitypes.HostNameInput, apitypes.HostName] // lists these and the looked-up ones
 	Conflicts      *Set[apitypes.ConflictChoice, apitypes.Conflict]
 	Sources        *Set[apitypes.SourceInput, apitypes.Source]
 	Dashboards     *Set[apitypes.DashboardInput, apitypes.Dashboard]
@@ -80,6 +82,7 @@ func New(db *pgxpool.Pool, o Options) *Store {
 	s.network()
 	s.definitions()
 	s.addresses()
+	s.names()
 	s.boards()
 	s.people()
 	return s

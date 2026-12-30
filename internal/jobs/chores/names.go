@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/netip"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -18,16 +17,16 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
+	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
 const (
 	namesJob   = "host-names"
 	namesEvery = 10 * time.Minute
-	seenIn     = time.Hour          // hosts with traffic in this time get a name
-	nameKept   = 7 * 24 * time.Hour // then flo asks again
-	noneKept   = 24 * time.Hour     // and sooner where there was no name
-	mostHosts  = 200_000            // that one run looks at
-	mostNames  = 5000               // and asks for: the others wait for the next one
+	seenIn     = time.Hour      // hosts with traffic in this time get a name
+	noneKept   = 24 * time.Hour // flo asks again after this time where there was no name, or after worker.names_kept when that is shorter
+	mostHosts  = 200_000        // that one run looks at
+	mostNames  = 5000           // and asks for: the others wait for the next one
 	askAtOnce  = 20
 	askTime    = time.Second   // for the one question about a host
 	giveUp     = 400           // questions in a row without any answer: 20 seconds
@@ -51,6 +50,9 @@ func (c *Chores) names(ctx context.Context, _ []byte, progress func(float64)) (a
 	hosts = hosts[:len(hosts)-left]
 	named, silent, failed := 0, 0, 0
 	for some := range slices.Chunk(hosts, askAtOnce) {
+		if some, err = c.unknown(ctx, some); err != nil { // somebody can give a host its name while this runs
+			return nil, err
+		}
 		found, unanswered := c.askAll(ctx, some)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -108,19 +110,27 @@ func (c *Chores) active(ctx context.Context) (out []netip.Addr, err error) {
 	return out, err
 }
 
-// unknown leaves out the hosts whose name is still fresh, and those whose server failed a short time ago.
+// unknown leaves out the hosts with a given name, because it wins, those whose name is still fresh, and those whose server failed a short time ago.
+// The ones that wait the longest come first, and before them those that flo never asked about: so each host gets its turn, also when more are due
+// than one run asks for.
 func (c *Chores) unknown(ctx context.Context, hosts []netip.Addr) ([]netip.Addr, error) {
-	rows, err := c.o.DB.Query(ctx, "SELECT address FROM host_name WHERE address = ANY($1::inet[]) AND looked_up_at > $2::timestamptz - CASE WHEN name IS NULL THEN $3::interval ELSE $4::interval END", hosts, c.o.Clock.Now(), noneKept, nameKept)
+	kept := c.o.Kept()
+	rows, err := c.o.DB.Query(ctx, `SELECT address, true, now() FROM given_name WHERE address = ANY($1::inet[]) UNION ALL
+		SELECT address, looked_up_at > $2::timestamptz - CASE WHEN name IS NULL THEN $3::interval ELSE $4::interval END, looked_up_at FROM host_name WHERE address = ANY($1::inet[])`, hosts, c.o.Clock.Now(), min(noneKept, kept), kept)
 	if err != nil {
 		return nil, err
 	}
-	fresh := map[netip.Addr]bool{}
+	known, asked := map[netip.Addr]bool{}, map[netip.Addr]time.Time{}
 	var a netip.Addr
-	if _, err := pgx.ForEachRow(rows, []any{&a}, func() error { fresh[a] = true; return nil }); err != nil {
+	var good bool
+	var at time.Time
+	if _, err := pgx.ForEachRow(rows, []any{&a, &good, &at}, func() error { known[a], asked[a] = known[a] || good, at; return nil }); err != nil {
 		return nil, err
 	}
 	maps.DeleteFunc(c.failed, func(_ netip.Addr, at time.Time) bool { return !at.Add(failedKept).After(c.o.Clock.Now()) })
-	return slices.DeleteFunc(hosts, func(a netip.Addr) bool { _, failed := c.failed[a]; return failed || fresh[a] }), nil
+	hosts = slices.DeleteFunc(hosts, func(a netip.Addr) bool { _, failed := c.failed[a]; return failed || known[a] })
+	slices.SortStableFunc(hosts, func(a, b netip.Addr) int { return asked[a].Compare(asked[b]) })
+	return hosts, nil
 }
 
 // askAll asks for some hosts at the same time. A host without a name is found too, with an empty one. silent counts those that no
@@ -190,13 +200,11 @@ func (e ear) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// hostName takes one name of an address, in the form that a search uses. What is no name of a host is none: anybody who runs the zone
-// can write anything there.
+// hostName takes one name of an address. What is no name of a host is none.
 func hostName(names []string) string {
 	var good []string
 	for _, n := range names {
-		n = strings.ToLower(strings.TrimSuffix(n, "."))
-		if len(n) > 0 && len(n) <= 253 && strings.Trim(n, "abcdefghijklmnopqrstuvwxyz0123456789-_.") == "" && !strings.HasSuffix(n, ".arpa") {
+		if n, ok := settings.HostName(n); ok {
 			good = append(good, n)
 		}
 	}

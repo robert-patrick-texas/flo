@@ -45,6 +45,7 @@ $ flo explain 198.18.0.10 -o json
   ],
   "groups": [],
   "name": "",
+  "name_given": false,
   "notes": [],
   "range": {
     "id": "1000",

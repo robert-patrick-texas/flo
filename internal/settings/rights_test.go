@@ -38,6 +38,7 @@ var rights = []struct {
 	{"watch", model.Operator, model.Operator, model.Operator, model.Admin},
 	{"range", model.Admin, model.Admin, model.Admin, model.Admin},
 	{"published-server", model.ReadOnly, model.Operator, model.Operator, model.Admin},
+	{"host-name", model.ReadOnly, model.Operator, model.Operator, model.Admin},
 	{"source", model.Admin, model.Admin, model.Admin, model.Admin},
 	{"account", model.Admin, model.Admin, model.Admin, model.Admin},
 }
@@ -93,8 +94,8 @@ func life[In, Out any](kind string, set func(*bench) *Set[In, Out], one func(b *
 			_, err = s.List(b.ctx, who, Filter{})
 			allowed(who, need.read, err, "list")
 			got, err := s.Get(b.ctx, who, id)
-			if kind == "source" || kind == "range" && err != nil && who.Role == model.Admin {
-				got, err = s.one(b.ctx, b.db, who.Viewer, id) // no route reads one source
+			if kind == "source" || kind == "host-name" || kind == "range" && err != nil && who.Role == model.Admin {
+				got, err = s.one(b.ctx, b.db, who.Viewer, id) // no route reads one source, or one name
 			} else {
 				allowed(who, need.read, err, "get")
 			}
@@ -241,6 +242,11 @@ func addressed() []subject {
 				return apitypes.PublishedServerInput{Name: name(n), Protocol: 6, PublicAddress: fmt.Sprintf("203.0.113.%d", n), PublicPort: 443, ServerAddress: "192.0.2.215", ServerPort: 8443}
 			},
 			func(in apitypes.PublishedServerInput) apitypes.PublishedServerInput { in.ServerPort = 443; return in }),
+		life("host-name", func(b *bench) *Set[apitypes.HostNameInput, apitypes.HostName] { return b.GivenNames },
+			func(_ *bench, n int) apitypes.HostNameInput {
+				return apitypes.HostNameInput{Address: fmt.Sprintf("203.0.113.%d", n), Name: "web.example.com"}
+			},
+			func(in apitypes.HostNameInput) apitypes.HostNameInput { in.Name = "shop.example.com"; return in }),
 		life("source", func(b *bench) *Set[apitypes.SourceInput, apitypes.Source] { return b.Sources },
 			func(_ *bench, n int) apitypes.SourceInput {
 				return apitypes.SourceInput{Name: name(n), Kind: "infoblox", Address: "https://infoblox.example.com", User: "flo-read", Secret: "made-up", EveryMinutes: 60}
@@ -337,7 +343,8 @@ func TestRolesOfTheOtherActions(t *testing.T) {
 			_, err := b.ChangeDisabled(ctx, who, apitypes.DisabledAction{Action: "enable"}, true)
 			return err
 		},
-		"setDemo": func(who audit.Actor) error { return b.SetDemo(ctx, who, false) },
+		"clearHostNames": b.clearsNames,
+		"setDemo":        func(who audit.Actor) error { return b.SetDemo(ctx, who, false) },
 		"updateInterface": func(who audit.Actor) error {
 			_, _, err := b.Interfaces.Update(ctx, who, 100, 1, apitypes.InterfaceInput{Role: "wan"}, true)
 			return err

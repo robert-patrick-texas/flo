@@ -56,6 +56,7 @@ func TestEachOrderOfEachList(t *testing.T) {
 	w := newWorld(t)
 	w.watches("203.0.113.9/32", "203.0.113.64/27", "203.0.113.10/32")
 	w.carry(usual...)
+	w.names(map[string]string{"198.18.1.10": "pc-10.example.com", "198.18.1.9": "pc-9.example.com"}, map[string]string{"198.18.2.10": "srv.example.com", "203.0.113.9": "partner.example.net"})
 	id := func(r map[string]any) string {
 		return strings.Join(column([]map[string]any{r}, "id"), "") + strings.Join(column([]map[string]any{r}, "prefix"), "")
 	}
@@ -64,7 +65,7 @@ func TestEachOrderOfEachList(t *testing.T) {
 		for _, order := range r.Orders {
 			path := r.Path
 			ask := path + "?state=on&order=" + order
-			if path == "/range-entries" || path == "/conflicts" || path == "/published-servers" {
+			if path == "/range-entries" || path == "/conflicts" || path == "/published-servers" || path == "/host-names" {
 				ask = path + "?order=" + order
 			}
 			whole := made[anyList](w.bench, w.admin, "GET", ask, nil)

@@ -70,7 +70,7 @@ func (tx *Tx) snapshot(ctx context.Context) ([]byte, error) {
 
 // Restore goes back to a version: it makes a new one with the old address data, routers, roles of interfaces and
 // definitions. What flo learned from routers since then stays, such as the name and the index of an interface. Accounts,
-// dashboards, alerts and published servers stay.
+// dashboards, alerts, published servers and names of hosts stay.
 func (s *Store) Restore(ctx context.Context, who audit.Actor, version uint32, dry bool) (*Preview, error) {
 	if err := Check(who.Viewer, "restoreSettings"); err != nil {
 		return nil, err

@@ -17,7 +17,8 @@ type Clean struct {
 	Audit func() time.Duration // retention.audit_days: also for searches, imports, closed alerts and page views
 }
 
-const namesKept = 90 * 24 * time.Hour
+// namesKept is longer than worker.names_kept can be: a host with traffic has its name asked for again before that.
+const namesKept = 120 * 24 * time.Hour
 
 // TrimImports keeps the content and the plan of the newest 20 imports of each source and kind. An older one that nobody applied is out
 // of date.
@@ -62,7 +63,7 @@ func (c *Clean) run(ctx context.Context) (any, error) {
 		// Package auth holds their number down while people try. This is for the time after.
 		{"failed sign-ins", "DELETE FROM sign_in_failure WHERE last_at < now() - interval '1 day'", nil},
 		{"shares", "DELETE FROM share WHERE coalesce(opened_at, at) < now() - interval '1 year'", nil},
-		{"host names", "DELETE FROM host_name WHERE looked_up_at < now() - $1::interval", []any{namesKept}},
+		{"looked-up host names", "DELETE FROM host_name WHERE looked_up_at < now() - $1::interval", []any{namesKept}},
 		{"jobs", `DELETE FROM job j WHERE ended_at < now() - interval '30 days' AND NOT EXISTS (SELECT FROM export e WHERE e.job_id = j.id)
 			AND id NOT IN (SELECT max(id) FROM job WHERE state = 'done' AND unique_key IS NOT NULL GROUP BY kind, unique_key)`, nil},
 	} {

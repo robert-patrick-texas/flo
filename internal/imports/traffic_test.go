@@ -69,8 +69,23 @@ func TestThePlanMeasuresTheTraffic(t *testing.T) {
 			}
 		}
 	}
+	b.afterARemoval(flows)
 	b.o.Flows = func(context.Context) (*chpool.Pool, error) { return nil, errors.New("no answer") }
 	if i := b.planOf(b.admin, "ranges", "prefix,site\n198.18.1.0/24,S02\n", false); i.State != "planned" || i.Plan.Effect.BytesDay != nil || !strings.Contains(strings.Join(i.Plan.Effect.Warnings, " "), "not known now") {
 		t.Errorf("without the flow database: %s %+v", i.State, i.Plan.Effect)
+	}
+}
+
+// afterARemoval: a part of the past day went early. What is left of it does not pass for all. One that is still to come went while the clock was
+// ahead, and hides nothing.
+func (b *bench) afterARemoval(flows *chpool.Pool) {
+	b.t.Helper()
+	for _, ahead := range []int{700, 0} {
+		must(b.t, chdb.Exec(b.ctx, flows, fmt.Sprintf("INSERT INTO removed_part SELECT arrayJoin(['flow', 'range_pair_5m']), toYYYYMMDD(today() + %d), toDateTime(today() + %[1]d, 'UTC'), now(), 'limit'", ahead)))
+		for _, file := range []string{"prefix,site\n198.18.1.0/24,S02\n", "prefix,site\n198.18.1.128/25,S02\n"} {
+			if e := b.planOf(b.admin, "ranges", file, false).Plan.Effect; (e.BytesDay != nil) != (ahead > 0) || strings.Contains(strings.Join(e.Warnings, " "), "not known now") != (ahead == 0) {
+				b.t.Errorf("after a removal %d days ahead: %+v", ahead, e)
+			}
+		}
 	}
 }

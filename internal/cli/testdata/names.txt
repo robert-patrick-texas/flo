@@ -1,0 +1,41 @@
+$ flo names clear --dry-run
+LOOKED-UP NAMES
+            214
+
+Nothing is changed.
+
+(exit 0)
+
+$ flo names clear --range 192.0.2.0/24
+Gone: 214 looked-up names, and each answer "no name".
+(standard error)
+Forget 214 looked-up names, and each answer "no name"? [y/N] 
+(exit 0)
+
+$ flo names clear
+(standard error)
+Forget 214 looked-up names, and each answer "no name"? [y/N] flo: nothing is changed. To go on without a question, give --yes
+
+(exit 1)
+
+$ flo names clear --yes -o json
+{
+  "names": 214
+}
+
+(exit 0)
+
+$ flo names clear --dry-run
+(role=operator)
+(standard error)
+flo: Your role cannot do this. Ask an admin.
+
+(exit 3)
+
+$ flo names clear 192.0.2.0/24
+(standard error)
+flo: unknown command "192.0.2.0/24" for "flo names clear"
+To see how: flo names clear --help
+
+(exit 2)
+

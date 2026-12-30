@@ -129,6 +129,8 @@ INSERT INTO range_entry (source_id, prefix, site, expires, updated_by) SELECT o.
 INSERT INTO watch_range (prefix, class, owner, reason, expires) SELECT set_masklen('203.0.113.0'::inet + i, 32)::cidr, 'watched', 'Example', 'Ticket ' || i % 4, CASE WHEN i % 3 > 0 THEN current_date + i % 4 END FROM generate_series(1, 23) i;
 INSERT INTO published_server (name, protocol, public_address, public_port, server_address, server_port, site_id, valid, source) SELECT 'Server ' || i % 4, 6, '203.0.113.0'::inet + i % 5 * 9, i, '198.18.0.0'::inet + i % 7 * 9, 443,
 	CASE WHEN i % 3 > 0 THEN (SELECT min(id) FROM site) + i % 3 END, tstzrange(now() - i % 4 * interval '1 day', NULL), (ARRAY['flo', 'csv'])[1 + i % 2] FROM generate_series(1, 23) i;
+INSERT INTO host_name (address, name, looked_up_at) SELECT '198.18.0.0'::inet + i * 9, CASE WHEN i % 5 > 0 THEN (ARRAY['pc-2', 'pc-10', 'pc-02'])[1 + i % 3] || '.example.com' END, now() - i % 4 * interval '1 day' FROM generate_series(1, 20) i;
+INSERT INTO given_name (address, name, source, updated_at) SELECT '198.18.0.0'::inet + i * 9, (ARRAY['pc-1', 'pc-10', 'srv'])[1 + i % 3] || '.example.com', (ARRAY['flo', 'csv'])[1 + i % 2], now() - i % 4 * interval '1 day' FROM generate_series(15, 38) i;
 INSERT INTO conflict (kind, object, field, winner_source, winner_value, loser_source, loser_value, first_at) SELECT 'range', '198.18.' || i % 5 || '.0/24', 'field ' || i, 'csv', CASE WHEN i % 3 > 0 THEN 'S' || i % 4 END, 'Infoblox', repeat('S' || i % 3, 400), now() - i % 4 * interval '1 day' FROM generate_series(1, 23) i;
 INSERT INTO account (sign_in, name, role, password_hash, last_sign_in) SELECT 'person' || i, 'Person ' || i % 4, (ARRAY['admin', 'operator', 'read-only'])[1 + i % 3], '!', CASE WHEN i % 3 > 0 THEN now() - i % 4 * interval '1 day' END FROM generate_series(1, 20) i;
 INSERT INTO dashboard (name, owner_id, shared, content, opened_at) SELECT 'Board ' || i % 4, (SELECT min(id) FROM account) + i % 3, i % 2 = 0, '{"panels": []}', CASE WHEN i % 3 > 0 THEN now() - i % 4 * interval '1 day' END FROM generate_series(1, 23) i;
@@ -185,7 +187,7 @@ func TestPagesInEachOrder(t *testing.T) {
 func asSorted(b *bench, what, column string, rows []map[string]any) {
 	b.t.Helper()
 	by := natural("w")
-	if column == "prefix" || strings.HasSuffix(column, "_address") {
+	if column == "prefix" || strings.HasSuffix(column, "address") {
 		by = "w::inet"
 	}
 	if strings.Contains(what, " by -") {

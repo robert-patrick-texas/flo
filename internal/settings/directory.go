@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/netip"
 	"strings"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
 
@@ -13,13 +14,19 @@ import (
 var _ model.Directory = (*Store)(nil)
 var _ model.SettingsSource = (*Store)(nil)
 
-// HostNames gives the names from reverse DNS. An address without one is missing.
+// HostNames gives the name of each address: the given one, or else the one from reverse DNS. An address without one is missing.
 func (s *Store) HostNames(ctx context.Context, list []netip.Addr) (map[netip.Addr]string, error) {
-	rows, err := s.db.Query(ctx, "SELECT address, name FROM host_name WHERE address = ANY($1::inet[]) AND name IS NOT NULL", list)
+	rows, err := s.db.Query(ctx, "SELECT address, name FROM name_of_host WHERE address = ANY($1::inet[])", list)
 	if err != nil {
 		return nil, err
 	}
 	return pairs[netip.Addr](rows)
+}
+
+// NameGiven says whether a person or a file gave the name of an address.
+func (s *Store) NameGiven(ctx context.Context, a netip.Addr) (given bool, err error) {
+	err = s.db.QueryRow(ctx, "SELECT EXISTS (SELECT FROM given_name WHERE address = $1)", a).Scan(&given)
+	return given, err
 }
 
 func pairs[K comparable](rows pgx.Rows) (map[K]string, error) {
@@ -33,10 +40,19 @@ func pairs[K comparable](rows pgx.Rows) (map[K]string, error) {
 // maxFound is how many hosts a search by the beginning of a name gives.
 const maxFound = 100
 
-// FindHosts gives the addresses of the names that begin with a text.
+// foundHosts reads both tables in the order of the names, and stops early. With the view, or with NOT EXISTS in place of IS NULL, PostgreSQL
+// would first read all names that match. When the given names fill the answer, it reads no looked-up one after the last of them: a file can hide
+// all of those. With fewer given names it reads each hidden one that matches: 200,000 in 0.2 seconds.
+const foundHosts = `WITH first AS (SELECT name, address FROM given_name WHERE name >= $1 AND name < $2 ORDER BY name, address LIMIT $3)
+	SELECT address FROM (SELECT name, address FROM first UNION ALL
+	(SELECT name, address FROM host_name h WHERE name >= $1 AND name < $2 AND name <= coalesce((SELECT max(name) FROM first HAVING count(*) = $3), $2)
+		AND (SELECT g.id FROM given_name g WHERE g.address = h.address) IS NULL ORDER BY name, address LIMIT $3)
+	) q ORDER BY name, address LIMIT $3`
+
+// FindHosts gives the addresses of the names that begin with a text. A name that a given one replaced is not found.
 func (s *Store) FindHosts(ctx context.Context, begin string) ([]netip.Addr, error) {
-	pattern := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.ToLower(begin)) + "%"
-	rows, err := s.db.Query(ctx, "SELECT address FROM host_name WHERE name LIKE $1 ORDER BY name, address LIMIT $2", pattern, maxFound)
+	begin = strings.ToLower(begin)
+	rows, err := s.db.Query(ctx, foundHosts, begin, begin+string(unicode.MaxRune), maxFound)
 	if err != nil {
 		return nil, err
 	}

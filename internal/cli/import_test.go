@@ -21,7 +21,7 @@ const (
 	edited   = planHead + `"state":"planned","plan":{"added":0,"changed":0,"removed":0,"same":9,"mistakes":[],"rows":[],"questions":[{"id":1,"kind":"site","object":"S04","field":"name","winner":"flo","winner_value":"Named on the page","loser":"e.csv","loser_value":"Named in the file","first_at":"2026-12-26T14:00:00Z","accepted":false}],"effect":{"summary":"","warnings":[],"used_by":[]}}}`
 	refused  = planHead + `"state":"refused","plan":{"added":0,"changed":0,"removed":0,"same":0,"mistakes":[{"line":14,"field":"prefix","message":"192.0.2.5/25 does not start a range."},{"field":"","message":"The file names S99 twice."}],"rows":[],"questions":[],"effect":{"summary":"","warnings":[],"bytes_day":0,"share_day":0,"used_by":[]}}}`
 	checking = planHead + `"state":"checking"}`
-	applied  = planHead + `"state":"applied","applied_at":"2026-12-26T14:01:00Z"}`
+	applied  = planHead + `"state":"applied","applied_at":"2026-12-26T14:01:00Z","settings_version":58}`
 	backward = planHead + `"state":"rolled-back"}`
 )
 
@@ -98,7 +98,8 @@ func TestThePlanSaysItsNumbersOnce(t *testing.T) {
 func TestTheAnswerToApplyHasTheNumbers(t *testing.T) {
 	own := routes{"POST /imports/42/apply": says(200, strings.Replace(planned, `"state":"planned"`, `"state":"applied"`, 1))}
 	out, _, _ := runOver(t, own, "", "", "import", "apply", "42")
-	holds(t, "output", out, "Import 42 (applied): 1 added, 1 changed, 0 removed, 7 the same.")
+	// Names of hosts are in no version of the settings.
+	holds(t, "output", out, "Import 42 (applied): 1 added, 1 changed, 0 removed, 7 the same.", "It is applied. flo cannot take it back.")
 }
 
 // Each command that asks takes -y for --yes.

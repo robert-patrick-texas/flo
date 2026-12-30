@@ -52,7 +52,7 @@ func newBench(t *testing.T) *bench {
 	b.clock.Set(ten)
 	folder := t.TempDir()
 	b.store = settings.New(b.db, settings.Options{Directory: folder})
-	b.Chores = New(Options{DB: b.db, Flows: func(context.Context) (*chpool.Pool, error) { return b.flows, nil }, Store: b.store, Clock: b.clock, ByName: func() bool { return true },
+	b.Chores = New(Options{DB: b.db, Flows: func(context.Context) (*chpool.Pool, error) { return b.flows, nil }, Store: b.store, Clock: b.clock, ByName: func() bool { return true }, Kept: func() time.Duration { return 7 * 24 * time.Hour },
 		Imports: imports.New(imports.Options{DB: b.db, Store: b.store, Folder: folder, Stop: func() int { return 5 }})})
 	b.keep = chstore.New(chstore.Options{Options: testdb.Reach(t, b.flows), Clock: b.clock, WithoutTables: true, Keep: func() chstore.Keep { return chstore.Keep{} }})
 	t.Cleanup(b.keep.Close)

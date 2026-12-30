@@ -57,6 +57,14 @@ func TestAMistakeNamesItsLine(t *testing.T) {
 		{"ranges", "prefix\n192.0.2.0/25\n192.0.2.0-192.0.2.127\n", "prefix", "line 2 too", 3},
 		{"labels", "label,range\nA,192.0.2.0/25\nB,192.0.2.0/25\n", "range", "line 2 too", 3},
 		{"published-servers", "application,protocol,public_address,public_port,server_address,server_port\nPortal,tls,198.51.100.80,443,192.0.2.5,8443\n", "protocol", "tcp, udp", 2},
+		{"hosts", "address,name\n192.0.2.7,a.example.com\n192.0.2.7,b.example.com\n", "address", "line 2 too", 3},
+		{"hosts", "address,name\n192.0.2.7,a.example.com\n::ffff:192.0.2.7,a.example.com\n", "address", "line 2 too", 3},
+		{"hosts", "address,name\n192.0.2.0/24,a.example.com\n", "address", "is not an address", 2},
+		{"hosts", "address,name\n192.0.2.7,two words\n", "name", "is not a name of a host", 2},
+		{"hosts", "address,name\n192.0.2.7,=1+1\n", "name", "is not a name of a host", 2},
+		{"hosts", "address,name\n192.0.2.7,\n", "name", "is missing", 2},
+		{"hosts", "address,name\n,a.example.com\n", "address", "is missing", 2},
+		{"hosts", "address\n192.0.2.7\n", "name", "is missing in the first line", 1},
 	} {
 		d := readCSV(x.kind, []byte(x.file))
 		if !slices.ContainsFunc(d.Mistakes, func(m apitypes.FieldProblem) bool {

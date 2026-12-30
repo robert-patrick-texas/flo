@@ -15,6 +15,7 @@ type data struct {
 	model.Import
 	entries  []entry // instead of Import.Ranges
 	watched  []watched
+	hosts    []host
 	replaces map[string]string // hirdir: the key of old hardware to that of the new one
 	notes    []string          // what a person should know of the file
 	warning  string            // what a person should know of the source itself, such as that its token ends
@@ -32,6 +33,12 @@ type watched struct {
 	line                  int
 	prefix, class, reason string
 	expires               string
+}
+
+// host is a row of a file with names of hosts.
+type host struct {
+	settings.GivenName
+	line int
 }
 
 // dataOf wraps what a reader of another package gives.

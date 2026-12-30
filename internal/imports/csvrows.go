@@ -128,6 +128,20 @@ func serverRow(d *data, r *row) {
 	}
 }
 
+func hostRow(d *data, r *row) {
+	r.needed("address")
+	x, ok := host{line: r.line}, false
+	x.Address = r.address("address")
+	if text := r.needed("name"); text != "" {
+		if x.Name, ok = settings.HostName(text); !ok {
+			r.bad("name", "%q %s", text, settings.NoHostName)
+		}
+	}
+	if x.Address.IsValid() && r.once("address", x.Address.String()) && ok {
+		d.hosts = append(d.hosts, x)
+	}
+}
+
 // none is the word that clears a value on purpose, in a file of ranges.
 const none = "none"
 

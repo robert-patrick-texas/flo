@@ -222,7 +222,7 @@ func (t *Set[In, Out]) UpdateIn(ctx context.Context, tx *Tx, id, revision int64,
 }
 
 func revisionOf(v any) int64 {
-	if f := reflect.ValueOf(v).Elem().FieldByName("Revision"); f.IsValid() {
+	if f := reflect.Indirect(reflect.ValueOf(v).Elem().FieldByName("Revision")); f.IsValid() { // a HostName can have none
 		return f.Int()
 	}
 	return 0

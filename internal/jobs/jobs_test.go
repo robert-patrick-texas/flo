@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -21,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
@@ -267,13 +269,16 @@ func TestOldRowsGo(t *testing.T) {
 		run("INSERT INTO job (kind, state, ended_at) VALUES ('once', 'done', now() - $1::interval)", age)
 		run("INSERT INTO job (kind, state, unique_key, ended_at) VALUES ('rare', 'done', 'repeat', now() - interval '99 days')")
 	}
+	options := config.Options()
+	longest := options[slices.IndexFunc(options, func(o config.Option) bool { return o.Key == "worker.names_kept" })].Max
+	run("INSERT INTO host_name (address, looked_up_at) VALUES ('2001:db8::1', now() - $1::interval - interval '1 day')", longest) // flo asks again first
 	run("INSERT INTO import (kind, source_id, name, content, state, plan) SELECT 'sites', s.id, 'a.csv', 'x', 'applied', '{}' FROM source s, generate_series(1, 25) WHERE s.kind = 'csv'")
 	run("INSERT INTO job (kind, state, unique_key, ended_at) VALUES ('clean', 'done', 'repeat', now() - interval '1 day')")
 	c := &Clean{DB: db, Audit: func() time.Duration { return 730 * 24 * time.Hour }}
 	_, err := c.run(t.Context())
 	must(t, err)
 	for sql, want := range map[string]string{
-		"SELECT count(*) FROM audit": "4", "SELECT count(*) FROM search_log": "2", "SELECT count(*) FROM sign_in_failure": "1", "SELECT count(*) FROM host_name": "2",
+		"SELECT count(*) FROM audit": "4", "SELECT count(*) FROM search_log": "2", "SELECT count(*) FROM sign_in_failure": "1", "SELECT count(*) FROM host_name": "3",
 		"SELECT count(*) FROM job WHERE kind = 'often'": "2", "SELECT count(*) FROM job WHERE kind = 'once'": "2",
 		"SELECT count(*) FROM job WHERE kind = 'rare'": "1", "SELECT count(*) FROM import": "25", "SELECT count(*) FROM import WHERE content IS NOT NULL": "20",
 	} {

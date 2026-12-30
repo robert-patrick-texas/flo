@@ -95,3 +95,9 @@ To see how: flo import download --help
 
 (exit 2)
 
+$ flo import download hosts
+prefix,site
+198.18.0.0/24,S01
+
+(exit 0)
+

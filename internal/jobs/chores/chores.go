@@ -27,6 +27,7 @@ type Options struct {
 	Zone    func() *time.Location // of the times in a result. nil: UTC
 	ByName  func() bool           // worker.reverse_dns
 	Servers func() []string       // worker.dns_servers. Empty: the first one of this server
+	Kept    func() time.Duration  // worker.names_kept: then flo asks again
 	lookup  func(context.Context, netip.Addr) ([]string, error)
 }
 

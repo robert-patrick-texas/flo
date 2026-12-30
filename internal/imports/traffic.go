@@ -67,14 +67,18 @@ func touching(p *settings.Preview, roles string) string {
 		return strings.Join(any, " OR ")
 	}
 	from := model.Settled(time.Now()).Add(-24 * time.Hour).Truncate(5 * time.Minute).Unix()
+	// Nothing when a part of that time went early: then the traffic is not known. A part that is still to come went while the clock was ahead.
+	since := func(table string) string {
+		return fmt.Sprintf("%s WHERE time >= %d AND (SELECT max(until) FROM removed_part WHERE table = '%[1]s' AND until <= %[3]d) <= %[2]d", table, from, time.Now().Add(24*time.Hour).Unix())
+	}
 	moved := "(" + side("src") + " OR " + side("dst") + ")"
 	if roles == "" && len(p.Fresh) == 0 {
-		return fmt.Sprintf("SELECT sumIf(bytes, %s) AS a, sum(bytes) AS b FROM range_pair_5m WHERE time >= %d", moved, from)
+		return fmt.Sprintf("SELECT sumIf(bytes, %s) AS a, sum(bytes) AS b FROM %s", moved, since("range_pair_5m"))
 	}
 	if moved = "mark = 1 AND " + moved; roles != "" {
 		moved += " OR " + roles
 	}
-	return fmt.Sprintf("SELECT sumIf(bytes, %s) AS a, sumIf(bytes, mark = 1) AS b FROM flow WHERE time >= %d", moved, from)
+	return fmt.Sprintf("SELECT sumIf(bytes, %s) AS a, sumIf(bytes, mark = 1) AS b FROM %s", moved, since("flow"))
 }
 
 // wide writes an address as the flow database holds it: IPv4 as ::ffff:a.b.c.d.

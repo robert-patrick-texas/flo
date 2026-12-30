@@ -13,6 +13,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 func init() { register(groupDefine, newImport) }
@@ -30,6 +31,7 @@ var importKinds = []struct {
 	{"organizations", "Organizations", true, false},
 	{"labels", "Labels and their ranges", true, false},
 	{"published-servers", "Servers that the Internet can reach", true, false},
+	{"hosts", "Names of hosts", true, false},
 	{"hirdir", "The exchange file of hirdir, or hirdir itself", true, true},
 	{"palo-alto", "What flo firewall extract wrote", true, false},
 	{"infoblox", "Networks of Infoblox", false, true},
@@ -185,7 +187,11 @@ func (a *App) applyImport(c *cobra.Command, id int64, edits bool) error {
 	if hasPlan(x) {
 		t.Notes = append(t.Notes, counts(x))
 	}
-	t.Notes = append(t.Notes, "It is applied. To take it back: flo import rollback "+strconv.FormatInt(id, 10))
+	if x.SettingsVersion > 0 {
+		t.Notes = append(t.Notes, "It is applied. To take it back: flo import rollback "+strconv.FormatInt(id, 10))
+	} else { // names of hosts, published servers and AS data are not in a version of the settings
+		t.Notes = append(t.Notes, "It is applied. flo cannot take it back.")
+	}
 	return a.Print(x, t)
 }
 
@@ -244,8 +250,10 @@ func (a *App) runSource(c *cobra.Command, kind string, o importing) error {
 
 func importDownload(a *App) *cobra.Command {
 	var kinds []string
-	for _, k := range importKinds[:8] {
-		kinds = append(kinds, k.name)
+	for _, k := range importKinds {
+		if _, is := model.CSVColumns[k.name]; is && k.file {
+			kinds = append(kinds, k.name)
+		}
 	}
 	return &cobra.Command{
 		Use:     "download KIND",
