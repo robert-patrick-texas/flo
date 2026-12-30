@@ -150,6 +150,12 @@ func collectorColumns(c *columns[model.CollectorMinute]) {
 	c.u64("memory_all", func(r *row) uint64 { return r.MemoryAll })
 	c.u64("disk_used", func(r *row) uint64 { return r.DiskUsed })
 	c.u64("disk_all", func(r *row) uint64 { return r.DiskAll })
+	c.word("limit_by", func(r *row) string { return r.LimitBy })
+	c.u64("limit_bytes", func(r *row) uint64 { return r.LimitBytes })
+	c.u64("limit_used", func(r *row) uint64 { return r.LimitUsed })
+	c.u64("record_bytes", func(r *row) uint64 { return r.RecordBytes })
+	c.u64("summary_bytes", func(r *row) uint64 { return r.SummaryBytes })
+	c.u16("record_days", func(r *row) uint16 { return r.RecordDays })
 	c.u64("buffer_asked", func(r *row) uint64 { return r.BufferAsked })
 	c.u64("buffer_got", func(r *row) uint64 { return r.BufferGot })
 }

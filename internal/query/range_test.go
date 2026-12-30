@@ -152,7 +152,7 @@ func TestNothingIsKept(t *testing.T) {
 	}
 	// The same when flod removed the day early, and late records filled a little of it again.
 	store(t, p, inner[len(inner)-10:])
-	if err := chdb.Exec(t.Context(), p, "INSERT INTO removed_day VALUES ('2026-12-23', now(), 90)"); err != nil {
+	if err := chdb.Exec(t.Context(), p, "INSERT INTO removed_part VALUES ('flow', 20261223, '2026-12-24', now(), 'limit')"); err != nil {
 		t.Fatal(err)
 	}
 	late := ask(t, querier(p, s), model.Query{View: "counted", Kind: "total", Selection: []model.Term{is("protocol", "6", "17")}, Time: old})

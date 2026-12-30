@@ -26,7 +26,9 @@ import (
 	"github.com/robert-patrick-texas/flo"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/config"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 )
 
@@ -39,11 +41,34 @@ type Place struct {
 	Flows    chdb.Options // of the user who writes. The user who reads has another one
 	Folder   string       // where its settings are published. No collector reads them
 	Zone     *time.Location
-	Fullest  int // percent of the flow disk: the demo writes nothing that makes it fuller. flod removes real days soon after
+	// Limits has those of the flow disk, as flod has them, and Beside: the flow database of the real network. Where flod would remove real data
+	// soon, the demo writes nothing more.
+	Limits chstore.Keep
 }
 
-// apart is how many percent of the disk the demo stays away from retention.disk_percent, so that its own days go before real ones do.
+// apart is how many percent the demo stays away from each limit, so that its own days go before real ones do.
 const apart = 2
+
+// keep is how long the demo keeps its flows and its summaries, and how much space they may take. It needs no more days than it begins with.
+func (p Place) keep() chstore.Keep {
+	k := p.Limits
+	k.Flows, k.Minutes, k.Hours, k.RangeHours, k.Health, k.Apart = Days+1, Days+1, 60, 60, 60, apart
+	return k
+}
+
+// flows reaches the flow database of a demo that is filled. Only flo demo makes that database. When flo demo remove took it away a moment ago, it must
+// not come back: flo demo refuses one that it did not make.
+func (p Place) flows() chdb.Options {
+	o := p.Flows
+	o.There = true
+	return o
+}
+
+// store writes to the flow database, and removes what is too old or too much, by the limits that p has at that time. It brings the tables of an
+// older demo to the form of this version: no flod does.
+func (p *Place) store() *chstore.Store {
+	return chstore.New(chstore.Options{Options: p.flows(), Name: "demo", Keep: func() chstore.Keep { return p.keep() }, Clock: model.SystemClock{}})
+}
 
 // PlaceOf reads the options. An error is a Problem, which says what is wrong with them: such as one database for the demo
 // and for the real network. read takes the user of the flow database who may only read.
@@ -52,7 +77,8 @@ func PlaceOf(c *config.Config, read bool) (Place, error) {
 	if err != nil {
 		return Place{}, apitypes.NotPossible("The demo network cannot be opened: "+err.Error()+".", "On the server, run: sudo flo doctor")
 	}
-	if o.Database == c.Text("clickhouse.demo_database") {
+	real := o.Database
+	if real == c.Text("clickhouse.demo_database") {
 		return Place{}, apitypes.NotPossible("clickhouse.database and clickhouse.demo_database are both "+o.Database+".", "Give the demo a flow database of its own: sudo flo config edit")
 	}
 	o.Database = c.Text("clickhouse.demo_database")
@@ -60,7 +86,9 @@ func PlaceOf(c *config.Config, read bool) (Place, error) {
 	if err != nil {
 		return Place{}, err
 	}
-	return Place{Postgres: db, Flows: o, Folder: filepath.Join(c.Text("settings.directory"), "demo"), Zone: c.Zone(), Fullest: c.Int("retention.disk_percent") - apart}, nil
+	limits := chstore.KeepFrom(c)
+	limits.Beside = real
+	return Place{Postgres: db, Flows: o, Folder: filepath.Join(c.Text("settings.directory"), "demo"), Zone: c.Zone(), Limits: limits}, nil
 }
 
 // ownDatabase gives the connection to the settings database of the demo, on the server of the real one. pgx reads both strings here as it
@@ -154,7 +182,7 @@ func (w *World) open(ctx context.Context, p Place) (err error) {
 	if err := w.Store.Refresh(ctx); err != nil {
 		return err
 	}
-	w.Flows, err = chdb.Open(ctx, p.Flows)
+	w.Flows, err = chdb.Open(ctx, p.flows())
 	return err
 }
 

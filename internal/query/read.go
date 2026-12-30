@@ -39,6 +39,15 @@ func Rows[T any](ctx context.Context, q *Querier, v model.Viewer, sql string, a 
 	return out, err
 }
 
+// Small is Rows for a small table such as removed_part. It costs next to nothing, so it needs no place in the line, and no look at the parts of
+// all tables: that look takes ten times as long.
+func Small[T any](ctx context.Context, q *Querier, sql string, a *Args) ([]T, error) {
+	ctx, stop := context.WithTimeout(ctx, newestTime)
+	defer stop()
+	out, err := rowsBy[T](ctx, q, sql, &a.a)
+	return out, problemOf(ctx, err)
+}
+
 // Newest is the newest data that can be searched. The zero time: there is none yet. It costs next to nothing, so it needs no
 // place in the line.
 func (q *Querier) Newest(ctx context.Context) (time.Time, error) {

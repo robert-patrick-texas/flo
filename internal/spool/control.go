@@ -253,6 +253,8 @@ func (s *Spool) Measure(m *model.CollectorMinute) {
 	if s.measure.flows > 0 {
 		m.SearchableMs = uint32(max(0, s.measure.waited/float64(s.measure.flows)))
 	}
-	m.DiskUsed, m.DiskAll = s.measure.disk.Used, s.measure.disk.All
+	d := &s.measure.disk
+	m.DiskUsed, m.DiskAll, m.LimitBy, m.LimitBytes, m.LimitUsed = d.Used, d.All, d.LimitBy, d.LimitBytes, d.LimitUsed
+	m.RecordBytes, m.SummaryBytes, m.RecordDays = d.Records, d.Summaries, d.Days
 	s.measure = measure{disk: s.measure.disk}
 }

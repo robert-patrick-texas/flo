@@ -38,7 +38,9 @@ func TestTheFirstHourOfTheRecords(t *testing.T) {
 				}
 			}
 			if full { // a late record fills a part of the day again
-				load(t, p, "removed_day", "day String", []string{midnight.AddDate(0, 0, -1).Format(time.DateOnly)})
+				if err := chdb.Exec(t.Context(), p, "INSERT INTO removed_part VALUES ('flow', "+midnight.AddDate(0, 0, -1).Format("20060102")+", '"+midnight.Format(time.DateTime)+"', now(), 'limit')"); err != nil {
+					t.Fatal(err)
+				}
 				late := between(s, "198.18.1.10", "198.18.200.5", midnight.Add(-20*time.Hour), 5)
 				load(t, p, "flow", flowColumns, []string{flowRow(&late.flows()[0])})
 			}

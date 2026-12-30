@@ -35,8 +35,8 @@ func TestTidy(t *testing.T) {
 		}
 	}
 	clock.Set(ten)
-	if _, err := s.Tidy(t.Context()); err != nil {
-		t.Fatal(err)
+	if d, err := s.Tidy(t.Context()); err != nil || int(d.Days) != keep.Flows {
+		t.Fatalf("flo keeps %d days of flow records (%v), and %d are wanted", d.Days, err, keep.Flows)
 	}
 	days := func(table string) string { return partitionsOf(t, db, table) }
 	for table, want := range map[string]string{
@@ -51,17 +51,17 @@ func TestTidy(t *testing.T) {
 	for _, c := range []struct {
 		wait bool // since the last day that went early
 		left string
-	}{{true, "20261225 20261226"}, {false, "20261225 20261226"}, {true, "20261226"}, {true, "20261226"}} {
+		says string // of the note
+	}{{true, "20261225 20261226", "2026-12-24"}, {false, "20261225 20261226", ""}, {true, "20261226", "2026-12-25"}, {true, "20261226", "remove nothing more"}} {
 		if c.wait {
 			clock.Add(earlyEvery)
 		}
-		before := days("flow")
 		disk, err := s.Tidy(t.Context())
 		if err != nil || disk.All == 0 || disk.Used == 0 {
 			t.Fatalf("the disk is %+v (%v)", disk, err)
 		}
-		if got := days("flow"); got != c.left || (len(disk.Notes) > 0) != (got != before) {
-			t.Errorf("a full disk leaves %q and says %q, want %q", got, disk.Notes, c.left)
+		if got, notes := days("flow"), strings.Join(disk.Notes, " "); got != c.left || (notes == "") != (c.says == "") || !strings.Contains(notes, c.says) {
+			t.Errorf("a full disk leaves %q and says %q, want %q and %q", got, disk.Notes, c.left, c.says)
 		}
 	}
 	if got := days("interface_1m"); got != "20261223 20261224 20261225 20261226" {
@@ -255,8 +255,11 @@ func TestARemovedDayStaysAway(t *testing.T) {
 	if got := partitionsOf(t, db, "flow"); got != "20261226" {
 		t.Errorf("these days are left: %s", got)
 	}
-	if got := testdb.Text(t, db, "SELECT concat(toString(day), ' ', toString(removed), ' ', toString(disk_percent > 0)) AS n FROM removed_day FINAL"); got != "2026-12-25 2026-12-26 10:00:00 1" {
-		t.Errorf("the table removed_day says %q", got)
+	if got := testdb.Text(t, db, "SELECT arrayStringConcat([toString(table), toString(partition), toString(until), toString(removed), toString(why)], ', ') AS n FROM removed_part FINAL"); got != "flow, 20261225, 2026-12-26 00:00:00, 2026-12-26 10:00:00, limit" {
+		t.Errorf("the table removed_part says %q", got)
+	}
+	if n := count(t, db, "SELECT count() AS n FROM removed_day"); n != 0 {
+		t.Errorf("the table removed_day got %d rows", n)
 	}
 }
 
@@ -266,11 +269,18 @@ func TestOthersFillTheDisk(t *testing.T) {
 	s := week(t, &o, 3)
 	s.least = leastShare
 	disk, err := s.Tidy(t.Context())
-	if err != nil || len(disk.Notes) != 1 || !strings.Contains(disk.Notes[0], "removes none") {
+	if err != nil || len(disk.Notes) != 1 || !strings.Contains(disk.Notes[0], "removes nothing early") {
 		t.Errorf("a disk that others fill gives %q (%v)", disk.Notes, err)
 	}
 	if got := partitionsOf(t, db, "flow"); got != "20261224 20261225 20261226" {
 		t.Errorf("these days are left: %s", got)
+	}
+	keep := o.Keep() // flo itself takes too much as well, by its own limit
+	keep.MaxSize = 1
+	s.o.Keep = func() Keep { return keep }
+	disk, err = s.Tidy(t.Context())
+	if got := partitionsOf(t, db, "flow"); err != nil || len(disk.Notes) != 1 || !strings.Contains(disk.Notes[0], "larger than retention.max_size") || got != "20261225 20261226" {
+		t.Errorf("over its own limit too, flo says %q (%v), and %s stays", disk.Notes, err, got)
 	}
 }
 

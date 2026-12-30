@@ -16,7 +16,7 @@ func (w *work) half(ctx context.Context, d span) (begin, end time.Time, err erro
 		begin, end = model.Earlier(begin, time.Unix(int64(left[0]), 0).UTC()), model.Later(end, time.Unix(int64(left[len(left)-1]), 0).UTC())
 		w.sums, w.coverage = true, true
 	}
-	return begin, end, err
+	return model.Later(begin, d.least), end, err
 }
 
 // Again begins each correction once more that a loss of the flow database undid: flod sent flows again then, as they were on their arrival.

@@ -80,8 +80,8 @@ func (q *Querier) extent(ctx context.Context, look *reading) (*kept, error) {
 	return k, err
 }
 
-// fill works out the rest from the oldest row of each table, the end of the days of records that went early, and the oldest row of coverage.
-func (k *kept) fill(first map[string]int64, removed, measured int64) {
+// fill works out the rest from the oldest row of each table, the end of the parts of each one that went early, and the oldest row of coverage.
+func (k *kept) fill(first, removed map[string]int64, measured int64) {
 	for _, at := range first {
 		if at > 0 && (k.begin == 0 || at < k.begin) {
 			k.begin = at
@@ -93,15 +93,18 @@ func (k *kept) fill(first map[string]int64, removed, measured int64) {
 	for _, f := range []family{sitePairs, rangePairs, outside, lines, hosts5m, records} {
 		for i, t := range f {
 			if t != flow || len(f) == 1 {
-				k.since[t.name] = since(t, first[t.name], first[f[0].name], k)
+				k.since[t.name] = max(since(t, first[t.name], first[f[0].name], k), removed[t.name])
+				if first[t.name] == 0 && first[f[0].name] == 0 { // there was such traffic, and the hours of it went early
+					k.since[t.name] = max(k.since[t.name], removed[f[0].name])
+				}
 			}
 			if i > 0 && first[t.name]/hour == k.begin/hour {
 				k.begin = max(k.begin, first[t.name])
 			}
 		}
 	}
-	if removed > 0 {
-		k.since[flow.name] = max(k.since[flow.name], removed+longest)
+	if end := removed[flow.name]; end > 0 {
+		k.since[flow.name] = max(k.since[flow.name], end+longest)
 	}
 }
 

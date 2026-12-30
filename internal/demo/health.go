@@ -93,7 +93,8 @@ func (s *story) collector(at int64, records uint64, version uint32) model.Collec
 	load := s.load(time.UnixMilli(at))
 	return model.CollectorMinute{Time: at / 1000, Name: collectorName, Version: "demo", Settings: version, Packets: records/20 + 60, Records: records, Peak10s: uint32(records/5 + 1),
 		SpoolBytes: 40 << 20, SpoolLimit: 100 * gigabyte, OldestMs: 900, WriteMs: 40, SearchableMs: 1400, CPUPercent: float32(3 + 14*load), MemoryUsed: uint64((18 + 6*load) * gigabyte), MemoryAll: 64 * gigabyte,
-		DiskUsed: 412 * gigabyte, DiskAll: 1800 * gigabyte, BufferAsked: 128 << 20, BufferGot: 256 << 20} // the kernel tells twice what it gives
+		DiskUsed: 412 * gigabyte, DiskAll: 1800 * gigabyte, LimitBy: "disk_percent", LimitBytes: 1260 * gigabyte, LimitUsed: 412 * gigabyte,
+		RecordBytes: 290 * gigabyte, SummaryBytes: 84 * gigabyte, RecordDays: Days, BufferAsked: 128 << 20, BufferGot: 256 << 20} // the kernel tells twice what it gives
 }
 
 // waiting are two senders that nobody has registered: an admin accepts or ignores them on the page Routers.

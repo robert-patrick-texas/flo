@@ -100,6 +100,22 @@ func (s *Spool) missing(ctx context.Context, f *feed, stored []entry) (int, erro
 			return !has
 		})
 	}
+	if failed != nil {
+		return 0, failed
+	}
+	// The days of these batches can have gone early, the newest ones too: a person can remove all records but those of today. Batches come in
+	// the order of time, and so do the days that go.
+	flows += sort.Search(len(stored)-flows, func(i int) bool {
+		b, err := stored[flows+i].read(s.o.Directory, s.flush)
+		if err != nil && !errors.As(err, new(damaged)) {
+			failed = errors.Join(failed, err)
+			return true
+		}
+		b.Number = stored[flows+i].number
+		gone, err := f.db.Gone(ctx, b)
+		failed = errors.Join(failed, err)
+		return !gone
+	})
 	if stored = stored[:flows]; failed != nil || flows == 0 {
 		return flows, failed
 	}

@@ -11,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/robert-patrick-texas/flo/internal/alerts"
+	"github.com/robert-patrick-texas/flo/internal/chdb"
+	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/jobs/chores"
@@ -70,6 +72,7 @@ func (k *Keeper) Tick(ctx context.Context) error {
 	}
 	if !on {
 		k.leave()
+		k.yield(ctx)
 		return nil
 	}
 	if err := k.step(ctx); err != nil {
@@ -77,6 +80,32 @@ func (k *Keeper) Tick(ctx context.Context) error {
 		return err
 	}
 	return nil
+}
+
+// yield lets a demo that nobody looks at give way as well. Its flows count against the limits of the flow disk, and must go before real ones do.
+func (k *Keeper) yield(ctx context.Context) {
+	p, err := k.place()
+	if err != nil {
+		return // there is none
+	}
+	db, err := chdb.Open(ctx, p.flows())
+	if err != nil {
+		return
+	}
+	defer db.Close()
+	if n, err := tables(ctx, db, " AND name = '"+mark+"'"); err != nil || n == 0 {
+		return
+	}
+	s := p.store()
+	defer s.Close()
+	giveWay(ctx, s)
+}
+
+// giveWay removes what is too old, and the oldest part while a limit of the flow disk is exceeded.
+func giveWay(ctx context.Context, s *chstore.Store) {
+	if _, err := s.Tidy(ctx); err != nil {
+		slog.Warn("the demo network keeps old flows for now, so real ones can go before them", "error", err)
+	}
 }
 
 func (k *Keeper) step(ctx context.Context) error {
@@ -109,6 +138,7 @@ func (k *Keeper) step(ctx context.Context) error {
 		if err := k.renew(p); err != nil {
 			return err
 		}
+		giveWay(ctx, k.w.store) // first, as it can make the space for the rest of the batch
 		if err := k.w.run(ctx, state.Next, func(string) {}); err != nil {
 			return err
 		}
@@ -118,13 +148,12 @@ func (k *Keeper) step(ctx context.Context) error {
 			return err
 		}
 	}
+	k.w.place = p // an admin may have changed the limits
 	// After a long pause only as many days come as it began with. Those before them would go at once, and make people wait.
 	if first := now.UTC().Truncate(time.Hour).AddDate(0, 0, -state.Days); state.UpTo.Before(first) {
 		state.UpTo = first
 	}
-	if _, err := k.w.store.Tidy(ctx); err != nil { // first, as it can make the space for what comes
-		slog.Debug("old flows of the demo stay for now", "error", err)
-	}
+	giveWay(ctx, k.w.store)
 	stored := k.w.run(ctx, now, func(string) {})
 	_, err = k.alert.Check(ctx) // also when the disk is full: a rule can still be judged, or says why not
 	return errors.Join(stored, err)

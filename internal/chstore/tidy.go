@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/ClickHouse/ch-go"
@@ -19,155 +21,142 @@ import (
 var healthTables = []string{"router_1m", "coverage_1m", "collector_1m", "sender_1m", "router_event", "interface_counter"}
 
 const (
-	// earlyEvery is the time between two days that go before their time. A query that still reads the last one keeps its
-	// files on the disk until it ends. It counts from the table removed_day, so a start of flod does not end the pause.
+	// earlyEvery is the time between two parts that go before their time. A query that still reads the last one keeps its
+	// files on the disk until it ends. It counts from the table removed_part, so a start of flod does not end the pause.
 	earlyEvery = 10 * time.Minute
-	// leastShare is the percentage of the used space that the flow records take at least, or else no day goes early: then
+	// leastShare is the percentage of the used space that the parts which may go early take at least, or else none goes: then
 	// something else fills the disk, and all history would go for nothing.
 	leastShare = 10
 	// ahead is how far the clock of a server may go wrong and come right by itself.
 	ahead = 10 * time.Minute
 )
 
-// Tidy removes each partition whose last day is too old, by a clock that it can trust. When the disk is too full, the
-// oldest day of flow records goes too, one day at a time, and never the newest one. A partition that cannot be removed does
-// not stop the others. See spool.Database.
-func (s *Store) Tidy(ctx context.Context) (disk spool.Disk, err error) {
+// Tidy removes each partition whose last day is too old, by a clock that it can trust, and measures what is there. When a limit of the
+// options retention.* is exceeded, one more part goes before its time: see dropEarly. A partition that cannot be removed does not stop the
+// others. See spool.Database.
+func (s *Store) Tidy(ctx context.Context) (out spool.Disk, err error) {
 	db, err := s.db(ctx)
 	if err != nil {
-		return disk, err
+		return out, err
 	}
 	keep, now := s.o.Keep(), s.o.Clock.Now()
-	parts, err := partitions(ctx, db)
+	own, beside, err := partitions(ctx, db, keep.Beside)
 	if err != nil {
-		return disk, err
-	}
-	removed, last, err := removedDays(ctx, db)
-	if err != nil {
-		return disk, err
+		return out, err
 	}
 	errs := []error{forgetFuture(ctx, db, now)}
+	gone, err := s.removedParts(ctx, db)
+	if err != nil {
+		return out, err
+	}
+	sure := clockIsSure(now, own["flow"], gone.parts["flow"])
+	spared, freed, err := s.dropOld(ctx, db, own, gone, sure)
+	errs = append(errs, err)
+	if spared {
+		out.Notes = append(out.Notes, unsure(now))
+	}
+	damaged, err := damagedParts(ctx, db)
+	out.Notes, errs = append(out.Notes, damaged...), append(errs, err)
+	x := spaceOf(own, beside)
+	if x.used, x.all, err = disk(ctx, db); err != nil || x.all == 0 {
+		return out, errors.Join(append(errs, err)...)
+	}
+	limit := keep.nearest(x)
+	out.Used, out.All, out.LimitBy, out.LimitBytes, out.LimitUsed = x.used, x.all, limit.By, limit.Allows, limit.Counts
+	out.Records, out.Summaries = x.records, x.summaries
+	for p := range own["flow"] {
+		if !named("flow").end(p).After(now) { // the day of now is not whole, and retention.flow_days does not count it
+			out.Days++
+		}
+	}
+	if keep.DiskFree >= x.all {
+		out.Notes = append(out.Notes, "retention.disk_free ("+spool.Size(keep.DiskFree)+") is more than the whole disk of the flow database has. So it does not count, and flo removes nothing for it. Make it smaller: sudo flo config edit")
+	}
+	if !slices.ContainsFunc(keep.limits(x), func(l Limit) bool { return l.By != maxSize && l.Over() }) {
+		errs = append(errs, s.keepReserve(ctx, db))
+	}
+	if limit.Over() && !freed && now.Sub(gone.last) >= earlyEvery {
+		note, err := s.dropEarly(ctx, db, own, gone, x, sure)
+		errs = append(errs, err)
+		if note != "" && !slices.Contains(out.Notes, note) {
+			out.Notes = append(out.Notes, note)
+		}
+	}
+	return out, errors.Join(errs...)
+}
+
+// dropOld removes what is too old, and what came late for a part that is gone. It takes both out of the list. spared: something is too old,
+// and stays because the clock may be wrong. freed: something went by its age, and the disk gets its space within the next minute.
+func (s *Store) dropOld(ctx context.Context, db *chpool.Pool, own parts, gone removed, sure bool) (spared, freed bool, err error) {
+	keep, now := s.o.Keep(), s.o.Clock.Now()
 	all := slices.Clone(tables)
 	for _, name := range healthTables {
 		all = append(all, table{name, false, healthDays})
 	}
-	var days []uint32 // of flow records that stay
-	sure, spared := clockIsSure(now, parts["flow"], removed), false
+	var errs []error
 	for _, t := range all {
-		for _, p := range parts[t.name] {
-			flow, old := t.name == "flow", !t.end(p).AddDate(0, 0, t.days(keep)).After(now)
-			spared = spared || (old && !sure)
-			switch {
-			case old && sure, flow && removed[p]: // late records of a day that is gone
-				errs = append(errs, s.makeRoom(ctx, db, func() error { return drop(ctx, db, t.name, p) }))
-			case flow:
-				days = append(days, p)
+		for _, p := range slices.Sorted(maps.Keys(own[t.name])) {
+			end := t.end(p)
+			old := !end.AddDate(0, 0, t.days(keep)).After(now)
+			late := gone.parts[t.name][p] && !end.After(now) // the part of now stays, also when it went while the clock was ahead
+			spared = spared || old && !sure
+			if old && sure || late {
+				err := s.makeRoom(ctx, db, func() error { return drop(ctx, db, t.name, p) })
+				freed = freed || old && err == nil
+				errs = append(errs, err)
+				delete(own[t.name], p)
 			}
 		}
 	}
-	if spared {
-		disk.Notes = append(disk.Notes, fmt.Sprintf("There are no flow records of the two days before %s: no router sent any, or the clock of this server may be wrong. "+
-			"flo removes no old data until there are, also when it is older than the options retention.* say. If the date is wrong, look at the time service (NTP).", now.Format(time.DateOnly)))
-	}
-	damaged, err := damagedParts(ctx, db)
-	disk.Notes, errs = append(disk.Notes, damaged...), append(errs, err)
-	if disk.Used, disk.All, err = s.disk(ctx, db); err != nil || disk.All == 0 {
-		return disk, errors.Join(append(errs, err)...)
-	}
-	percent := disk.Used * 100 / disk.All
-	if percent <= uint64(keep.DiskPercent) {
-		errs = append(errs, s.keepReserve(ctx, db))
-	} else if len(days) > 1 && now.Sub(last).Abs() >= earlyEvery {
-		note, err := s.dropEarly(ctx, db, slices.Min(days), percent, disk.Used)
-		errs = append(errs, err)
-		if note != "" {
-			disk.Notes = append(disk.Notes, note)
-		}
-	}
-	return disk, errors.Join(errs...)
+	return spared, freed, errors.Join(errs...)
 }
 
-// forgetFuture removes what a clock that was ahead said of the routers: it would win over every later row. flod writes the state
-// of a router again within minutes, and the names of its interfaces when the router sends them.
+// unsure are the words for a clock that nothing confirms.
+func unsure(now time.Time) string {
+	return fmt.Sprintf("There are no flow records of the two days before %s: no router sent any, or the clock of this server may be wrong. "+
+		"flo removes no old data until there are, also when it is older than the options retention.* say. If the date is wrong, look at the time service (NTP).", now.Format(time.DateOnly))
+}
+
+// forgetFuture takes back what a clock that was ahead said. Of the routers: it would win over every later row. flod writes the state of a router
+// again within minutes, and the names of its interfaces when the router sends them. And of the parts that went early: by a clock that is right,
+// each of them is over. One that is not gets rows from now on, and they must stay. So it is gone only up to the next hour. This looks at the parts of
+// today and tomorrow, and not at a later one. When the clock is behind for a minute, all that is gone would seem to be still to come.
 func forgetFuture(ctx context.Context, db *chpool.Pool, now time.Time) error {
 	var errs []error
-	for _, name := range []string{"router_state", "router_interface"} {
-		from := fmt.Sprintf(" FROM %s WHERE time > toDateTime(%d)", name, now.Add(ahead).Unix())
-		n, err := chdb.Number(ctx, db, "SELECT count() AS n"+from)
+	later := fmt.Sprintf(" WHERE time > toDateTime(%d)", now.Add(ahead).Unix())
+	var near []string
+	for _, at := range []time.Time{now.UTC(), now.UTC().AddDate(0, 0, 1)} {
+		near = append(near, at.Format("20060102"), at.Format("200601"))
+	}
+	hour := fmt.Sprintf("toDateTime(%d)", now.Truncate(time.Hour).Add(time.Hour).Unix())
+	for _, x := range []struct{ table, change, where string }{
+		{"router_state", "DELETE FROM router_state", later},
+		{"router_interface", "DELETE FROM router_interface", later},
+		{"removed_part", "ALTER TABLE removed_part UPDATE until = " + hour, " WHERE until > " + hour + " AND partition IN (" + strings.Join(near, ", ") + ")"},
+	} {
+		n, err := chdb.Number(ctx, db, "SELECT count() AS n FROM "+x.table+x.where)
 		if err == nil && n > 0 {
-			err = db.Do(ctx, ch.Query{Body: "DELETE" + from})
+			err = db.Do(ctx, ch.Query{Body: x.change + x.where, Settings: []ch.Setting{ch.SettingInt("mutations_sync", 1)}})
 		}
 		if err != nil {
-			errs = append(errs, fmt.Errorf("the rows of %s with a time that is still to come cannot be removed: %w", name, err))
+			errs = append(errs, fmt.Errorf("the rows of %s with a time that is still to come cannot be corrected: %w", x.table, err))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-// dropEarly removes a day of flow records before its time, and gives the words for it. The day is written down first:
-// from then on nobody takes what is left of it for a whole day.
-func (s *Store) dropEarly(ctx context.Context, db *chpool.Pool, day uint32, percent, used uint64) (note string, err error) {
-	size, err := chdb.Number(ctx, db, "SELECT sum(bytes_on_disk) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = 'flow'")
-	if err != nil {
-		return "", err
-	}
-	limit := s.o.Keep().DiskPercent
-	if size*100 < used*s.least {
-		return fmt.Sprintf("The disk of the flow database is fuller than retention.disk_percent (%d%%), and flow records take less than %d%% of what is used. "+
-			"So flo removes none of them early. Make space on that disk, or give flo one of its own.", limit, s.least), nil
-	}
-	at := named("flow").end(day).AddDate(0, 0, -1)
-	var date proto.ColDate
-	date.Append(at)
-	var removed proto.ColDateTime
-	removed.Append(s.o.Clock.Now())
-	in := proto.Input{{Name: "day", Data: &date}, {Name: "removed", Data: &removed}, {Name: "disk_percent", Data: proto.ColUInt8{uint8(percent)}}}
-	err = s.makeRoom(ctx, db, func() error {
-		if err := db.Do(ctx, ch.Query{Body: in.Into("removed_day"), Input: in}); err != nil {
-			return fmt.Errorf("flo cannot write down which day it removes: %w", err)
-		}
-		return drop(ctx, db, "flow", day)
-	})
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("The disk of the flow database was %d%% full, and retention.disk_percent is %d. So flo removed the flow records of %s before their time. The summaries stay.",
-		percent, limit, at.Format(time.DateOnly)), nil
-}
-
-// clockIsSure says whether there are flow records of both days before today, or were until the disk was too full. By a clock that
+// clockIsSure says whether there are flow records of both days before today, or were until they went early. By a clock that
 // is far ahead all data would be too old: so nothing goes by its age before flod has collected for a day at that time. The price:
 // old data also stays when the routers stop sending for good. docs/design/data-model.md says so.
-func clockIsSure(now time.Time, flow []uint32, removed map[uint32]bool) bool {
+func clockIsSure(now time.Time, flow map[uint32]uint64, removed map[uint32]bool) bool {
 	for back := 1; back <= 2; back++ {
 		y, m, d := now.UTC().AddDate(0, 0, -back).Date()
-		if day := uint32(y*10_000 + int(m)*100 + d); !slices.Contains(flow, day) && !removed[day] {
+		day := uint32(y*10_000 + int(m)*100 + d)
+		if _, there := flow[day]; !there && !removed[day] {
 			return false
 		}
 	}
 	return true
-}
-
-// removedDays gives the days that went before their time, as partitions of the table flow, and when the last one went.
-func removedDays(ctx context.Context, db *chpool.Pool) (days map[uint32]bool, last time.Time, err error) {
-	days = map[uint32]bool{}
-	var day, removed proto.ColUInt32
-	err = db.Do(ctx, ch.Query{
-		Body:   "SELECT toYYYYMMDD(day) AS number, toUnixTimestamp(removed) AS at FROM removed_day",
-		Result: proto.Results{{Name: "number", Data: &day}, {Name: "at", Data: &removed}},
-		OnResult: func(context.Context, proto.Block) error {
-			for i := range day.Rows() {
-				days[day.Row(i)] = true
-				if at := time.Unix(int64(removed.Row(i)), 0); at.After(last) {
-					last = at
-				}
-			}
-			return nil
-		}})
-	if err != nil {
-		return nil, last, fmt.Errorf("the flow database does not list the days that went early: %w", err)
-	}
-	return days, last, nil
 }
 
 // end is the first moment after a partition.
@@ -176,36 +165,6 @@ func (t table) end(partition uint32) time.Time {
 		return time.Date(int(partition/10_000), time.Month(partition/100%100), int(partition%100)+1, 0, 0, 0, 0, time.UTC)
 	}
 	return time.Date(int(partition/100), time.Month(partition%100)+1, 1, 0, 0, 0, 0, time.UTC)
-}
-
-// partitions gives the partitions of every table that has rows.
-func partitions(ctx context.Context, db *chpool.Pool) (map[string][]uint32, error) {
-	out := map[string][]uint32{}
-	var name proto.ColStr
-	var partition proto.ColUInt32
-	err := db.Do(ctx, ch.Query{
-		Body:   "SELECT DISTINCT table, toUInt32OrZero(partition) AS number FROM system.parts WHERE database = currentDatabase() AND active AND partition != 'tuple()'",
-		Result: proto.Results{{Name: "table", Data: &name}, {Name: "number", Data: &partition}},
-		OnResult: func(context.Context, proto.Block) error {
-			for i := range name.Rows() {
-				out[name.Row(i)] = append(out[name.Row(i)], partition.Row(i))
-			}
-			return nil
-		}})
-	if err != nil {
-		return nil, fmt.Errorf("the flow database does not list its partitions: %w", err)
-	}
-	return out, nil
-}
-
-// drop removes one partition. Both names come from this package and from the database, and not from a person.
-func drop(ctx context.Context, db *chpool.Pool, table string, partition uint32) error {
-	err := db.Do(ctx, ch.Query{Body: fmt.Sprintf("ALTER TABLE %s DROP PARTITION %d", table, partition),
-		Settings: []ch.Setting{ch.SettingInt("max_partition_size_to_drop", 0)}}) // else ClickHouse refuses above 50 GB: a day at full load is larger
-	if err != nil {
-		return fmt.Errorf("the partition %d of %s cannot be removed: %w", partition, table, err)
-	}
-	return nil
 }
 
 // damagedParts gives the words for each part of a table that ClickHouse could not read at a start, and put away. The spool sends again what
@@ -226,14 +185,4 @@ func damagedParts(ctx context.Context, db *chpool.Pool) (notes []string, err err
 		return nil, nil // flo doctor names a right that is missing
 	}
 	return notes, err
-}
-
-// disk gives the disk that holds the flows, in bytes.
-func (s *Store) disk(ctx context.Context, db *chpool.Pool) (used, all uint64, err error) {
-	const of = " AS n FROM system.disks WHERE name = 'default'"
-	if all, err = chdb.Number(ctx, db, "SELECT total_space"+of); err != nil {
-		return 0, 0, err
-	}
-	free, err := chdb.Number(ctx, db, "SELECT free_space"+of)
-	return all - min(free, all), all, err
 }

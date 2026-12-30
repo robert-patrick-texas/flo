@@ -62,7 +62,8 @@ func (w *work) empty(ctx context.Context, t string) error {
 // change their names in one step. REPLACE PARTITION is no such step: when ClickHouse is killed in it, the old rows and the new ones both
 // count after its start.
 //
-// It asks right before whether flod still holds its delivery, and leaves time for the exchange itself. first runs between the two.
+// It asks right before whether the records are still there, and whether flod still holds its delivery. It leaves time for the exchange itself.
+// first runs between the two.
 func (h *held) swap(ctx context.Context, w *work, t string, partition uint32, first ...string) error {
 	all, err := w.partitions(ctx, t)
 	if err != nil {
@@ -75,6 +76,9 @@ func (h *held) swap(ctx context.Context, w *work, t string, partition uint32, fi
 		if err := chdb.Exec(ctx, w.flows, fmt.Sprintf("ALTER TABLE %s%s ATTACH PARTITION %d FROM %s", aside, t, p, t)); err != nil {
 			return fmt.Errorf("the partition %d of %s cannot be linked: %w", p, t, err)
 		}
+	}
+	if err := w.still(ctx, h.day); err != nil {
+		return err
 	}
 	now, err := h.by.Held(ctx, h.id)
 	if err != nil {
@@ -103,6 +107,7 @@ const swapTime = time.Minute
 // held is the hold of the delivery of flod.
 type held struct {
 	by   control.Collector
+	day  span // that is corrected
 	id   string
 	ends time.Time
 	open string // the table of an exchange without an answer. "": there is none

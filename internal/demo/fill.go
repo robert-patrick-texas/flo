@@ -85,7 +85,7 @@ func Fill(ctx context.Context, p Place, h How) error {
 }
 
 func fill(ctx context.Context, p Place, h How, db *pgxpool.Pool, flows *chpool.Pool) error {
-	if err := room(ctx, flows, p.Fullest, needs); err != nil {
+	if err := room(ctx, flows, p.keep(), needs); err != nil {
 		return err
 	}
 	store := settings.New(db, settings.Options{Directory: p.Folder, Zone: p.Zone})
@@ -197,24 +197,24 @@ func Room(ctx context.Context, p Place) error {
 		return err
 	}
 	defer flows.Close()
-	return room(ctx, flows, p.Fullest, 0)
+	return room(ctx, flows, p.keep(), 0)
 }
 
-// room refuses when some more bytes would make the flow disk fuller than a percentage.
-func room(ctx context.Context, flows *chpool.Pool, fullest int, more uint64) error {
-	is, err := chdb.Number(ctx, flows, fmt.Sprintf("SELECT toUInt64(free_space >= intDiv(total_space, 100) * %d + %d) AS n FROM system.disks WHERE name = 'default'", 100-fullest, more))
-	if err != nil || is == 1 {
+// room refuses when some more bytes would be over a limit of the flow disk.
+func room(ctx context.Context, flows *chpool.Pool, keep chstore.Keep, more uint64) error {
+	limit, err := chstore.Nearest(ctx, flows, keep)
+	if err != nil || limit.Counts+more <= limit.Allows {
 		return err
 	}
-	return apitypes.NotPossible("The disk of the flow database has too little space for the demo network.", fmt.Sprintf("flo demo needs %d GB there, and stops when the disk is %d%% full: "+
-		"soon after, flo would remove real flow records early (retention.disk_percent). Make space on that disk. If a demo is there, sudo flo demo remove takes it away.", needs>>30, fullest))
+	return apitypes.NotPossible("The disk of the flow database has too little space for the demo network.", fmt.Sprintf("flo demo needs %d GB there, and stops a little before the limit retention.%s: "+
+		"soon after, flo would remove real flow records early. Make space on that disk, or raise the limit. If a demo is there, sudo flo demo remove takes it away.", needs>>30, limit.By))
 }
 
 // writer stores the hours of the story, one batch after the other, as flod does.
 type writer struct {
 	db    *pgxpool.Pool
 	flows *chpool.Pool
-	full  int // Place.Fullest
+	place Place
 	state *State
 	story *story
 	crew  *crew
@@ -245,10 +245,8 @@ func newWriter(db *pgxpool.Pool, flows *chpool.Pool, p Place, state *State, s *s
 	if err != nil {
 		return nil, err
 	}
-	keep := keep
-	keep.DiskPercent = p.Fullest
-	w := &writer{db: db, flows: flows, full: p.Fullest, state: state, story: s, crew: newCrew(now, e, state.Routers, state.Names),
-		store: chstore.New(chstore.Options{Options: p.Flows, Name: "demo", Keep: func() chstore.Keep { return keep }, Clock: model.SystemClock{}, WithoutTables: true})}
+	w := &writer{db: db, flows: flows, place: p, state: state, story: s, crew: newCrew(now, e, state.Routers, state.Names)}
+	w.store = w.place.store()
 	for _, x := range now.Providers {
 		w.lists = append(w.lists, x.Number)
 	}
@@ -298,7 +296,7 @@ func (w *writer) run(ctx context.Context, to time.Time, report func(string)) err
 		for ; next.Before(to) && len(hours) < ahead+2; next = next.Add(time.Hour) {
 			hours = append(hours, w.begin(ctx, next))
 		}
-		if err := room(ctx, w.flows, w.full, 0); err != nil {
+		if err := room(ctx, w.flows, w.place.keep(), 0); err != nil {
 			if _, w.state.Stuck = errors.AsType[apitypes.Problem](err); w.state.Stuck { // the pages say why nothing comes
 				err = errors.Join(err, w.state.write(ctx, w.db))
 			}
@@ -362,6 +360,3 @@ func (w *writer) batch(ctx context.Context, parts []*hour, end time.Time) error 
 	s.UpTo, s.Batch, s.Next = end, b.Number, time.Time{}
 	return s.write(ctx, w.db)
 }
-
-// keep is how long the demo keeps its flows and its summaries. It needs no more than it begins with.
-var keep = chstore.Keep{Flows: Days + 1, Minutes: Days + 1, Hours: 60, RangeHours: 60, Health: 60}

@@ -3,6 +3,7 @@ package spool
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -162,4 +163,19 @@ func (s *Spool) close() error {
 	s.mu.Unlock()
 	s.Flush()
 	return s.lock.Close()
+}
+
+// Size writes a size with the units of the options: 1 GB is 1024 MB.
+func Size(bytes uint64) string {
+	size, unit := float64(bytes), "bytes"
+	for _, larger := range []string{"KB", "MB", "GB", "TB"} {
+		if size < 1024 {
+			break
+		}
+		size, unit = size/1024, larger
+	}
+	if unit == "bytes" {
+		return fmt.Sprintf("%.0f bytes", size)
+	}
+	return fmt.Sprintf("%.1f %s", size, unit)
 }

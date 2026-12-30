@@ -27,6 +27,7 @@ type Options struct {
 	Password string
 	Conns    int32 // connections at once. 0: 8
 	Read     bool  // the user may only read (clickhouse.read_user). Then nothing is made. A question sets its own limits
+	There    bool  // the database was there a moment ago. When it is gone, it is not made, and each question fails
 }
 
 // OptionsFrom reads the options clickhouse.*, with the password from its file. read takes the user who may only read. When
@@ -51,12 +52,12 @@ func OptionsFrom(c *config.Config, read bool) (Options, error) {
 
 var databaseName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 
-// Open connects, and makes the database if it is not there. With Read it makes nothing: flod and flo setup do that.
+// Open connects, and makes the database if it is not there. With Read or There it makes nothing: flod and flo setup do that.
 func Open(ctx context.Context, o Options) (*chpool.Pool, error) {
 	if !databaseName.MatchString(o.Database) {
 		return nil, fmt.Errorf("%q cannot be the name of a flow database: use small letters, digits and _", o.Database)
 	}
-	if !o.Read {
+	if !o.Read && !o.There {
 		if err := create(ctx, o); err != nil {
 			return nil, err
 		}

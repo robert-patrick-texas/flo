@@ -33,7 +33,8 @@ type memory struct {
 	fail     func(batch uint64) (before, after error) // after: it is stored, and the answer is lost
 	slow     chan struct{}                            // not nil: each insert waits for a value
 	disk     Disk
-	untidy   error // of each clean-up
+	untidy   error  // of each clean-up
+	gone     uint64 // the days of the batches up to this one went early
 }
 
 var errAway = errors.New("the flow database does not answer")
@@ -97,7 +98,13 @@ func (m *memory) Ends(_ context.Context, _ uint16, from uint64) ([]uint64, error
 
 func (m *memory) Lacks(_ context.Context, b *Batch) (bool, error) {
 	ends, err := m.Ends(context.Background(), 0, 1)
-	return slices.Min(ends) < b.Number, err
+	return len(b.Flows) > 0 && ends[1] < b.Number && b.Number > m.gone, err // it looks at the summary alone
+}
+
+func (m *memory) Gone(_ context.Context, b *Batch) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(b.Flows) > 0 && b.Number <= m.gone, nil
 }
 
 func (m *memory) Whose(_ context.Context, _ uint16, batch uint64, from, to int64) (mine, others bool, err error) {

@@ -683,9 +683,9 @@ a router, four hours, new	incomplete, share 0.8791018518518517, lost 0, 14400 an
 a router, parts of seconds, fan-out by hosts	incomplete, share 0.8603448796155917, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	943069e3aefc6c6e
 a router, parts of seconds, fan-out by bytes	incomplete, share 0.8603448796155917, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	943069e3aefc6c6e
 a router, parts of seconds, new	incomplete, share 0.8603448795921375, lost 0, 18001 and 18001 seconds, 1 silent, 4 notes	8ed4a299750712e3
-what is 198.18.1.10		8c6ac7ece24432d5
-what is 198.18.2.10		9d5384a512bc8243
-what is 198.18.99.9		a183eb4ded2f012d
-what is 203.0.113.200		61ce38c68357ee2e
-what is 198.51.100.1		64fb729ce384ff82
-what is 192.0.2.77		58b03c9ac7840491
+what is 198.18.1.10		869bacaf085fd7a1
+what is 198.18.2.10		413d2eb59ff5d770
+what is 198.18.99.9		f193322ca37e07a4
+what is 203.0.113.200		0111e6fd1819ff3d
+what is 198.51.100.1		54069c2eadf6d5c5
+what is 192.0.2.77		5e05b01c80b2904a

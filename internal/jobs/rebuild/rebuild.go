@@ -16,7 +16,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"time"
 
@@ -237,58 +236,6 @@ func (r *Rebuilder) work(ctx context.Context, in settings.RoleRebuild) (*work, e
 	return w, w.ends(ctx)
 }
 
-// span is the part of one day that a rebuild changes.
-type span struct {
-	partition uint32
-	from, to  time.Time
-}
-
-// days gives the days of the period that still have their records, and counts the others. The first hour of a day holds a part of the
-// records of the day before: where those are gone, the rebuild begins an hour later, or it would lose that part.
-func (w *work) days(ctx context.Context) (out []span, gone int, err error) {
-	there, err := w.partitions(ctx, "flow")
-	if err != nil {
-		return nil, 0, err
-	}
-	removed, err := numbersOf(ctx, w.flows, "SELECT toYYYYMMDD(day) AS n FROM removed_day")
-	if err != nil {
-		return nil, 0, err
-	}
-	whole := func(t time.Time) bool { n := ymd(t); return slices.Contains(there, n) && !slices.Contains(removed, n) }
-	for d := w.from.Truncate(day); d.Before(w.to); d = d.Add(day) {
-		x := span{ymd(d), model.Later(d, w.from), model.Earlier(d.Add(day), w.to)}
-		had := func(from time.Time, length time.Duration) (bool, error) {
-			n, err := chdb.Number(ctx, w.flows, fmt.Sprintf("SELECT count() AS n FROM (SELECT 1 FROM interface_1h WHERE time >= %d AND time < %d LIMIT 1)", from.Unix(), from.Add(length).Unix()))
-			return n > 0, err
-		}
-		if !whole(d) {
-			lost, err := had(d, day)
-			if err != nil {
-				return nil, 0, err
-			}
-			if lost {
-				gone++
-			}
-			continue
-		}
-		if !whole(d.Add(-day)) && x.from.Before(d.Add(hour)) {
-			lost, err := had(d.Add(-hour), hour)
-			if err != nil {
-				return nil, 0, err
-			}
-			if lost {
-				x.from = d.Add(hour)
-			}
-		}
-		if x.from.Before(x.to) {
-			out = append(out, x)
-		}
-	}
-	return out, gone, nil
-}
-
-func ymd(t time.Time) uint32 { return uint32(t.Year()*10_000 + int(t.Month())*100 + t.Day()) }
-
 func (w *work) partitions(ctx context.Context, table string) ([]uint32, error) {
 	return numbersOf(ctx, w.flows, "SELECT DISTINCT toUInt32OrZero(partition) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = '"+table+"' ORDER BY n")
 }
@@ -324,7 +271,7 @@ func (w *work) day(ctx context.Context, o Options, d span) (read uint64, err err
 	if err != nil {
 		return 0, err
 	}
-	h := &held{by: o.Collector}
+	h := &held{by: o.Collector, day: d}
 	if err := h.take(ctx); err != nil {
 		return 0, err
 	}

@@ -157,9 +157,9 @@ type reading struct {
 	parts map[string][]tablePart
 	err   error
 
-	times   map[string]span // the oldest and the newest row of each table that has some, in ms
-	removed int64           // the end of the days of records that went early. 0: none did
-	half    []span          // whose records are corrected, and their totals not yet
+	times   map[string]span  // the oldest and the newest row of each table that has some, in ms
+	removed map[string]int64 // the end of the parts of each table that went early
+	half    []span           // whose records are corrected, and their totals not yet
 }
 
 // nextLook gives a look that has not begun. The one on its way can have missed what was stored since it began, so those who come

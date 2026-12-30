@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
 
@@ -84,19 +85,20 @@ func (q *Querier) readParts(ctx context.Context, r *reading) {
 	}
 	// A new table counts its parts from 1 again. Its own number stands beside them, as a part without a time.
 	all = append(all, "SELECT name, '"+tablePrefix+"' || toString(uuid), toUInt64(0), toUInt64(0), toUInt64(0) FROM system.tables WHERE database = currentDatabase()",
-		// Days of records that went early because the disk was too full: the oldest ones first. Late records can fill a part of such a day again.
-		"SELECT '"+removedDays+"', '', toUInt64(0), toUInt64(0), toUInt64(if(count() = 0, 0, toUnixTimestamp(toDateTime(max(day) + 1, 'UTC')))) FROM removed_day",
+		// Parts of the records and of the summaries that went early: the oldest ones first. What comes late can fill such a part again. One
+		// that is still to come went while the clock was ahead, and says nothing of the data of now.
+		"SELECT '"+removedParts+"', CAST(table, 'String'), toUInt64(0), toUInt64(0), toUInt64(toUnixTimestamp(max(until))) FROM removed_part WHERE until <= "+strconv.FormatInt(q.o.Clock.Now().Add(24*time.Hour).Unix(), 10)+" GROUP BY table",
 		"SELECT '"+halfDays+"', '', toUInt64(0), toUInt64(toUnixTimestamp(min(begin))), toUInt64(toUnixTimestamp(max(end))) FROM half_day GROUP BY day")
 	var name, id proto.ColStr
 	var rows, since, until proto.ColUInt64
-	r.parts, r.times = map[string][]tablePart{}, map[string]span{}
+	r.parts, r.times, r.removed = map[string][]tablePart{}, map[string]span{}, map[string]int64{}
 	r.err = q.run(ctx, "SELECT name, part, n, since, until FROM ("+strings.Join(all, " UNION ALL ")+") ORDER BY name, part SETTINGS max_threads = 1", &args{},
 		proto.Results{{Name: "name", Data: &name}, {Name: "part", Data: &id}, {Name: "n", Data: &rows}, {Name: "since", Data: &since}, {Name: "until", Data: &until}}, func(n int) error {
 			for i := range n {
 				x := span{int64(since.Row(i)) * 1000, int64(until.Row(i)) * 1000}
 				switch t := name.Row(i); t {
-				case removedDays:
-					r.removed = x.to
+				case removedParts:
+					r.removed[id.Row(i)] = x.to
 					continue
 				case halfDays:
 					r.half = append(r.half, x)
@@ -125,7 +127,7 @@ func (q *Querier) readParts(ctx context.Context, r *reading) {
 }
 
 // The rows of a look that are about no part, and what stands before the number of a table.
-const removedDays, halfDays, tablePrefix = "removed days", "half days", "table "
+const removedParts, halfDays, tablePrefix = "removed parts", "half days", "table "
 
 // see widens the time that a table has rows of.
 func (r *reading) see(table string, x span) {

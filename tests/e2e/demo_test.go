@@ -22,6 +22,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/api"
 	"github.com/robert-patrick-texas/flo/internal/auth"
+	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/demo"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
@@ -48,7 +49,7 @@ func showDemo(t *testing.T) *demoFlo {
 	if where == "" {
 		where = "host=/var/run/postgresql"
 	}
-	place := demo.Place{Postgres: where + " dbname=" + db.Config().ConnConfig.Database, Folder: filepath.Join(f.dir, "demo"), Zone: zone, Fullest: 99,
+	place := demo.Place{Postgres: where + " dbname=" + db.Config().ConnConfig.Database, Folder: filepath.Join(f.dir, "demo"), Zone: zone, Limits: chstore.Keep{DiskPercent: 99},
 		Flows: testdb.Reach(t, flows)}
 	if err := demo.Fill(t.Context(), place, demo.Usual(func(line string) { t.Log(line) })); err != nil {
 		t.Fatal(err)

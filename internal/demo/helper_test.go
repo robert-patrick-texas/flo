@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/flogen"
 	"github.com/robert-patrick-texas/flo/internal/settings"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
@@ -27,7 +28,7 @@ func place(t testing.TB) Place {
 	}
 	zone, err := time.LoadLocation("America/New_York")
 	must(t, err)
-	return Place{Postgres: settings.InDatabase(where, nameOf(db)), Flows: testdb.Reach(t, flows), Folder: t.TempDir() + "/demo", Zone: zone, Fullest: 99}
+	return Place{Postgres: settings.InDatabase(where, nameOf(db)), Flows: testdb.Reach(t, flows), Folder: t.TempDir() + "/demo", Zone: zone, Limits: chstore.Keep{DiskPercent: 99}}
 }
 
 func nameOf(db *pgxpool.Pool) string { return db.Config().ConnConfig.Database }

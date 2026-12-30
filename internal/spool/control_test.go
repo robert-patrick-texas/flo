@@ -320,6 +320,31 @@ func TestMeasuresWithoutFlowsComeBack(t *testing.T) {
 	}
 }
 
+// The days of the last batches went early, because a person removed them, and one batch after them is lost. Only that one goes again.
+func TestWhatWentEarlyIsNotLost(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		db, dir := newMemory(), t.TempDir()
+		o := options(dir, small, db)
+		s := open(t, o)
+		stop := run(t, s)
+		for i := range uint64(4) {
+			put(t, s, i, 100)
+			time.Sleep(5 * time.Second)
+		}
+		stop()
+		lost := maps.Clone(db.flows)
+		db.set(func() { lose(db.flows, 0); lose(db.sums, 0); db.gone = 3 })
+		s = open(t, o)
+		stop = run(t, s)
+		put(t, s, 7, 100)
+		time.Sleep(5 * time.Second)
+		stop()
+		if len(lost) != 4 || db.stored() != 200 || db.flows[4] != 100 || !strings.Contains(strings.Join(s.Faults(), " "), "lost 1 batch that it had") {
+			t.Errorf("the database has %v of %v, and flod says %q", db.flows, lost, s.Faults())
+		}
+	})
+}
+
 // lose takes the batches from a number on.
 func lose(batches map[uint64]int, from uint64) {
 	maps.DeleteFunc(batches, func(n uint64, _ int) bool { return n >= from })
@@ -328,7 +353,7 @@ func lose(batches map[uint64]int, from uint64) {
 func TestMeasure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		db := newMemory()
-		db.disk = Disk{Used: 30, All: 100, Notes: []string{"A day went early."}}
+		db.disk = Disk{Used: 30, All: 100, LimitBy: "max_size", LimitBytes: 40, LimitUsed: 25, Records: 15, Summaries: 10, Days: 3, Notes: []string{"A day went early."}}
 		o := options(t.TempDir(), small, db)
 		o.Clock.(*model.TestClock).Add(5 * time.Second)
 		s := open(t, o)
@@ -339,6 +364,9 @@ func TestMeasure(t *testing.T) {
 		s.Measure(&m)
 		if m.SearchableMs < 2_000 || m.SearchableMs > 5_000 || m.SpoolLimit != 10<<20 || m.SpoolRecords != 0 || m.DiskUsed != 30 || m.DiskAll != 100 {
 			t.Errorf("after one batch: %+v", m)
+		}
+		if m.LimitBy != "max_size" || m.LimitBytes != 40 || m.LimitUsed != 25 || m.RecordBytes != 15 || m.SummaryBytes != 10 || m.RecordDays != 3 {
+			t.Errorf("of the limit: %+v", m)
 		}
 		if faults := s.Faults(); len(faults) != 1 || faults[0] != "A day went early." {
 			t.Errorf("the faults are %q", faults)

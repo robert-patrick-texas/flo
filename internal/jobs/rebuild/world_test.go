@@ -67,12 +67,19 @@ func empty(t *testing.T, clock model.Clock) *world {
 	t.Helper()
 	w := &world{t: t, db: testdb.ClickHouse(t)}
 	w.reach = testdb.Reach(t, w.db)
-	w.store = chstore.New(chstore.Options{Options: w.reach, Name: "main", Clock: clock, WithoutTables: true,
+	w.store = storeOf(t, w, clock)
+	return w
+}
+
+// storeOf gives a store of a world, as flod and flo-worker have one each.
+func storeOf(t *testing.T, w *world, clock model.Clock) *chstore.Store {
+	t.Helper()
+	s := chstore.New(chstore.Options{Options: w.reach, Name: "main", Clock: clock, WithoutTables: true,
 		Keep: func() chstore.Keep {
 			return chstore.Keep{Flows: 10, Minutes: 30, Hours: 400, RangeHours: 90, Health: 400, DiskPercent: 95}
 		}})
-	t.Cleanup(w.store.Close)
-	return w
+	t.Cleanup(s.Close)
+	return s
 }
 
 // collected plays the packets of a scenario to the collector with some settings, and stores what comes out.

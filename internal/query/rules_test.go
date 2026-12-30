@@ -170,15 +170,15 @@ func TestExplain(t *testing.T) {
 	store(t, p, counted(list))
 	site := "S01"
 	q := querier(p, s, func(o *Options) {
-		o.Directory = fake.Directory{AS: map[uint32]string{64501: "Example Suite"}, Hosts: map[netip.Addr]string{ip("198.18.1.200"): "s01-ph-200.example.com"}, Rows: []model.SourceRange{{Source: "CSV", Prefix: prefix("198.18.1.0/24"), Site: &site}}}
+		o.Directory = fake.Directory{AS: map[uint32]string{64501: "Example Suite"}, Hosts: map[netip.Addr]string{ip("198.18.1.200"): "s01-ph-200.example.com"}, Given: map[netip.Addr]bool{ip("198.18.1.200"): true}, Rows: []model.SourceRange{{Source: "CSV", Prefix: prefix("198.18.1.0/24"), Site: &site}}}
 	})
 	a, err := q.ExplainAddress(t.Context(), operator, ip("198.18.1.200"))
-	if err != nil || a.Name != "s01-ph-200.example.com" || a.Site.Name != "S01" || a.Label.Name != "Contractors" || a.Organization.Name != "Example partner" || !a.FirstSeen.Equal(at(13, 0)) || len(a.Facts) != 1 ||
+	if err != nil || a.Name != "s01-ph-200.example.com" || !a.NameGiven || a.Site.Name != "S01" || a.Label.Name != "Contractors" || a.Organization.Name != "Example partner" || !a.FirstSeen.Equal(at(13, 0)) || len(a.Facts) != 1 ||
 		strings.Join(a.Ranges, " ") != "198.18.1.128/25 198.18.1.0/24" || len(a.Groups) != 1 || a.Groups[0].Name != "Enterprise" {
 		t.Errorf("%+v %v", a, err)
 	}
 	a, err = q.ExplainAddress(t.Context(), operator, ip("203.0.113.5"))
-	if err != nil || a.Provider.Name != "Microsoft 365" || a.AsNumber != 64501 || a.AsName != "Example Suite" || a.Scope != "internet" || len(a.Groups) != 2 || a.Site.Name != "Outside" {
+	if err != nil || a.NameGiven || a.Provider.Name != "Microsoft 365" || a.AsNumber != 64501 || a.AsName != "Example Suite" || a.Scope != "internet" || len(a.Groups) != 2 || a.Site.Name != "Outside" {
 		t.Errorf("%+v %v", a, err)
 	}
 	i, err := q.ExplainInterface(t.Context(), operator, 3012, at(13, 30))

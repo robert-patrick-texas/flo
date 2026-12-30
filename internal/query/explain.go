@@ -73,6 +73,10 @@ func (q *Querier) sources(ctx context.Context, a netip.Addr, role model.AccountR
 	}
 	hosts, _ := q.names(ctx, []netip.Addr{a}, nil)
 	out.Name = hosts[a]
+	var err error
+	if out.NameGiven, err = q.o.Directory.NameGiven(ctx, a); err != nil {
+		return err
+	}
 	rows, err := q.o.Directory.Covering(ctx, a)
 	if err != nil {
 		return err

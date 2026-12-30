@@ -18,10 +18,14 @@ import (
 // keeper is flo-worker while the demo is shown.
 func keeper(t *testing.T, p Place, clock *time.Time) *Keeper {
 	t.Helper()
-	k := NewKeeper(settingsOf(t), func(context.Context) (bool, error) { return true, nil })
+	k := NewKeeper(settingsOf(t), shownIs(true))
 	k.place, k.now = func() (Place, error) { return p, nil }, func() time.Time { return *clock }
 	t.Cleanup(k.Close)
 	return k
+}
+
+func shownIs(is bool) func(context.Context) (bool, error) {
+	return func(context.Context) (bool, error) { return is, nil }
 }
 
 // TestABatchEndsAsItBegan: flo-worker stops with the records of a batch stored and a summary not, and somebody changes a definition before it
@@ -110,7 +114,7 @@ func TestNoJobOfTheDemoWaits(t *testing.T) {
 		t.Errorf("after a new range: %s", got)
 	}
 	// The disk is full now, so the demo stands still.
-	k.place, p.Fullest = func() (Place, error) { return p, nil }, 1
+	k.place, p.Limits.DiskPercent = func() (Place, error) { return p, nil }, 1
 	k.leave()
 	clock = clock.Add(time.Minute)
 	w, err := Open(t.Context(), p)
@@ -126,7 +130,7 @@ func TestNoJobOfTheDemoWaits(t *testing.T) {
 	if got := w.Faults(); len(got) != 1 || !strings.Contains(got[0], "too little space") {
 		t.Errorf("the pages say %q about a demo that stands still", got)
 	}
-	p.Fullest = 99
+	p.Limits.DiskPercent = 99
 	must(t, k.Tick(t.Context()))
 	must(t, w.Know(t.Context(), w.DB))
 	if got := w.Faults(); got != nil {
@@ -146,7 +150,7 @@ func noSpace(t *testing.T, err error) {
 func TestTheDemoLeavesTheDiskToRealFlows(t *testing.T) {
 	p := place(t)
 	full, small := p, oneDay(t)
-	full.Fullest, small.Rate = 1, 1
+	full.Limits.DiskPercent, small.Rate = 1, 1
 	left := func() string {
 		pool, err := chdb.Open(t.Context(), p.Flows)
 		must(t, err)

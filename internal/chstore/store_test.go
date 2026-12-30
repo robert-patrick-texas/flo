@@ -218,7 +218,7 @@ func TestAMeasureReplacesItself(t *testing.T) {
 	s := newStore(t, o)
 	minute := func(reporting bool, share float32) model.Health {
 		at := ten.Unix()
-		return model.Health{Collector: model.CollectorMinute{Time: at, Name: "flo1", Records: 5},
+		return model.Health{Collector: model.CollectorMinute{Time: at, Name: "flo1", Records: 5, LimitBy: "max_size", LimitBytes: 90, LimitUsed: 80, RecordBytes: 50, SummaryBytes: 30, RecordDays: 4},
 			Routers:    []model.RouterMinute{{Time: at, Router: 100, Site: 100, Reporting: reporting, Records: 5, ClockMs: -3}},
 			Coverage:   []model.CoverageMinute{{Time: at, Site: 100, Direction: model.Out, Expected: 1, Reporting: 1, Share: share}},
 			Senders:    []model.Sender{{Time: at, Address: madeup.Flows(1, 1, ten)[0].Src, Format: "ipfix", Packets: 3}},
@@ -238,6 +238,9 @@ func TestAMeasureReplacesItself(t *testing.T) {
 	}
 	if got := testdb.Text(t, db, "SELECT concat(toString(reporting), ' ', toString(share)) AS n FROM router_1m AS r FINAL, (SELECT share FROM coverage_1m FINAL) AS c"); got != "false 0" {
 		t.Errorf("the correction is %q, want the later row", got)
+	}
+	if got := testdb.Text(t, db, "SELECT toString(tuple(limit_by, limit_bytes, limit_used, record_bytes, summary_bytes, record_days)) AS n FROM collector_1m FINAL"); got != "('max_size',90,80,50,30,4)" {
+		t.Errorf("the limit of the disk is %s", got)
 	}
 }
 
@@ -270,7 +273,7 @@ func TestEveryInsertHasAName(t *testing.T) {
 	if err := execute(t, db, "SYSTEM FLUSH LOGS query_log"); err != nil {
 		t.Fatal(err)
 	}
-	const inserts = "SELECT count() AS n FROM system.query_log WHERE current_database = currentDatabase() AND type = 'QueryFinish' AND query_kind = 'Insert' AND query NOT LIKE '%migration%'"
+	const inserts = "SELECT count() AS n FROM system.query_log WHERE current_database = currentDatabase() AND type = 'QueryFinish' AND query_kind = 'Insert' AND query NOT LIKE '%migration%' AND query NOT LIKE '%FROM removed_day%'" // both are of the start
 	all := count(t, db, inserts)
 	if named := count(t, db, inserts+" AND startsWith(query_id, 'flod-"+o.Database+"-1-')"); named != all || named < 13 {
 		t.Errorf("%d of %d inserts have a name, want all, and 13 or more", named, all)

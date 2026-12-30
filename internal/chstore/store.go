@@ -33,23 +33,27 @@ type Options struct {
 	Name  string      // of the feed: it stands in flo spool status
 	Keep  func() Keep // the options in force now
 	Clock model.Clock
-	// WithoutTables leaves the tables as they are. Only flod makes and changes them: flo-worker sets this.
+	// WithoutTables leaves the tables as they are. Only flod makes and changes those of the real network: flo-worker sets this.
 	WithoutTables bool
 }
 
 // Rights are what the user of flod and flo-worker needs beside those on its own database. flo setup gives them, and so does each update.
 var Rights = []string{"SELECT ON system.parts", "SELECT ON system.disks", "SELECT ON system.processes", "SELECT ON system.detached_parts"}
 
-// Keep says how many days each kind of data stays, and how full the disk may be.
+// Keep says how many days each kind of data stays, and how much space the flow data may take: see Limit.
 type Keep struct {
 	Flows, Minutes, Hours, RangeHours, Health int
 	DiskPercent                               int
+	DiskFree, MaxSize                         uint64 // in bytes. 0: no such limit
+	Beside                                    string // the other flow database of flo, whose data counts against MaxSize too
+	Apart                                     int    // the percentage that this store stays below each limit: the demo, whose data goes before the real one
 }
 
 // KeepFrom reads the options retention.*.
 func KeepFrom(c *config.Config) Keep {
 	return Keep{Flows: c.Int("retention.flow_days"), Minutes: c.Int("retention.minute_days"), Hours: c.Int("retention.hour_days"),
-		RangeHours: c.Int("retention.range_hour_days"), Health: c.Int("retention.health_days"), DiskPercent: c.Int("retention.disk_percent")}
+		RangeHours: c.Int("retention.range_hour_days"), Health: c.Int("retention.health_days"), DiskPercent: c.Int("retention.disk_percent"),
+		DiskFree: uint64(c.Size("retention.disk_free")), MaxSize: uint64(c.Size("retention.max_size")), Beside: c.Text("clickhouse.demo_database")}
 }
 
 // Store is a spool.Database and a model.CounterSink.
@@ -59,8 +63,7 @@ type Store struct {
 	mu   sync.Mutex
 	pool *chpool.Pool // nil: the next call connects
 
-	least    uint64 // the flow records take this percentage of what is used, or no day goes early
-	reserved bool   // the table reserve has its rows. For Tidy alone
+	least uint64 // see leastShare
 }
 
 // New makes a store. It connects at the first call: flod collects also while the database is away.
@@ -93,7 +96,11 @@ func (s *Store) db(ctx context.Context) (*chpool.Pool, error) {
 		return nil, err
 	}
 	if !s.o.WithoutTables {
-		if _, err := migrate.ClickHouse(ctx, pool, contract.ClickHouse); err != nil {
+		_, err := migrate.ClickHouse(ctx, pool, contract.ClickHouse)
+		if err == nil {
+			err = chdb.Exec(ctx, pool, olderDays)
+		}
+		if err != nil {
 			pool.Close()
 			return nil, err
 		}
@@ -158,16 +165,20 @@ func highest(ctx context.Context, db *chpool.Pool, table string, collector uint1
 	return n, nil
 }
 
-// Lacks asks each partition of the summaries that gets rows of a batch. The table of flow records has them: Has says so, and a day of it can
-// go early. See spool.Database.
+// Lacks asks each partition of the summaries that gets rows of a batch, but for those that went early. The table of flow records has them:
+// Has says so. See spool.Database.
 func (s *Store) Lacks(ctx context.Context, b *spool.Batch) (bool, error) {
 	db, err := s.db(ctx)
 	if err != nil {
 		return false, err
 	}
+	gone, err := s.removedParts(ctx, db)
+	if err != nil {
+		return false, err
+	}
 	for _, list := range pieces(b) {
 		for _, p := range list {
-			if p.table.name == "flow" {
+			if p.table.name == "flow" || gone.parts[p.table.name][p.partition] {
 				continue
 			}
 			if there, err := has(ctx, db, p.table.name, p.table.where(p.partition), b.Collector, b.Number); !there || err != nil {
@@ -176,6 +187,20 @@ func (s *Store) Lacks(ctx context.Context, b *spool.Batch) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// Gone says whether all flows of a batch are of days that went early. See spool.Database.
+func (s *Store) Gone(ctx context.Context, b *spool.Batch) (bool, error) {
+	db, err := s.db(ctx)
+	if err != nil {
+		return false, err
+	}
+	gone, err := s.removedParts(ctx, db)
+	stays := func(f model.Flow) bool {
+		ms, _ := f.Span()
+		return !gone.parts["flow"][named("flow").partition(uint32(ms/1000))]
+	}
+	return err == nil && len(b.Flows) > 0 && !slices.ContainsFunc(b.Flows, stays), err
 }
 
 // Whose says which flows have a batch number. See spool.Database.
@@ -190,9 +215,14 @@ func (s *Store) Whose(ctx context.Context, collector uint16, batch uint64, from,
 		return false, false, err
 	}
 	if all == 0 { // days go in their order: with an older day, or this one, still there, it was never stored
-		parts, err := partitions(ctx, db)
+		own, _, err := partitions(ctx, db, "")
 		day := named("flow").partition(uint32(from / 1000))
-		return !slices.ContainsFunc(parts["flow"], func(p uint32) bool { return p <= day }), false, err
+		for p := range own["flow"] {
+			if p <= day {
+				return false, false, err
+			}
+		}
+		return true, false, err
 	}
 	n, err := chdb.Number(ctx, db, with+" AND toUnixTimestamp64Milli(received) BETWEEN {from:UInt64} AND {to:UInt64}",
 		number("collector", uint64(collector)), number("batch", batch), number("from", uint64(from)), number("to", uint64(to)))

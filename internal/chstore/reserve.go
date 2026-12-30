@@ -22,7 +22,6 @@ func (s *Store) makeRoom(ctx context.Context, db *chpool.Pool, step func() error
 	if !ch.IsErr(err, proto.ErrNotEnoughSpace) {
 		return err
 	}
-	s.reserved = false
 	if gone := db.Do(ctx, ch.Query{Body: "TRUNCATE TABLE reserve"}); gone != nil {
 		return errors.Join(err, gone)
 	}
@@ -32,12 +31,10 @@ func (s *Store) makeRoom(ctx context.Context, db *chpool.Pool, step func() error
 	return err
 }
 
-// keepReserve fills the reserve again. Call it only while the disk has space.
+// keepReserve fills the reserve again. Call it only while the disk has space. It asks each time, because flo-worker can take the reserve too:
+// ClickHouse knows its size without reading it, also right after a start.
 func (s *Store) keepReserve(ctx context.Context, db *chpool.Pool) error {
-	if s.reserved {
-		return nil
-	}
-	n, err := chdb.Number(ctx, db, "SELECT count() AS n FROM (SELECT 1 FROM reserve LIMIT 1)")
+	n, err := chdb.Number(ctx, db, "SELECT assumeNotNull(total_bytes) AS n FROM system.tables WHERE database = currentDatabase() AND name = 'reserve'")
 	if err == nil && n == 0 {
 		var filler proto.ColStr
 		b := make([]byte, 1<<20)
@@ -51,6 +48,5 @@ func (s *Store) keepReserve(ctx context.Context, db *chpool.Pool) error {
 	if err != nil {
 		return fmt.Errorf("flo cannot keep space for a full disk: %w", err)
 	}
-	s.reserved = true
 	return nil
 }

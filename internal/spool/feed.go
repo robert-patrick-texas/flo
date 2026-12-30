@@ -30,8 +30,11 @@ type Database interface {
 	Has(ctx context.Context, collector uint16, batch uint64) (bool, error)
 	// Ends gives the highest batch number of a collector in each table, from a number on. A table without one gives the number before it.
 	Ends(ctx context.Context, collector uint16, from uint64) ([]uint64, error)
-	// Lacks says whether a summary that gets rows of a batch has none of them, and none of a later batch.
+	// Lacks says whether a summary that gets rows of a batch has none of them, and none of a later batch. What went early is not missing.
 	Lacks(ctx context.Context, b *Batch) (bool, error)
+	// Gone says whether all flows of a batch are of days that went early, such as when a person removed them. Then nothing is lost. One that cannot be
+	// read has no flows, and nobody knows: it is not gone.
+	Gone(ctx context.Context, b *Batch) (bool, error)
 	// Whose says which flows it has under the number of a batch: mine, that arrived in this time (ms), or others, from another
 	// spool folder. When it may have removed them by their age, they count as mine.
 	Whose(ctx context.Context, collector uint16, batch uint64, from, to int64) (mine, others bool, err error)
@@ -42,10 +45,14 @@ type Database interface {
 	Tidy(ctx context.Context) (Disk, error)
 }
 
-// Disk is the disk of a flow database, and what Tidy removed from it before its time.
+// Disk is the disk of a flow database, what flo has there, and what Tidy removed from it before its time. See model.CollectorMinute.
 type Disk struct {
-	Used, All uint64
-	Notes     []string // in words: each day of flow records that went early, or why data stays that should go
+	Used, All             uint64
+	LimitBy               string
+	LimitBytes, LimitUsed uint64
+	Records, Summaries    uint64 // in bytes
+	Days                  uint16
+	Notes                 []string // in words: each part that went early, or why data stays that should go
 }
 
 const (
