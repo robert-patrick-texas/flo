@@ -283,10 +283,14 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 			continue
 		}
 		m := seen[r.ID]
+		isNew := m == nil && now.Fresh(s.Now())
 		if m == nil {
 			m = &measured{}
 		}
-		list := m.faults(to, end)
+		var list []fault
+		if !isNew {
+			list = m.faults(to, end)
+		}
 		if m.Quiet > 0 && m.reports(to) {
 			list = append(list, fault{"silent", "Nothing came for " + format.Length(time.Duration(m.Quiet)*time.Minute) + " of this period. At its end the router sends again.", "Look at the router and at the way to flo.", unix(m.QuietFrom)})
 		}
@@ -324,6 +328,11 @@ func (s *Server) measuredIn(c *call, from, to time.Time) (seen map[uint32]*measu
 		fresh, err := s.measures(c.ctx(), c.who.Viewer, nil, to, end)
 		if err != nil {
 			return nil, to, end, err
+		}
+		for id, m := range seen { // one that sent in the newest minutes is back
+			if f := fresh[id]; f != nil && f.Last > 0 {
+				m.Last, m.Seen, m.Reporting = f.Last, f.Seen, f.Reporting
+			}
 		}
 		maps.Copy(fresh, seen)
 		seen = fresh

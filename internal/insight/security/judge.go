@@ -10,13 +10,12 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
-// settle is how long after a packet its router has surely sent the record: the active timeout of a minute, and the way here.
-const settle = 2 * time.Minute
-
 // judge says whether the firewall stopped a contact. It is an inference from who saw it. "Nobody outside saw it" counts only when the
-// routers outside missed nothing at that time: one that is silent looks the same as a block.
+// routers outside missed nothing at that time: one that is silent looks the same as a block. A contact that goes on has the verdict of
+// all but its last minutes, and says so.
 type judge struct {
 	part     bool // of query.Touches
+	strict   bool // the last minutes must be known too: an alert keeps its words
 	now      time.Time
 	site     map[uint32]uint32   // of a router
 	names    map[uint32]string   // of the routers
@@ -24,6 +23,7 @@ type judge struct {
 	outside  map[uint32][]uint32 // the routers outside the firewall, by site
 	firewall map[uint32][]uint32 // those inside it that face it, by site
 	whole    map[uint32][]query.Run
+	late     map[uint32]time.Duration // how much longer than others a router takes to report
 }
 
 // A retired router sends nothing again: to wait for it would leave every later contact without a verdict.
@@ -79,6 +79,7 @@ const (
 const (
 	noFirewall = "The range is inside the enterprise, so no firewall has to stop it."
 	both       = "Routers on both sides of the firewall saw it."
+	lateNews   = " The last minutes are too new to tell."
 	aPart      = "Some traffic with this address got through. The selection leaves out a part of it, so flo cannot tell whether this part did."
 )
 
@@ -88,10 +89,11 @@ func (j *judge) out(t *query.Touch) (apitypes.ContactVerdict, string) {
 	case t.Far.Scope != "internet":
 		return notKnown, noFirewall
 	case !t.Inside && t.Out.Refused:
-		if gap := j.missed(j.firewall, "inside", &t.Out); gap != "" {
+		gap, news := j.missed(j.firewall, "inside", &t.Out)
+		if gap != "" {
 			return notKnown, "Only refusals left. " + gap
 		}
-		return blocked, "Only refusals left, and no router inside saw them. The firewall itself refused what came from the address."
+		return blocked, "Only refusals left, and no router inside saw them. The firewall itself refused what came from the address." + news
 	case !t.Inside && t.Senders > 0:
 		return through, both
 	case !t.Inside:
@@ -107,10 +109,11 @@ func (j *judge) out(t *query.Touch) (apitypes.ContactVerdict, string) {
 	case len(t.Out.Routers) == 0:
 		return notKnown, "No router at a firewall saw it, so flo does not know where it went."
 	}
-	if gap := j.missed(j.outside, "outside", &t.Out); gap != "" {
+	gap, news := j.missed(j.outside, "outside", &t.Out)
+	if gap != "" {
 		return notKnown, gap
 	}
-	return tried, "Only routers inside the firewall saw it, so the firewall stopped it. Look at the host."
+	return tried, "Only routers inside the firewall saw it, so the firewall stopped it. Look at the host." + news
 }
 
 // in judges what came from the range.
@@ -127,47 +130,56 @@ func (j *judge) in(t *query.Touch) (apitypes.ContactVerdict, string) {
 	case t.Inside && t.RefusedOutside:
 		return through, both
 	case t.Inside: // only resets, and nobody outside saw them
-		if verdict, why := j.out(t); t.Out.Flows == 0 || verdict != tried {
+		pair := *t // the routers outside must have been there for what the host sent, and for the refusals
+		pair.Out.First, pair.Out.Last = model.Earlier(t.Out.First, t.In.First), model.Later(t.Out.Last, t.In.Last)
+		if verdict, why := j.out(&pair); verdict != tried {
 			return notKnown, "Only refusals came. " + why
 		}
-		return blocked, "Only refusals came, and no router outside saw them. The firewall itself refused, in the name of the address."
+		_, news := j.missed(j.outside, "outside", &pair.Out)
+		return blocked, "Only refusals came, and no router outside saw them. The firewall itself refused, in the name of the address." + news
 	case t.InInside && j.part:
 		return notKnown, aPart
 	case t.InInside:
 		return through, "It came in through the firewall, to a host that the selection leaves out."
 	}
-	if gap := j.missed(j.firewall, "inside", &t.In); gap != "" {
+	gap, news := j.missed(j.firewall, "inside", &t.In)
+	if gap != "" {
 		return notKnown, gap
 	}
 	why := "Only routers outside the firewall saw it, so the firewall stopped it."
 	if t.Hosts > 1 {
 		why += " It went to " + strconv.FormatInt(t.Hosts, 10) + " addresses."
 	}
-	return blocked, why
+	return blocked, why + news
 }
 
-// missed says why the routers on the other side of the firewall may have missed a contact, or "". The sites are those where it came to the
-// firewall.
-func (j *judge) missed(others map[uint32][]uint32, side string, w *query.Way) string {
+// missed says in gap why the routers on the other side of the firewall may have missed a contact, or "". The sites are those where it came
+// to the firewall. When only its last minutes are not sure yet, news says that.
+func (j *judge) missed(others map[uint32][]uint32, side string, w *query.Way) (gap, news string) {
 	if len(w.Routers) == 0 {
-		return "flo does not know which firewall it came to."
+		return "flo does not know which firewall it came to.", ""
 	}
+	came := model.Known(j.now) // until then the minutes of all routers are stored
 	for _, r := range w.Routers {
 		list := others[j.site[r]]
 		if len(list) == 0 {
-			return "flo has no router " + side + " the firewall at " + j.code(j.site[r]) + ", so nobody can tell."
+			return "flo has no router " + side + " the firewall at " + j.code(j.site[r]) + ", so nobody can tell.", ""
 		}
 		for _, other := range list {
+			wait := model.Settle + j.late[other] // after a packet, until its record has surely come
+			needed := w.Last.Add(wait)
 			switch {
-			case j.saw(other, w.First, w.Last):
-			case w.Last.Add(settle).After(j.now):
-				return "It is too new to tell. Look again in some minutes."
+			case !needed.After(j.now) && j.saw(other, w.First, needed): // no minute is newer than the flows that were read
+			case w.First.Add(wait).After(came), j.strict && needed.After(came):
+				return "It is too new to tell. Look again in some minutes.", ""
+			case j.saw(other, w.First, came):
+				news = lateNews
 			default:
-				return j.names[other] + " was silent or lost records at that time, so it may have missed it."
+				return j.names[other] + " was silent or lost records at that time, or flo has no records of it from then. So it may have missed it.", ""
 			}
 		}
 	}
-	return ""
+	return "", news
 }
 
 func (j *judge) code(site uint32) string {
@@ -177,8 +189,8 @@ func (j *judge) code(site uint32) string {
 	return "its site"
 }
 
-// saw says that a router missed nothing from the first packet on until the record of the last one must have come.
-func (j *judge) saw(router uint32, first, last time.Time) bool {
-	first, last = first.Truncate(time.Minute), last.Add(settle)
-	return slices.ContainsFunc(j.whole[router], func(r query.Run) bool { return !r.From.After(first) && !r.To.Before(last) })
+// saw says that a router missed nothing from the first packet on until then.
+func (j *judge) saw(router uint32, first, until time.Time) bool {
+	first = first.Truncate(time.Minute)
+	return slices.ContainsFunc(j.whole[router], func(r query.Run) bool { return !r.From.After(first) && !r.To.Before(until) })
 }

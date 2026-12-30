@@ -55,6 +55,19 @@ func TestNobodySawTheFirewall(t *testing.T) {
 	}
 }
 
+// TestAContactThatGoesOn: the router outside can still report what got through. The alert keeps its words, so it does not speak of a block.
+func TestAContactThatGoesOn(t *testing.T) {
+	b := newBench(t)
+	b.threat()
+	b.rule("contact", apitypes.RuleContent{})
+	sent := inside(b.talk(user, threat, 1e6, minutes(5), minutes(15)))
+	b.put(b.healthy(noon.Add(-time.Hour), minutes(15)), sent, toFirewall(sent))
+	b.check(minutes(15))
+	if a := one(t, b.list(operator, "open")); strings.Contains(a.Why, "stopped it") {
+		t.Errorf("the last minutes are not known: %q", a.Why)
+	}
+}
+
 // TestDidTheBlockWork: only silence from a threat looks like a block (docs/design/addresses.md).
 func TestDidTheBlockWork(t *testing.T) {
 	const stopped = "seems to have stopped it"

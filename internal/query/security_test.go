@@ -289,7 +289,7 @@ func TestWhole(t *testing.T) {
 	p, s := database(t), settings()
 	healthy(t, p, at(8, 0), at(15, 0), nil)
 	q := querier(p, s)
-	runs, err := q.Whole(t.Context(), operator, []uint32{edge, 999}, at(9, 0), at(15, 0))
+	runs, _, err := q.Whole(t.Context(), operator, []uint32{edge, 999}, at(9, 0), at(15, 0))
 	if err != nil || len(runs) != 1 || len(runs[edge]) != 1 || !runs[edge][0].From.Equal(at(9, 0)) || !runs[edge][0].To.Equal(at(15, 0)) {
 		t.Fatalf("%+v %v", runs, err)
 	}
@@ -298,8 +298,22 @@ func TestWhole(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	runs, err = q.Whole(t.Context(), operator, []uint32{edge}, at(9, 0), at(15, 0))
+	runs, _, err = q.Whole(t.Context(), operator, []uint32{edge}, at(9, 0), at(15, 0))
 	if err != nil || len(runs[edge]) != 3 || !runs[edge][0].To.Equal(at(10, 0)) || !runs[edge][1].From.Equal(at(10, 1)) || !runs[edge][2].From.Equal(at(11, 1)) {
 		t.Errorf("%+v %v", runs, err)
+	}
+	// A minute without a packet can be the first one of a silence. flod knows that after the third one, and until then it proves nothing.
+	if err := chdb.Exec(t.Context(), p, "ALTER TABLE router_1m UPDATE packets = 0, records = 0 WHERE toMinute(time) >= 50 SETTINGS mutations_sync = 2"); err != nil {
+		t.Fatal(err)
+	}
+	load(t, p, "router_state", "router UInt32, domain UInt32, collector UInt16, time UInt32, state String", []string{row(edge, 0, 1, at(15, 0).Unix(), `{"active_ms":1800000,"idle_ms":15000}`)})
+	q = querier(p, s, func(o *Options) {
+		clock := new(model.TestClock)
+		clock.Set(at(14, 57))
+		o.Clock = clock
+	})
+	runs, late, err := q.Whole(t.Context(), operator, []uint32{edge, inside}, at(12, 0), at(15, 0))
+	if err != nil || len(runs[edge]) != 1 || !runs[edge][0].To.Equal(at(14, 54)) || late[edge] != 28*time.Minute+30*time.Second || late[inside] != 0 {
+		t.Errorf("%+v, late %v, %v", runs, late, err)
 	}
 }

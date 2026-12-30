@@ -107,7 +107,7 @@ test('the file of the contacts says of which range each one is', () => {
 
 test('no contact is said only when flo looked, and missed nothing', () => {
 	expect(say([], 'complete', 0)).toBe('No range is watched yet');
-	expect(say([])).toBe('No contact with a watched or threat range');
+	expect(say([])).toBe('No contact with a watched or threat range was seen');
 	expect(say([], 'incomplete')).toBe('No contact is known, and data is missing');
 	expect(say([], 'none')).toBe('Nothing is known of this period');
 });

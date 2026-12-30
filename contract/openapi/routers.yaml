@@ -554,7 +554,7 @@ components:
       type: object
       description: ''
       properties:
-        state: {type: string, enum: [reporting, silent, never, unknown], description: 'never: nothing in the past day. unknown: the flow database does not answer', example: reporting}
+        state: {type: string, enum: [reporting, silent, never, unknown], description: 'never: nothing in the past day. unknown: the flow database does not answer, or the router is new and flo has not measured it yet', example: reporting}
         last:
           type: string
           format: date-time

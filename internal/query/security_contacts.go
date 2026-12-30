@@ -196,26 +196,36 @@ type Run struct{ From, To time.Time }
 // mostRuns is how many pieces of time are read. A router that is cut into more has no verdict for the rest.
 const mostRuns = 100_000
 
-// Whole gives the times in which each router sent everything that it saw, so that "it saw nothing" means that nothing was there.
-func (q *Querier) Whole(ctx context.Context, v model.Viewer, routers []uint32, from, to time.Time) (map[uint32][]Run, error) {
-	out := map[uint32][]Run{}
+// Whole gives the times in which each router sent everything that it saw, so that "it saw nothing" means that nothing was there. A new
+// minute without a packet counts only when its silence would show. late is how much longer than others a router takes to report a long
+// transfer, by its timeouts: so much more after the end is read.
+func (q *Querier) Whole(ctx context.Context, v model.Viewer, routers []uint32, from, to time.Time) (out map[uint32][]Run, late map[uint32]time.Duration, err error) {
+	out, late = map[uint32][]Run{}, map[uint32]time.Duration{}
 	if len(routers) == 0 || !from.Before(to) {
-		return out, nil
+		return out, late, nil
 	}
-	err := q.gated(ctx, v, 0, func(ctx context.Context) error {
+	err = q.gated(ctx, v, 0, func(ctx context.Context) error {
 		a := &args{}
 		p := &period{from: from.UnixMilli(), to: to.UnixMilli()}
+		all, err := q.timeouts(ctx, routers)
+		if err != nil {
+			return err
+		}
+		for id, t := range all {
+			more := max(0, reach(t)-reach(timeouts{active: onTime}))
+			late[id], p.to = time.Duration(more)*time.Millisecond, max(p.to, to.UnixMilli()+more)
+		}
 		rows, err := rowsBy[struct {
 			Router uint32
 			A, Z   int64
 		}](ctx, q, "SELECT router, min(t) AS a, max(t) + 60 AS z FROM (SELECT router, t, t - 60 * row_number() OVER (PARTITION BY router ORDER BY t) AS g FROM (SELECT router, toInt64(toUnixTimestamp(time)) AS t FROM router_1m FINAL WHERE "+
-			p.minutes(a)+" AND router IN "+a.ids(routers)+" GROUP BY router, time HAVING "+routerShare+" = 1)) GROUP BY router, g ORDER BY router, a LIMIT "+itoa(mostRuns), a)
+			p.minutes(a)+" AND router IN "+a.ids(routers)+" GROUP BY router, time HAVING "+routerShare+" = 1 AND (min(packets + records) > 0 OR time < "+a.seconds(model.Known(q.o.Clock.Now()).Unix())+"))) GROUP BY router, g ORDER BY router, a LIMIT "+itoa(mostRuns), a)
 		for _, r := range rows {
 			out[r.Router] = append(out[r.Router], Run{time.Unix(r.A, 0).UTC(), time.Unix(r.Z, 0).UTC()})
 		}
 		return err
 	})
-	return out, err
+	return out, late, err
 }
 
 // Last is when an address was seen last, and in how many records.

@@ -195,14 +195,17 @@ func (st *state) add(all []apitypes.Collector) {
 
 // lookAtRouters counts the routers that report, and names the others.
 func (s *Server) lookAtRouters(health map[uint32]*apitypes.RouterHealth, st *state) {
-	for _, r := range s.Settings.Current().Routers {
+	now := s.Settings.Current()
+	for _, r := range now.Routers {
 		if r.Retired {
 			continue
 		}
 		st.RoutersExpected++
-		if h := health[r.ID]; h != nil && h.State == "reporting" {
+		switch h := health[r.ID]; {
+		case h != nil && h.State == "reporting":
 			st.RoutersReporting++
-		} else {
+		case h == nil && now.Fresh(s.Now()): // it is new
+		default:
 			st.silent = append(st.silent, r.Name)
 		}
 	}

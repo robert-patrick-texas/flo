@@ -48,13 +48,17 @@ type Viewer struct {
 	Role    AccountRole
 }
 
-// settle is the active timeout of 60 seconds, and as much again for the way through the router and the spool.
-const settle = 2 * time.Minute
+// Settle is the active timeout of 60 seconds, and as much again for the way through the router and the spool.
+const Settle = 2 * time.Minute
 
 // Settled is the end of the newest minute whose traffic has arrived: routers report a long transfer once a minute, so
 // the last two minutes are never full. Every answer with an amount takes it as now, or "last 5m" would read too low
 // and each chart would end in a dip. The lists of records and conversations take the real time.
-func Settled(now time.Time) time.Time { return now.Add(-settle).Truncate(time.Minute) }
+func Settled(now time.Time) time.Time { return now.Add(-Settle).Truncate(time.Minute) }
+
+// Known is Settled for what is said once and stays, such as an alert. A silent minute looks like one without traffic until flod marks it
+// after the third one, and that takes some seconds to come.
+func Known(now time.Time) time.Time { return Settled(now.Add(-10 * time.Second)) }
 
 // ViewFor gives the view for a selection. A page or a command that asks for counted traffic asks for the view
 // interface as soon as the selection names a router: the router that counted inbound traffic of a site stands in a

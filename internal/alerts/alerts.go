@@ -203,7 +203,7 @@ func (f *found) cannot(why string) {
 
 // judge gives what is wrong by one rule.
 func (e *Engine) judge(ctx context.Context, r *rule, now time.Time) (*found, error) {
-	f := &found{to: model.Settled(now), hold: map[string]bool{}}
+	f := &found{to: model.Known(now), hold: map[string]bool{}}
 	if e.o.Settings.Current().Version == 0 { // without them no router is there, and every alert would seem to have ended
 		return nil, apitypes.NotPossible("flo has no settings yet.", "Add a router first.")
 	}

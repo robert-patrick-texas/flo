@@ -101,7 +101,8 @@ export function headline({ items, ranges, info }: Schema['Contacts']): string {
 		const { n, least } = tally(items, worst);
 		return `${least ? 'At least ' : ''}${count(n)} ${SAY[worst.id][n === 1 ? 0 : 1]}`;
 	}
-	if (info.coverage.status === 'complete') return 'No contact with a watched or threat range';
+	if (info.coverage.status === 'complete')
+		return 'No contact with a watched or threat range was seen';
 	return info.coverage.status === 'none'
 		? 'Nothing is known of this period'
 		: 'No contact is known, and data is missing';

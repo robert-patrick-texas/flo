@@ -131,8 +131,8 @@ func (s *Server) updateSite(plain func(*call) (any, error)) func(*call) (any, er
 	}
 }
 
-// fillRouters adds the health of the past day. While the flow database is away the state is never,
-// and a fault says that it is not known.
+// fillRouters adds the health of the past day. While the flow database is away, or has no row of a new
+// router yet, the state is unknown.
 func (s *Server) fillRouters(c *call, items []*apitypes.Router) error {
 	if len(items) == 0 {
 		return nil
@@ -153,6 +153,8 @@ func (s *Server) fillRouters(c *call, items []*apitypes.Router) error {
 	if err != nil {
 		s.figures.failed(err)
 		health, state, why = nil, apitypes.RouterHealthStateUnknown, "What it sends is not known now."
+	} else if s.Settings.Current().Fresh(s.Now()) {
+		state, why = apitypes.RouterHealthStateUnknown, "flo has not measured it yet. Look again in a minute."
 	}
 	for _, r := range items {
 		if h := health[uint32(r.Id)]; h != nil {

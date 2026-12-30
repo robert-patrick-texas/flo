@@ -29,6 +29,10 @@ type Settings struct {
 	ASFile        string         `json:"as_file"` // the AS data (contract/csv.md) in the folder of this file, or "". ReadSettings gives the whole path
 }
 
+// Fresh says that a router of these settings can be new: flod writes a row for each router at the end of each minute, and has none of a new
+// one yet. Later than that, a router without a row is silent.
+func (s *Settings) Fresh(now time.Time) bool { return now.Sub(s.PublishedAt) < 2*time.Minute }
+
 const SettingsFormat = 1
 
 type Region struct {

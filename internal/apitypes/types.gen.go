@@ -3963,7 +3963,7 @@ type Contact struct {
 	// Last Example: 2026-12-26T14:00:00Z
 	Last time.Time `json:"last"`
 
-	// Verdict blocked: the firewall stopped what came. tried: a host inside sent, and the firewall stopped it. through: it passed. not-known: a router that would have seen it is missing, silent or lost records at that time
+	// Verdict blocked: the firewall stopped what came. tried: a host inside sent, and the firewall stopped it. through: it passed. not-known: a router that would have seen it is missing, silent or lost records at that time, or its records are not there yet. A contact that goes on has the verdict of all but its last minutes, and the field why says so
 	//
 	// Example: blocked
 	Verdict ContactVerdict `json:"verdict"`
@@ -3980,7 +3980,7 @@ type Contact struct {
 // Example: out
 type ContactDirection string
 
-// ContactVerdict blocked: the firewall stopped what came. tried: a host inside sent, and the firewall stopped it. through: it passed. not-known: a router that would have seen it is missing, silent or lost records at that time
+// ContactVerdict blocked: the firewall stopped what came. tried: a host inside sent, and the firewall stopped it. through: it passed. not-known: a router that would have seen it is missing, silent or lost records at that time, or its records are not there yet. A contact that goes on has the verdict of all but its last minutes, and the field why says so
 //
 // Example: blocked
 type ContactVerdict string
@@ -7618,7 +7618,7 @@ type RouterHealth struct {
 	// Example: 82
 	RecordsPerSecond float64 `json:"records_per_second"`
 
-	// State never: nothing in the past day. unknown: the flow database does not answer
+	// State never: nothing in the past day. unknown: the flow database does not answer, or the router is new and flo has not measured it yet
 	//
 	// Example: reporting
 	State RouterHealthState `json:"state"`
@@ -7629,7 +7629,7 @@ type RouterHealth struct {
 	Trend []*float64 `json:"trend"`
 }
 
-// RouterHealthState never: nothing in the past day. unknown: the flow database does not answer
+// RouterHealthState never: nothing in the past day. unknown: the flow database does not answer, or the router is new and flo has not measured it yet
 //
 // Example: reporting
 type RouterHealthState string

@@ -95,7 +95,7 @@ flo labels threats but does not block them. The firewall does. Because flows are
 | Inside router only, outbound | An enterprise host tried and was stopped | Investigate the host |
 | Both routers | It got through | Alert at once |
 
-This is an inference. A router that is not exporting looks the same as a successful block, so flo gives no verdict when coverage is incomplete.
+This is an inference. A router that is not exporting looks the same as a successful block, so flo gives no verdict when coverage is incomplete. The last minutes are never complete: a contact that goes on keeps the verdict of the time before, and says that its last minutes are too new to tell. An alert asks when it opens, and again only when traffic comes back after it named a block. It says that the firewall stopped the contact only when that is known to the last minute. When nobody can tell, it says nothing about the firewall.
 
 ### Rules for watched and threat ranges
 

@@ -3673,7 +3673,7 @@ export interface components {
              */
             last: string;
             /**
-             * @description blocked: the firewall stopped what came. tried: a host inside sent, and the firewall stopped it. through: it passed. not-known: a router that would have seen it is missing, silent or lost records at that time
+             * @description blocked: the firewall stopped what came. tried: a host inside sent, and the firewall stopped it. through: it passed. not-known: a router that would have seen it is missing, silent or lost records at that time, or its records are not there yet. A contact that goes on has the verdict of all but its last minutes, and the field why says so
              * @example blocked
              * @enum {string}
              */
@@ -7270,7 +7270,7 @@ export interface components {
              */
             records_per_second: number;
             /**
-             * @description never: nothing in the past day. unknown: the flow database does not answer
+             * @description never: nothing in the past day. unknown: the flow database does not answer, or the router is new and flo has not measured it yet
              * @example reporting
              * @enum {string}
              */

@@ -39,6 +39,12 @@ func refused(routers ...uint32) query.Way {
 	return w
 }
 
+// again is a way that began hours before.
+func again(w query.Way) query.Way {
+	w.First = noon.Add(-6 * time.Hour)
+	return w
+}
+
 func outsider(address string) apitypes.FlowEnd {
 	return apitypes.FlowEnd{Address: address, Scope: "internet"}
 }
@@ -53,7 +59,6 @@ func TestVerdicts(t *testing.T) {
 		passage query.Passage
 		part    bool
 		whole   map[uint32][]query.Run
-		now     time.Time
 		out     bool // which direction is judged
 		want    apitypes.ContactVerdict
 		says    string
@@ -64,7 +69,6 @@ func TestVerdicts(t *testing.T) {
 		"only inside, outbound":                        {touch: query.Touch{Inside: true, Out: way(inside)}, passage: query.Passage{Senders: 1}, whole: map[uint32][]query.Run{edge: {all}}, out: true, want: tried, says: "Look at the host."},
 		"outbound, the edge silent":                    {touch: query.Touch{Inside: true, Out: way(inside)}, passage: query.Passage{Senders: 1}, whole: map[uint32][]query.Run{edge: {{From: noon.Add(time.Minute), To: all.To}}}, out: true, want: notKnown, says: "dc1-inet-r01 was silent"},
 		"the edge ends too early":                      {touch: query.Touch{Inside: true, Out: way(inside)}, passage: query.Passage{Senders: 1}, whole: map[uint32][]query.Run{edge: {{From: all.From, To: noon.Add(2 * time.Minute)}}}, out: true, want: notKnown, says: "dc1-inet-r01 was silent"},
-		"a moment ago":                                 {touch: query.Touch{Inside: true, Out: way(inside)}, passage: query.Passage{Senders: 1}, whole: map[uint32][]query.Run{edge: {{From: all.From, To: noon.Add(time.Minute)}}}, now: noon.Add(2 * time.Minute), out: true, want: notKnown, says: "too new"},
 		"both sides, outbound":                         {touch: query.Touch{Inside: true, Out: way(inside)}, passage: query.Passage{OutOutside: true, Senders: 1}, out: true, want: through, says: "both sides"},
 		"both sides, of which host":                    {touch: query.Touch{Inside: true, Out: way(inside)}, passage: query.Passage{OutOutside: true, Senders: 3}, out: true, want: notKnown, says: "3 hosts sent"},
 		"it answered this host":                        {touch: query.Touch{Inside: true, Answered: true, Out: way(inside), In: way()}, passage: query.Passage{OutOutside: true, Senders: 3}, out: true, want: through, says: "answered"},
@@ -72,6 +76,7 @@ func TestVerdicts(t *testing.T) {
 		"it left, and nobody saw the host":             {touch: query.Touch{Out: way()}, passage: query.Passage{OutOutside: true}, out: true, want: through, says: "saw it leave"},
 		"the firewall refuses":                         {touch: query.Touch{Inside: true, Out: way(inside), In: refused()}, passage: query.Passage{Senders: 1}, whole: map[uint32][]query.Run{edge: {all}}, want: blocked, says: "The firewall itself refused"},
 		"a refusal while the edge is away":             {touch: query.Touch{Inside: true, Out: way(inside), In: refused()}, passage: query.Passage{Senders: 1}, want: notKnown, says: "Only refusals came."},
+		"a refusal, and what was sent is not selected": {touch: query.Touch{Inside: true, Out: query.Way{Routers: []uint32{inside}}, In: refused()}, passage: query.Passage{Senders: 1}, whole: map[uint32][]query.Run{edge: {all}}, want: blocked, says: "The firewall itself refused"},
 		"a refusal of the far end":                     {touch: query.Touch{Inside: true, Out: way(inside), In: refused()}, passage: query.Passage{RefusedOutside: true, OutOutside: true, Senders: 1}, want: through, says: "both sides"},
 		"a refusal of the firewall, and a scan":        {touch: query.Touch{Inside: true, Out: way(inside), In: refused()}, passage: query.Passage{Senders: 1}, whole: map[uint32][]query.Run{edge: {all}}, want: blocked, says: "The firewall itself refused"},
 		"a refusal of the far end, to whom":            {touch: query.Touch{Inside: true, Out: way(inside), In: refused()}, passage: query.Passage{RefusedOutside: true, OutOutside: true, Senders: 2}, want: notKnown, says: "2 hosts sent"},
@@ -87,12 +92,9 @@ func TestVerdicts(t *testing.T) {
 		"in, to a host not selected":    {touch: query.Touch{In: way(edge)}, passage: query.Passage{InInside: true}, want: through, says: "the selection leaves out"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if c.now.IsZero() {
-				c.now = noon.Add(time.Hour)
-			}
 			c.touch.Far = outsider(far)
 			c.touch.Passage = c.passage
-			j := newJudge(network(), c.part, c.now)
+			j := newJudge(network(), c.part, noon.Add(time.Hour))
 			j.whole = c.whole
 			judged := j.in
 			if c.out {
@@ -100,6 +102,63 @@ func TestVerdicts(t *testing.T) {
 			}
 			if verdict, why := judged(&c.touch); verdict != c.want || !strings.Contains(why, c.says) {
 				t.Errorf("%s, %q: want %s, %q", verdict, why, c.want, c.says)
+			}
+		})
+	}
+}
+
+// TestTheLastMinutes: the record of a packet, and the minute of a router, need some time to come. Until then nobody says that the router
+// was silent. A host that tries again and again keeps the verdict of the hours before, but not for an alert, which keeps its words.
+func TestTheLastMinutes(t *testing.T) {
+	// The last packet was at 12:01. At 12:05:10 the minutes up to 12:03 are surely stored.
+	const soon, tooNew, silent = "The last minutes are too new to tell.", "It is too new to tell.", "was silent or lost records"
+	upTo := func(minutes int) []query.Run {
+		return []query.Run{{From: noon.Add(-7 * time.Hour), To: noon.Add(time.Duration(minutes) * time.Minute)}}
+	}
+	broken := []query.Run{{From: noon.Add(-7 * time.Hour), To: noon.Add(-2 * time.Hour)}, {From: noon.Add(-time.Hour), To: noon.Add(2 * time.Minute)}}
+	old := query.Way{Flows: 1, First: noon.Add(-6 * time.Hour), Last: noon.Add(-6 * time.Hour), Routers: []uint32{inside}}
+	host := func(w query.Way) query.Touch {
+		return query.Touch{Inside: true, Out: w, Passage: query.Passage{Senders: 1}}
+	}
+	for name, c := range map[string]struct {
+		touch query.Touch
+		in    bool
+		runs  []query.Run // of the router on the other side
+		late  time.Duration
+		after time.Duration
+		alert bool
+		want  apitypes.ContactVerdict
+		says  string
+		not   string
+	}{
+		"once, and the minute is not there yet": {touch: host(way(inside)), runs: upTo(2), after: 3*time.Minute + 30*time.Second, want: notKnown, says: tooNew},
+		"once, and the minute never came":       {touch: host(way(inside)), runs: upTo(2), after: 5*time.Minute + 10*time.Second, want: notKnown, says: silent},
+		"once, and the minute came early":       {touch: host(way(inside)), runs: upTo(3), after: 3 * time.Minute, want: tried, not: soon},
+		"again, a moment ago":                   {touch: host(again(way(inside))), runs: upTo(0), after: 2*time.Minute + 10*time.Second, want: tried, says: soon},
+		"again, and the minute is not there":    {touch: host(again(way(inside))), runs: upTo(2), after: 3*time.Minute + 30*time.Second, want: tried, says: soon},
+		"again, and all is there":               {touch: host(again(way(inside))), runs: upTo(3), after: 5 * time.Minute, want: tried, not: soon},
+		"again, and silent in between":          {touch: host(again(way(inside))), runs: broken, after: 2*time.Minute + 10*time.Second, want: notKnown, says: silent},
+		"again, for an alert":                   {touch: host(again(way(inside))), runs: upTo(0), after: 2*time.Minute + 10*time.Second, alert: true, want: notKnown, says: tooNew},
+		"a slow router, and it is not due":      {touch: host(way(inside)), runs: upTo(20), late: 29 * time.Minute, after: 20 * time.Minute, want: notKnown, says: tooNew},
+		"a slow router, and it was due":         {touch: host(way(inside)), runs: upTo(40), late: 29 * time.Minute, after: 40 * time.Minute, want: tried, not: soon},
+		"a slow router, again":                  {touch: host(again(way(inside))), runs: upTo(20), late: 29 * time.Minute, after: 23 * time.Minute, want: tried, says: soon},
+		"a slow router, for an alert":           {touch: host(again(way(inside))), runs: upTo(20), late: 29 * time.Minute, after: 23 * time.Minute, alert: true, want: notKnown, says: tooNew},
+		"a refusal a moment ago":                {touch: query.Touch{Inside: true, Out: old, In: refused(), Passage: query.Passage{Senders: 1}}, in: true, runs: upTo(0), after: 2*time.Minute + 10*time.Second, want: blocked, says: soon},
+		"a scan that goes on":                   {touch: query.Touch{In: again(way(edge)), Hosts: 9}, in: true, runs: upTo(0), after: 2*time.Minute + 10*time.Second, want: blocked, says: "9 addresses. " + soon},
+		"refusals that go on":                   {touch: query.Touch{Out: again(refused(edge))}, runs: upTo(0), after: 2*time.Minute + 10*time.Second, want: blocked, says: soon},
+		"refused by the firewall, and goes on":  {touch: query.Touch{Inside: true, Out: again(way(inside)), In: refused(), Passage: query.Passage{Senders: 1}}, in: true, runs: upTo(0), after: 2*time.Minute + 10*time.Second, want: blocked, says: soon},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c.touch.Far = outsider("203.0.113.70")
+			j := newJudge(network(), false, noon.Add(c.after))
+			j.whole, j.late, j.strict = map[uint32][]query.Run{inside: c.runs, edge: c.runs}, map[uint32]time.Duration{inside: c.late, edge: c.late}, c.alert
+			judged := j.out
+			if c.in {
+				judged = j.in
+			}
+			verdict, why := judged(&c.touch)
+			if verdict != c.want || !strings.Contains(why, c.says) || c.not != "" && strings.Contains(why, c.not) {
+				t.Errorf("%s, %q: want %s, %q, and not %q", verdict, why, c.want, c.says, c.not)
 			}
 		})
 	}

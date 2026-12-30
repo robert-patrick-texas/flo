@@ -121,7 +121,7 @@ func TestTheFirstMinute(t *testing.T) {
 			t.Errorf("Flows is %s: %q", x.State, x.Detail)
 		}
 	}
-	w.sql("ALTER TABLE router_1m DELETE WHERE router = %d", w.router["S02"])
+	w.sql("ALTER TABLE router_1m UPDATE reporting = false, packets = 0, records = 0 WHERE router = %d", w.router["S02"])
 	says("problem", "2 of 3 routers send flows. S02-r01 is silent. Flows go to this server, UDP port ")
 	w.sql("TRUNCATE TABLE router_1m")
 	says("next", "The first flows are here.")

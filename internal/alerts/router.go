@@ -54,7 +54,7 @@ func (e *Engine) routers(ctx context.Context, r *rule, f *found) error {
 			unmeasured = e.loss(r, f, x, loss[x.ID]) || unmeasured
 		}
 	}
-	if unmeasured {
+	if unmeasured && !s.Fresh(f.to) {
 		held, err := jobs.Held(ctx, e.o.DB, f.to, f.to)
 		if err != nil {
 			return away(err)

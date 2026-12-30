@@ -77,17 +77,18 @@ func seenBy(ctx context.Context, q *query.Querier, s *model.Settings, now time.T
 		return nil, nil, err
 	}
 	j := newJudge(s, seen.Part, now)
-	j.whole, err = q.Whole(ctx, v, j.needs(seen.List), seen.Info.From, seen.Info.To.Add(settle))
+	j.whole, j.late, err = q.Whole(ctx, v, j.needs(seen.List), seen.Info.From, seen.Info.To.Add(model.Settle))
 	return seen, j, err
 }
 
 // Passed is the verdict about all contacts with one range together, for an alert: through as soon as one got through, and stopped
-// (tried or blocked) only when that is known of each.
+// (tried or blocked) only when that is known of each, to the last minute.
 func Passed(ctx context.Context, q *query.Querier, s *model.Settings, now time.Time, v model.Viewer, prefix netip.Prefix, during apitypes.TimeRange) (apitypes.ContactVerdict, error) {
 	seen, j, err := seenBy(ctx, q, s, now, v, apitypes.Focus{Time: during}, []netip.Prefix{prefix}, nil)
 	if err != nil {
 		return notKnown, err
 	}
+	j.strict = true
 	all := map[apitypes.ContactVerdict]bool{}
 	for i := range seen.List {
 		t := &seen.List[i]
