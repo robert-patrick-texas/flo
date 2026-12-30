@@ -154,10 +154,10 @@ func TestACorrectionThatFailed(t *testing.T) {
 	w := newWorld(t, noPasswords...)
 	w.well()
 	for i, state := range []string{"failed", "done"} {
-		_, err := w.db.Exec(t.Context(), `INSERT INTO job (kind, state, input, error, ended_at) VALUES ('rebuild', $1, '{"from": "2026-12-14T10:00:00Z", "to": "2026-12-14T11:00:00Z"}', 'no space is left', now() + $2 * interval '1 second')`, state, i)
+		_, err := w.db.Exec(t.Context(), `INSERT INTO job (kind, state, input, error, ended_at) VALUES ('rebuild', $1, '{"kind": "category", "from": "2026-12-14T10:00:00Z", "to": "2026-12-14T11:00:00Z"}', 'no space is left', now() + $2 * interval '1 second')`, state, i)
 		must(t, err)
 		w.later(time.Minute)
-		if _, faults, _ := w.state(); strings.Contains(faults, "The correction of stored flows failed (job 1), so totals can be wrong: start it again. no space is left") != (state == "failed") {
+		if _, faults, _ := w.state(); strings.Contains(faults, "(job 1), so totals can be wrong. Start the same one again: category, 2026-12-14T10:00:00Z to 2026-12-14T11:00:00Z, as the audit has it. no space is left") != (state == "failed") {
 			t.Errorf("%s: %s", state, faults)
 		}
 	}

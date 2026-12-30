@@ -21,7 +21,7 @@ import (
 )
 
 // choose says what a rebuild changes in a record. The rules are those of a flow on its arrival, from the same packages, with the settings
-// of now.
+// of now. jobs.Unmended says in SQL which of them does all that another one does: change both.
 func (r *Rebuilder) choose(ctx context.Context, w *work, in settings.RoleRebuild) error {
 	switch in.Kind {
 	case apitypes.RebuildKindRole:
@@ -323,27 +323,30 @@ func (w *work) tagger(id uint32, match test) func(*block) int {
 	}
 }
 
-// matching reads the search of tag-add. Each part of it must hold, at either end. A part that needs to know which end is the near one is
+// CanTag says why tag-add cannot take a search, or nothing. flo-api asks before it makes the job: one that can never be good would leave a
+// warning that nobody can end.
+func CanTag(ctx context.Context, search model.Querier, s *model.Settings, match string) error {
+	_, err := (&work{settings: s}).tests(ctx, search, match)
+	return err
+}
+
+// tests reads the search of tag-add. Each part of it must hold, at either end. A part that needs to know which end is the near one is
 // refused: a stored record has none.
-func (r *Rebuilder) matching(ctx context.Context, w *work, in settings.RoleRebuild) error {
-	if !slices.ContainsFunc(w.settings.Tags, func(t model.Tag) bool { return int64(t.ID) == in.Id && !t.Deleted }) {
-		return apitypes.NotFound("tag")
+func (w *work) tests(ctx context.Context, search model.Querier, match string) (all []test, err error) {
+	if strings.TrimSpace(match) == "" {
+		return nil, errInput("Nothing says which flows get the tag.", `Give a search such as "site:S01 port:445".`)
 	}
-	if strings.TrimSpace(in.Match) == "" {
-		return errInput("Nothing says which flows get the tag.", `Give a search such as "site:S01 port:445".`)
-	}
-	p, err := r.o.Search.Parse(ctx, audit.System.Viewer, in.Match)
+	p, err := search.Parse(ctx, audit.System.Viewer, match)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(p.Mistakes) > 0 {
-		return errInput("The search has a mistake: "+p.Mistakes[0].Message, "Correct it, and try again.")
+		return nil, errInput("The search has a mistake: "+p.Mistakes[0].Message, "Correct it, and try again.")
 	}
-	var all []test
 	for _, t := range p.Terms {
 		one, err := w.term(t)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if t.Op == apitypes.TermOpNot {
 			all = append(all, func(b *block, i int, r *model.Record, src, dst *ranges.End) bool { return !one(b, i, r, src, dst) })
@@ -351,7 +354,19 @@ func (r *Rebuilder) matching(ctx context.Context, w *work, in settings.RoleRebui
 			all = append(all, one)
 		}
 	}
-	add := w.tagger(uint32(in.Id), func(b *block, i int, r *model.Record, src, dst *ranges.End) bool {
+	return all, nil
+}
+
+// matching puts a tag on the records that a search finds.
+func (r *Rebuilder) matching(ctx context.Context, w *work, in settings.RoleRebuild) error {
+	if !slices.ContainsFunc(w.settings.Tags, func(t model.Tag) bool { return int64(t.ID) == in.Id && !t.Deleted }) {
+		return apitypes.NotFound("tag")
+	}
+	all, err := w.tests(ctx, r.o.Search, in.Match)
+	if err != nil {
+		return err
+	}
+	w.change = w.tagger(uint32(in.Id), func(b *block, i int, r *model.Record, src, dst *ranges.End) bool {
 		if tags := b.tags().Row(i); slices.Contains(tags, uint32(in.Id)) {
 			return true // it only adds
 		}
@@ -362,6 +377,5 @@ func (r *Rebuilder) matching(ctx context.Context, w *work, in settings.RoleRebui
 		}
 		return true
 	})
-	w.change = add
 	return nil
 }

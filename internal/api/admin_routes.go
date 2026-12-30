@@ -14,6 +14,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
+	"github.com/robert-patrick-texas/flo/internal/jobs/rebuild"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
@@ -115,6 +116,11 @@ func (s *Server) createRebuild(c *call) (any, error) {
 	bad(!c.dry() && strings.TrimSpace(in.Reason) == "", "reason", "is missing: the audit keeps it")
 	if err := apitypes.Mistakes(wrong); err != nil {
 		return nil, err
+	}
+	if in.Kind == "tag-add" {
+		if err := rebuild.CanTag(c.ctx(), s.Questions, s.Settings.Current(), in.Match); err != nil {
+			return nil, err
+		}
 	}
 	if c.dry() {
 		return s.rebuildEffect(c, in)
