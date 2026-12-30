@@ -23,6 +23,7 @@ What the pilot teaches in a real network comes first, and changes this list.
 | A damaged file of the flow database is a fault of flo, but the period does not say "incomplete" | `flo status` names the table. Bring its rows back from a backup |
 | After the flow database lost flows, a corrected day can show its old total and "complete" until its correction ran again | The page Admin, Jobs shows when that is done. It begins within a minute |
 | A correction that somebody cancelled half way is not repeated after such a loss | Start it again |
+| A correction of stored flows that failed is called mended when a later one over the same time was good, also when that one corrected something else | Start the failed one again before you start another |
 | At a router that measures on its LANs only, what comes in by its own line to the Internet and leaves by an interface without a monitor counts nowhere, and so does multicast from there | Measure arriving traffic on every interface where the router can. [Routers](operations/routers.md#both-directions-on-the-lans) says when |
 | Infoblox, Palo Alto, Junos and each model of router are tested with made-up answers only | The first use proves them. [Phase 0](PHASE-0.md) says how |
 | The browser takes the file of an export whole before it saves it, and shows no progress | Keep the page open. For a gigabyte or more, take shorter periods, one after the other |
@@ -43,12 +44,9 @@ From the maintainer, 2026-12-28. "Small" is a change in one place, "middle" touc
 |---|---|---|---|---|
 | F-01 | Keep a share or an amount of the disk free | `retention.disk_percent` (70 as shipped) says how full the disk may get. flo looks each minute. When the disk is fuller, it removes the oldest day of flow records, one every ten minutes. 25% free is 75 there. It takes no amount such as 100 GB, and it never shortens the summaries | Take an amount too. Add a largest size for the data of flo itself. When the flow records are not enough, shorten the largest summary next. Show the limit in Collector health, beside the days that are left. Add a command that removes old flow records: while no router sends, nothing removes them today | Middle |
 | F-02 | Careful name lookups | Lookups are off as shipped. They ask only about enterprise addresses, in the background and never when a page opens: one question to one name server, with one second for the answer. A name is kept for 7 days, "no name" for one, and renewed only while the host has traffic. There is no list of names and no way to clear | (b) Names from a CSV or a table come first. (c) A button and a command to clear the names, all or by range, and an option for how long they stay | Middle |
-| F-05 | Published servers under Definitions | Only admins see the page and change it. The API lets everybody read the list already | Move the page. Operators change it, everybody sees it, and a click shows the traffic. Imports stay with the admins. This changes the table of rights (D-53) | Middle |
 | F-06 | Enterprise servers: a name for addresses and ranges, with a protocol and ports if wanted | A label names addresses and ranges, without ports, and works for past flows too. A tag takes addresses, protocols and ports together, but marks new flows only. Neither is called a server | One page Servers for both kinds, with and without a public address. An entry marks the flows that arrive from then on (D-30). The page says so, and leads to the same addresses in Explore for the time before. To mark stored flows again can come later | Large |
-| F-09 | Long lists | Every list under Admin loads 500 rows, scrolls inside its panel, and has "Show more" for the next 500. Most have a search. With more than 500 rows a click on a column does not sort: the first of those loaded need not be the first of all. Audit, Jobs and Versions are always newest first | Let the API sort, so that a click works on lists of any length | Middle |
-| F-14 | How many jobs stay | 30 days after their end, and the last good run of each routine job for good. Where name lookups are on, they alone write 144 a day, about 4,300 in 30 days, and bury the rest | Show the jobs that people asked for and those that failed first. Put the routine runs of one kind into one row | Middle |
 
-**A good order:** first F-05, F-09 and F-14, which change the same lists. Then F-01 and F-02. F-06 last: it needs its design first.
+**A good order:** first F-01 and the rest of F-02. F-06 last: it needs its design first.
 
 ## Wishes from the first answers about a real network
 
@@ -74,3 +72,7 @@ From the maintainer, 2026-12-28. Each needs its design first.
 - The chart of one circuit over time, its forecast and the graph of hosts cannot be pinned to an investigation.
 - Two pages can differ a little on a 95th percentile when parts of a quarter of an hour are not known.
 - The ranges, circuits and carriers have no page of their own.
+- An import adds a published server again that somebody ended, when its file still names it. Who wins, the file or the person, is not decided.
+- The list of sources shows the first 200, and does not say that there are more.
+- While somebody loads more of a long list, a row can move to a page that is loaded already. It is then missing until the list loads again.
+- The page Interfaces begins with the traffic of the past day. With more than 5,000 interfaces it says each time that these are too many, and shows the usual order.

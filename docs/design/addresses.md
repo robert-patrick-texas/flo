@@ -296,6 +296,8 @@ Partner portal,tcp,198.51.100.80,443,192.0.2.215,8443,DC1
 Public DNS,udp,198.51.100.53,53,192.0.2.210,53,DC1
 ```
 
+Operators and admins also add and change servers by hand, under Definitions (D-68).
+
 The configuration supplies more than published servers:
 
 | [NAT rule type](https://docs.paloaltonetworks.com/ngfw/help/12-1/policies/policies-nat/nat-translated-packet-tab) | What flo learns |

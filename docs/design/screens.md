@@ -54,9 +54,11 @@ quality, Admin.** Insight and Definitions open a menu.
 | **Definitions: Applications** | Categories in order, their rules, provider lists | The same |
 | **Definitions: Tags** | Rules that mark flows on arrival, with an optional period | The same |
 | **Definitions: Organizations** (new) | The list with parent, ranges and traffic; add, change, assign ranges; import and export CSV; share with no organization | Everyone sees; **only admins change** |
+| **Definitions: Published servers** | Which server inside answers for a public address, since when and until when; add and change; a way to the traffic of each one | Everyone sees; operators and admins change; **only admins delete and import** |
 | **Data quality** (new) | Can I trust these numbers? See below | Everyone |
 | **Admin: Collector health** | Flows a second, processor, memory, disk, spool, and each router | Admins |
 | **Admin: Routers** | Waiting senders, accept, discover, interfaces and their roles | Admins |
+| **Admin: Jobs** | What waits or runs, what people asked for, and what failed and has not worked since. Under it one row for each kind of routine work, with its runs, its failures and the last good run | Admins |
 | **Admin: Places, Address data, Sources, SNMP credentials, Users, Tokens, Settings, Disabled objects, Dashboards, Audit** | Lists, imports with a preview, conflicts between sources, and forms | Admins |
 
 ### Data quality
@@ -70,6 +72,15 @@ quality, Admin.** Insight and Definitions open a menu.
 | Unknown traffic | Enterprise addresses in no known range; share with no category; share with no organization; what enterprise addresses send from a firewall that their site does not lie behind, which does not count there; traffic at another site than its range says |
 | In against out | Bytes that entered the network against bytes that left it |
 | Imports | Last good run of each source |
+
+## Lists of any length
+
+- **A list of 500 rows or fewer is whole in the browser,** which sorts it at once and asks nothing.
+- **The server sorts a longer one,** all of it and not only the rows that are loaded. "Show more" brings the next 500.
+- **Both give the same order:** S2 before S10, small and capital letters as one, and what is not known last.
+- **What the settings database does not hold sorts up to 5,000 rows,** such as the traffic of the past day. With more,
+  flo says so and keeps the order from before.
+- **Audit, versions and jobs are always newest first,** and so is a list of more than 500 imports.
 
 ## Every page handles five states
 

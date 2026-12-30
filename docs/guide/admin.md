@@ -24,11 +24,19 @@
   question to one name server, with one second for the answer.
 - **Users and Tokens:** three roles. Everybody can look, operators change definitions and dashboards, and
   admins do all. A token is for a program, or for [a screen on a wall](dashboards.md#put-one-on-a-wall).
+- **Jobs:** what flo does in the background. First comes what waits or runs, what people asked for, and what failed and has not
+  worked since. Under it, **Routine work** has one row for each kind, with how often flo began it by itself in the past 30 days, and
+  how often that failed. Choose a kind to see its runs, also those that people asked for. "Back to all kinds" brings the first list back.
 - **Settings:** where vakr, hirdir and sunstone are. Then the page of a router or a site has a link to
   them.
 - **Audit:** who changed what, and when. "Searched" shows who looked for which host or address, and only an admin sees that. flo keeps
   both for `retention.audit_days`. "Save as CSV" gives what the filters show, 50,000 entries at most: the last line of the file
   says when that is not all.
+
+**Long lists.** A list shows 500 rows, and **Show more** brings the next 500. Click the name of a column to sort: flo sorts the
+whole list, also the rows that are not loaded. A few columns take 5,000 rows at most, such as the traffic of the past day. With
+more, choose fewer with a filter or a search. Audit, Versions and Jobs are always newest first, and so
+is a list of more than 500 imports.
 
 ## Clear the audit
 

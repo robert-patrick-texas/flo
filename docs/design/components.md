@@ -327,8 +327,11 @@ The list is kept in flo, or synced from hirdir. vakr supplies interfaces only (D
 | --- | --- | --- | --- |
 | Search, open dashboards, share a view, export | Yes | Yes | Yes |
 | Create, edit, disable and enable labels, groups, applications and tags | No | Yes | Yes |
+| Add, change and end published servers (D-68) | No | Yes | Yes |
 | Create and change dashboards | No | Yes | Yes |
-| Delete shared objects | No | No | Yes |
+| Delete shared objects, published servers too | No | No | Yes |
+| Import labels from a CSV | No | Yes | Yes |
+| Import any other list, such as sites, ranges or published servers | No | No | Yes |
 | Open the Admin page and run its commands | No | No | Yes |
 
 - **Only listed people can sign in,** even when single sign-on knows them.
@@ -402,7 +405,7 @@ A dashboard is a saved set of panels. A panel is one API query plus a visual, so
 
 - **Jobs are safe to repeat.** Each is recorded in PostgreSQL with its state, so a restart resumes it and never runs it twice at once.
 - **It does not publish settings directly.** Imports go through the same validation and versioning as a person’s change.
-- **Failures are visible.** The page Data quality shows the last good run of every source. An admin sees every job under Admin, Jobs.
+- **Failures are visible.** The page Data quality shows the last good run of every source. An admin sees the jobs under Admin, Jobs: first what waits or runs, what people asked for, and what failed and has not worked since. Routine work has one row for each kind, and a click shows its runs.
 
 ## Parts to reuse
 
