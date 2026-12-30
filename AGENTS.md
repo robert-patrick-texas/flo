@@ -45,7 +45,8 @@ vakr, sunstone and karvi, and covers what those tools don't. The work now is the
   over the design files.
 - **Follow vakr** for packaging, updates, configuration and the names of commands, unless
   [`docs/design/operations.md`](docs/design/operations.md) says otherwise.
-- **Text order never depends on the database's collation:** `COLLATE "C"` in PostgreSQL.
+- **Text order never depends on the database's collation:** `COLLATE "C"` in PostgreSQL, and `flo_natural` for a list
+  that a person sorts.
 - **Tests are fast and repeatable:** a fake clock, listeners on port 0, a deadline and not a
   sleep, and never the Internet.
 - **Write plainly.** Lead with the point. Short sentences, active voice. A label is a

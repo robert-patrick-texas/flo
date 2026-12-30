@@ -72,7 +72,6 @@ From the maintainer, 2026-12-28. Each needs its design first.
 - The chart of one circuit over time, its forecast and the graph of hosts cannot be pinned to an investigation.
 - Two pages can differ a little on a 95th percentile when parts of a quarter of an hour are not known.
 - The ranges, circuits and carriers have no page of their own.
-- An import adds a published server again that somebody ended, when its file still names it. Who wins, the file or the person, is not decided.
 - The list of sources shows the first 200, and does not say that there are more.
 - While somebody loads more of a long list, a row can move to a page that is loaded already. It is then missing until the list loads again.
 - The page Interfaces begins with the traffic of the past day. With more than 5,000 interfaces it says each time that these are too many, and shows the usual order.
