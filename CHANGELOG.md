@@ -2,6 +2,31 @@
 
 What changed for the people who run and use flo. The newest version comes first.
 
+## 0.1.1 - 2026-12-29
+
+This release corrects what flo says about the newest minutes, first of all on the page Security. It also corrects words on the charts that ran into each other or were left out.
+
+### New
+
+- **The documentation is a website,** with [screenshots](https://robert-patrick-texas.github.io/flo/docs/screenshots/) of the main pages: https://robert-patrick-texas.github.io/flo/.
+
+### Fixed
+
+- **Security: a host that tries again and again keeps its verdict.** Before, each new try changed "stopped" to "cannot tell" for some minutes, also for the hours before. Now flo keeps the verdict, and says that the last minutes are too new to tell.
+- **Security: flo no longer blames a healthy router.** It said "was silent or lost records" of a router whose last minute was not stored yet. It did the same when your selection held only the answers of the firewall.
+- **Security and alerts: "stopped" waits until it is sure.** Before, flo could say it for some minutes when the router outside the firewall had just failed. It could also say it for as long as the active timeout of that router lasts, which is 30 minutes on a Cisco router as shipped.
+- **Alerts: a router that falls silent no longer looks like one without traffic.** For some seconds it did, and an alert for low traffic could open on that.
+- **A new router is no longer called silent in its first two minutes.** The page of the router says that flo has not measured it yet.
+- **Data quality: a router that came back is no longer called silent** for two minutes more.
+- **Charts: "No data from ..." is no longer left out where a gap is near the left edge, or in the middle on a phone.** It stands clear of "Inbound" and "Outbound". Where there is little room it says "No data" only. In the chart of a line against its rate it no longer touches the words about the whole line.
+- **Charts of amounts on a phone:** the words about a cut first and last point no longer cover the unit.
+
+### Additional Notes
+
+- **Set the active timeout of each router to 60 seconds,** as the [guide](https://robert-patrick-texas.github.io/flo/docs/operations/routers.html) says. With a longer one, the page Security needs that much longer for its verdict.
+- An alert about a threat says that the firewall stopped it only when all records up to that minute are there. The page Security has the verdict some minutes later. When the clocks of two routers differ, the alert can still be wrong: the [roadmap](https://github.com/robert-patrick-texas/flo/blob/main/docs/ROADMAP.md) has the case.
+- TypeScript stays at version 6 for now, because the tools of Svelte do not take version 7 yet.
+
 ## 0.1.0 - 2026-12-29
 
 The first release of flo: a collector for NetFlow v9 and IPFIX, the web pages and the command line, in one package for one server. Everybody can install it. Begin with a few of your routers, beside the tools that you have.
