@@ -24,7 +24,7 @@ each key and step. The names in its comments, such as QG-011, are those of vakr.
    gh workflow run ci.yml && gh workflow run package.yml
    ```
 
-   The tool sees a check that failed, but not that one of the two never ran. So look that `CI` and `Package` both passed:
+   The release stops until `CI` and `Package` both passed on the commit. To look yourself:
    `gh run list --commit "$(git rev-parse HEAD)"`. Then:
 
    ```sh
