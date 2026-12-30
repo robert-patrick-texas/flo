@@ -119,9 +119,13 @@ test('what the selection leaves out is no missing setting', async ({ page }) => 
 	await open(page, `${PAGE}?is=site:201`);
 	const servers = panel(page, 'Published servers across the firewall');
 	await expect(servers).toContainText('No published server has this site or address.');
-	await expect(servers).not.toContainText('An admin adds them');
+	await expect(servers).not.toContainText('No server was published');
 	await expect(panel(page, 'Sites that would gain from their own Internet exit')).toContainText(
 		'The data center on the way is not known.'
+	);
+	await open(page, PAGE);
+	await expect(servers).toContainText(
+		'No server was published in this period. Operators and admins add them under Definitions, Published servers.'
 	);
 });
 

@@ -100,7 +100,7 @@
 			height={440}
 			nothing={chosen.terms.length > 0
 				? 'No published server has this site or address.'
-				: 'No server was published in this period. An admin adds them, or imports them from a file or the firewall.'}
+				: 'No server was published in this period. Operators and admins add them under Definitions, Published servers. An admin can import them.'}
 		/>
 		{#if x.total > x.items.length}<p>
 				The {count(x.items.length)} busiest of {count(x.total)}.

@@ -22,7 +22,6 @@ export const SECTIONS: readonly Section[] = [
 		pages: [
 			{ name: 'Places', href: '/admin/places' },
 			{ name: 'Address data', href: '/admin/addresses' },
-			{ name: 'Published servers', href: '/admin/servers' },
 			{ name: 'Imports', href: '/admin/imports' },
 			{ name: 'Sources', href: '/admin/sources' },
 			{ name: 'Conflicts', href: '/admin/conflicts' }

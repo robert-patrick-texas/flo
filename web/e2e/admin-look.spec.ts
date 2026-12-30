@@ -15,7 +15,6 @@ const PAGES: readonly [path: string, words: string | RegExp, operation: string][
 	['/admin/places?show=locations', /Site 101|S01/, 'listLocations'],
 	['/admin/addresses', /\d+\.\d+\.\d+\.\d+\/\d+/, 'listRanges'],
 	['/admin/addresses?show=entries', 'site S01', 'listRangeEntries'],
-	['/admin/servers', 'TCP', 'listPublishedServers'],
 	['/admin/imports', 'ranges.csv', 'listImports'],
 	['/admin/imports/12', 'Waits for a yes', 'getImport'],
 	['/admin/sources', 'Palo Alto firewall', 'listSources'],
@@ -101,7 +100,7 @@ test('the menu leads to every page, also on a phone', async ({ page }) => {
 	await open(page, '/admin', { width: 390 });
 	await page.getByRole('button', { name: 'Admin: Collector health' }).click();
 	const menu = page.getByRole('navigation', { name: 'Admin' });
-	await expect(menu.getByRole('link')).toHaveCount(18);
+	await expect(menu.getByRole('link')).toHaveCount(17);
 	await menu.getByRole('link', { name: 'Users' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Admin: Users' })).toBeVisible();

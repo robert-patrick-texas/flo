@@ -34,7 +34,8 @@ export const PAGES: readonly (PageLink | PageGroup)[] = [
 			{ name: 'Groups', href: '/groups' },
 			{ name: 'Applications', href: '/applications' },
 			{ name: 'Tags', href: '/tags' },
-			{ name: 'Organizations', href: '/organizations' }
+			{ name: 'Organizations', href: '/organizations' },
+			{ name: 'Published servers', href: '/published-servers' }
 		]
 	},
 	{ name: 'Data quality', href: '/quality' },

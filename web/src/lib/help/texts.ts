@@ -139,6 +139,12 @@ export const HELP: Readonly<Record<string, Help>> = {
 		'A parent includes its children.',
 		'The share with no organization shows which ranges still need one.'
 	),
+	'/published-servers': help(
+		'definitions',
+		'Published servers',
+		'Which server inside answers for a public address.',
+		'To end a server, give it a time in Until. Older flows keep it.'
+	),
 	'/quality': help(
 		'quality',
 		'Data quality',

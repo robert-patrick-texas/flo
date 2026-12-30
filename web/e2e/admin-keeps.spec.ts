@@ -73,7 +73,7 @@ test('the times of a published server stay to the second, and in the hour that c
 		list.items = list.items.slice(0, 1).map((s) => ({ ...s, ...times, id: 5, site_id: 7777 }));
 		list.total = 1;
 	});
-	await open(page, '/admin/servers');
+	await open(page, '/published-servers');
 	await change(page);
 	const form = dialog(page);
 	await form.getByLabel('Application').fill('Another name');

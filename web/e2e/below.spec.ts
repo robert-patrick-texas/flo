@@ -19,6 +19,7 @@ const PAGES = [
 	'/labels',
 	'/applications',
 	'/organizations',
+	'/published-servers',
 	'/quality',
 	'/alerts',
 	'/sites/101',
@@ -36,7 +37,6 @@ const PAGES = [
 	'/admin/circuits',
 	'/admin/places',
 	'/admin/addresses',
-	'/admin/servers',
 	'/admin/imports',
 	'/admin/imports/42',
 	'/admin/sources',
@@ -97,7 +97,7 @@ test('the root leads to the first page, and the menu to the others', async ({ pa
 
 test('a published server leads to its page below the path', async ({ page }) => {
 	const out = strays(page);
-	await open(page, '/flo/admin/servers');
+	await open(page, '/flo/published-servers');
 	await page.getByTitle('Open its page in Insight').first().click();
 	await expect(page).toHaveURL(/\/flo\/servers\?/);
 	await settled(page);

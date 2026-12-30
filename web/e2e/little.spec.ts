@@ -105,7 +105,7 @@ test.describe('with a finger', () => {
 	});
 
 	test('what a person can do with a row is in sight', async ({ page }) => {
-		for (const path of ['/admin/circuits', '/admin/sources', '/admin/servers']) {
+		for (const path of ['/admin/circuits', '/admin/sources', '/published-servers']) {
 			await open(page, path);
 			const last = page
 				.locator('tbody tr')

@@ -18,6 +18,7 @@ export const everybody: readonly string[] = [
 	'/applications',
 	'/tags',
 	'/organizations',
+	'/published-servers',
 	'/quality'
 ];
 export const admin: readonly string[] = SECTIONS.flatMap((s) => s.pages.map((p) => p.href));

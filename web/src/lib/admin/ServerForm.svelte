@@ -120,6 +120,12 @@
 			error={wrong.of('from')}
 			help="Older flows keep the server that they had then."
 		/>
-		<Field label="Until" type="datetime-local" bind:value={to} error={wrong.of('to')} />
+		<Field
+			label="Until"
+			type="datetime-local"
+			bind:value={to}
+			error={wrong.of('to')}
+			help="To end a server, set this time."
+		/>
 	{/snippet}
 </Editor>
