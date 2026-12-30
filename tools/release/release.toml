@@ -18,7 +18,9 @@ allowed_signers = "packaging/release-signers"
 build_command = ["tools/release/build.sh"]
 build_tools = ["node", "npm", "cloc", "dpkg-deb"]
 node_version_file = "web/.node-version"
-ci_ignore_checks = ["Dependabot"]
+# "build" and "deploy" are the jobs of Pages. They run for each push and test nothing, so alone they are no proof. No job of CI or
+# Package may have these names.
+ci_ignore_checks = ["Dependabot", "build", "deploy"]
 # A release takes the newest version of everything. tools/release/held.toml names what stays older, and why.
 update_check = ["uv", "run", "tools/release/outdated.py"]
 artifacts = [

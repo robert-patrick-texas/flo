@@ -8,7 +8,7 @@ on:
   push:
     branches: [main]
     # Texts that no test reads start nothing. The guides and the design files do: tests take their commands from there.
-    paths: ['**', '!*.md', '!docs/*.md', '!docs/development/**']
+    paths: ['**', '!*.md', '!docs/*.md', '!docs/development/**', '!docs/screenshots/**']
   pull_request:
   schedule:
     - cron: '17 8 * * *'

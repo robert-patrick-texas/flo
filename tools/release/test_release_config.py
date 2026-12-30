@@ -49,7 +49,7 @@ def test_shipped_config_is_valid_and_uses_flo_release_namespace() -> None:
     previews = [v for v in ("0.1.0", "0.2.0-rc.1") if ReleaseVersion.parse(v).is_prerelease("rc")]
     assert previews == ["0.2.0-rc.1"]
     assert cfg.build_command == ("tools/release/build.sh",)
-    assert cfg.ci_ignore_checks == ("Dependabot",)
+    assert cfg.ci_ignore_checks == ("Dependabot", "build", "deploy")
     assert ReleaseConfig.from_mapping(EXAMPLE, root).ci_ignore_checks == ()
 
 

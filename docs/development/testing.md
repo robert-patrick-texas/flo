@@ -29,9 +29,9 @@ A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fai
 A push to `main` starts three workflows, and 20 machines share the work. `CI` has the checks, the tests with databases and the
 browser tests. `Package` has `make package-test`. `Pages` publishes the documentation, and stops at a broken link.
 
-- **The race detector is off for a push,** because it makes the Go tests up to six times slower. Each night `CI` runs with it, and `Package` runs with a test server that is made anew. `make check` and `make test-db`
-  on your own machine have it always. `RACE=` leaves it out, and `gh workflow run ci.yml -f race=true` turns it on.
-- **A commit that changes only texts that no test reads starts `Pages` alone:** those in the first folder, in `docs/` itself and in `docs/development/`. The guides and the design start
+- **The race detector is off for a push,** because it makes the Go tests up to six times slower. Each night `CI` runs with it, and `Package` runs with a test server that is made anew. On your own machine
+  `make check` and `make test-db` run with it, and `RACE=` leaves it out. To run it on GitHub at once: `gh workflow run ci.yml -f race=true`.
+- **A commit that changes only texts that no test reads starts `Pages` alone:** those in the first folder, in `docs/` itself, in `docs/development/` and in `docs/screenshots/`. The guides and the design start
   everything, because tests take their commands from there.
 - **`tools/db-part.sh` splits the packages with databases into five parts.** A new package is in the part `others` until somebody names it elsewhere.
 
