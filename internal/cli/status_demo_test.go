@@ -34,3 +34,12 @@ func TestTheStatusIsOfTheOwnNetwork(t *testing.T) {
 	out, _, _ := runOver(t, own, "", "", "status")
 	holds(t, "status", out, "Fault: s14-wan-r01 is silent.", "This is your own network. The pages and the other commands show the demo network now.")
 }
+
+// 0 days says that the limit is reached, and no more: perhaps nothing is left that flo may remove, and a fault under it says so.
+func TestTheSpaceThatIsLeft(t *testing.T) {
+	for days, want := range map[float64]string{0: "no more days: the limit of the disk is reached", 0.4: "<1 day", 41.5: "41 days"} {
+		if got := showSpace(days); got != want {
+			t.Errorf("%g days: %q, want %q", days, got, want)
+		}
+	}
+}

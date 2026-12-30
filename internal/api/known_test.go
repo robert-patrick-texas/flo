@@ -88,6 +88,50 @@ func TestWhatNobodyMeasured(t *testing.T) {
 	w.nothingKnown("a day after the last minute")
 }
 
+// TestTheAmountsAfterARemoval: a person removed all up to today, the summaries too. What is left of the past day does not pass for all of it.
+func TestTheAmountsAfterARemoval(t *testing.T) {
+	w := newWorld(t)
+	w.old()
+	made[apitypes.Tag](w.bench, w.operator, "POST", "/tags", map[string]any{"name": "Backup", "enabled": true, "rules": []any{}})
+	w.carry(usual...)
+	dryRuns := func(known bool) {
+		t.Helper()
+		for what, e := range map[string]apitypes.Effect{ // the first is about a range of now, and the other one about addresses
+			"takes the range of a label": made[apitypes.Effect](w.bench, w.operator, "PUT", "/labels/"+text(w.label)+"?revision=1&dry_run=true", apitypes.LabelInput{Name: "Contractors", Ranges: []string{}, Enabled: true}),
+			"adds a range":               made[apitypes.Effect](w.bench, w.admin, "POST", "/range-entries?dry_run=true", apitypes.RangeEntryInput{Prefix: "198.18.1.0/25", Site: "S01"}),
+		} {
+			if (e.BytesDay != nil) != known || strings.Contains(strings.Join(e.Warnings, " "), "not known now") == known || known && *e.BytesDay == 0 {
+				t.Errorf("a dry run that %s: %v bytes, want them known: %v. It warns of %q", what, e.BytesDay, known, e.Warnings)
+			}
+		}
+	}
+	for _, table := range []string{"range_pair_5m", "flow"} { // it went while the clock was ahead, and says nothing of now
+		w.sql("INSERT INTO removed_part SELECT '%s', toYYYYMMDD(today() + 700), toDateTime(today() + 701, 'UTC'), now() + INTERVAL 702 DAY, 'limit'", table)
+	}
+	dryRuns(true)
+	for _, table := range []string{"range_pair_5m", "flow"} {
+		w.sql("INSERT INTO removed_part SELECT '%s', toYYYYMMDD(max(time)), toStartOfDay(max(time)) + INTERVAL 1 DAY, now(), 'person' FROM %[1]s", table)
+		w.sql("TRUNCATE TABLE %s", table)
+	}
+	dryRuns(false)
+	for _, x := range made[listOf[apitypes.Range]](w.bench, w.reader, "GET", "/ranges", nil).Items {
+		if x.BytesDay != nil {
+			t.Errorf("the range %s has %g bytes, and nobody knows it", x.Prefix, *x.BytesDay)
+		}
+	}
+	if x := made[apitypes.Label](w.bench, w.reader, "GET", "/labels/"+text(w.label), nil); x.BytesDay != nil {
+		t.Errorf("the label has %g bytes, and nobody knows it", *x.BytesDay)
+	}
+	for _, x := range made[listOf[apitypes.Tag]](w.bench, w.reader, "GET", "/tags", nil).Items {
+		if x.FlowsDay != nil {
+			t.Errorf("the tag %s has %d flows, and nobody knows it", x.Name, *x.FlowsDay)
+		}
+	}
+	for _, path := range []string{"/quality/balance", "/quality/unknown"} {
+		w.wants(w.reader, "GET", path+"?last=24h", nil, 422, "not_possible")
+	}
+}
+
 // TestTheRouterThatIsSilent: one router that reports says nothing about the interfaces and the ranges of another one.
 func TestTheRouterThatIsSilent(t *testing.T) {
 	w := newWorld(t)

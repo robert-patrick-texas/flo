@@ -8,7 +8,7 @@
 	import { periodQuery } from '#lib/admin/period.ts';
 	import { gaps, worstFirst } from '#lib/admin/runs.ts';
 	import Tiles from '#lib/admin/Tiles.svelte';
-	import { diskFull, shareIn } from '#lib/admin/words.ts';
+	import { spaceFor, shareIn } from '#lib/admin/words.ts';
 	import { count, percent, plural } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import PeriodPicker from '#lib/frame/PeriodPicker.svelte';
@@ -153,7 +153,7 @@
 							note: `records, ${percent(s.spool_share)} of the spool`,
 							tone: s.spool_share >= 0.5 ? ('error' as const) : undefined
 						},
-						diskFull(s.disk_days_left)
+						spaceFor(s.disk_days_left)
 					]
 				: [])
 		];

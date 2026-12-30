@@ -228,6 +228,9 @@ POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n",
 $ flo import published-servers testdata/ranges.csv --plan --replace
 POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"published-servers","name":"ranges.csv","replace":true}
 
+$ flo import hosts testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"hosts","name":"ranges.csv","replace":true}
+
 $ flo import hirdir testdata/ranges.csv --plan --replace
 POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"hirdir","name":"ranges.csv","replace":true}
 
@@ -400,12 +403,27 @@ POST /disabled {"action":"delete","kind":"tag","older_than_days":30,"reason":"Wh
 $ flo disabled delete --all --kind tag --older-than 30d --dry-run
 POST /disabled?dry_run=true {"action":"delete","kind":"tag","older_than_days":30}
 
+$ flo flows remove --before 2026-12-20 --reason Why --yes
+POST /flows/remove?dry_run=true {"before":"2026-12-20T05:00:00Z","reason":"Why"}
+POST /flows/remove {"before":"2026-12-20T05:00:00Z","reason":"Why"}
+GET /jobs/41
+
+$ flo flows remove --before 2026-12-20T08:30 --summaries --dry-run
+POST /flows/remove?dry_run=true {"before":"2026-12-20T13:30:00Z","summaries":true}
+
 $ flo audit clear --before 2026-06-01 --reason Why --yes
 POST /audit/clear?dry_run=true {"before":"2026-06-01T04:00:00Z","reason":"Why"}
 POST /audit/clear {"before":"2026-06-01T04:00:00Z","reason":"Why"}
 
 $ flo audit clear --before 2026-06-01T08:30 --dry-run
 POST /audit/clear?dry_run=true {"before":"2026-06-01T12:30:00Z"}
+
+$ flo names clear --range 192.0.2.0/24 --yes
+POST /host-names/clear?dry_run=true {"range":"192.0.2.0/24"}
+POST /host-names/clear {"range":"192.0.2.0/24"}
+
+$ flo names clear --dry-run
+POST /host-names/clear?dry_run=true {}
 
 $ flo user list
 GET /accounts?limit=1000&state=all

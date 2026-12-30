@@ -11,6 +11,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/client"
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/format"
+	"github.com/robert-patrick-texas/flo/internal/spool"
 )
 
 func init() { register(groupAsk, newStatus) }
@@ -58,9 +59,17 @@ func statusTable(s apitypes.Status, zone *time.Location) Table {
 		{Name: "coverage_hour", Title: "COVERAGE, PAST HOUR", Show: showShare}, {Name: "records_per_second", Title: "RECORDS A SECOND", Show: showRate},
 		{Name: "routers_reporting"}, {Name: "routers_expected"}, {Name: "senders_waiting", Title: "SENDERS THAT WAIT"},
 		{Name: "spool_records", Title: "FLOWS THAT WAIT", Show: showCount}, {Name: "spool_share", Title: "SPOOL IN USE", Show: showPercent},
-		{Name: "disk_days_left", Title: "DISK FULL IN", Show: func(v any) string { return format.DaysLeft(number(v)) }}, {Name: "alerts_open", Title: "ALERTS TO SHOW"},
+		{Name: "disk_days_left", Title: "SPACE FOR", Show: showSpace}, {Name: "alerts_open", Title: "ALERTS TO SHOW"},
 	}, Rows: [][]any{{moment(s.Newest), known(s.AgeSeconds), known(s.CoverageHour), s.RecordsPerSecond, s.RoutersReporting, s.RoutersExpected, s.SendersWaiting, s.SpoolRecords, s.SpoolShare, known(s.DiskDaysLeft), s.AlertsOpen}},
 		Notes: faultNotes(s.Faults, "flo knows of no fault.")}
+}
+
+// showSpace says how long it takes until flo begins to remove data before its time.
+func showSpace(v any) string {
+	if number(v) == 0 {
+		return "no more days: the limit of the disk is reached"
+	}
+	return format.DaysLeft(number(v))
 }
 
 // showShare never says 100% of a share that is less.
@@ -97,7 +106,7 @@ func (a *App) collectorStatus(c *cobra.Command, socket string, fault error) erro
 	last := s.Last
 	t := Table{Upright: true, Columns: []Column{{Name: "collector"}, {Name: "version"}, {Name: "started"}, {Name: "last_minute"}, {Name: "records", Title: "RECORDS IN THAT MINUTE", Show: showCount},
 		{Name: "unknown", Title: "PACKETS OF UNKNOWN SENDERS", Show: showCount}, {Name: "kernel_drops", Show: showCount}, {Name: "spool_records", Title: "FLOWS THAT WAIT", Show: showCount},
-		{Name: "spool_bytes", Title: "SPOOL", Show: func(v any) string { return spoolSize(uint64(number(v))) }}, {Name: "spool_limit", Show: func(v any) string { return spoolSize(uint64(number(v))) }}},
+		{Name: "spool_bytes", Title: "SPOOL", Show: func(v any) string { return spool.Size(uint64(number(v))) }}, {Name: "spool_limit", Show: func(v any) string { return spool.Size(uint64(number(v))) }}},
 		Rows:  [][]any{{last.Name, s.Version, s.Started, moment(minuteOf(last.Time)), int64(last.Records), int64(last.Unknown), int64(last.KernelDrops), int64(s.Spool.Records), int64(s.Spool.Bytes), int64(s.Spool.Limit)}},
 		Notes: append([]string{why + " This is what the collector says of itself."}, faultNotes(s.Faults, "The collector knows of no fault of its own.")...)}
 	if err := a.Print(s, t); err != nil {

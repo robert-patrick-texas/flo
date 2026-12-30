@@ -2,7 +2,7 @@ flo>1 Overview 2 Rankings 3 Conversations 4 Flows 5 Routers 6 Alerts 7 Disabled
 Dec 26, 08:58 to 09:58 EST  in and out  bits a second           waiting for news
 All traffic
 100% covered                                     by the minute, data to 09:59:20
-143 of 144 routers report  8,120 records/s  2 open alerts  disk full in 41 days
+143 of 144 routers report  8,120 records/s  2 open alerts  space for 41 days
 ! s14-wan-r01 has been silent for 12 minutes.
 
 In   13.3 Gbps  peak 13.3 Gbps at 09:13

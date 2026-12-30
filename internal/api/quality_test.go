@@ -210,6 +210,19 @@ func TestWhatADryRunSays(t *testing.T) {
 	w.wants(w.admin, "POST", "/rebuilds", rebuild, 400, "invalid")
 }
 
+// TestASearchThatNoTagCanTake is refused before there is a job: that one would fail each time, and its warning would stay.
+func TestASearchThatNoTagCanTake(t *testing.T) {
+	b := newBench(t)
+	in := apitypes.Rebuild{Kind: "tag-add", Id: 1, From: time.Now().Add(-2 * time.Hour), To: time.Now().Add(-time.Hour), Reason: "Case 1234"}
+	for _, in.Match = range []string{"sit:S01", "far.site:S01", ">1GB"} {
+		for _, path := range []string{"/rebuilds?dry_run=true", "/rebuilds"} {
+			b.wants(b.admin, "POST", path, in, 422, "not_possible")
+		}
+	}
+	in.Match = "port:445"
+	made[apitypes.JobRef](b, b.admin, "POST", "/rebuilds", in)
+}
+
 // TestAFullDisk: the collector cannot store its warning while the disk of the flow database is full. The status names the disk all the same.
 func TestAFullDisk(t *testing.T) {
 	b := newBench(t)

@@ -14,11 +14,12 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 )
 
+// leaves gives the commands that do something. One that has commands of its own can also do something alone, as flo flows: then it has an example.
 func leaves(c *cobra.Command) []*cobra.Command {
-	if !c.HasSubCommands() {
-		return []*cobra.Command{c}
-	}
 	var out []*cobra.Command
+	if !c.HasSubCommands() || c.Example != "" && c.HasParent() {
+		out = append(out, c)
+	}
 	for _, sub := range c.Commands() {
 		if sub.Name() != "completion" && sub.Name() != "help" && !sub.Hidden {
 			out = append(out, leaves(sub)...)
@@ -51,7 +52,7 @@ func typed(args []string) error {
 	if err := c.ParseFlags(rest); err != nil {
 		return err
 	}
-	if c.HasSubCommands() {
+	if c.HasSubCommands() && c.Example == "" {
 		return errors.New("it names no command")
 	}
 	return c.ValidateArgs(c.Flags().Args())

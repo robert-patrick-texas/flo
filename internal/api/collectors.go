@@ -14,38 +14,44 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
-// growthDays is how far back the growth of the disk is measured. Less than a day says nothing: flo tidies up once in a while.
+// growthDays is how far back the growth of the data is measured. Less than a day says nothing: flo tidies up once in a while.
 const growthDays = 7
+
+// collectorRow is what the flow database says of a collector.
+type collectorRow struct {
+	apitypes.Collector
+	Last, PeakTime int64
+	space
+}
 
 // collectors gives each collector as it was in its last minute, the newest one first. A minute from the future is from a time when the
 // clock was ahead: it must not hide what came after it.
 func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Collector, error) {
 	now, a := s.Now(), &query.Args{}
 	hour, today := a.Moment(now.Add(-time.Hour)), a.Moment(now.Add(-day))
-	rows, err := query.Rows[struct {
-		apitypes.Collector
-		Last, First, PeakTime     int64
-		DiskUsed, DiskAll, DiskIn float64
-	}](ctx, s.Questions, v, `SELECT collector AS id, argMax(name, time) AS name, argMax(version, time) AS version, toUnixTimestamp(max(time)) AS Last, toUnixTimestamp(min(time)) AS First,
+	var rows []collectorRow
+	var gone early
+	err := query.Together(ctx, func(ctx context.Context) (err error) {
+		rows, err = query.Rows[collectorRow](ctx, s.Questions, v, `SELECT collector AS id, argMax(name, time) AS name, argMax(version, time) AS version, toUnixTimestamp(max(time)) AS Last,
 		argMax(records, time) / 60 AS records_per_second, coalesce(avgIf(records, time >= `+today+`), 0) / 60 AS average, maxIf(peak_10s, time >= `+today+`) / 10 AS peak, toUnixTimestamp(argMaxIf(time, peak_10s, time >= `+today+`)) AS PeakTime,
 		sumIf(kernel_drops, time >= `+hour+`) AS kernel_drops_hour, sumIf(unknown, time >= `+hour+`) AS unknown_hour, sumIf(not_stored, time >= `+hour+`) AS not_stored_hour,
 		argMax(spool_bytes, time) AS spool_bytes, argMax(spool_limit, time) AS spool_limit, argMax(spool_records, time) AS spool_records, argMax(write_ms, time) AS write_ms, argMax(searchable_ms, time) AS searchable_ms,
-		argMax(buffer_asked, time) AS buffer_asked, intDiv(argMax(buffer_got, time), 2) AS buffer_got, argMax(disk_used, time) AS DiskUsed, argMax(disk_all, time) AS DiskAll, argMin(disk_used, time) AS DiskIn
+		argMax(buffer_asked, time) AS buffer_asked, intDiv(argMax(buffer_got, time), 2) AS buffer_got, `+spaceColumns(a.Moment(now), hour)+`
 		FROM collector_1m FINAL WHERE time >= `+a.Moment(now.Add(-growthDays*day))+` AND time <= `+a.Moment(now)+` GROUP BY collector ORDER BY Last DESC, collector`, a)
+		return err
+	}, func(ctx context.Context) (err error) { gone, err = s.early(ctx); return err })
 	if err != nil {
 		return nil, err
 	}
 	out := []apitypes.Collector{}
-	for _, r := range rows {
+	for i, r := range rows {
 		c := r.Collector
-		c.Newest, c.PeakAt, c.Role, c.Warnings = unix(r.Last), unix(r.PeakTime), apitypes.CollectorRole("backup"), []string{}
+		c.Newest, c.PeakAt, c.Role, c.Warnings, c.Shortened = unix(r.Last), unix(r.PeakTime), apitypes.CollectorRole("backup"), []string{}, []apitypes.SummaryGone{}
 		if c.Id == int64(s.Config().Int("node.collector")) {
 			c.Role = apitypes.CollectorRole(s.Config().Text("node.role"))
 		}
-		if long := float64(r.Last-r.First) / 86400; long >= 1 && r.DiskUsed > r.DiskIn {
-			left := (r.DiskAll - r.DiskUsed) / ((r.DiskUsed - r.DiskIn) / long)
-			c.DiskDaysLeft = &left
-		}
+		r.tell(&c)
+		c.RecordDaysWanted = int64(s.Config().Int("retention.flow_days"))
 		warn := func(is bool, text string, args ...any) {
 			if is {
 				c.Warnings = append(c.Warnings, fmt.Sprintf(text, args...))
@@ -66,7 +72,10 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 		warn(c.KernelDropsHour > 0, "The kernel of %s dropped %s in the past hour.", c.Name, format.Plural(c.KernelDropsHour, "packet"))
 		warn(c.SpoolLimit > 0 && c.SpoolBytes*2 > c.SpoolLimit, "The spool of %s is more than half full: the flow database is away or too slow.", c.Name)
 		warn(c.BufferGot > 0 && c.BufferGot < c.BufferAsked, "The kernel gave %s a smaller receive buffer than it asked for. Raise net.core.rmem_max.", c.Name)
-		warn(c.DiskDaysLeft != nil && *c.DiskDaysLeft < growthDays, "The flow disk of %s is full in less than a week.", c.Name)
+		if i == 0 { // the limit is about the one flow database: how it is now, only the newest one knows
+			c.Shortened, c.DiskDaysLeft = gone.shortened, r.daysLeft(gone, now)
+			c.Warnings = append(c.Warnings, r.warnings(gone, c.DiskDaysLeft, c.RecordDaysWanted, now)...)
+		}
 		out = append(out, c)
 	}
 	return out, nil

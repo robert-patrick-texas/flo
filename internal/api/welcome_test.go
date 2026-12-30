@@ -139,7 +139,7 @@ func (b *bench) withDemo() (demo.Place, *demoSide) {
 	}
 	p, err := demo.PlaceOf(b.config, false)
 	must(b.t, err)
-	p.Fullest = 99 // the disk of this test may be fuller than that of a server
+	p.Limits.DiskPercent = 99 // the disk of this test may be fuller than that of a server
 	p.Postgres, p.Folder = where+" dbname="+name, b.t.TempDir()+"/demo"
 	p.Flows = testdb.Reach(b.t, flows)
 	d := b.s.demoFirst(b.routes)
@@ -213,7 +213,7 @@ func TestTheDemoSwitch(t *testing.T) {
 }
 
 // hearsOfItsOwn: while the demo is shown, a monitoring system still hears of the own network: a silent router there, and not the alerts of
-// the demo.
+// the demo. And nobody removes flows then: a person means those of the own network, and sees the ones of the demo.
 func (b *bench) hearsOfItsOwn() {
 	b.t.Helper()
 	const own = "/status?network=own"
@@ -223,6 +223,7 @@ func (b *bench) hearsOfItsOwn() {
 	if own, shown := made[apitypes.Status](b, b.admin, "GET", own, nil), made[apitypes.Status](b, b.admin, "GET", "/status", nil); own.RoutersExpected != 0 || shown.RoutersExpected == 0 {
 		b.t.Errorf("%d routers of the own network, and %d of the demo", own.RoutersExpected, shown.RoutersExpected)
 	}
+	b.wants(b.admin, "POST", "/flows/remove", apitypes.FlowRemoval{Before: time.Now().Add(-48 * time.Hour), Reason: "Tried out"}, 422, "demo")
 }
 
 // shownDemo fills a small demo and shows it.

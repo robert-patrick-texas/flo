@@ -11,9 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -178,8 +176,11 @@ var causes = map[string]struct {
 	"an API that is away":         {func(p *patient) { p.API = client.Socket("/nowhere/api.sock") }, Fault, "flo-api does not answer"},
 	"a silent router":             {func(p *patient) { p.api.Faults = []string{"s14-wan-r01 is silent"} }, Warning, "s14-wan-r01"},
 	"an open alert":               {func(p *patient) { p.api.AlertsOpen = 1 }, Warning, "1 open alert."},
-	"a disk that fills":           {func(p *patient) { p.api.DiskDaysLeft = new(6.0) }, Warning, "full in 6 days"},
-	"a disk that is nearly full":  {func(p *patient) { p.api.DiskDaysLeft = new(0.4) }, Warning, "full in <1 day"},
+	"fewer days than wanted":      {func(p *patient) { p.api.Faults = []string{"flo keeps 6 days of flow records, and"} }, Warning, "keeps 6 days"},
+	"a summary that is shortened": {func(p *patient) {
+		p.api.Faults = []string{Shortened + ". What is gone: Hosts by 5 minutes before 2026-12-20."}
+	}, Fault, "Hosts by 5 minutes"},
+	"a disk over its limit": {func(p *patient) { p.api.Faults = []string{"The disk of the flow database" + OverLimit + "."} }, Fault, "nothing is left that flo may remove"},
 	"the end of the line": {func(p *patient) {
 		p.Now = time.Date(2027, 7, 15, 0, 0, 0, 0, time.UTC)
 		p.put("/var/lib/dpkg/info/clickhouse-server.list", p.Now)
@@ -297,45 +298,6 @@ func TestAdviceForALostKey(t *testing.T) {
 	}
 }
 
-// One full disk with five folders is one finding, and flo-api says it too. Else it fills the line of flo check health alone.
-func TestAFullDiskIsOneFinding(t *testing.T) {
-	statfs = func(path string, d *syscall.Statfs_t) error {
-		*d = syscall.Statfs_t{Blocks: 100, Bavail: 1}
-		if strings.HasSuffix(path, "/postgresql") {
-			d.Fsid.X__val[0], d.Bavail = 1, 10
-		}
-		return nil
-	}
-	t.Cleanup(func() { statfs = syscall.Statfs })
-	p := newPatient(t)
-	p.api.Faults = append(FullDisks(p.Config), "s14-wan-r01 is silent.")
-	var got []string
-	for _, f := range p.Quick(t.Context()) {
-		if f.State != OK {
-			got = append(got, f.Check+" "+f.Text)
-		}
-	}
-	want := []string{"flo-api s14-wan-r01 is silent.", "disk The disk of /var/lib/flo/spool, /var/lib/clickhouse, /var/lib/flo/published, /var/lib/flo/export is 99% full. Flows can wait, or get lost.", "disk The disk of /var/lib/postgresql is 90% full."}
-	if !slices.Equal(got, want) {
-		t.Errorf("doctor says %q", got)
-	}
-}
-
-// Flows do not use the disk of PostgreSQL.
-func TestTheFullDiskOfPostgreSQL(t *testing.T) {
-	statfs = func(path string, d *syscall.Statfs_t) error {
-		*d = syscall.Statfs_t{Blocks: 100, Bavail: 50}
-		if strings.HasSuffix(path, "/postgresql") {
-			d.Fsid.X__val[0], d.Bavail = 1, 0
-		}
-		return nil
-	}
-	t.Cleanup(func() { statfs = syscall.Statfs })
-	if got := FullDisks(newPatient(t).Config); len(got) != 1 || !strings.Contains(got[0], "/var/lib/postgresql is 100% full. No change") || strings.Contains(got[0], "Flows") {
-		t.Errorf("%q", got)
-	}
-}
-
 // Before flo setup has ended, no service is turned on: to start each one by hand would leave the rest undone.
 func TestASetupThatDidNotEnd(t *testing.T) {
 	p := newPatient(t)
@@ -353,14 +315,5 @@ func TestPagesWithoutTLS(t *testing.T) {
 	p.options("[api]\nlisten = \"0.0.0.0:8480\"\n")
 	if f := pages(t.Context(), p.Server); f[0].State != Warning {
 		t.Errorf("%+v", f)
-	}
-}
-
-// The page Admin marks a disk from 85% on.
-func TestAFullDisk(t *testing.T) {
-	for percent, want := range map[uint64]State{84: OK, 85: Warning, 96: Warning, 97: Fault} {
-		if got := diskState(percent); got != want {
-			t.Errorf("%d%% is %s, want %s", percent, got, want)
-		}
 	}
 }

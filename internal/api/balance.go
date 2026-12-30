@@ -49,7 +49,7 @@ func (p peers) beside(router uint32, hop string) bool {
 
 // balance compares what entered the network with what left it again by an interface where hosts, a cloud or the firewall are.
 func (s *Server) balance(c *call) (any, error) {
-	from, to, err := s.period(c)
+	from, to, err := s.recordPeriod(c)
 	if err != nil {
 		return nil, err
 	}

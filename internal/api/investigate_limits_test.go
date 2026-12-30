@@ -30,7 +30,7 @@ func TestDetailThatIsGone(t *testing.T) {
 	if *x.ExpiredPins != 0 {
 		t.Errorf("%d pins have expired at once", *x.ExpiredPins)
 	}
-	w.sql("INSERT INTO removed_day (day) SELECT today() + 1") // the disk was too full
+	w.sql("INSERT INTO removed_part SELECT 'flow', toYYYYMMDD(today()), toDateTime(today() + 1, 'UTC'), now(), 'limit'") // the disk was too full
 	eventually(t, "the pin says that its detail is gone", func() bool {
 		got := made[apitypes.Investigation](w.bench, w.reader, "GET", path, nil)
 		return *got.ExpiredPins == 1 && *got.Pins[0].Expired && !*got.Pins[1].Expired && len(got.Pins[0].Answer["rows"].([]any)) > 0
@@ -142,7 +142,7 @@ func TestAnAnswerWithTwoInside(t *testing.T) {
 	if p := x.Pins; p[0].Expired == nil || *p[0].Expired || p[1].Expired != nil || !strings.Contains(rawOf(p[0].Answer), "of an operator") {
 		t.Errorf("an operator gets %s", rawOf(p))
 	}
-	w.sql("INSERT INTO removed_day (day) SELECT today() + 1") // the disk was too full
+	w.sql("INSERT INTO removed_part SELECT 'flow', toYYYYMMDD(today()), toDateTime(today() + 1, 'UTC'), now(), 'limit'") // the disk was too full
 	for _, path := range []string{"/investigations/" + text(x.Id), "/investigations"} {
 		eventually(t, path+" says that its detail is gone", func() bool {
 			body := string(w.send(w.reader, "GET", path, nil).body)

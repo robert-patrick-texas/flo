@@ -98,6 +98,13 @@ func (s *Server) touched(ctx context.Context, v model.Viewer, p *settings.Previe
 	if len(c.fresh) > 0 { // only the records have addresses
 		table, only = "flow", " AND mark = 1"
 	}
+	whole, err := s.wholeFrom(ctx, table)
+	if err != nil {
+		s.figures.failed(err)
+	}
+	if err != nil || from.Before(whole) {
+		return unknown()
+	}
 	rows, err := query.Rows[struct{ Part, Total float64 }](ctx, s.Questions, v, "SELECT sumIf(bytes, "+side("src_range", "src_addr")+" OR "+side("dst_range", "dst_addr")+") AS Part, sum(bytes) AS Total FROM "+table+" WHERE time >= "+a.Moment(from)+only, a)
 	var measured map[uint32]bool
 	if err == nil {

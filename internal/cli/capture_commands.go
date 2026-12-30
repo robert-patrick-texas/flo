@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/spool"
 )
 
 func init() { register(groupServer, newCapture) }
@@ -86,7 +87,7 @@ func captureStatus(a *App, collector func() control.Collector) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			t := Table{Columns: []Column{{Name: "file"}, {Name: "started"}, {Name: "packets", Show: showCount}, {Name: "bytes", Title: "SIZE", Show: func(v any) string { return spoolSize(uint64(number(v))) }}}}
+			t := Table{Columns: []Column{{Name: "file"}, {Name: "started"}, {Name: "packets", Show: showCount}, {Name: "bytes", Title: "SIZE", Show: func(v any) string { return spool.Size(uint64(number(v))) }}}}
 			if s.Capture == nil {
 				t.Notes = []string{"No capture runs."}
 				if a.people() {

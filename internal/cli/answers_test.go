@@ -68,3 +68,17 @@ func TestTheHelpOfASourceNamesNoFile(t *testing.T) {
 		holds(t, kind, out, want)
 	}
 }
+
+// flo holds no name, and may hold that there is none for some hosts. An admin who mended a zone wants flo to ask about those again.
+func TestClearingWhenNoHostHasAName(t *testing.T) {
+	asked := ""
+	own := routes{"POST /host-names/clear": func(w http.ResponseWriter, r *http.Request) {
+		asked += r.URL.RawQuery + "\n"
+		says(200, `{"names":0}`)(w, r)
+	}}
+	out, errOut, code := runOver(t, own, "", "", "names", "clear", "--yes")
+	if code != ExitOK || asked != "dry_run=true\n\n" {
+		t.Errorf("flo ends with %d (%s) and asks %q", code, errOut, asked)
+	}
+	holds(t, "names clear", out, "0 looked-up names", "no name")
+}

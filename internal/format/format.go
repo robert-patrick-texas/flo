@@ -40,7 +40,7 @@ func Amount(v float64, m apitypes.Measure) string {
 // Figure writes a number of 0 or more that has no unit of its own.
 func Figure(v float64) string { return threeFigures(v, true) }
 
-// DaysLeft writes how long a disk still lasts. It is rounded down, so nobody waits a day too long.
+// DaysLeft writes how long there is space. It is rounded down, so nobody waits a day too long.
 func DaysLeft(days float64) string {
 	if days < 1 {
 		return "<1 day"

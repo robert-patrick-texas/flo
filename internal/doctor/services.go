@@ -155,15 +155,16 @@ func api(ctx context.Context, s *Server) (out []Finding) {
 		return one(name, state, err.Error(), "sudo journalctl -n 50 -u flo-api")
 	}
 	for _, f := range st.Faults {
-		if !strings.HasPrefix(f, aFullDisk) { // the check of the disks says it
+		switch {
+		case strings.HasPrefix(f, aFullDisk): // the check of the disks says it
+		case strings.HasPrefix(f, Shortened), strings.Contains(f, OverLimit):
+			out = append(out, Finding{"disk", Fault, f, ""})
+		default:
 			out = append(out, Finding{name, Warning, f, ""})
 		}
 	}
 	if st.AlertsOpen > 0 {
 		out = append(out, Finding{"alerts", Warning, format.Plural(st.AlertsOpen, "open alert") + ".", "sudo flo alerts list"})
-	}
-	if left := st.DiskDaysLeft; left != nil && *left < 7 {
-		out = append(out, Finding{"disk", Warning, "The disk of the flow database is full in " + format.DaysLeft(*left) + ".", "Keep fewer days (retention.flow_days), or give it more space."})
 	}
 	if len(out) == 0 {
 		return one(name, OK, fmt.Sprintf("%d of %d routers report.", st.RoutersReporting, st.RoutersExpected), "")
@@ -171,14 +172,22 @@ func api(ctx context.Context, s *Server) (out []Finding) {
 	return out
 }
 
+// Words of flo-api about the limits of the disk that are more than a warning. flo-api writes them with these, and flo doctor knows them again.
+const (
+	Shortened = "flo has shortened its summaries, because the limit of the disk left it no other way"
+	OverLimit = " is over its limit, and nothing is left that flo may remove"
+)
+
 func disks(_ context.Context, s *Server) []Finding { return space(s.Host.Root, s.Config) }
+
+const flowDisk = "/var/lib/clickhouse"
 
 const aFullDisk = "The disk of /" // a folder follows. Other words about a disk name the flow database
 
 // written are the folders where flo and the databases write, and what a full disk stops there.
 var written = []struct{ option, path, lost string }{
 	{"spool.directory", "", "Flows can wait, or get lost."},
-	{"", "/var/lib/clickhouse", "Flows can wait, or get lost."},
+	{"", flowDisk, "Flows can wait, or get lost."},
 	{"settings.directory", "", "No change of the settings can be saved."},
 	{"", "/var/lib/postgresql", "No change of the settings can be saved, and nobody can sign in."},
 	{"query.export_directory", "", "No export can be written."},
@@ -201,6 +210,7 @@ var statfs = syscall.Statfs // a test has disks of its own
 func space(root string, c *config.Config) (out []Finding) {
 	type disk struct {
 		used    uint64
+		look    uint64 // from here on it needs a look
 		folders []string
 		lost    string
 	}
@@ -215,13 +225,16 @@ func space(root string, c *config.Config) (out []Finding) {
 			continue // it is not there: another check says so
 		}
 		if found[d.Fsid] == nil {
-			found[d.Fsid] = &disk{used: 100 - 100*d.Bavail/d.Blocks, lost: w.lost}
+			found[d.Fsid] = &disk{used: 100 - 100*d.Bavail/d.Blocks, look: 85, lost: w.lost}
 			disks = append(disks, found[d.Fsid])
+		}
+		if w.path == flowDisk { // flo fills it up to its limit, and that is no fault. It is a percent over it before flo acts, and here the share is rounded up
+			found[d.Fsid].look = max(found[d.Fsid].look, uint64(c.Int("retention.disk_percent"))+2)
 		}
 		found[d.Fsid].folders = append(found[d.Fsid].folders, w.path)
 	}
 	for _, d := range disks {
-		state := diskState(d.used)
+		state := diskState(d.used, d.look)
 		text := fmt.Sprintf("The disk of %s is %d%% full.", strings.Join(d.folders, ", "), d.used)
 		if state == Fault {
 			text += " " + d.lost
@@ -231,17 +244,17 @@ func space(root string, c *config.Config) (out []Finding) {
 		}
 	}
 	if len(out) == 0 {
-		return one("disk", OK, "There is space on each disk.", "")
+		return one("disk", OK, "No disk is full.", "")
 	}
 	return out
 }
 
-// diskState warns from the share on that the page Admin marks too.
-func diskState(percent uint64) State {
+// diskState warns from the share look on.
+func diskState(percent, look uint64) State {
 	switch {
 	case percent >= 97:
 		return Fault
-	case percent >= 85:
+	case percent >= look:
 		return Warning
 	}
 	return OK

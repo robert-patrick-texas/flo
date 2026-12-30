@@ -9,9 +9,10 @@
 	import { rooted } from '../root.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import Badge from './Badge.svelte';
+	import { diskTiles, limitLine } from './disk.ts';
 	import LineChart from './LineChart.svelte';
 	import Tiles, { type Tile } from './Tiles.svelte';
-	import { diskFull, milliseconds, perSecond, size } from './words.ts';
+	import { milliseconds, perSecond, size } from './words.ts';
 	import { at } from '../time.ts';
 
 	let { collector: c }: { collector: Schema['Collector'] } = $props();
@@ -61,7 +62,7 @@
 		},
 		{ name: 'To write to the database', value: milliseconds(c.write_ms) },
 		{ name: 'Arrival to searchable', value: milliseconds(c.searchable_ms) },
-		diskFull(c.disk_days_left),
+		...diskTiles(c),
 		{
 			name: 'Buffer for packets',
 			value: size(c.buffer_got),
@@ -77,10 +78,16 @@
 				['Disk', 'disk'],
 				['Spool', 'spool']
 			] as const
-		).map(([name, key]) => ({ name, values: series.data?.[key] ?? [] }))
+		).map(([name, key]) => {
+			const values = series.data?.[key] ?? [];
+			return { name, values, limit: key === 'disk' ? limitLine(c) : FULL };
+		})
 	);
+	/** The API warns of the disk itself: flo fills it up to its limit. */
 	const full = $derived(
-		machine.filter((m) => (m.values.findLast((v) => v !== null) ?? 0) >= FULL).map((m) => m.name)
+		machine
+			.filter((m) => m.name !== 'Disk' && (m.values.findLast((v) => v !== null) ?? 0) >= FULL)
+			.map((m) => m.name)
 	);
 </script>
 
@@ -122,14 +129,17 @@
 					{start}
 					{step}
 					top={100}
-					limit={FULL}
+					limit={m.limit}
 					bind:at={moment}
 					say={pct}
 					mark={pct}
 					lines={[{ name: m.name, values: m.values }]}
 				/>
 			{/each}
-			<p class="key">The dashed line is {percent(FULL / 100)}: from there on it needs a look.</p>
+			<p class="key">
+				The dashed line is {percent(FULL / 100)}: from there on it needs a look. {#if c.limit_by && c.limit_by !== 'max_size'}On
+					the disk it is the limit retention.{c.limit_by}: there flo begins to remove data early.{/if}
+			</p>
 		{/if}
 	</div>
 </section>

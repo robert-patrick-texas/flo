@@ -98,6 +98,9 @@ func (f *figures) day(ctx context.Context, v model.Viewer) *pairs {
 
 func (f *figures) readDay(ctx context.Context, v model.Viewer) (*pairs, error) {
 	p := &pairs{from: model.Settled(f.s.Now()).Add(-day).Truncate(5 * time.Minute), groups: map[uint32]*float64{}}
+	if whole, err := f.s.wholeFrom(ctx, "range_pair_5m"); err != nil || p.from.Before(whole) {
+		return nil, err
+	}
 	var src, dst proto.ColUInt32
 	var bytes proto.ColUInt64
 	a := &query.Args{}
@@ -118,6 +121,29 @@ func (f *figures) readDay(ctx context.Context, v model.Viewer) (*pairs, error) {
 	}
 	p.measured, err = f.s.measuredSites(ctx, v, p.from)
 	return p, err
+}
+
+// wholeFrom is the end of the last part of a table that went early, or long ago. What is left from before it would pass for all of that time, and
+// an empty table for no traffic. A part that is still to come went while the clock was ahead.
+func (s *Server) wholeFrom(ctx context.Context, table string) (time.Time, error) {
+	a := &query.Args{}
+	gone, err := query.Small[struct{ Until int64 }](ctx, s.Questions, "SELECT toUnixTimestamp(max(until)) AS Until FROM removed_part WHERE table = "+a.Text(table)+" AND until <= "+a.Moment(s.Now().Add(day)), a)
+	if err != nil || len(gone) == 0 {
+		return time.Time{}, err
+	}
+	return unix(gone[0].Until), nil
+}
+
+// recordPeriod is period for an answer that adds up the flow records itself. It refuses one whose records went early in part.
+func (s *Server) recordPeriod(c *call) (from, to time.Time, err error) {
+	if from, to, err = s.period(c); err != nil {
+		return from, to, err
+	}
+	whole, err := s.wholeFrom(c.ctx(), "flow")
+	if err == nil && from.Before(whole) {
+		err = apitypes.NotPossible("Flow records of this period were removed early.", "Choose a period that begins at "+whole.In(s.Config().Zone()).Format("2006-01-02 15:04")+" or later.")
+	}
+	return from, to, err
 }
 
 // measuredSites gives the sites with a coverage above 0 since a time, for what leaves them. Without any, nothing was measured.
@@ -339,6 +365,9 @@ func (s *Server) taggedFlows(ctx context.Context) map[uint32]int64 {
 
 func (s *Server) readTagged(ctx context.Context) (map[uint32]int64, error) {
 	a, from := &query.Args{}, model.Settled(s.Now()).Add(-day)
+	if whole, err := s.wholeFrom(ctx, "flow"); err != nil || from.Before(whole) {
+		return nil, err
+	}
 	rows, err := query.Rows[struct {
 		Tag uint32
 		N   int64

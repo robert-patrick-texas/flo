@@ -74,15 +74,17 @@ func TestAllThatIsWrong(t *testing.T) {
 		r.press(screen)
 		s, _ := got[apitypes.Status](r.Model, "status")
 		days := 1.2
-		s.DiskDaysLeft, s.Faults = &days, []string{"s14-wan-r01 is silent.", "The flow disk is 97% full.", "The spool is 80% full."}
+		s.DiskDaysLeft, s.Faults = &days, []string{"s14-wan-r01 is silent.", "flo keeps 6 days of flow records.", "The spool is 80% full."}
 		words := "! 2 more are wrong. Key i shows them."
 		if screen == "5" {
 			words = "! 3 things are wrong. Key i shows them."
 		}
-		r.wants(words, "disk full in 1 day\n")
+		r.wants(words, "space for 1 day\n")
 		days = 0.4
-		r.wants("disk full in <1 day")
-		r.press("i").wants("Wrong now", "! s14-wan-r01 is silent.", "! The flow disk is 97% full.", "! The spool is 80% full.")
+		r.wants("space for <1 day")
+		days = 0
+		r.wants("disk limit reached")
+		r.press("i").wants("Wrong now", "! s14-wan-r01 is silent.", "! flo keeps 6 days of flow records.", "! The spool is 80% full.")
 		r.press("esc")
 	}
 }

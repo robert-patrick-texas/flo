@@ -47,7 +47,7 @@ var (
 		"listTokens", "createToken", "deleteToken", "listOptions", "listAudit", "getAuditFile", "clearAudit", "listPageUse", "getAlertChannels", "setAlertChannels", "testAlertChannels"}
 	ofPeople  = []string{"createAccount", "updateAccount", "deleteAccount"} // of ofReal: the demo copies the people again after them
 	notInDemo = []string{"createImport", "applyImport", "rollBackImport", "createSource", "updateSource", "deleteSource", "runSource", "createSnmpCredential", "updateSnmpCredential", "deleteSnmpCredential",
-		"discoverRouters", "createRebuild", "createExport"}
+		"discoverRouters", "createRebuild", "removeFlows", "createExport"}
 )
 
 // openDemo opens the two databases of the demo, with the user who may only read the flows.

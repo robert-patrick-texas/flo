@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/control"
+	"github.com/robert-patrick-texas/flo/internal/spool"
 )
 
 func init() { register(groupServer, newSpool) }
@@ -74,7 +75,7 @@ func spoolTable(s control.SpoolStatus, faults []string, now time.Time) Table {
 	if s.Records == 0 {
 		t.Notes = append(t.Notes, "No flow waits.")
 	} else { // for all databases together: a batch stays until the last one has it
-		t.Notes = append(t.Notes, fmt.Sprintf("%d flows wait (%s), the oldest for %s. The option spool.max_size lets the spool take %s.", s.Records, spoolSize(s.Bytes), now.Sub(s.Oldest).Round(time.Second), spoolSize(s.Limit)))
+		t.Notes = append(t.Notes, fmt.Sprintf("%d flows wait (%s), the oldest for %s. The option spool.max_size lets the spool take %s.", s.Records, spool.Size(s.Bytes), now.Sub(s.Oldest).Round(time.Second), spool.Size(s.Limit)))
 	}
 	if s.Hold != nil {
 		t.Notes = append(t.Notes, fmt.Sprintf("A job of flo-worker holds the delivery. It ends at %s at the latest.", s.Hold.Ends.UTC().Format(time.RFC3339)))
@@ -126,19 +127,4 @@ func spoolReplay(a *App, collector func() control.Collector) *cobra.Command {
 	}
 	c.Flags().Func("last", "`time` to go back, such as 30m, 2h or 1d", durationOf(&last))
 	return c
-}
-
-// spoolSize writes a size as the options do: 1 GB is 1024 MB.
-func spoolSize(bytes uint64) string {
-	size, unit := float64(bytes), "bytes"
-	for _, larger := range []string{"KB", "MB", "GB", "TB"} {
-		if size < 1024 {
-			break
-		}
-		size, unit = size/1024, larger
-	}
-	if unit == "bytes" {
-		return fmt.Sprintf("%.0f bytes", size)
-	}
-	return fmt.Sprintf("%.1f %s", size, unit)
 }

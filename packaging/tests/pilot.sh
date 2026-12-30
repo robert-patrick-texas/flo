@@ -50,6 +50,19 @@ check "the busiest host is $busy" is "$(first)" "$busy"
 of_host() { flo top hosts --host "$busy" --from "$from" --to "$to" --measure bytes -o json | python3 -Ic 'import json, sys; t = json.load(sys.stdin)["total"]; print(int(t["in"]), int(t["out"]))'; }
 check "with the bytes of the truth file" is "$(of_host)" "$(python3 -Ic 'import json, sys; h = json.load(open("/root/flows/truth.json"))["hosts"][sys.argv[1]]; print(h["in"]["bytes"], h["out"]["bytes"])' "$busy")"
 
+section "a name for a host, and the removal of old flow records"
+printf 'address,name\n203.0.113.250,Partner.example.com\n' >/root/hosts.csv
+check "a file gives a name to a host outside" flo import hosts /root/hosts.csv --yes
+named() { flo explain 203.0.113.250 | grep -q 'partner\.example\.com'; }
+check "flo shows it" named
+# A thousand records of three days ago. flo-api makes the job, and flo-worker removes them.
+old() { ch -q "SELECT count() FROM flo.flow WHERE time < now() - INTERVAL 2 DAY"; }
+ch -q "INSERT INTO flo.flow SELECT * REPLACE (time - INTERVAL 3 DAY AS time, start - INTERVAL 3 DAY AS start, end - INTERVAL 3 DAY AS end) FROM (SELECT * FROM flo.flow LIMIT 1000)"
+check "there are flow records of three days ago" is "$(old)" 1000
+check "flo flows remove takes them" flo flows remove --before "$(date -u -d '-1 day' +%Y-%m-%dT00:00:00Z)" --reason "Test" --yes
+check "they are gone" is "$(old)" 0
+check "and the hour is still whole" flows_all
+
 # What the browser needs to know, and an account for each role.
 for role in operator read-only; do
     name=${role/read-only/reader}

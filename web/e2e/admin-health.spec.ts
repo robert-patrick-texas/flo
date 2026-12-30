@@ -71,12 +71,92 @@ test('what a collector dropped or gave up stands out', async ({ page }) => {
 		page.locator('dl > div', { has: page.locator('dt', { hasText: name }) });
 	await expect(tile('Dropped by the kernel')).toContainText('▲ 1,200');
 	await expect(tile('Given up')).not.toContainText('▲');
-	await expect(tile('Disk full in')).toContainText('Not known');
+	await expect(tile('Space for')).toContainText('Not known');
 	await expect(tile('Buffer for packets')).toContainText('◆ 4 MB');
 	await expect(
 		page.getByText('The kernel gave a smaller buffer than flo asked for.')
 	).toBeVisible();
 });
+
+const GB = 1024 ** 3;
+/** The collector with a limit of the disk. */
+const space = (page: Page, change: Partial<Schema['Collector']>) =>
+	changes<Schema['CollectorList']>(page, '/collectors', (list) => {
+		for (const c of list.items)
+			Object.assign(
+				c,
+				{
+					limit_by: 'disk_percent',
+					limit_bytes: 900 * GB,
+					limit_used: 812 * GB,
+					disk_bytes: 1000 * GB
+				},
+				{ record_bytes: 500 * GB, summary_bytes: 200 * GB, record_days: 6, shortened: [] },
+				change
+			);
+	});
+
+for (const width of [390, 1440])
+	test(`the limit of the disk that holds, at ${width} px`, async ({ page }) => {
+		const tile = (name: string) =>
+			page.locator('dl > div', { has: page.locator('dt', { hasText: name }) });
+		const line = page.getByRole('slider', { name: 'Disk' }).locator('path.limit');
+		const wide = () =>
+			page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+		const look = async (change: Partial<Schema['Collector']>): Promise<void> => {
+			await page.unroute('**/api/v1/collectors');
+			await space(page, change);
+			await open(page, '/admin', { width });
+			await expect(tile('Limit of the disk')).toBeVisible();
+			expect(await wide()).toBeLessThanOrEqual(0);
+		};
+		await look({ disk_days_left: 4.2 });
+		await expect(tile('Limit of the disk')).toContainText('812 of 900 GB');
+		await expect(tile('Limit of the disk')).toContainText('retention.disk_percent');
+		await expect(tile('Flow records')).toContainText('500 GB');
+		await expect(tile('Flow records')).toContainText('6 of 10 days');
+		await expect(tile('Summaries')).toContainText('200 GB');
+		await expect(tile('Space for')).toContainText('4 days');
+		await expect(line).toHaveCount(1);
+		await expect(page.getByText('there flo begins to remove data early')).toBeVisible();
+
+		await look({ limit_by: 'disk_free' });
+		await expect(tile('Limit of the disk')).toContainText('retention.disk_free');
+		await expect(line).toHaveCount(1);
+
+		// This one is about the data of flo, so it has no place in the graph of the disk.
+		await look({ limit_by: 'max_size' });
+		await expect(tile('Limit of the disk')).toContainText('the data of flo');
+		await expect(line).toHaveCount(0);
+
+		// flo holds what its disk allows: at the limit nothing needs a look.
+		await look({ limit_used: 900 * GB, disk_days_left: 0 });
+		await expect(tile('Space for')).toContainText('No more days');
+		await expect(tile('Space for')).toContainText('The limit of the disk is reached');
+		await expect(page.locator('dl').first()).not.toContainText(/[▲◆]/);
+
+		await look({
+			shortened: [{ table: 'Hosts by 5 minutes', before: '2026-12-20T00:00:00Z' }],
+			warnings: ['flo has shortened its summaries.']
+		});
+		await expect(tile('Summaries')).toContainText('1 summary shortened');
+		await expect(tile('Summaries')).not.toContainText('▲');
+		await expect(page.getByText('flo has shortened its summaries.')).toBeVisible();
+
+		await look({
+			limit_by: null,
+			limit_bytes: null,
+			limit_used: null,
+			disk_bytes: null,
+			record_bytes: null,
+			summary_bytes: null,
+			record_days: null,
+			disk_days_left: null
+		});
+		for (const name of ['Limit of the disk', 'Flow records', 'Summaries', 'Space for'])
+			await expect(tile(name)).toContainText('Not known');
+		await expect(line).toHaveCount(0);
+	});
 
 const routers = (page: Page) => page.getByRole('region', { name: 'Routers, in records a second' });
 const silent = (r: Schema['Router']): void => {

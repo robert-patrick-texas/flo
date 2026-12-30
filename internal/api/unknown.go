@@ -26,7 +26,7 @@ var unknownWords = map[apitypes.UnknownTrafficKind]string{
 
 // unknownTraffic finds traffic whose source does not fit the address data, by networks of 256 addresses, or a /64 of IPv6.
 func (s *Server) unknownTraffic(c *call) (any, error) {
-	from, to, err := s.period(c)
+	from, to, err := s.recordPeriod(c)
 	if err != nil {
 		return nil, err
 	}

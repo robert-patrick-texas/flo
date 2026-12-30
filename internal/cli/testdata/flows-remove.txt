@@ -1,0 +1,89 @@
+$ flo flows remove --before 2026-12-20 --dry-run
+BEFORE               DAYS        RECORDS  OLDEST               NEWEST
+2026-12-20 05:00:00     4  2,811,456,000  2026-12-16 00:00:00  2026-12-19 23:59:59
+
+Nothing is changed.
+Times are in UTC.
+
+(exit 0)
+
+$ flo flows remove --before 2026-12-20 --reason Space
+BEFORE               DAYS        RECORDS  OLDEST               NEWEST
+2026-12-20 05:00:00     4  2,811,456,000  2026-12-16 00:00:00  2026-12-19 23:59:59
+
+Times are in UTC.
+(standard error)
+Remove 4 days of flow records (2,811,456,000 records) for good? [y/N] flo: nothing is changed. To go on without a question, give --yes
+
+(exit 1)
+
+$ flo flows remove --before 2026-12-20T08:30 --reason Space
+BEFORE               DAYS        RECORDS  OLDEST               NEWEST
+2026-12-20 13:30:00     4  2,811,456,000  2026-12-16 00:00:00  2026-12-19 23:59:59
+
+Times are in UTC.
+JOB  STATE  SUMMARY
+ 41  done   6 interfaces found on s01-wan-r01
+(standard error)
+Remove 4 days of flow records (2,811,456,000 records) for good? [y/N] 
+(exit 0)
+
+$ flo flows remove --before 2026-12-20 --reason Space --yes -o json
+{
+  "by": "Example Admin",
+  "created_at": "2026-12-26T14:00:00Z",
+  "id": 41,
+  "kind": "discover",
+  "progress": 1,
+  "state": "done",
+  "summary": "6 interfaces found on s01-wan-r01"
+}
+
+(exit 0)
+
+$ flo flows remove --before 2026-12-20 --dry-run -o csv
+before,days,records,oldest,newest,summaries
+2026-12-20T05:00:00Z,4,2811456000,2026-12-16T00:00:00Z,2026-12-19T23:59:59Z,
+(standard error)
+Nothing is changed.
+
+(exit 0)
+
+$ flo flows remove --before 2026-12-20 --dry-run
+(role=operator)
+(standard error)
+flo: Your role cannot do this. Ask an admin.
+
+(exit 3)
+
+$ flo flows remove --before June --dry-run
+(standard error)
+flo: "June" is not a time that flo reads. Write it such as 2026-12-14, 2026-12-14T10:05 or 10:05
+
+(exit 2)
+
+$ flo flows remove --before 2026-12-20
+(standard error)
+flo: give --reason: the audit keeps it. To look first, give --dry-run
+
+(exit 2)
+
+$ flo flows remove --reason x
+(standard error)
+flo: give --before: the days that end by then go
+
+(exit 2)
+
+$ flo flows remove
+(standard error)
+flo: give --before: the days that end by then go
+
+(exit 2)
+
+$ flo flows removes
+(standard error)
+flo: unknown command "removes" for "flo flows"
+To see how: flo flows --help
+
+(exit 2)
+

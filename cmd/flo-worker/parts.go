@@ -60,14 +60,14 @@ func (w *worker) parts(ctx context.Context) (o jobs.Options, routers *discover.S
 	flows := rebuild.New(rebuild.Options{Flows: w.flows.open, DB: w.db, Store: w.store, Folder: c().Text("settings.directory"), Collector: w.collector,
 		Search: query.New(query.Options{Settings: w.store, Directory: w.store})}) // it reads a search text, and asks no question
 	small := chores.New(chores.Options{DB: w.db, Flows: w.flows.open, Store: w.store, Imports: files, Clock: clock, Zone: func() *time.Location { return c().Zone() },
-		ByName: func() bool { return c().Bool("worker.reverse_dns") }, Servers: func() []string { return c().List("worker.dns_servers") }})
+		ByName: func() bool { return c().Bool("worker.reverse_dns") }, Servers: func() []string { return c().List("worker.dns_servers") }, Kept: func() time.Duration { return c().Duration("worker.names_kept") }})
 	old := &jobs.Clean{DB: w.db, Audit: func() time.Duration { return time.Duration(c().Int("retention.audit_days")) * day }}
 
 	rules, made := w.engine(stored), demo.NewKeeper(c, w.store.Demo)
 	routers = w.discovery(counters)
 
 	kinds := map[string]model.JobFunc{}
-	for _, part := range []map[string]model.JobFunc{files.Kinds(), flows.Kinds(), small.Kinds(), old.Kinds(), rules.Kinds(), routers.Kinds()} {
+	for _, part := range []map[string]model.JobFunc{files.Kinds(), flows.Kinds(), small.Kinds(), old.Kinds(), rules.Kinds(), routers.Kinds(), jobs.Remover(counters.Remove).Kinds(w.db)} {
 		maps.Copy(kinds, part)
 	}
 	return jobs.Options{DB: w.db, Log: w.env.Log, Kinds: kinds,

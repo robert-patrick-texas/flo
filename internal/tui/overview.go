@@ -69,8 +69,10 @@ func (m *Model) state(w, most int) []string {
 	if s.SendersWaiting > 0 {
 		facts = append(facts, format.Plural(s.SendersWaiting, "new sender")+" to accept")
 	}
-	if s.DiskDaysLeft != nil {
-		facts = append(facts, "disk full in "+format.DaysLeft(*s.DiskDaysLeft))
+	if left := s.DiskDaysLeft; left != nil && *left > 0 {
+		facts = append(facts, "space for "+format.DaysLeft(*left))
+	} else if left != nil {
+		facts = append(facts, "disk limit reached")
 	}
 	out := []string{whole(facts, w)}
 	for i, fault := range s.Faults {
