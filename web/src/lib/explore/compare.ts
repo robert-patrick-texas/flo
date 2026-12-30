@@ -64,6 +64,12 @@ export function compareOf(way: With, start: number | null, first: Part | null): 
 	};
 }
 
+/** The other period of an answer. null: there is none, or no table keeps any of it, and then the API lets it end where it begins. */
+export function otherOf(before: TimeRange | null | undefined): Part | null {
+	const part = before ? partOf(before) : null;
+	return part && part.from < part.to ? part : null;
+}
+
 /** Periods that lie over each other have the same hours on both sides, so less seems to have changed. */
 export const overlap = (a: Part | null, b: Part | null): boolean =>
 	a !== null && b !== null && a.from < b.to && b.from < a.to;

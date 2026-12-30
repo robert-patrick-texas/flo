@@ -7,6 +7,7 @@
 	import { exact, partOf, sameTime } from '../state/terms.ts';
 	import { DAY } from '../time.ts';
 	import { measure } from './choices.ts';
+	import { otherOf } from './compare.ts';
 	import { watch } from './pages.svelte.ts';
 	import { phone } from './screen.ts';
 	import TwoPeriods from './TwoPeriods.svelte';
@@ -15,7 +16,7 @@
 	let { amounts }: { amounts: Answered } = $props();
 	const shape = $derived(chart({ kind: 'series', measure: measure() }));
 	const mine = $derived(partOf(amounts.info));
-	const other = $derived(amounts.before ? partOf(amounts.before) : null);
+	const other = $derived(otherOf(amounts.before));
 	const now = useAnswer(() => shape);
 	/**
 	 * The API takes no longer step than a day (contract/openapi/query.yaml). For periods of years it chooses one of a week by

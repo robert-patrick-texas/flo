@@ -15,7 +15,16 @@
 	import ChangeTable from './ChangeTable.svelte';
 	import Choice from './Choice.svelte';
 	import { measure } from './choices.ts';
-	import { compareOf, LEAST, overlap, readStart, wayFor, WAYS, writeStart } from './compare.ts';
+	import {
+		compareOf,
+		LEAST,
+		otherOf,
+		overlap,
+		readStart,
+		wayFor,
+		WAYS,
+		writeStart
+	} from './compare.ts';
 	import { FIELDS, oneOf, worded } from './fields.ts';
 	import OfRouters from './OfRouters.svelte';
 	import { pickOf } from './pick.ts';
@@ -117,7 +126,9 @@
 							/>
 						</label>
 					{/if}
-					<p>{a.before ? times(a.before) : 'No other period'}</p>
+					<p>
+						{!a.before ? 'No other period' : otherOf(a.before) ? times(a.before) : 'No longer kept'}
+					</p>
 					<b>
 						{inAndOut(
 							{
@@ -137,7 +148,7 @@
 					{#if unsure(a.info, a.before)}
 						<p class="unsure">▲ Not sure: {unsure(a.info, a.before)}</p>
 					{/if}
-					{#if overlap(partOf(a.info), a.before ? partOf(a.before) : null)}
+					{#if overlap(partOf(a.info), otherOf(a.before))}
 						<p class="unsure">▲ The two periods share hours, so less seems to have changed.</p>
 					{/if}
 				</div>

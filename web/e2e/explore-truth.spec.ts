@@ -86,6 +86,24 @@ test('a period that did not load is not a period without data', async ({ page })
 	await expect(two.locator('.said')).toContainText(/ in against \d/);
 });
 
+test('a period that is no longer kept is no fault, and nobody asks for its line', async ({
+	page
+}) => {
+	const series = bodies<Schema['Query']>(page, '/query');
+	await answers(page, (a) => {
+		if (!a.before) return;
+		const coverage = { status: 'none', share: null, lost: 0, silent: [], notes: [GONE] };
+		Object.assign(a.before, { to: a.before.from, coverage });
+		Object.assign(a.total, { before_in: null, before_out: null });
+	});
+	await open(page, '/explore/compare?t=24h');
+	const two = panel(page, 'Two periods');
+	await expect(two).toContainText('No longer kept');
+	await expect(two.getByRole('slider')).toBeVisible();
+	await expect(two.getByRole('alert')).toHaveCount(0);
+	expect(series.filter((q) => q.kind === 'series' && q.time.from)).toEqual([]);
+});
+
 test('two periods that lie over each other are not compared without a word', async ({ page }) => {
 	// The mock API has one other period for all. The real one has the chosen one.
 	await answers(page, (a, q) => {
