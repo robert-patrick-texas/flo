@@ -43,12 +43,26 @@ section "the same totals on the command line"
 total() { flo top apps --from "$from" --to "$to" --measure "$1" -o json | python3 -Ic 'import json, sys; t = json.load(sys.stdin)["total"]; print(int(t["in"] + t["out"]))'; }
 truth() { python3 -Ic 'import json, sys; print(json.load(open("/root/flows/truth.json"))["total"][sys.argv[1]])' "$1"; }
 for measure in bytes packets flows; do check "$measure: $(truth $measure)" is "$(total $measure)" "$(truth $measure)"; done
-# The planted host sent the most. A flow between two sites stands with the host that sent it.
+# Each host has all of its own traffic, at both ends of a flow. So the first one is a server in a data center, and the planted host that sent the most is below it.
 busy=$(python3 -Ic 'import json; h = json.load(open("/root/flows/truth.json"))["hosts"]; print(max(h, key=lambda k: h[k]["out"]["bytes"]))')
-first() { flo top hosts --from "$from" --to "$to" --measure bytes -o json | python3 -Ic 'import json, sys; print(json.load(sys.stdin)["rows"][0]["key"][0]["id"])'; }
-check "the busiest host is $busy" is "$(first)" "$busy"
-of_host() { flo top hosts --host "$busy" --from "$from" --to "$to" --measure bytes -o json | python3 -Ic 'import json, sys; t = json.load(sys.stdin)["total"]; print(int(t["in"]), int(t["out"]))'; }
-check "with the bytes of the truth file" is "$(of_host)" "$(python3 -Ic 'import json, sys; h = json.load(open("/root/flows/truth.json"))["hosts"][sys.argv[1]]; print(h["in"]["bytes"], h["out"]["bytes"])' "$busy")"
+first=$(python3 -Ic 'import json; h = json.load(open("/root/flows/truth.json"))["hosts"]; print(max(h, key=lambda k: h[k]["in"]["bytes"] + h[k]["out"]["bytes"]))')
+truth_of() { python3 -Ic 'import json, sys; h = json.load(open("/root/flows/truth.json"))["hosts"][sys.argv[1]]; print(h["in"]["bytes"], h["out"]["bytes"])' "$1"; }
+row() { flo top "$1" --from "$from" --to "$to" --measure bytes -o json | python3 -Ic 'import json, sys; r = json.load(sys.stdin)["rows"][0]; print(r["key"][0]["name"], int(r["in"]), int(r["out"]))'; }
+total_of() { flo top apps --search "$1" --from "$from" --to "$to" --measure bytes -o json | python3 -Ic 'import json, sys; t = json.load(sys.stdin)["total"]; print(int(t["in"]), int(t["out"]))'; }
+check "the busiest host is $first, with the bytes of the truth file" is "$(row hosts)" "$first $(truth_of "$first")"
+check "the host that sent the most, $busy, has those of the truth file" is "$(total_of "host:$busy")" "$(truth_of "$busy")"
+
+section "a server by its name"
+# flo-worker counts by server each minute, in a table of its own. After a change it counts the stored days again. A question for one server also reads
+# the flow records. All of it must give the bytes of the truth file.
+second=$(python3 -Ic 'import json, sys; h = json.load(open("/root/flows/truth.json"))["hosts"]; print(sorted((k for k in h if k != sys.argv[1]), key=lambda k: -h[k]["in"]["bytes"])[0])' "$first")
+counted() { is "$(row servers)" "Payroll $(truth_of "$1")"; }
+check "a person names it" flo servers add Payroll --address "$first"
+check "flo top servers has its bytes" await 240 counted "$first"
+check "a question for it has them too" is "$(total_of server:payroll)" "$(truth_of "$first")"
+check "it moves to another address" flo servers change Payroll --add "$second" --remove "$first"
+check "the stored hour follows" await 240 counted "$second"
+check "in a question for it too" is "$(total_of server:payroll)" "$(truth_of "$second")"
 
 section "a name for a host, and the removal of old flow records"
 printf 'address,name\n203.0.113.250,Partner.example.com\n' >/root/hosts.csv
@@ -70,5 +84,5 @@ for role in operator read-only; do
     id=$(pg "SELECT id FROM account WHERE sign_in = '$name'")
     check "with a password that the browser knows" socket -X PUT -d "{\"password\":\"$PASSWORD\",\"must_change\":false}" "http://flo/api/v1/accounts/$id/password"
 done
-printf '{"from": "%s", "to": "%s", "name": "jsmith", "password": "%s", "busy": "%s"}\n' "$from" "$to" "$PASSWORD" "$busy" >/root/flows/pilot.json
+printf '{"from": "%s", "to": "%s", "name": "jsmith", "password": "%s", "busy": "%s", "server": "%s"}\n' "$from" "$to" "$PASSWORD" "$busy" "$(pg "SELECT id FROM server WHERE name = 'Payroll'")" >/root/flows/pilot.json
 finish

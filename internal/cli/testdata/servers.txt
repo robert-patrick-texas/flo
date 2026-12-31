@@ -1,0 +1,153 @@
+$ flo servers list
+SERVER           INSIDE                                                   PUBLIC               SITES     ORGANIZATION  PAST DAY  SOURCE  REACHED, NOT PUBLIC
+Payroll          198.18.100.20 tcp 8443, 198.18.101.20 tcp 443 8000-8100  203.0.113.80 443     DC1, DC2  Operations      812 GB  flo                       0
+Partner portal   2001:db8:d001:1::20 tcp 443                              2001:db8:d001:1::20  DC1       Operations     91.2 GB  csv                       0
+File server S27  198.18.26.30                                             -                    S27       Operations     4.12 GB  flo                      14
+
+Clients on the Internet reached a server that is not marked as public. Look at the firewall, or say that it is public.
+
+(exit 0)
+
+$ flo servers list -o csv
+server,addresses,public,sites,organization,bytes_day,source,reached,counting,slug,note,id
+Payroll,"198.18.100.20 tcp 8443, 198.18.101.20 tcp 443 8000-8100",203.0.113.80 443,"DC1, DC2",Operations,812345678901,flo,0,false,payroll,Ask the finance team before a change,101
+Partner portal,2001:db8:d001:1::20 tcp 443,2001:db8:d001:1::20,DC1,Operations,91234567890,csv,0,false,partner-portal,Ask the finance team before a change,102
+File server S27,198.18.26.30,,S27,Operations,4123456789,flo,14,false,file-server-s27,Ask the finance team before a change,103
+(standard error)
+Clients on the Internet reached a server that is not marked as public. Look at the firewall, or say that it is public.
+
+(exit 0)
+
+$ flo servers list --public finding -o jsonl
+{"server":"File server S27","addresses":"198.18.26.30","public":null,"sites":"S27","organization":"Operations","bytes_day":4123456789,"source":"flo","reached":14,"counting":false,"slug":"file-server-s27","note":"Ask the finance team before a change","id":103}
+(standard error)
+Clients on the Internet reached a server that is not marked as public. Look at the firewall, or say that it is public.
+
+(exit 0)
+
+$ flo servers list
+(state=empty)
+No server is in use. To add one: flo servers add. To see those that have ended: flo servers list --ended
+
+(exit 0)
+
+$ flo servers list --ended
+(state=empty)
+No server is like that.
+
+(exit 0)
+
+$ flo servers show payroll
+ADDRESS                          PUBLIC               SITE  ORGANIZATION  LABEL  FUNCTION  TAGS      HOST NAME              SOURCE
+198.18.100.20 tcp 8443           at 203.0.113.80 443  DC1   Operations    -      servers   env=prod  payroll01.example.com  flo
+198.18.101.20 tcp 443 8000-8100  no                   DC2   Operations    -      servers   env=prod  payroll02.example.com  flo
+
+Payroll. In a search: server:payroll. Ask the finance team before a change
+Traffic of the past day: 812 GB. It is counted since 2026-12-15 19:00:00.
+
+(exit 0)
+
+$ flo servers show File~server~S27 -o csv
+address,public,site,organization,label,function,tags,host_name,source
+198.18.26.30,no,S27,Operations,,servers,,s27-fs-001.example.com,flo
+(standard error)
+File server S27. In a search: server:file-server-s27. Ask the finance team before a change
+Traffic of the past day: 4.12 GB. It is counted since 2026-12-15 19:00:00.
+14 clients on the Internet reached an address of it that is not marked as public.
+
+(exit 0)
+
+$ flo servers show none
+(standard error)
+flo: there is no server none
+
+(exit 2)
+
+$ flo servers add Backup --address 192.0.2.20~tcp~443 --dry-run
+SERVER  ADDRESSES
+Backup          1
+
+12 ranges move to S01. 1.2% of the traffic of the past day is affected.
+Look at this: The range 192.0.2.64/26 leaves Internet business.
+Nothing is changed.
+
+(exit 0)
+
+$ flo servers add Backup
+(standard error)
+flo: give --address, once for each address or range
+
+(exit 2)
+
+$ flo servers add Backup --address 192.0.2.300
+(standard error)
+flo: invalid argument "192.0.2.300" for "--address" flag: "192.0.2.300" is not a prefix, such as 192.0.2.0/24
+To see how: flo servers add --help
+
+(exit 2)
+
+$ flo servers add Backup --address 192.0.2.20~tcp~https
+(standard error)
+flo: invalid argument "192.0.2.20 tcp https" for "--address" flag: "https" is not a port or a range of ports, such as 443 or 8000-8100
+To see how: flo servers add --help
+
+(exit 2)
+
+$ flo servers add Backup --address 192.0.2.20~public~203.0.113.80
+(standard error)
+flo: invalid argument "192.0.2.20 public 203.0.113.80" for "--address" flag: after public stands nothing, or the address outside, such as: public at 203.0.113.80 443
+To see how: flo servers add --help
+
+(exit 2)
+
+$ flo servers add Backup --address 192.0.2.20~443
+(standard error)
+flo: invalid argument "192.0.2.20 443" for "--address" flag: "443" is not tcp, udp or a number up to 255
+To see how: flo servers add --help
+
+(exit 2)
+
+$ flo servers add Backup --address 192.0.2.20
+(role=read-only)
+(standard error)
+flo: Your role cannot do this. Ask an admin.
+
+(exit 3)
+
+$ flo servers change payroll
+(standard error)
+flo: say what to change: --add, --remove, --name, --note or --since
+
+(exit 2)
+
+$ flo servers change payroll --remove 192.0.2.99
+(standard error)
+flo: Payroll has no address "192.0.2.99". To see them: flo servers show "Payroll"
+
+(exit 2)
+
+$ flo servers end payroll --at 2026-12-31 --undo
+(standard error)
+flo: give --at or --undo, and not both
+
+(exit 2)
+
+$ flo servers delete payroll
+(standard error)
+Delete the server Payroll with all its addresses for good? [y/N] flo: nothing is changed. To go on without a question, give --yes
+
+(exit 1)
+
+$ flo servers delete payroll
+The server Payroll is deleted.
+(standard error)
+Delete the server Payroll with all its addresses for good? [y/N] 
+(exit 0)
+
+$ flo servers delete payroll --yes
+(role=operator)
+(standard error)
+flo: Your role cannot do this. Ask an admin.
+
+(exit 3)
+

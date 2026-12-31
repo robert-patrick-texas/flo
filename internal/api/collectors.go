@@ -31,6 +31,7 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 	hour, today := a.Moment(now.Add(-time.Hour)), a.Moment(now.Add(-day))
 	var rows []collectorRow
 	var gone early
+	var count serverCount
 	err := query.Together(ctx, func(ctx context.Context) (err error) {
 		rows, err = query.Rows[collectorRow](ctx, s.Questions, v, `SELECT collector AS id, argMax(name, time) AS name, argMax(version, time) AS version, toUnixTimestamp(max(time)) AS Last,
 		argMax(records, time) / 60 AS records_per_second, coalesce(avgIf(records, time >= `+today+`), 0) / 60 AS average, maxIf(peak_10s, time >= `+today+`) / 10 AS peak, toUnixTimestamp(argMaxIf(time, peak_10s, time >= `+today+`)) AS PeakTime,
@@ -39,7 +40,8 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 		argMax(buffer_asked, time) AS buffer_asked, intDiv(argMax(buffer_got, time), 2) AS buffer_got, `+spaceColumns(a.Moment(now), hour)+`
 		FROM collector_1m FINAL WHERE time >= `+a.Moment(now.Add(-growthDays*day))+` AND time <= `+a.Moment(now)+` GROUP BY collector ORDER BY Last DESC, collector`, a)
 		return err
-	}, func(ctx context.Context) (err error) { gone, err = s.early(ctx); return err })
+	}, func(ctx context.Context) (err error) { gone, err = s.early(ctx); return err },
+		func(ctx context.Context) (err error) { count, err = s.serversCounted(ctx); return err })
 	if err != nil {
 		return nil, err
 	}
@@ -76,6 +78,7 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 			c.Shortened, c.DiskDaysLeft = gone.shortened, r.daysLeft(gone, now)
 			c.Warnings = append(c.Warnings, r.warnings(gone, c.DiskDaysLeft, c.RecordDaysWanted, now)...)
 		}
+		s.tellCount(&c, count)
 		out = append(out, c)
 	}
 	return out, nil

@@ -20,6 +20,13 @@ func (s *Server) entitiesRoutes() handlers {
 	return handlers{
 		"getHost":   atAddress(s, pages.Host),
 		"getServer": atAddress(s, pages.Server),
+		"getEnterpriseServerPage": focused(s, func(c *call, f model.Focus) (*apitypes.EnterpriseServerPage, error) {
+			x, err := s.enterpriseServer(c)
+			if err != nil {
+				return nil, err
+			}
+			return pages.EnterpriseServer(c.ctx(), c.who.Viewer, x, entity.About(f, "server", strconv.FormatInt(x.Id, 10))) // the web page has it in its selection too
+		}),
 		"getInterfacePage": focused(s, func(c *call, f model.Focus) (*apitypes.InterfacePage, error) {
 			x, err := st.Interfaces.Get(c.ctx(), c.actor(), c.id())
 			if err != nil {

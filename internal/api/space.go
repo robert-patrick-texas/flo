@@ -10,8 +10,42 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/doctor"
 	"github.com/robert-patrick-texas/flo/internal/format"
+	"github.com/robert-patrick-texas/flo/internal/jobs/servercount"
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
+
+// serverCount is how far flo-worker has counted by server.
+type serverCount struct {
+	until   map[int64]time.Time // by collector. One that is not there was never counted
+	servers bool                // there are some. Else nobody misses the count
+}
+
+func (s *Server) serversCounted(ctx context.Context) (out serverCount, err error) {
+	table, _, err := s.Settings.Servers(ctx)
+	if err != nil {
+		return out, err
+	}
+	rows, err := query.Small[struct{ Collector, Until int64 }](ctx, s.Questions, "SELECT collector AS Collector, toUnixTimestamp(until) AS Until FROM server_counted FINAL WHERE until > 0", &query.Args{})
+	out = serverCount{map[int64]time.Time{}, len(table.Servers()) > 0}
+	for _, r := range rows {
+		out.until[r.Collector] = unix(r.Until)
+	}
+	return out, err
+}
+
+// tellCount puts the count into the answer, and says when it is behind. One that never came to an end is behind when flo-api has run for as long: after
+// an update, flo counts the stored days for the first time.
+func (s *Server) tellCount(c *apitypes.Collector, n serverCount) {
+	since, text := s.started, "The traffic of the enterprise servers is not counted yet. No flow is lost. The page Admin, Jobs shows how far the job "+servercount.Kind+" is. Is there none? Then look on the server at journalctl -u flo-worker."
+	if until, ok := n.until[c.Id]; ok {
+		c.ServersCounted, since = &until, until
+		text = fmt.Sprintf("The traffic of the enterprise servers is counted only up to %s. No flow is lost. flo-worker counts it, and waits while the spool is more than a quarter full. Look at the spool first, and then on the server at journalctl -u flo-worker.",
+			until.In(s.Config().Zone()).Format("2006-01-02 15:04"))
+	}
+	if n.servers && s.Now().Sub(since) > query.LateAfter {
+		c.Warnings = append(c.Warnings, text)
+	}
+}
 
 const maxSize = string(apitypes.CollectorLimitByMaxSize)
 

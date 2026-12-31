@@ -77,7 +77,7 @@ func (s *Server) wallSites(c *call) (any, error) {
 }
 
 // named are the fields whose values are numbers of things with a name.
-var named = []string{"site", "region", "label", "organization", "group", "provider", "app", "tag", "router", "interface", "circuit"}
+var named = []string{"site", "server", "region", "label", "organization", "group", "provider", "app", "tag", "router", "interface", "circuit"}
 
 const mostNames = 200
 

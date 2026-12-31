@@ -32,6 +32,10 @@ var sheets = map[string]struct{ columns, from string }{
 	"labels":        {"label, range", `SELECT l.name, r.prefix::text FROM label l JOIN label_range r ON r.label_id = l.id WHERE l.deleted_at IS NULL AND l.disabled_at IS NULL ORDER BY l.name, r.prefix`},
 	"published-servers": {"application, protocol, public_address, public_port, server_address, server_port, site", `SELECT p.name, CASE p.protocol WHEN 6 THEN 'tcp' WHEN 17 THEN 'udp' ELSE p.protocol::text END, host(p.public_address), p.public_port::text, host(p.server_address), p.server_port::text, s.code
 		FROM published_server p LEFT JOIN site s ON s.id = p.site_id WHERE p.deleted_at IS NULL AND p.disabled_at IS NULL AND (upper_inf(p.valid) OR upper(p.valid) > now()) ORDER BY p.name, p.public_address, p.public_port`},
+	"servers": {"server, address, protocol, ports, public, public_address, public_port", `SELECT s.name, CASE WHEN masklen(p.range) = CASE family(p.range) WHEN 4 THEN 32 ELSE 128 END THEN host(p.range) ELSE p.range::text END,
+		CASE p.protocol WHEN 0 THEN NULL WHEN 6 THEN 'tcp' WHEN 17 THEN 'udp' ELSE p.protocol::text END,
+		(SELECT string_agg(lower(r) || CASE WHEN upper(r) - 1 > lower(r) THEN '-' || upper(r) - 1 ELSE '' END, ' ' ORDER BY r) FROM unnest(p.ports) r), p.public, host(p.public_address), nullif(p.public_port, 0)::text
+		FROM server s JOIN server_part p ON p.server_id = s.id WHERE p.shown AND (upper_inf(p.valid) OR upper(p.valid) > now()) ORDER BY s.name, p.range, p.protocol, p.ports, p.public_address, p.public_port`},
 	"hosts": {"address, name", "SELECT host(address), name FROM given_name ORDER BY address"}, // with a looked-up one, an import would make it a given one
 }
 

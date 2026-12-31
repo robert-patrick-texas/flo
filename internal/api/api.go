@@ -66,6 +66,7 @@ type Server struct {
 	live     *live
 	exports  *exports
 	figures  *figures
+	servers  serverBook
 	pages    *pages
 	state    kept[*state]
 	healthy  kept[bool]

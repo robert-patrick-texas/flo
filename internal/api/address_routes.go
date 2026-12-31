@@ -35,7 +35,7 @@ type Imports interface {
 func (s *Server) addressRoutes() handlers {
 	st, h := s.Settings, handlers{}
 	crud(h, "RangeEntry", "RangeEntries", st.Entries, kind[apitypes.RangeEntry]{by: filters(numbers("source"), flags("overrule"))})
-	crud(h, "PublishedServer", "PublishedServers", st.Servers, kind[apitypes.PublishedServer]{})
+	crud(h, "PublishedServer", "PublishedServers", st.PublishedServers, kind[apitypes.PublishedServer]{skip: "create update delete"}) // a public address changes with its server
 	crud(h, "Source", "Sources", st.Sources, kind[apitypes.Source]{skip: "get"})
 	h["listConflicts"] = func(c *call) (any, error) {
 		return listKind(c, st.Conflicts, kind[apitypes.Conflict]{}, filterOf(c, flags("accepted")))
@@ -318,23 +318,30 @@ func (s *Server) inOrder(c *call, list []*model.Range, amounts map[uint32]float6
 	case "class":
 		text = func(r *model.Range) string { return shownClass(r, c.reader()) + " " + r.Scope.String() }
 	}
-	places := map[string]*float64{}
+	texts := map[string]bool{}
 	for _, r := range list {
-		places[text(r)] = nil
+		texts[text(r)] = true
 	}
-	delete(places, "") // not known
-	// Go has no collation of its own, so PostgreSQL says how these few texts follow one another.
-	rows, err := s.DB.Query(c.ctx(), "SELECT t, dense_rank() OVER (ORDER BY t COLLATE flo_natural)::float8 FROM unnest($1::text[]) t", slices.Collect(maps.Keys(places)))
+	places, err := s.places(c.ctx(), texts)
 	if err != nil {
-		return err
-	}
-	var name string
-	var at float64
-	if _, err := pgx.ForEachRow(rows, []any{&name, &at}, func() error { places[name] = new(at); return nil }); err != nil {
 		return err
 	}
 	sortBy(list, func(r *model.Range) *float64 { return places[text(r)] }, down)
 	return nil
+}
+
+// places says how a few texts follow one another: Go has no collation of its own, so PostgreSQL sorts them. An empty text has no place.
+func (s *Server) places(ctx context.Context, texts map[string]bool) (map[string]*float64, error) {
+	places := make(map[string]*float64, len(texts))
+	delete(texts, "") // not known
+	rows, err := s.DB.Query(ctx, "SELECT t, dense_rank() OVER (ORDER BY t COLLATE flo_natural)::float8 FROM unnest($1::text[]) t", slices.Collect(maps.Keys(texts)))
+	if err != nil {
+		return nil, err
+	}
+	var name string
+	var at float64
+	_, err = pgx.ForEachRow(rows, []any{&name, &at}, func() error { places[name] = new(at); return nil })
+	return places, err
 }
 
 // shownClass is the class as this person may see it: a read-only account learns of no watched range, not even by its place in the list.

@@ -19,7 +19,10 @@ func TestTheCSVFiles(t *testing.T) {
 		must(t, err)
 	}
 	made[apitypes.Site](w.bench, w.admin, "POST", "/sites", apitypes.SiteInput{Code: "S03", Name: "Example S03", Kind: "field", Latitude: new(33.5), Longitude: new(-84.25), BehindId: new(w.site["DC1"]), Enabled: true})
-	made[apitypes.PublishedServer](w.bench, w.admin, "POST", "/published-servers", apitypes.PublishedServerInput{Name: "Shop", Protocol: 6, PublicAddress: "203.0.113.20", PublicPort: 443, ServerAddress: "198.18.3.5", ServerPort: 8443, SiteId: new(w.site["DC1"])})
+	ports := entry("2001:db8:d001::20", 6, 443, "same")
+	ports.Ports = append(ports.Ports, apitypes.PortSpan{From: 8000, To: 8100})
+	w.addServer("Shop", entry("198.18.3.5", 6, 8443, "203.0.113.20"), ports, entry("198.18.3.16/28", 0, 0, ""), entry("198.18.3.6", 47, 0, ""))
+	w.addServer("=1+2", entry("198.18.3.7", 17, 53, ""))
 	made[apitypes.Label](w.bench, w.operator, "POST", "/labels", apitypes.LabelInput{Name: "#net", Ranges: []string{"192.0.2.0/27"}, Enabled: true})
 	for kind, want := range map[string][]string{
 		"sites":             {"code,name,region,kind,latitude,longitude,behind", "S01,Example S01,West,field,,,", "S03,Example S03,,field,33.5,-84.25,DC1"},
@@ -28,7 +31,8 @@ func TestTheCSVFiles(t *testing.T) {
 		"circuits":          {"name,router,interface,rate_in,rate_out,carrier,backup,internet", "S01 main,S01-r01,Te2,1000000,1000000,Example carrier,no,no"},
 		"organizations":     {"code,name,parent", "ops-field,Field operations,ops", "x,'=HYPERLINK(1),"},
 		"labels":            {"label,range", "Contractors,198.18.1.128/25", "'#net,192.0.2.0/27"},
-		"published-servers": {"application,protocol,public_address,public_port,server_address,server_port,site", "Shop,tcp,203.0.113.20,443,198.18.3.5,8443,DC1"},
+		"published-servers": {"application,protocol,public_address,public_port,server_address,server_port,site", "Shop,tcp,203.0.113.20,443,198.18.3.5,8443,"},
+		"servers":           {"server,address,protocol,ports,public,public_address,public_port", "'=1+2,198.18.3.7,udp,53,no,,", "Shop,198.18.3.5,tcp,8443,other,203.0.113.20,443", "Shop,2001:db8:d001::20,tcp,443 8000-8100,same,,", "Shop,198.18.3.16/28,,,no,,", "Shop,198.18.3.6,47,,no,,"},
 		"ranges": {"prefix,site,scope,class,organization,function,tags,overrule,expires,reason", "198.18.1.0/24,S01,,,ops-field,,,,,", "203.0.113.64/27,,internet,extranet;threat,,,owner=a;zone=b,fields,2099-06-30,A partner",
 			"203.0.113.9/32,,,threat,,,,,,Ticket 1234"},
 	} {

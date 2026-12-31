@@ -62,10 +62,11 @@ HOST             HOST NAME                   IN    OUT
 198.18.0.10      s01-ws-010.example.com   1,799    771
 198.18.1.11      s02-ws-011.example.com   1,199    514
 All others (58)                          10,304  4,417
-Total                                    13,302  5,702
+Total                                     7,981  3,421
 
 From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
 100% covered.
+Each with all of its own traffic. What two of them exchange is in both rows.
 These are different hosts at the other end. Never add two of these numbers.
 
 (exit 0)
@@ -133,7 +134,7 @@ To see more: flo top --help
 
 $ flo top nothing
 (standard error)
-flo: flo has no ranking of "nothing". It has: apps, hosts, sites, regions, organizations, labels, ranges, conversations, services, protocols, destinations, groups, providers, networks, tags, dscp, routers, interfaces, circuits, carriers, hours, weekdays, data-centers
+flo: flo has no ranking of "nothing". It has: apps, hosts, sites, servers, regions, organizations, labels, ranges, conversations, services, protocols, destinations, groups, providers, networks, tags, dscp, routers, interfaces, circuits, carriers, hours, weekdays, data-centers
 
 (exit 2)
 

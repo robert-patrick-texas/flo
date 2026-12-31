@@ -100,6 +100,10 @@ func TestADemoOfOneDay(t *testing.T) {
 		t.Errorf("%s minutes have records that came in no packet", got)
 	}
 	w.whole(t, now)
+	// A new demo has its servers at once: every batch is counted, and so are the days.
+	if got := testdb.Text(t, w.Flows, "SELECT toString((batch, taken, servers != 0, until > 0)) AS n FROM server_counted FINAL"); got != fmt.Sprintf("(%d,%d,1,1)", w.State.Batch, w.State.Batch) {
+		t.Errorf("batch %d is the last one, and the count by server is at %s", w.State.Batch, got)
+	}
 	// The night of day 350: one of the two routers of S31.
 	where := fmt.Sprintf("FROM coverage_1m FINAL WHERE site = %d AND direction = 2 AND share < 1", site(w, "S31"))
 	if got := testdb.Text(t, w.Flows, "SELECT toString((count(), min(share), min(time), max(time))) AS n "+where); got != "(32,0.5,'2026-12-16 07:08:00','2026-12-16 07:39:00')" {

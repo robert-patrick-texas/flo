@@ -61,12 +61,15 @@ func Define(ctx context.Context, db *pgxpool.Pool, store *settings.Store, folder
 			if text, err = os.ReadFile(filepath.Join(dir, kind+".csv")); err != nil {
 				return err
 			}
+			if kind == "published-servers" {
+				text = []byte(publicNames.Replace(string(text)))
+			}
 		}
 		if err := bring(ctx, in, kind, text); err != nil {
 			return fmt.Errorf("the file %s of the made-up network: %w", kind, err)
 		}
 	}
-	for _, do := range []func(context.Context, *pgxpool.Pool, *settings.Store) error{definitions, alertRules, old, hostNames} {
+	for _, do := range []func(context.Context, *pgxpool.Pool, *settings.Store) error{definitions, alertRules, enterpriseServers, old, hostNames} {
 		if err := do(ctx, db, store); err != nil {
 			return err
 		}

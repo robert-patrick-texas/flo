@@ -116,7 +116,7 @@ func TestTheTabKey(t *testing.T) {
 	for _, c := range []struct {
 		args []string
 		want string
-	}{{[]string{"top", ""}, strings.Join(thingWords(), " ")}, {[]string{"routers", "re"}, "report"}, {[]string{"top", "apps", "--with", ""}, "previous yesterday last-week"}} {
+	}{{[]string{"top", ""}, "talkers " + strings.Join(thingWords(), " ")}, {[]string{"routers", "re"}, "report"}, {[]string{"top", "apps", "--with", ""}, "previous yesterday last-week"}} {
 		if got := strings.Join(complete(nil, c.args...), " "); got != c.want {
 			t.Errorf("%v offers %q, want %q", c.args, got, c.want)
 		}

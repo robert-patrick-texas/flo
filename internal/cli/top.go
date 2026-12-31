@@ -11,13 +11,14 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/tui"
 )
 
 func init() { register(groupAsk, newTop) }
 
 // things are the usual words for the fields of a ranking. Any field of contract/query.md that can stand in group_by works too.
 var things = []struct{ word, field string }{
-	{"apps", "app"}, {"hosts", "near.host"}, {"sites", "near.site"}, {"regions", "near.region"}, {"organizations", "near.organization"}, {"labels", "near.label"},
+	{"apps", "app"}, {"hosts", "near.host"}, {"sites", "near.site"}, {"servers", "near.server"}, {"regions", "near.region"}, {"organizations", "near.organization"}, {"labels", "near.label"},
 	{"ranges", "near.range"}, {"conversations", "conversation"}, {"services", "service"}, {"protocols", "protocol"}, {"destinations", "far.host"}, {"groups", "group"},
 	{"providers", "far.provider"}, {"networks", "far.as"}, {"tags", "tag"}, {"dscp", "dscp"}, {"routers", "router"}, {"interfaces", "interface"},
 	{"circuits", "circuit"}, {"carriers", "carrier"}, {"hours", "hour"}, {"weekdays", "weekday"}, {"data-centers", centers},
@@ -71,24 +72,26 @@ type ranking struct {
 	minimum                 float64
 	withFrom, withTo        string
 	file                    string
+	lists                   bool // top, and not compare
 }
 
 var thingsHelp = "WHAT is one of: " + strings.Join(thingWords(), ", ") + ".\ndata-centers shows each site with the data center on its way."
 
 func newTop(a *App) *cobra.Command {
-	r := new(ranking)
+	r := &ranking{lists: true}
 	c := &cobra.Command{
 		Use:   "top WHAT",
 		Short: "Rank what uses the network",
 		Long: "Show the hosts, applications, sites or other things with the most traffic. Join two with a comma to rank pairs.\n\n" + thingsHelp +
 			"\nA field of the API works too, such as far.site.",
 		Example: "  flo top hosts --site S01 --last 1h\n  flo top apps --site S01 --last 1h --with yesterday\n  flo top sites,apps --period today --limit 20\n" +
-			"  flo top circuits --router s01-wan-r01 --measure bits_per_second\n  flo top hosts --app backup --last 7d --export hosts.csv",
+			"  flo top servers --last 24h\n  flo top circuits --router s01-wan-r01 --measure bits_per_second\n  flo top hosts --app backup --last 7d --export hosts.csv",
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: cobra.FixedCompletions(thingWords(), cobra.ShellCompDirectiveNoFileComp),
 	}
 	r.flags(a, c, "both")
 	c.RunE = func(c *cobra.Command, args []string) error { return r.run(c, a, args[0]) }
+	c.AddCommand(newTopTalkers(a))
 	return c
 }
 
@@ -122,6 +125,8 @@ func (r *ranking) run(c *cobra.Command, a *App, what string) error {
 		r.limit = 24 * 7 // a day has more hours than a usual list has rows
 	}
 	q := apitypes.Query{Kind: apitypes.QueryKindRanking, GroupBy: columns, Limit: int64(r.limit), Order: apitypes.QueryOrder(r.order), Measure: apitypes.Measure(r.measure), Minimum: r.minimum}
+	// A list of hosts, sites or servers has each one with all of its own traffic. What changed is a part of a whole, and adds up.
+	q.BothEnds = r.lists && model.OwnTraffic(columns)
 	compares := r.against != "" || r.withFrom != ""
 	switch {
 	case c.Flags().Changed("with") && (r.withFrom != "" || r.withTo != ""):
@@ -289,7 +294,12 @@ func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 	if slices.Contains(q.GroupBy, centers) {
 		out = append(out, "Traffic that crosses two data centers stands in both rows, so the total is that of the rows.")
 	}
-	if len(in.Selection) == 0 && in.view == "counted" && q.Measure != apitypes.MeasureHosts && slices.ContainsFunc(q.GroupBy, func(f string) bool { return strings.HasPrefix(f, "near.") }) {
+	if answer.BothEnds {
+		out = append(out, tui.BothEnds)
+		if q.GroupBy[0] == "near.server" {
+			out = append(out, "Traffic without a server has no row, and is in the total.")
+		}
+	} else if len(in.Selection) == 0 && in.view == "counted" && q.Measure != apitypes.MeasureHosts && slices.ContainsFunc(q.GroupBy, func(f string) bool { return strings.HasPrefix(f, "near.") }) {
 		out = append(out, "Traffic between two sites stands at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.")
 	}
 	if slices.Contains(q.GroupBy, "tag") {

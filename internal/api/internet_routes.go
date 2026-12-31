@@ -17,7 +17,7 @@ func (s *Server) internetRoutes() handlers {
 		"getBothSides": asked(s, focus, page.Sides),
 		"getSiteExits": asked(s, focus, page.Exits),
 		"getServersJoined": func(c *call) (any, error) {
-			list, err := all(c, s.Settings.Servers, filterOf(c, nil))
+			list, err := all(c, s.Settings.PublishedServers, filterOf(c, nil))
 			if err != nil {
 				return nil, err
 			}

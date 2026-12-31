@@ -32,6 +32,20 @@ GET /exports/7/file
 $ flo top hours --period today-and-yesterday
 POST /query {"direction":"both","group_by":["hour"],"kind":"ranking","limit":168,"measure":"bytes","order":"both","time":{"preset":"today-and-yesterday"},"view":"counted"}
 
+$ flo top talkers --site S01 --region west --app backup --org ops-field --label contractors --group internet-business --provider microsoft-365 --tag teams-unmarked --host 192.0.2.25 --search port:445 --by sites --limit 7
+POST /search/parse {"text":"host:192.0.2.25 site:S01 region:west app:backup organization:ops-field label:contractors group:internet-business provider:microsoft-365 tag:teams-unmarked port:445"}
+POST /top-talkers {"by":"site","direction":"both","limit":7,"selection":[{"field":"host","values":["192.0.2.25"]},{"field":"site","values":["101"]},{"field":"region","values":["west"]},{"field":"app","values":["backup"]},{"field":"organization","values":["ops-field"]},{"field":"label","values":["contractors"]},{"field":"group","values":["internet-business"]},{"field":"provider","values":["microsoft-365"]},{"field":"tag","values":["teams-unmarked"]},{"field":"port","values":["445"]}],"time":{"last":"1h"}}
+
+$ flo top talkers --port 443 --router s01-wan-r01 --interface s01-wan-r01:Te0/0/0 --circuit 801 --by apps --direction in --last 15m
+POST /search/parse {"text":"port:443 router:s01-wan-r01 interface:s01-wan-r01:Te0/0/0 circuit:801"}
+POST /top-talkers {"by":"app","direction":"in","limit":10,"selection":[{"field":"port","values":["443"]},{"field":"router","values":["s01-wan-r01"]},{"field":"interface","values":["s01-wan-r01:Te0/0/0"]},{"field":"circuit","values":["801"]}],"time":{"last":"15m"}}
+
+$ flo top talkers --period yesterday
+POST /top-talkers {"by":"host","direction":"both","limit":10,"time":{"preset":"yesterday"}}
+
+$ flo top talkers --from 08:00 --to 09:00
+POST /top-talkers {"by":"host","direction":"both","limit":10,"time":{"from":"2026-12-26T13:00:00Z","to":"2026-12-26T14:00:00Z"}}
+
 $ flo compare sites --with previous
 POST /query {"compare":{"with":"previous"},"direction":"both","group_by":["near.site"],"kind":"ranking","limit":10,"measure":"bytes","order":"change","time":{"last":"1h"},"view":"counted"}
 
@@ -225,6 +239,9 @@ POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n",
 $ flo import labels testdata/ranges.csv --plan --replace
 POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"labels","name":"ranges.csv","replace":true}
 
+$ flo import servers testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"servers","name":"ranges.csv","replace":true}
+
 $ flo import published-servers testdata/ranges.csv --plan --replace
 POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"published-servers","name":"ranges.csv","replace":true}
 
@@ -417,6 +434,46 @@ POST /audit/clear {"before":"2026-06-01T04:00:00Z","reason":"Why"}
 
 $ flo audit clear --before 2026-06-01T08:30 --dry-run
 POST /audit/clear?dry_run=true {"before":"2026-06-01T12:30:00Z"}
+
+$ flo servers list
+GET /enterprise-servers?limit=1000
+
+$ flo servers list --find payroll --site DC1 --public yes --ended
+GET /sites?find=DC1&limit=1000
+GET /enterprise-servers?ended=true&find=payroll&limit=1000&public=yes&site=201
+
+$ flo servers show payroll
+GET /enterprise-servers?find=payroll&limit=1000
+
+$ flo servers add Backup --address 192.0.2.20~tcp~443~8000-8100 --address 2001:db8:1::20~tcp~443~public --address 192.0.2.21~tcp~8443~public~at~203.0.113.81~443 --note Example --since 2026-12-14
+POST /enterprise-servers {"entries":[{"ports":[{"from":443,"to":443},{"from":8000,"to":8100}],"protocol":6,"public":"no","range":"192.0.2.20"},{"ports":[{"from":443,"to":443}],"protocol":6,"public":"same","range":"2001:db8:1::20"},{"ports":[{"from":8443,"to":8443}],"protocol":6,"public":"other","public_address":"203.0.113.81","public_port":443,"range":"192.0.2.21"}],"from":"2026-12-14T05:00:00Z","name":"Backup","note":"Example"}
+
+$ flo servers add Backup --address 192.0.2.20 --dry-run
+POST /enterprise-servers?dry_run=true {"entries":[{"protocol":0,"public":"no","range":"192.0.2.20"}],"name":"Backup"}
+
+$ flo servers change payroll --add 192.0.2.0/28 --remove 198.18.101.20 --name Pay --note Example --since 2026-12-14
+GET /enterprise-servers?find=payroll&limit=1000
+PUT /enterprise-servers/101?revision=3 {"entries":[{"ports":[{"from":8443,"to":8443}],"protocol":6,"public":"other","public_address":"203.0.113.80","public_port":443,"range":"198.18.100.20"},{"protocol":0,"public":"no","range":"192.0.2.0/28"}],"from":"2026-12-14T05:00:00Z","name":"Pay","note":"Example"}
+
+$ flo servers change payroll --name Pay --dry-run
+GET /enterprise-servers?find=payroll&limit=1000
+PUT /enterprise-servers/101?revision=3&dry_run=true {"entries":[{"ports":[{"from":8443,"to":8443}],"protocol":6,"public":"other","public_address":"203.0.113.80","public_port":443,"range":"198.18.100.20"},{"ports":[{"from":443,"to":443},{"from":8000,"to":8100}],"protocol":6,"public":"no","range":"198.18.101.20"}],"name":"Pay","note":"Ask the finance team before a change"}
+
+$ flo servers end payroll --at 2026-12-31
+GET /enterprise-servers?find=payroll&limit=1000
+PUT /enterprise-servers/101?revision=3 {"entries":[{"ports":[{"from":8443,"to":8443}],"protocol":6,"public":"other","public_address":"203.0.113.80","public_port":443,"range":"198.18.100.20"},{"ports":[{"from":443,"to":443},{"from":8000,"to":8100}],"protocol":6,"public":"no","range":"198.18.101.20"}],"name":"Payroll","note":"Ask the finance team before a change","to":"2026-12-31T05:00:00Z"}
+
+$ flo servers end payroll --undo
+GET /enterprise-servers?find=payroll&limit=1000
+PUT /enterprise-servers/101?revision=3 {"entries":[{"ports":[{"from":8443,"to":8443}],"protocol":6,"public":"other","public_address":"203.0.113.80","public_port":443,"range":"198.18.100.20"},{"ports":[{"from":443,"to":443},{"from":8000,"to":8100}],"protocol":6,"public":"no","range":"198.18.101.20"}],"name":"Payroll","note":"Ask the finance team before a change"}
+
+$ flo servers end payroll
+GET /enterprise-servers?find=payroll&limit=1000
+PUT /enterprise-servers/101?revision=3 {"entries":[{"ports":[{"from":8443,"to":8443}],"protocol":6,"public":"other","public_address":"203.0.113.80","public_port":443,"range":"198.18.100.20"},{"ports":[{"from":443,"to":443},{"from":8000,"to":8100}],"protocol":6,"public":"no","range":"198.18.101.20"}],"name":"Payroll","note":"Ask the finance team before a change","to":"2026-12-26T15:00:00Z"}
+
+$ flo servers delete payroll --yes
+GET /enterprise-servers?find=payroll&limit=1000
+DELETE /enterprise-servers/101?revision=3
 
 $ flo names clear --range 192.0.2.0/24 --yes
 POST /host-names/clear?dry_run=true {"range":"192.0.2.0/24"}
