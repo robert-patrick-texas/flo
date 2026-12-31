@@ -27,7 +27,7 @@
 		"licenses": "node scripts/licenses.js"
 	},
 	"dependencies": {
-		"@sveltejs/kit": "3.7.0",
+		"@sveltejs/kit": "3.7.1",
 		"@tanstack/svelte-query": "6.4.15",
 		"echarts": "6.1.0",
 		"openapi-fetch": "0.17.0",
@@ -38,7 +38,7 @@
 		"@eslint/js": "10.0.1",
 		"@fontsource-variable/overpass": "6.0.2",
 		"@playwright/test": "1.66.1",
-		"@sveltejs/adapter-static": "4.0.2",
+		"@sveltejs/adapter-static": "4.0.3",
 		"@sveltejs/vite-plugin-svelte": "7.4.0",
 		"@types/node": "26.6.12",
 		"d3-geo": "3.1.2",
