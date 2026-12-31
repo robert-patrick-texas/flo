@@ -75,7 +75,7 @@ func ref(kind string, id int64, name string) apitypes.Ref {
 
 // Query makes an answer.
 func (q Querier) Query(ctx context.Context, v model.Viewer, in model.Query) (*model.Answer, error) {
-	question := model.Question{View: in.View, Terms: in.Selection, GroupBy: in.GroupBy, Whole: slices.Contains(in.GroupBy, "conversation")}
+	question := model.Question{View: in.View, Terms: in.Selection, GroupBy: in.GroupBy, Whole: slices.Contains(in.GroupBy, "conversation"), Kind: in.Kind, Measure: in.Measure, BothEnds: in.BothEnds}
 	if err := q.check(ctx, v, question, in.Search); err != nil {
 		return nil, err
 	}
@@ -119,6 +119,14 @@ func (q Querier) Query(ctx context.Context, v model.Viewer, in model.Query) (*mo
 	a.Rest.Row = rest.row(nil, in, points)
 	if len(all) == 0 {
 		total = sum{in: math.Round(scale * inShare), out: math.Round(scale * (1 - inShare))}
+	}
+	a.BothEnds = in.BothEnds && !q.namesAnEnd(ctx, v, in.Selection, in.Search)
+	switch {
+	case !a.BothEnds:
+	case in.GroupBy[0] == "near.server": // the traffic without a server has no row, and is in the total
+		a.Rows = slices.DeleteFunc(a.Rows, func(r apitypes.Row) bool { return r.Key[0].Id == "0" })
+	default:
+		total = sum{in: math.Round(total.in * 0.6), out: math.Round(total.out * 0.6)} // the total counts each flow once, and the rows do not
 	}
 	a.Total = total.row(nil, in, points)
 	if points != nil {
@@ -281,6 +289,8 @@ func (q Querier) valuesOf(field string) []apitypes.Key {
 		for _, x := range s.Providers {
 			add(x.Number, x.Name, "")
 		}
+	case "server":
+		return serverKeys()
 	default:
 		out = q.valuesOfRouters(field)
 	}

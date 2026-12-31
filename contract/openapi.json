@@ -475,6 +475,14 @@
       "example": "private",
       "type": "string"
      },
+     "server": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       }
+      ],
+      "description": "The enterprise server that has this address now, whatever the port. Missing: none"
+     },
      "site": {
       "$ref": "#/components/schemas/Ref"
      }
@@ -754,14 +762,15 @@
       "type": "boolean"
      },
      "kind": {
-      "description": "contact is about watched and threat ranges",
+      "description": "contact is about watched and threat ranges. reached: the Internet reached a server that is not marked as public. It needs no field of content",
       "enum": [
        "traffic",
        "unusual",
        "circuit",
        "router",
        "contact",
-       "fan-out"
+       "fan-out",
+       "reached"
       ],
       "example": "circuit",
       "type": "string"
@@ -825,6 +834,11 @@
        }
       ],
       "description": "The same about the other period, with compare. A change is not sure when less than 99% of one of the two is covered"
+     },
+     "both_ends": {
+      "description": "true: each row has all of its own traffic, at both ends of a flow. A flow between two of them is in both rows. false or missing: nobody asked for it, or the selection says which end is near, so it changes nothing",
+      "example": false,
+      "type": "boolean"
      },
      "columns": {
       "description": "group_by again",
@@ -1893,6 +1907,13 @@
       "format": "double",
       "type": "number"
      },
+     "servers_counted": {
+      "description": "As in Status, for the records of this collector. null: nothing is counted yet",
+      "example": "2026-12-26T14:58:00Z",
+      "format": "date-time",
+      "nullable": true,
+      "type": "string"
+     },
      "shortened": {
       "description": "Summaries that flo shortened because of the limit. Not those that only a person shortened",
       "example": [],
@@ -1978,6 +1999,7 @@
      "disk_days_left",
      "buffer_asked",
      "buffer_got",
+     "servers_counted",
      "warnings"
     ],
     "type": "object"
@@ -3072,6 +3094,191 @@
      "used_by"
     ],
     "type": "object"
+   },
+   "EnterpriseServer": {
+    "description": "EnterpriseServerInput as stored.",
+    "properties": {
+     "bytes_day": {
+      "description": "Its traffic of the past day, in and out together. What two of its addresses exchange counts once. null: not counted yet, or the flow database does not answer",
+      "example": 81234567890,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
+     "changed_at": {
+      "example": "2026-12-20T14:00:00Z",
+      "format": "date-time",
+      "type": "string"
+     },
+     "counted_since": {
+      "description": "The traffic before this moment is not known, and that is not zero. null: nothing is counted yet",
+      "example": "2026-12-16T00:00:00Z",
+      "format": "date-time",
+      "nullable": true,
+      "type": "string"
+     },
+     "counting": {
+      "description": "flo counts the stored days, for the first time or again after a change of a server. Until it is done, an amount can be missing, or be that of before the change",
+      "example": false,
+      "type": "boolean"
+     },
+     "entries": {
+      "description": "Also the public addresses that a file or a firewall brought. A public address that has ended is not here",
+      "items": {
+       "$ref": "#/components/schemas/ServerEntry"
+      },
+      "type": "array"
+     },
+     "from": {
+      "description": "Missing: always",
+      "format": "date-time",
+      "type": "string"
+     },
+     "id": {
+      "description": "Its number in the tables of traffic. Never used again",
+      "example": 101,
+      "format": "int64",
+      "type": "integer"
+     },
+     "name": {
+      "example": "Payroll",
+      "type": "string"
+     },
+     "note": {
+      "example": "Ask the finance team before a change",
+      "type": "string"
+     },
+     "reached": {
+      "description": "How many Internet clients of the past day began a connection to an entry that is not public, and got through. Above 0 it is a finding. null: not known",
+      "example": 0,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
+     "revision": {
+      "description": "For the next change",
+      "example": 3,
+      "format": "int64",
+      "type": "integer"
+     },
+     "slug": {
+      "description": "For the search box: server:payroll",
+      "example": "payroll",
+      "type": "string"
+     },
+     "source": {
+      "description": "Which system it comes from: flo (somebody typed it), csv or palo-alto. More can come, such as hirdir and infoblox",
+      "example": "flo",
+      "type": "string"
+     },
+     "to": {
+      "description": "Missing: it goes on",
+      "format": "date-time",
+      "type": "string"
+     },
+     "updated_by": {
+      "description": "Shown name of the person who changed it last",
+      "example": "Example Operator",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "revision",
+     "name",
+     "slug",
+     "entries",
+     "source",
+     "changed_at",
+     "bytes_day",
+     "counted_since",
+     "counting",
+     "reached"
+    ],
+    "type": "object"
+   },
+   "EnterpriseServerInput": {
+    "description": "A server: a name for addresses and ports inside the enterprise. Its form saves all of it at once.",
+    "properties": {
+     "entries": {
+      "items": {
+       "$ref": "#/components/schemas/ServerEntryInput"
+      },
+      "maxItems": 5000,
+      "type": "array"
+     },
+     "from": {
+      "description": "Its entries hold for flows that begin from then on. Missing: always",
+      "format": "date-time",
+      "type": "string"
+     },
+     "name": {
+      "description": "No two servers have the same one, in any case of its letters",
+      "example": "Payroll",
+      "maxLength": 120,
+      "type": "string"
+     },
+     "note": {
+      "example": "Ask the finance team before a change",
+      "maxLength": 500,
+      "type": "string"
+     },
+     "to": {
+      "description": "And before then. A server that has ended keeps its older traffic. Missing: it goes on",
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "entries"
+    ],
+    "type": "object"
+   },
+   "EnterpriseServerList": {
+    "description": "A page of EnterpriseServer.",
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/EnterpriseServer"
+      },
+      "type": "array"
+     },
+     "next": {
+      "description": "Give this as cursor for the next page. Missing on the last one",
+      "type": "string"
+     },
+     "total": {
+      "description": "All that match, not only this page",
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
+    ],
+    "type": "object"
+   },
+   "EnterpriseServerPage": {
+    "allOf": [
+     {
+      "properties": {
+       "server": {
+        "$ref": "#/components/schemas/EnterpriseServer"
+       }
+      },
+      "required": [
+       "server"
+      ],
+      "type": "object"
+     },
+     {
+      "$ref": "#/components/schemas/ServerFigures"
+     }
+    ],
+    "description": "As ServerPage, for a server with all of its addresses."
    },
    "Export": {
     "description": "",
@@ -4648,6 +4855,7 @@
        "organizations",
        "labels",
        "published-servers",
+       "servers",
        "hosts",
        "hirdir",
        "palo-alto"
@@ -7552,6 +7760,30 @@
     ],
     "type": "object"
    },
+   "PortSpan": {
+    "description": "Some ports in a row, both ends included. For a single one, from and to are the same.",
+    "properties": {
+     "from": {
+      "example": 8000,
+      "format": "int64",
+      "maximum": 65535,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "to": {
+      "example": 8100,
+      "format": "int64",
+      "maximum": 65535,
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "from",
+     "to"
+    ],
+    "type": "object"
+   },
    "Problem": {
     "description": "Every error. title says what happened, and next says what to do about it.",
     "properties": {
@@ -7771,6 +8003,14 @@
         "format": "int64",
         "type": "integer"
        },
+       "server": {
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/Ref"
+         }
+        ],
+        "description": "The enterprise server that it belongs to. Missing: none, such as after that server was deleted"
+       },
        "site": {
         "$ref": "#/components/schemas/Ref"
        },
@@ -7940,6 +8180,11 @@
      },
      {
       "properties": {
+       "both_ends": {
+        "description": "Each host, site or server counts with all of its own traffic, and not only where it is the near end. Only for the kind ranking with near.host, near.site or near.server alone in group_by. rows and rest then do not add up to total",
+        "example": false,
+        "type": "boolean"
+       },
        "compare": {
         "$ref": "#/components/schemas/Compare"
        },
@@ -8464,7 +8709,7 @@
       "type": "string"
      },
      "kind": {
-      "description": "site, router, interface, label, group, category, tag, organization, dashboard, host, server, circuit, range, provider, alert_rule",
+      "description": "site, router, interface, label, group, category, tag, organization, dashboard, host, server (an enterprise server, by its number), circuit, range, provider, alert_rule",
       "example": "site",
       "maxLength": 32,
       "type": "string"
@@ -8558,7 +8803,7 @@
     "type": "object"
    },
    "Rest": {
-    "description": "What the limit cut off. rows and rest add up to total.",
+    "description": "What the limit cut off. rows and rest add up to total, but not with both_ends in the answer.",
     "properties": {
      "count": {
       "description": "How many rows",
@@ -9810,75 +10055,126 @@
     ],
     "type": "object"
    },
-   "ServerJoined": {
-    "description": "One published server in the time in which it was published. Bytes are in and out together, of traffic with outside addresses only",
+   "ServerEntry": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/ServerEntryInput"
+     },
+     {
+      "properties": {
+       "class": {
+        "description": "A read-only account never sees threat or watched",
+        "example": "internal",
+        "type": "string"
+       },
+       "function": {
+        "example": "servers",
+        "type": "string"
+       },
+       "host_name": {
+        "example": "payroll01.example.com",
+        "type": "string"
+       },
+       "label": {
+        "$ref": "#/components/schemas/Ref"
+       },
+       "organization": {
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/Ref"
+         }
+        ],
+        "description": "Missing: none. So are label, function and host_name"
+       },
+       "site": {
+        "$ref": "#/components/schemas/Ref"
+       },
+       "source": {
+        "description": "Which system it comes from, in the words of source of the server",
+        "example": "flo",
+        "type": "string"
+       },
+       "tags": {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "example": {
+         "env": "prod"
+        },
+        "type": "object"
+       }
+      },
+      "required": [
+       "source",
+       "site",
+       "tags",
+       "class"
+      ],
+      "type": "object"
+     }
+    ],
+    "description": "ServerEntryInput as stored, with what flo knows of the address. That comes from the ranges and the names of now, and nobody types it here. For a range it is what holds for all of it."
+   },
+   "ServerEntryInput": {
+    "description": "One address or range of a server. A flow belongs to the smallest range that holds the address. In that range an entry with the port of the flow wins over one without ports, and that one over one without a protocol.",
     "properties": {
-     "detail": {
-      "description": "In words",
-      "example": "312 of 340 clients reached the server.",
+     "ports": {
+      "description": "Those of the server, for a protocol that has ports. Empty or missing: all. For other: one port, or all",
+      "items": {
+       "$ref": "#/components/schemas/PortSpan"
+      },
+      "maxItems": 50,
+      "type": "array"
+     },
+     "protocol": {
+      "description": "6 is TCP, and 17 is UDP. 0: any. For other: not 0",
+      "example": 6,
+      "format": "int64",
+      "maximum": 255,
+      "minimum": 0,
+      "type": "integer"
+     },
+     "public": {
+      "description": "How the Internet reaches it. no: it should not. same: at this address, without NAT. other: at public_address, through NAT",
+      "enum": [
+       "no",
+       "same",
+       "other"
+      ],
+      "example": "no",
       "type": "string"
      },
-     "inside_bytes": {
-      "description": "Seen at the server",
-      "example": 9023456,
-      "format": "double",
-      "nullable": true,
-      "type": "number"
+     "public_address": {
+      "description": "Only for other, and needed there",
+      "example": "",
+      "maxLength": 45,
+      "type": "string"
      },
-     "inside_clients": {
-      "description": "Far addresses at the server. They need not be the ones that came to this public address: the server can have another one",
-      "example": 312,
+     "public_port": {
+      "description": "Only for other. 0: all, as for ports",
+      "example": 0,
       "format": "int64",
-      "nullable": true,
+      "maximum": 65535,
+      "minimum": 0,
       "type": "integer"
      },
-     "outside_bytes": {
-      "description": "Seen at the public address. null: not known, because a router was silent",
-      "example": 9123456,
-      "format": "double",
-      "nullable": true,
-      "type": "number"
-     },
-     "outside_clients": {
-      "description": "Far addresses at the public address",
-      "example": 340,
-      "format": "int64",
-      "nullable": true,
-      "type": "integer"
-     },
-     "server": {
-      "$ref": "#/components/schemas/PublishedServer"
-     },
-     "state": {
-      "description": "both: a client of the public address reached the server. outside-only: none of them did. inside-only: nobody came to the public address, and somebody reached the server. unknown: a side did not see everything, and the other one does not say it",
-      "enum": [
-       "both",
-       "outside-only",
-       "inside-only",
-       "none",
-       "unknown"
-      ],
-      "example": "both",
+     "range": {
+      "description": "One address or a range, IPv4 or IPv6. For other, one address",
+      "example": "192.0.2.20",
+      "maxLength": 100,
       "type": "string"
      }
     },
     "required": [
-     "server",
-     "outside_bytes",
-     "inside_bytes",
-     "outside_clients",
-     "inside_clients",
-     "state",
-     "detail"
+     "range",
+     "protocol",
+     "public"
     ],
     "type": "object"
    },
-   "ServerPage": {
+   "ServerFigures": {
     "description": "A client is the end that started a conversation, and the server is the other one.",
     "properties": {
-     "about": {
-      "$ref": "#/components/schemas/AddressExplained"
-     },
      "bytes": {
       "description": "Traffic of all their conversations with it, both ways together",
       "example": 912345678901,
@@ -9947,7 +10243,6 @@
      }
     },
     "required": [
-     "about",
      "clients",
      "outside",
      "bytes",
@@ -9961,6 +10256,93 @@
      "info"
     ],
     "type": "object"
+   },
+   "ServerJoined": {
+    "description": "One published server in the time in which it was published. Bytes are in and out together, of traffic with outside addresses only",
+    "properties": {
+     "detail": {
+      "description": "In words",
+      "example": "312 of 340 clients reached the server.",
+      "type": "string"
+     },
+     "inside_bytes": {
+      "description": "Seen at the server",
+      "example": 9023456,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
+     "inside_clients": {
+      "description": "Far addresses at the server. They need not be the ones that came to this public address: the server can have another one",
+      "example": 312,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
+     "outside_bytes": {
+      "description": "Seen at the public address. null: not known, because a router was silent",
+      "example": 9123456,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
+     "outside_clients": {
+      "description": "Far addresses at the public address",
+      "example": 340,
+      "format": "int64",
+      "nullable": true,
+      "type": "integer"
+     },
+     "server": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/PublishedServer"
+       }
+      ],
+      "description": "An id below 0: no published server, but an entry of an enterprise server that is public at its own address. Both of its addresses are then the same one, or a range"
+     },
+     "state": {
+      "description": "both: a client of the public address reached the server. outside-only: none of them did. inside-only: nobody came to the public address, and somebody reached the server. unknown: a side did not see everything, and the other one does not say it",
+      "enum": [
+       "both",
+       "outside-only",
+       "inside-only",
+       "none",
+       "unknown"
+      ],
+      "example": "both",
+      "type": "string"
+     }
+    },
+    "required": [
+     "server",
+     "outside_bytes",
+     "inside_bytes",
+     "outside_clients",
+     "inside_clients",
+     "state",
+     "detail"
+    ],
+    "type": "object"
+   },
+   "ServerPage": {
+    "allOf": [
+     {
+      "properties": {
+       "about": {
+        "$ref": "#/components/schemas/AddressExplained"
+       }
+      },
+      "required": [
+       "about"
+      ],
+      "type": "object"
+     },
+     {
+      "$ref": "#/components/schemas/ServerFigures"
+     }
+    ],
+    "description": "One address as a server."
    },
    "ServerSite": {
     "description": "",
@@ -9990,6 +10372,60 @@
      "clients",
      "bytes",
      "last"
+    ],
+    "type": "object"
+   },
+   "ServerSiteLine": {
+    "description": "",
+    "properties": {
+     "bytes_day": {
+      "description": "Traffic of the past day at this site, of all of them. What two of them exchange counts once. null: as at EnterpriseServer",
+      "example": 912345678901,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
+     "servers": {
+      "description": "That have an address there",
+      "example": 12,
+      "format": "int64",
+      "type": "integer"
+     },
+     "site": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       }
+      ],
+      "description": "Its id is a value for the filter site of the list. 0: no known site"
+     }
+    },
+    "required": [
+     "site",
+     "servers",
+     "bytes_day"
+    ],
+    "type": "object"
+   },
+   "ServerSiteList": {
+    "description": "All lines, and never a page of them.",
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ServerSiteLine"
+      },
+      "maxItems": 1000,
+      "type": "array"
+     },
+     "total": {
+      "example": 1,
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "items",
+     "total"
     ],
     "type": "object"
    },
@@ -11542,6 +11978,13 @@
       "format": "int64",
       "type": "integer"
      },
+     "servers_counted": {
+      "description": "The traffic of the enterprise servers is counted for all that was stored before this moment. It is 1 to 2 minutes ago as a rule. null: nothing is counted yet",
+      "example": "2026-12-26T14:58:00Z",
+      "format": "date-time",
+      "nullable": true,
+      "type": "string"
+     },
      "spool_records": {
       "description": "Records that wait for the database",
       "example": 0,
@@ -11569,6 +12012,7 @@
      "alert_rules_on",
      "alerts_checked_seconds",
      "senders_waiting",
+     "servers_counted",
      "faults"
     ],
     "type": "object"
@@ -11789,6 +12233,93 @@
     "required": [
      "items",
      "total"
+    ],
+    "type": "object"
+   },
+   "TalkerList": {
+    "description": "",
+    "properties": {
+     "about": {
+      "description": "true: the numbers are not exact, because there are very many records",
+      "example": false,
+      "type": "boolean"
+     },
+     "more": {
+      "description": "There are more than these",
+      "example": true,
+      "type": "boolean"
+     },
+     "note": {
+      "description": "Why the list is empty, lacks a part or is not sure, and what to choose, such as a shorter period. Missing: nothing to say",
+      "type": "string"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/TalkerRow"
+      },
+      "maxItems": 50,
+      "type": "array"
+     },
+     "unstarted": {
+      "description": "Only for clients and destinations: the share of the traffic of which nobody knows who began it, 0 to 1. It counts in neither list. null, or missing: not known",
+      "example": 0.02,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     }
+    },
+    "required": [
+     "rows",
+     "more",
+     "about"
+    ],
+    "type": "object"
+   },
+   "TalkerRow": {
+    "description": "",
+    "properties": {
+     "before": {
+      "description": "Only for grew: the period before. 0: nothing then, so the row is new. null: no data",
+      "example": 512345678901,
+      "format": "double",
+      "nullable": true,
+      "type": "number"
+     },
+     "key": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Key"
+       }
+      ],
+      "description": "As in a ranking. Its id is a value for a Term",
+      "example": {
+       "detail": "S01",
+       "id": "198.18.0.10",
+       "name": "s01-ws-010.example.com"
+      }
+     },
+     "server": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       }
+      ],
+      "description": "For a host: the enterprise server that has its address now. Missing: none",
+      "example": {
+       "id": "101",
+       "kind": "server",
+       "name": "Payroll"
+      }
+     },
+     "value": {
+      "example": 912345678901,
+      "format": "double",
+      "type": "number"
+     }
+    },
+    "required": [
+     "key",
+     "value"
     ],
     "type": "object"
    },
@@ -12104,6 +12635,139 @@
      }
     },
     "type": "object"
+   },
+   "TopTalkers": {
+    "description": "Each list has its largest first. The direction of the question holds for all lists but clients and destinations, which ask who began.",
+    "properties": {
+     "before": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Info"
+       }
+      ],
+      "description": "The same about the period before, for grew. As before in Answer"
+     },
+     "both_ends": {
+      "description": "As in Answer. Never for app",
+      "example": true,
+      "type": "boolean"
+     },
+     "clients": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/TalkerList"
+       }
+      ],
+      "description": "Hosts that began a connection to it. For an application: hosts that began one in it"
+     },
+     "connections": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/TalkerList"
+       }
+      ],
+      "description": "Pairs of addresses and ports with their protocol, both directions together. One long connection is one, however many records it has"
+     },
+     "destinations": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/TalkerList"
+       }
+      ],
+      "description": "Hosts to which it began a connection. For an application: hosts to which somebody began one in it"
+     },
+     "grew": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/TalkerList"
+       }
+      ],
+      "description": "Bytes, in and out together, against the period of the same length just before. The largest growth first, by amount"
+     },
+     "info": {
+      "$ref": "#/components/schemas/Info"
+     },
+     "packets": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/TalkerList"
+       }
+      ],
+      "description": "Packets, in and out together"
+     },
+     "received": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/TalkerList"
+       }
+      ],
+      "description": "Bytes that it received"
+     },
+     "sent": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/TalkerList"
+       }
+      ],
+      "description": "Bytes that it sent"
+     },
+     "volume": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/TalkerList"
+       }
+      ],
+      "description": "Bytes, in and out together"
+     }
+    },
+    "required": [
+     "volume",
+     "received",
+     "sent",
+     "packets",
+     "connections",
+     "clients",
+     "destinations",
+     "grew",
+     "both_ends",
+     "info",
+     "before"
+    ],
+    "type": "object"
+   },
+   "TopTalkersQuery": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/Focus"
+     },
+     {
+      "properties": {
+       "by": {
+        "description": "What a row is",
+        "enum": [
+         "host",
+         "site",
+         "app"
+        ],
+        "example": "host",
+        "type": "string"
+       },
+       "limit": {
+        "description": "Rows of each list. 10, unless said otherwise",
+        "example": 10,
+        "format": "int64",
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+       }
+      },
+      "required": [
+       "by"
+      ],
+      "type": "object"
+     }
+    ],
+    "description": ""
    },
    "UnknownTraffic": {
     "description": "",
@@ -15044,7 +15708,7 @@
   },
   "/csv/{kind}": {
    "get": {
-    "description": "The same columns that an import takes. organizations and labels are for everyone; the others need an admin. hosts has the given names only: an import would make a given name of a looked-up one.",
+    "description": "The same columns that an import takes. organizations and labels are for everyone; the others need an admin. published-servers has the public addresses alone, and servers has each server with all of its entries. hosts has the given names only: an import would make a given name of a looked-up one.",
     "operationId": "getCsv",
     "parameters": [
      {
@@ -15566,6 +16230,474 @@
      "admin"
     ],
     "x-role": "admin"
+   }
+  },
+  "/enterprise-servers": {
+   "get": {
+    "operationId": "listEnterpriseServers",
+    "parameters": [
+     {
+      "description": "A part of a name or a note, an address or a range, or what flo knows of an address: its organization, label, function or tags",
+      "example": "payroll",
+      "in": "query",
+      "name": "find",
+      "schema": {
+       "maxLength": 200,
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Cursor"
+     },
+     {
+      "$ref": "#/components/parameters/Limit"
+     },
+     {
+      "description": "The column to sort by, with - in front for the largest first. What is not known stands last. Not given: by name. organization is that of the first address",
+      "in": "query",
+      "name": "order",
+      "schema": {
+       "enum": [
+        "name",
+        "-name",
+        "organization",
+        "-organization",
+        "bytes_day",
+        "-bytes_day",
+        "source",
+        "-source",
+        "changed_at",
+        "-changed_at"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "description": "With an address at this site. 0: with one in no known site, or with no address at all",
+      "in": "query",
+      "name": "site",
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "With an address of this organization. 0: with one of none",
+      "in": "query",
+      "name": "organization",
+      "schema": {
+       "format": "int64",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "no: the Internet should reach none of its addresses. yes: it may reach at least one. finding: the Internet reached one that is not marked as public",
+      "in": "query",
+      "name": "public",
+      "schema": {
+       "enum": [
+        "no",
+        "yes",
+        "finding"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "description": "true: only those that have ended. Else those that go on or are still to come",
+      "example": false,
+      "in": "query",
+      "name": "ended",
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnterpriseServerList"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "List enterprise servers",
+    "tags": [
+     "addresses"
+    ],
+    "x-role": "read-only"
+   },
+   "post": {
+    "description": "409 when another server has the name, or the same address with the same ports at the same time, now or later: the answer names that server. Of older flows the rule decides. flo then counts the days again that still have flow records.",
+    "operationId": "createEnterpriseServer",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/DryRun"
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EnterpriseServerInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnterpriseServer"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Effect"
+        }
+       }
+      },
+      "description": "With dry_run: nothing is saved. What it would do"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error409"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error422"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Add a server",
+    "tags": [
+     "addresses"
+    ],
+    "x-role": "operator"
+   }
+  },
+  "/enterprise-servers/sites": {
+   "get": {
+    "description": "The lines of the list by site: each site with a server, by the order of their codes, and last the servers with an address in no known site or with none at all. A server with addresses at two sites counts at both. total is the number of lines.",
+    "operationId": "listServerSites",
+    "parameters": [
+     {
+      "description": "A part of a name or a note, an address or a range, or what flo knows of an address: its organization, label, function or tags",
+      "example": "payroll",
+      "in": "query",
+      "name": "find",
+      "schema": {
+       "maxLength": 200,
+       "type": "string"
+      }
+     },
+     {
+      "description": "no: the Internet should reach none of its addresses. yes: it may reach at least one. finding: the Internet reached one that is not marked as public",
+      "in": "query",
+      "name": "public",
+      "schema": {
+       "enum": [
+        "no",
+        "yes",
+        "finding"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "description": "true: only those that have ended. Else those that go on or are still to come",
+      "example": false,
+      "in": "query",
+      "name": "ended",
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerSiteList"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "How many servers each site has",
+    "tags": [
+     "addresses"
+    ],
+    "x-role": "read-only"
+   }
+  },
+  "/enterprise-servers/{id}": {
+   "delete": {
+    "description": "Its public addresses go too. Refused with 409 while something uses it, such as a dashboard or an alert rule: the answer names what does. To keep its traffic under its name, end it in place of this.",
+    "operationId": "deleteEnterpriseServer",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Id"
+     },
+     {
+      "$ref": "#/components/parameters/Revision"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "404": {
+      "$ref": "#/components/responses/Error404"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error409"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Delete a server",
+    "tags": [
+     "addresses"
+    ],
+    "x-role": "admin"
+   },
+   "get": {
+    "operationId": "getEnterpriseServer",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Id"
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnterpriseServer"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "404": {
+      "$ref": "#/components/responses/Error404"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Read a server",
+    "tags": [
+     "addresses"
+    ],
+    "x-role": "read-only"
+   },
+   "put": {
+    "description": "The body is the whole server: an entry that is not in it goes. A public address that goes is ended and not deleted, because older flows keep it. 409 as at POST. A time in to ends the server.",
+    "operationId": "updateEnterpriseServer",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Id"
+     },
+     {
+      "$ref": "#/components/parameters/Revision"
+     },
+     {
+      "$ref": "#/components/parameters/DryRun"
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EnterpriseServerInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnterpriseServer"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Effect"
+        }
+       }
+      },
+      "description": "With dry_run: nothing is saved. What it would do"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "404": {
+      "$ref": "#/components/responses/Error404"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error409"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error422"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Change a server",
+    "tags": [
+     "addresses"
+    ],
+    "x-role": "operator"
+   }
+  },
+  "/enterprise-servers/{id}/page": {
+   "post": {
+    "description": "As /servers/{address}, for all of its addresses together. A client that used two of them counts once",
+    "operationId": "getEnterpriseServerPage",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Id"
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Focus"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnterpriseServerPage"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "404": {
+      "$ref": "#/components/responses/Error404"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error422"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error429"
+     },
+     "503": {
+      "$ref": "#/components/responses/Error503"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Who uses this server, and what does it need?",
+    "tags": [
+     "addresses"
+    ],
+    "x-limits": {
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
+    },
+    "x-role": "read-only"
    }
   },
   "/explain/address/{address}": {
@@ -19262,6 +20394,7 @@
   },
   "/published-servers": {
    "get": {
+    "description": "Only to read: a public address belongs to a server, and changes with it. See /enterprise-servers",
     "operationId": "listPublishedServers",
     "parameters": [
      {
@@ -19320,117 +20453,14 @@
       "$ref": "#/components/responses/ErrorOther"
      }
     },
-    "summary": "List published-servers",
+    "summary": "List the addresses that servers have outside",
     "tags": [
      "addresses"
     ],
     "x-role": "read-only"
-   },
-   "post": {
-    "operationId": "createPublishedServer",
-    "parameters": [
-     {
-      "$ref": "#/components/parameters/DryRun"
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/PublishedServerInput"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "201": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/PublishedServer"
-        }
-       }
-      },
-      "description": "Done"
-     },
-     "202": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Effect"
-        }
-       }
-      },
-      "description": "With dry_run: nothing is saved. What it would do"
-     },
-     "400": {
-      "$ref": "#/components/responses/Error400"
-     },
-     "401": {
-      "$ref": "#/components/responses/Error401"
-     },
-     "403": {
-      "$ref": "#/components/responses/Error403"
-     },
-     "409": {
-      "$ref": "#/components/responses/Error409"
-     },
-     "422": {
-      "$ref": "#/components/responses/Error422"
-     },
-     "default": {
-      "$ref": "#/components/responses/ErrorOther"
-     }
-    },
-    "summary": "Add a published server",
-    "tags": [
-     "addresses"
-    ],
-    "x-role": "operator"
    }
   },
   "/published-servers/{id}": {
-   "delete": {
-    "description": "Refused with 409 while something uses it. The answer names what does.",
-    "operationId": "deletePublishedServer",
-    "parameters": [
-     {
-      "$ref": "#/components/parameters/Id"
-     },
-     {
-      "$ref": "#/components/parameters/Revision"
-     }
-    ],
-    "responses": {
-     "204": {
-      "description": "Done"
-     },
-     "400": {
-      "$ref": "#/components/responses/Error400"
-     },
-     "401": {
-      "$ref": "#/components/responses/Error401"
-     },
-     "403": {
-      "$ref": "#/components/responses/Error403"
-     },
-     "404": {
-      "$ref": "#/components/responses/Error404"
-     },
-     "409": {
-      "$ref": "#/components/responses/Error409"
-     },
-     "default": {
-      "$ref": "#/components/responses/ErrorOther"
-     }
-    },
-    "summary": "Delete a published server",
-    "tags": [
-     "addresses"
-    ],
-    "x-role": "admin"
-   },
    "get": {
     "operationId": "getPublishedServer",
     "parameters": [
@@ -19465,83 +20495,11 @@
       "$ref": "#/components/responses/ErrorOther"
      }
     },
-    "summary": "Read a published server",
+    "summary": "Read a public address",
     "tags": [
      "addresses"
     ],
     "x-role": "read-only"
-   },
-   "put": {
-    "operationId": "updatePublishedServer",
-    "parameters": [
-     {
-      "$ref": "#/components/parameters/Id"
-     },
-     {
-      "$ref": "#/components/parameters/Revision"
-     },
-     {
-      "$ref": "#/components/parameters/DryRun"
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/PublishedServerInput"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/PublishedServer"
-        }
-       }
-      },
-      "description": "Done"
-     },
-     "202": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Effect"
-        }
-       }
-      },
-      "description": "With dry_run: nothing is saved. What it would do"
-     },
-     "400": {
-      "$ref": "#/components/responses/Error400"
-     },
-     "401": {
-      "$ref": "#/components/responses/Error401"
-     },
-     "403": {
-      "$ref": "#/components/responses/Error403"
-     },
-     "404": {
-      "$ref": "#/components/responses/Error404"
-     },
-     "409": {
-      "$ref": "#/components/responses/Error409"
-     },
-     "422": {
-      "$ref": "#/components/responses/Error422"
-     },
-     "default": {
-      "$ref": "#/components/responses/ErrorOther"
-     }
-    },
-    "summary": "Change a published server",
-    "tags": [
-     "addresses"
-    ],
-    "x-role": "operator"
    }
   },
   "/quality": {
@@ -23801,6 +24759,66 @@
      "admin"
     ],
     "x-role": "admin"
+   }
+  },
+  "/top-talkers": {
+   "post": {
+    "description": "For counted traffic, or for what the routers saw when the selection names a router, an interface, a circuit, a carrier or a role. Volume, received, sent, packets and grew come from the summaries where those can answer. Connections, clients and destinations come from the flow records, and reach back only as far as they are kept.",
+    "operationId": "getTopTalkers",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TopTalkersQuery"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TopTalkers"
+        }
+       }
+      },
+      "description": "Done"
+     },
+     "400": {
+      "$ref": "#/components/responses/Error400"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error401"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error403"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error422"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error429"
+     },
+     "503": {
+      "$ref": "#/components/responses/Error503"
+     },
+     "default": {
+      "$ref": "#/components/responses/ErrorOther"
+     }
+    },
+    "summary": "Who talks the most, in eight short lists",
+    "tags": [
+     "query"
+    ],
+    "x-limits": {
+     "memory": "query.memory",
+     "records_read": "query.read_records",
+     "running_per_account": "query.at_once_per_account",
+     "seconds": "query.timeout"
+    },
+    "x-role": "read-only"
    }
   },
   "/version": {

@@ -525,6 +525,12 @@ components:
           format: int64
           example: 134217728
           description: What the kernel gave for packets. It says twice as much, and keeps the other half for its own use
+        servers_counted:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'As in Status, for the records of this collector. null: nothing is counted yet'
+          example: '2026-12-26T14:58:00Z'
         warnings: {type: array, items: {type: string}, maxItems: 20, example: []}
       required:
         - id
@@ -556,6 +562,7 @@ components:
         - disk_days_left
         - buffer_asked
         - buffer_got
+        - servers_counted
         - warnings
 
     SummaryGone:

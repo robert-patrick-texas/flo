@@ -24,6 +24,32 @@ paths:
         '503': {$ref: '#/components/responses/Error503'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
+  /top-talkers:
+    post:
+      operationId: getTopTalkers
+      summary: Who talks the most, in eight short lists
+      description: >-
+        For counted traffic, or for what the routers saw when the selection names a router, an interface, a circuit, a carrier or a role.
+        Volume, received, sent, packets and grew come from the summaries where those can answer. Connections, clients and
+        destinations come from the flow records, and reach back only as far as they are kept.
+      tags: [query]
+      x-role: read-only
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TopTalkersQuery'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/TopTalkers'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
   /flows:
     post:
       operationId: listFlows
@@ -298,6 +324,12 @@ components:
               description: Leaves out rows below this many bytes in both periods
               example: 0
             trend: {type: boolean, description: 'Gives each row about 40 points, for a small line', example: false}
+            both_ends:
+              type: boolean
+              description: >-
+                Each host, site or server counts with all of its own traffic, and not only where it is the near end. Only for the kind ranking
+                with near.host, near.site or near.server alone in group_by. rows and rest then do not add up to total
+              example: false
           required: [view, kind]
 
     Compare:
@@ -318,6 +350,12 @@ components:
       properties:
         measure: {allOf: [{$ref: '#/components/schemas/Measure'}], description: What the numbers are}
         columns: {type: array, items: {type: string}, maxItems: 4, description: group_by again, example: [app]}
+        both_ends:
+          type: boolean
+          description: >-
+            true: each row has all of its own traffic, at both ends of a flow. A flow between two of them is in both rows. false or missing: nobody
+            asked for it, or the selection says which end is near, so it changes nothing
+          example: false
         total: {$ref: '#/components/schemas/Row'}
         rows:
           type: array
@@ -404,7 +442,7 @@ components:
 
     Rest:
       type: object
-      description: What the limit cut off. rows and rest add up to total.
+      description: What the limit cut off. rows and rest add up to total, but not with both_ends in the answer.
       properties:
         count: {type: integer, format: int64, description: How many rows, example: 82}
         row: {$ref: '#/components/schemas/Row'}
@@ -418,6 +456,79 @@ components:
         direction: {type: string, enum: [in, out], example: in}
         value: {type: number, format: double, example: 19000000000}
       required: [at, direction, value]
+
+    TopTalkersQuery:
+      description: ''
+      allOf:
+        - {$ref: '#/components/schemas/Focus'}
+        - type: object
+          properties:
+            by: {type: string, enum: [host, site, app], description: What a row is, example: host}
+            limit: {type: integer, format: int64, minimum: 1, maximum: 50, description: 'Rows of each list. 10, unless said otherwise', example: 10}
+          required: [by]
+
+    TopTalkers:
+      type: object
+      description: >-
+        Each list has its largest first. The direction of the question holds for all lists but clients and destinations, which ask who began.
+      properties:
+        volume: {allOf: [{$ref: '#/components/schemas/TalkerList'}], description: 'Bytes, in and out together'}
+        received: {allOf: [{$ref: '#/components/schemas/TalkerList'}], description: Bytes that it received}
+        sent: {allOf: [{$ref: '#/components/schemas/TalkerList'}], description: Bytes that it sent}
+        packets: {allOf: [{$ref: '#/components/schemas/TalkerList'}], description: 'Packets, in and out together'}
+        connections:
+          allOf: [{$ref: '#/components/schemas/TalkerList'}]
+          description: >-
+            Pairs of addresses and ports with their protocol, both directions together. One long connection is one, however many records
+            it has
+        clients: {allOf: [{$ref: '#/components/schemas/TalkerList'}], description: 'Hosts that began a connection to it. For an application: hosts that began one in it'}
+        destinations: {allOf: [{$ref: '#/components/schemas/TalkerList'}], description: 'Hosts to which it began a connection. For an application: hosts to which somebody began one in it'}
+        grew: {allOf: [{$ref: '#/components/schemas/TalkerList'}], description: 'Bytes, in and out together, against the period of the same length just before. The largest growth first, by amount'}
+        both_ends: {type: boolean, description: 'As in Answer. Never for app', example: true}
+        info: {$ref: '#/components/schemas/Info'}
+        before:
+          allOf: [{$ref: '#/components/schemas/Info'}]
+          description: The same about the period before, for grew. As before in Answer
+      required: [volume, received, sent, packets, connections, clients, destinations, grew, both_ends, info, before]
+
+    TalkerList:
+      type: object
+      description: ''
+      properties:
+        rows:
+          type: array
+          items: {$ref: '#/components/schemas/TalkerRow'}
+          maxItems: 50
+        more: {type: boolean, description: There are more than these, example: true}
+        about: {type: boolean, description: 'true: the numbers are not exact, because there are very many records', example: false}
+        unstarted:
+          type: number
+          format: double
+          nullable: true
+          description: >-
+            Only for clients and destinations: the share of the traffic of which nobody knows who began it, 0 to 1. It counts in neither list.
+            null, or missing: not known
+          example: 0.02
+        note:
+          type: string
+          description: 'Why the list is empty, lacks a part or is not sure, and what to choose, such as a shorter period. Missing: nothing to say'
+      required: [rows, more, about]
+
+    TalkerRow:
+      type: object
+      description: ''
+      properties:
+        key:
+          allOf: [{$ref: '#/components/schemas/Key'}]
+          description: As in a ranking. Its id is a value for a Term
+          example: {id: 198.18.0.10, name: s01-ws-010.example.com, detail: S01}
+        value: {type: number, format: double, example: 912345678901}
+        before: {type: number, format: double, nullable: true, description: 'Only for grew: the period before. 0: nothing then, so the row is new. null: no data', example: 512345678901}
+        server:
+          allOf: [{$ref: '#/components/schemas/Ref'}]
+          description: 'For a host: the enterprise server that has its address now. Missing: none'
+          example: {kind: server, id: '101', name: Payroll}
+      required: [key, value]
 
     FlowQuery:
       description: Stored records, one by one.
@@ -717,6 +828,9 @@ components:
         organization: {$ref: '#/components/schemas/Ref'}
         label: {$ref: '#/components/schemas/Ref'}
         provider: {$ref: '#/components/schemas/Ref'}
+        server:
+          allOf: [{$ref: '#/components/schemas/Ref'}]
+          description: 'The enterprise server that has this address now, whatever the port. Missing: none'
         as_number: {type: integer, format: int64, example: 0}
         as_name: {type: string, example: ''}
         groups: {type: array, items: {$ref: '#/components/schemas/Ref'}, description: Traffic groups that hold it}

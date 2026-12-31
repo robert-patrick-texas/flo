@@ -129,6 +129,14 @@ components:
             slowest rules every 5 minutes. So after 10 minutes nobody looks, and that no alert is open says nothing. null: no rule is on
           example: 20
         senders_waiting: {type: integer, format: int64, example: 1}
+        servers_counted:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            The traffic of the enterprise servers is counted for all that was stored before this moment. It is 1 to 2 minutes ago as a rule.
+            null: nothing is counted yet
+          example: '2026-12-26T14:58:00Z'
         faults:
           type: array
           items: {type: string}
@@ -149,4 +157,5 @@ components:
         - alert_rules_on
         - alerts_checked_seconds
         - senders_waiting
+        - servers_counted
         - faults

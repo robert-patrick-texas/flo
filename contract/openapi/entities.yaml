@@ -218,10 +218,18 @@ components:
       required: [protocol, port, category, clients, outside, bytes]
 
     ServerPage:
+      description: One address as a server.
+      allOf:
+        - type: object
+          properties:
+            about: {$ref: '#/components/schemas/AddressExplained'}
+          required: [about]
+        - {$ref: '#/components/schemas/ServerFigures'}
+
+    ServerFigures:
       type: object
       description: A client is the end that started a conversation, and the server is the other one.
       properties:
-        about: {$ref: '#/components/schemas/AddressExplained'}
         clients: {type: integer, format: int64, nullable: true, description: 'Different enterprise hosts that used it. null: no router reported', example: 212}
         outside: {type: integer, format: int64, nullable: true, description: Different clients outside, example: 0}
         bytes: {type: number, format: double, nullable: true, description: 'Traffic of all their conversations with it, both ways together', example: 912345678901}
@@ -248,7 +256,7 @@ components:
           description: 'What an outage would touch, in words. "At least" when a part of the traffic is missing'
           example: 212 hosts at 14 sites used it in this period.
         info: {$ref: '#/components/schemas/Info'}
-      required: [about, clients, outside, bytes, services, more_services, sites, needs, more_needs, unstarted, outage, info]
+      required: [clients, outside, bytes, services, more_services, sites, needs, more_needs, unstarted, outage, info]
 
     ServerSite:
       type: object

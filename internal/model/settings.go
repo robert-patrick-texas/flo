@@ -3,6 +3,8 @@ package model
 import (
 	"net/netip"
 	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/servers"
 )
 
 // Settings is the published settings file: all that the collector and the query layer need, checked and
@@ -213,7 +215,5 @@ type Rule struct {
 	RouterApps []string       `json:"router_apps,omitempty"`
 }
 
-type PortRange struct {
-	From uint16 `json:"from"`
-	To   uint16 `json:"to"`
-}
+// PortRange is some ports in a row, both ends included.
+type PortRange = servers.PortRange

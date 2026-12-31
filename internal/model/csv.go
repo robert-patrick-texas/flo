@@ -12,9 +12,10 @@ var CSVColumns = map[string][]string{
 	"organizations":     {"code", "name", "parent"},
 	"labels":            {"label", "range"},
 	"published-servers": {"application", "protocol", "public_address", "public_port", "server_address", "server_port", "site"},
+	"servers":           {"server", "address", "protocol", "ports", "public", "public_address", "public_port"},
 	"hosts":             {"address", "name"},
 	"as-data":           {"prefix", "as", "name"},
 }
 
 // CSVNeeded says how many of the first columns a file must have.
-var CSVNeeded = map[string]int{"sites": 1, "routers": 3, "interfaces": 2, "circuits": 5, "ranges": 1, "organizations": 2, "labels": 2, "published-servers": 6, "hosts": 2, "as-data": 2}
+var CSVNeeded = map[string]int{"sites": 1, "routers": 3, "interfaces": 2, "circuits": 5, "ranges": 1, "organizations": 2, "labels": 2, "published-servers": 6, "servers": 2, "hosts": 2, "as-data": 2}

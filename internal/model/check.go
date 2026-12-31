@@ -10,11 +10,21 @@ import (
 // Question is what the rules for a query need to know of it. Whole says that the answer has one row for each
 // conversation: then a size or a duration tests the conversation, and a record in a list of records.
 type Question struct {
-	View    apitypes.QueryView
-	Terms   []Term // of the selection and of the search text together
-	GroupBy []string
-	Whole   bool
+	View     apitypes.QueryView
+	Terms    []Term // of the selection and of the search text together
+	GroupBy  []string
+	Whole    bool
+	Kind     apitypes.QueryKind // "": it is no Query
+	Measure  apitypes.Measure
+	BothEnds bool
 }
+
+// What a question by server can have beside it: the tables by server hold nothing else. A term by region or by the kind of a site is
+// one by some sites.
+var (
+	serverBeside = []string{"site", "app", "initiator", "hour", "weekday"}
+	serverTerms  = append([]string{"server", "region", "site_kind"}, serverBeside...)
+)
 
 // Check holds a question against the rules of contract/query.md. The query layer calls it first, and so does the
 // mock API: a page that breaks a rule fails before it meets a real server.
@@ -33,10 +43,54 @@ func (v Viewer) Check(q Question) error {
 			return apitypes.NotPossible("The data center on the way is known only for each site, from what its routers saw.", "Ask for the view interface, and group by near.site too. Or select far.site.")
 		}
 	}
+	if q.BothEnds && (q.Kind != apitypes.QueryKindRanking || !OwnTraffic(q.GroupBy)) {
+		return apitypes.NotPossible("Only a list of hosts, of sites or of servers can count each one with all of its own traffic.", "Leave out both_ends, or ask for the kind ranking and group by near.host, near.site or near.server alone.")
+	}
+	if err := q.checkServers(); err != nil {
+		return err
+	}
 	if q.View == apitypes.QueryViewInterface && !slices.ContainsFunc(q.Terms, namesRouters) && !slices.Contains(q.GroupBy, "data_center") {
 		return apitypes.NotPossible("The view of interfaces needs to know which ones.", "Select a router, an interface, a circuit, a carrier or a role.")
 	}
 	return nil
+}
+
+// OwnTraffic says whether a list by these fields can count each row with all of its own traffic (both_ends).
+func OwnTraffic(groupBy []string) bool {
+	return len(groupBy) == 1 && slices.Contains([]string{"near.host", "near.site", "near.server"}, groupBy[0])
+}
+
+// checkServers holds a grouping by server against what the tables by server have.
+func (q *Question) checkServers() error {
+	at := slices.IndexFunc(q.GroupBy, isServer)
+	if at < 0 {
+		return nil
+	}
+	field := func(name string) string { _, f, _ := FindField(name); return f.Name }
+	if q.View != apitypes.QueryViewCounted {
+		return apitypes.NotPossible("The traffic by server is known for counted traffic only.", "Ask for the view counted, without a router or an interface. Or select one server.")
+	}
+	if q.Measure == apitypes.MeasureHosts {
+		return apitypes.NotPossible("flo does not know the number of hosts by server.", "Choose another measure. Or select one server, and ask for its hosts.")
+	}
+	for i, name := range q.GroupBy {
+		if i != at && !slices.Contains(serverBeside, field(name)) {
+			return apitypes.NotPossible(fmt.Sprintf("flo does not know the traffic by server and %q together.", name), "Group by server with the time, a site, the application or who started it. Or select one server, and group by the other field.")
+		}
+	}
+	for _, t := range q.Terms {
+		if !slices.Contains(serverTerms, field(t.Field)) {
+			return apitypes.NotPossible(fmt.Sprintf("flo does not know the traffic by server for a selection by %q.", t.Field), "Take that part out of the selection. Or select one server, and group by another field.")
+		}
+	}
+	return nil
+}
+
+func isServer(name string) bool { _, f, _ := FindField(name); return f.Name == "server" }
+
+// ByServer says whether a question names a server, or has a row for each.
+func (q *Question) ByServer() bool {
+	return slices.ContainsFunc(q.GroupBy, isServer) || slices.ContainsFunc(q.Terms, func(t Term) bool { return isServer(t.Field) })
 }
 
 func (v Viewer) checkTerm(t Term, whole bool) error {
@@ -53,6 +107,9 @@ func (v Viewer) checkTerm(t Term, whole bool) error {
 	}
 	if size && !whole {
 		return apitypes.NotPossible("A size or a duration belongs to one conversation.", "Open Conversations to search by it. On the command line: flo conversations")
+	}
+	if f.Name == "server" && slices.Contains(t.Values, "0") {
+		return apitypes.NotPossible("The traffic without a server cannot be selected.", "Select one or more servers. Or group by server: the traffic of none has a row of its own.")
 	}
 	if f.Name == "class" && !v.Role.Allows(Operator) && slices.ContainsFunc(t.Values, restricted) {
 		return apitypes.HiddenRanges()

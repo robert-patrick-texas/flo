@@ -201,6 +201,12 @@ func TestTheMockHoldsQuestionsToTheRules(t *testing.T) {
 		`{"view":"interface","kind":"total","time":{"last":"1h"}}`:                                                                                   422,
 		`{"view":"counted","kind":"total","selection":[{"field":"near.class","values":["threat"]}],"time":{"last":"1h"}}`:                            403,
 		`{"view":"counted","kind":"cross","group_by":["near.group","far.group"],"compare":{"with":"day-before"},"time":{"last":"1h"}}`:               200,
+		`{"view":"counted","kind":"ranking","group_by":["near.host"],"both_ends":true,"time":{"last":"1h"}}`:                                         200,
+		`{"view":"counted","kind":"ranking","group_by":["near.host","app"],"both_ends":true,"time":{"last":"1h"}}`:                                   422,
+		`{"view":"counted","kind":"series","group_by":["far.server"],"search":"site:S01","time":{"last":"1h"}}`:                                      200,
+		`{"view":"counted","kind":"ranking","group_by":["near.server"],"both_ends":true,"time":{"last":"1h"}}`:                                       200,
+		`{"view":"counted","kind":"ranking","group_by":["near.server"],"measure":"hosts","time":{"last":"1h"}}`:                                      422,
+		`{"view":"counted","kind":"ranking","group_by":["near.server","port"],"time":{"last":"1h"}}`:                                                 422,
 		`{"view":"counted","kind":"ranking","group_by":["app"],"search":"S01","selection":[{"field":"site","values":["101"]}],"time":{"last":"1h"}}`: 200,
 	} {
 		code, answer := get(t, h, "POST", "/query", "role=read-only", body)
@@ -210,6 +216,37 @@ func TestTheMockHoldsQuestionsToTheRules(t *testing.T) {
 		if strings.Contains(body, "compare") && answer["before"] == nil {
 			t.Error("a comparison does not say how complete the other period is")
 		}
+	}
+}
+
+// The three servers show each way in which the Internet reaches one, and the filters of the list find them.
+func TestTheServersOfTheMock(t *testing.T) {
+	h, _ := handler(t)
+	names := func(query string) (out string) {
+		_, page := get(t, h, "GET", "/enterprise-servers"+query, "", "")
+		for _, x := range page["items"].([]any) {
+			out += x.(map[string]any)["name"].(string) + ";"
+		}
+		return out
+	}
+	for query, want := range map[string]string{"": "Payroll;Partner portal;File server S27;", "?public=yes": "Payroll;Partner portal;", "?public=no": "File server S27;", "?public=finding": "File server S27;", "?site=202": "Payroll;", "?ended=true": "", "?find=198.18.26": "File server S27;"} {
+		if got := names(query); got != want {
+			t.Errorf("%q gives %s, want %s", query, got, want)
+		}
+	}
+	_, lines := get(t, h, "GET", "/enterprise-servers/sites", "", "")
+	if n := lines["total"]; n != 3.0 {
+		t.Errorf("the servers stand at %v sites, want DC1, DC2 and S27", n)
+	}
+	_, page := get(t, h, "POST", "/enterprise-servers/103/page", "", `{"time":{"last":"24h"}}`)
+	if name := page["server"].(map[string]any)["name"]; name != "File server S27" {
+		t.Errorf("the page of 103 is that of %v", name)
+	}
+	const talkers = `{"by":"host","limit":3,"time":{"last":"24h"}%s}`
+	_, all := get(t, h, "POST", "/top-talkers", "", strings.Replace(talkers, "%s", "", 1))
+	_, one := get(t, h, "POST", "/top-talkers", "", strings.Replace(talkers, "%s", `,"search":"S01"`, 1))
+	if len(all["volume"].(map[string]any)["rows"].([]any)) != 3 || all["both_ends"] != true || one["both_ends"] != false {
+		t.Errorf("top talkers: %v at both ends (%v), and %v with a site", all["volume"], all["both_ends"], one["both_ends"])
 	}
 }
 

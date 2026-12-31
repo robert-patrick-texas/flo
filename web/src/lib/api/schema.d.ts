@@ -515,7 +515,7 @@ export interface paths {
         };
         /**
          * The current data as CSV
-         * @description The same columns that an import takes. organizations and labels are for everyone; the others need an admin. hosts has the given names only: an import would make a given name of a looked-up one.
+         * @description The same columns that an import takes. organizations and labels are for everyone; the others need an admin. published-servers has the public addresses alone, and servers has each server with all of its entries. hosts has the given names only: an import would make a given name of a looked-up one.
          */
         get: operations["getCsv"];
         put?: never;
@@ -621,6 +621,92 @@ export interface paths {
         put?: never;
         /** Enable or delete all on the filtered list */
         post: operations["changeDisabled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/enterprise-servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List enterprise servers */
+        get: operations["listEnterpriseServers"];
+        put?: never;
+        /**
+         * Add a server
+         * @description 409 when another server has the name, or the same address with the same ports at the same time, now or later: the answer names that server. Of older flows the rule decides. flo then counts the days again that still have flow records.
+         */
+        post: operations["createEnterpriseServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/enterprise-servers/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many servers each site has
+         * @description The lines of the list by site: each site with a server, by the order of their codes, and last the servers with an address in no known site or with none at all. A server with addresses at two sites counts at both. total is the number of lines.
+         */
+        get: operations["listServerSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/enterprise-servers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a server */
+        get: operations["getEnterpriseServer"];
+        /**
+         * Change a server
+         * @description The body is the whole server: an entry that is not in it goes. A public address that goes is ended and not deleted, because older flows keep it. 409 as at POST. A time in to ends the server.
+         */
+        put: operations["updateEnterpriseServer"];
+        post?: never;
+        /**
+         * Delete a server
+         * @description Its public addresses go too. Refused with 409 while something uses it, such as a dashboard or an alert rule: the answer names what does. To keep its traffic under its name, end it in place of this.
+         */
+        delete: operations["deleteEnterpriseServer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/enterprise-servers/{id}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Who uses this server, and what does it need?
+         * @description As /servers/{address}, for all of its addresses together. A client that used two of them counts once
+         */
+        post: operations["getEnterpriseServerPage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1587,11 +1673,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List published-servers */
+        /**
+         * List the addresses that servers have outside
+         * @description Only to read: a public address belongs to a server, and changes with it. See /enterprise-servers
+         */
         get: operations["listPublishedServers"];
         put?: never;
-        /** Add a published server */
-        post: operations["createPublishedServer"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1605,16 +1693,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a published server */
+        /** Read a public address */
         get: operations["getPublishedServer"];
-        /** Change a published server */
-        put: operations["updatePublishedServer"];
+        put?: never;
         post?: never;
-        /**
-         * Delete a published server
-         * @description Refused with 409 while something uses it. The answer names what does.
-         */
-        delete: operations["deletePublishedServer"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2597,6 +2680,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/top-talkers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Who talks the most, in eight short lists
+         * @description For counted traffic, or for what the routers saw when the selection names a router, an interface, a circuit, a carrier or a role. Volume, received, sent, packets and grew come from the summaries where those can answer. Connections, clients and destinations come from the flow records, and reach back only as far as they are kept.
+         */
+        post: operations["getTopTalkers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/version": {
         parameters: {
             query?: never;
@@ -2852,6 +2955,8 @@ export interface components {
             ranges: string[];
             /** @example private */
             scope: string;
+            /** @description The enterprise server that has this address now, whatever the port. Missing: none */
+            server?: components["schemas"]["Ref"];
             site: components["schemas"]["Ref"];
         };
         Alert: {
@@ -2994,11 +3099,11 @@ export interface components {
              */
             enabled: boolean;
             /**
-             * @description contact is about watched and threat ranges
+             * @description contact is about watched and threat ranges. reached: the Internet reached a server that is not marked as public. It needs no field of content
              * @example circuit
              * @enum {string}
              */
-            kind: "traffic" | "unusual" | "circuit" | "router" | "contact" | "fan-out";
+            kind: "traffic" | "unusual" | "circuit" | "router" | "contact" | "fan-out" | "reached";
             /** @example Circuit nearly full */
             name: string;
             /**
@@ -3022,6 +3127,11 @@ export interface components {
         Answer: {
             /** @description The same about the other period, with compare. A change is not sure when less than 99% of one of the two is covered */
             before?: components["schemas"]["Info"];
+            /**
+             * @description true: each row has all of its own traffic, at both ends of a flow. A flow between two of them is in both rows. false or missing: nobody asked for it, or the selection says which end is near, so it changes nothing
+             * @example false
+             */
+            both_ends?: boolean;
             /**
              * @description group_by again
              * @example [
@@ -3626,6 +3736,12 @@ export interface components {
              */
             searchable_ms: number;
             /**
+             * Format: date-time
+             * @description As in Status, for the records of this collector. null: nothing is counted yet
+             * @example 2026-12-26T14:58:00Z
+             */
+            servers_counted: string | null;
+            /**
              * @description Summaries that flo shortened because of the limit. Not those that only a person shortened
              * @example []
              */
@@ -4211,6 +4327,117 @@ export interface components {
              */
             warnings: string[];
         };
+        /** @description EnterpriseServerInput as stored. */
+        EnterpriseServer: {
+            /**
+             * Format: double
+             * @description Its traffic of the past day, in and out together. What two of its addresses exchange counts once. null: not counted yet, or the flow database does not answer
+             * @example 81234567890
+             */
+            bytes_day: number | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-20T14:00:00Z
+             */
+            changed_at: string;
+            /**
+             * Format: date-time
+             * @description The traffic before this moment is not known, and that is not zero. null: nothing is counted yet
+             * @example 2026-12-16T00:00:00Z
+             */
+            counted_since: string | null;
+            /**
+             * @description flo counts the stored days, for the first time or again after a change of a server. Until it is done, an amount can be missing, or be that of before the change
+             * @example false
+             */
+            counting: boolean;
+            /** @description Also the public addresses that a file or a firewall brought. A public address that has ended is not here */
+            entries: components["schemas"]["ServerEntry"][];
+            /**
+             * Format: date-time
+             * @description Missing: always
+             */
+            from?: string;
+            /**
+             * Format: int64
+             * @description Its number in the tables of traffic. Never used again
+             * @example 101
+             */
+            id: number;
+            /** @example Payroll */
+            name: string;
+            /** @example Ask the finance team before a change */
+            note?: string;
+            /**
+             * Format: int64
+             * @description How many Internet clients of the past day began a connection to an entry that is not public, and got through. Above 0 it is a finding. null: not known
+             * @example 0
+             */
+            reached: number | null;
+            /**
+             * Format: int64
+             * @description For the next change
+             * @example 3
+             */
+            revision: number;
+            /**
+             * @description For the search box: server:payroll
+             * @example payroll
+             */
+            slug: string;
+            /**
+             * @description Which system it comes from: flo (somebody typed it), csv or palo-alto. More can come, such as hirdir and infoblox
+             * @example flo
+             */
+            source: string;
+            /**
+             * Format: date-time
+             * @description Missing: it goes on
+             */
+            to?: string;
+            /**
+             * @description Shown name of the person who changed it last
+             * @example Example Operator
+             */
+            updated_by?: string;
+        };
+        /** @description A server: a name for addresses and ports inside the enterprise. Its form saves all of it at once. */
+        EnterpriseServerInput: {
+            entries: components["schemas"]["ServerEntryInput"][];
+            /**
+             * Format: date-time
+             * @description Its entries hold for flows that begin from then on. Missing: always
+             */
+            from?: string;
+            /**
+             * @description No two servers have the same one, in any case of its letters
+             * @example Payroll
+             */
+            name: string;
+            /** @example Ask the finance team before a change */
+            note?: string;
+            /**
+             * Format: date-time
+             * @description And before then. A server that has ended keeps its older traffic. Missing: it goes on
+             */
+            to?: string;
+        };
+        /** @description A page of EnterpriseServer. */
+        EnterpriseServerList: {
+            items: components["schemas"]["EnterpriseServer"][];
+            /** @description Give this as cursor for the next page. Missing on the last one */
+            next?: string;
+            /**
+             * Format: int64
+             * @description All that match, not only this page
+             * @example 1
+             */
+            total: number;
+        };
+        /** @description As ServerPage, for a server with all of its addresses. */
+        EnterpriseServerPage: {
+            server: components["schemas"]["EnterpriseServer"];
+        } & components["schemas"]["ServerFigures"];
         Export: {
             /**
              * Format: int64
@@ -5053,7 +5280,7 @@ export interface components {
              * @example ranges
              * @enum {string}
              */
-            kind: "sites" | "routers" | "interfaces" | "circuits" | "ranges" | "organizations" | "labels" | "published-servers" | "hosts" | "hirdir" | "palo-alto";
+            kind: "sites" | "routers" | "interfaces" | "circuits" | "ranges" | "organizations" | "labels" | "published-servers" | "servers" | "hosts" | "hirdir" | "palo-alto";
             /**
              * @description File name
              * @example ranges.csv
@@ -6835,6 +7062,19 @@ export interface components {
              */
             visual: string;
         };
+        /** @description Some ports in a row, both ends included. For a single one, from and to are the same. */
+        PortSpan: {
+            /**
+             * Format: int64
+             * @example 8000
+             */
+            from: number;
+            /**
+             * Format: int64
+             * @example 8100
+             */
+            to: number;
+        };
         /** @description Every error. title says what happened, and next says what to do about it. */
         Problem: {
             /**
@@ -6939,6 +7179,8 @@ export interface components {
              * @example 3
              */
             revision: number;
+            /** @description The enterprise server that it belongs to. Missing: none, such as after that server was deleted */
+            server?: components["schemas"]["Ref"];
             site?: components["schemas"]["Ref"];
             /** @example csv */
             source: string;
@@ -7025,6 +7267,11 @@ export interface components {
         };
         /** @description One question. Its answer has the same shape for a total, a chart over time, a ranking and a matrix. */
         Query: components["schemas"]["Focus"] & {
+            /**
+             * @description Each host, site or server counts with all of its own traffic, and not only where it is the near end. Only for the kind ranking with near.host, near.site or near.server alone in group_by. rows and rest then do not add up to total
+             * @example false
+             */
+            both_ends?: boolean;
             compare?: components["schemas"]["Compare"];
             /**
              * @description Fields, in the order of the columns
@@ -7328,7 +7575,7 @@ export interface components {
              */
             id: string;
             /**
-             * @description site, router, interface, label, group, category, tag, organization, dashboard, host, server, circuit, range, provider, alert_rule
+             * @description site, router, interface, label, group, category, tag, organization, dashboard, host, server (an enterprise server, by its number), circuit, range, provider, alert_rule
              * @example site
              */
             kind: string;
@@ -7367,7 +7614,7 @@ export interface components {
              */
             total: number;
         };
-        /** @description What the limit cut off. rows and rest add up to total. */
+        /** @description What the limit cut off. rows and rest add up to total, but not with both_ends in the answer. */
         Rest: {
             /**
              * Format: int64
@@ -8015,48 +8262,70 @@ export interface components {
              */
             total: number;
         };
-        /** @description One published server in the time in which it was published. Bytes are in and out together, of traffic with outside addresses only */
-        ServerJoined: {
+        /** @description ServerEntryInput as stored, with what flo knows of the address. That comes from the ranges and the names of now, and nobody types it here. For a range it is what holds for all of it. */
+        ServerEntry: components["schemas"]["ServerEntryInput"] & {
             /**
-             * @description In words
-             * @example 312 of 340 clients reached the server.
+             * @description A read-only account never sees threat or watched
+             * @example internal
              */
-            detail: string;
+            class: string;
+            /** @example servers */
+            function?: string;
+            /** @example payroll01.example.com */
+            host_name?: string;
+            label?: components["schemas"]["Ref"];
+            /** @description Missing: none. So are label, function and host_name */
+            organization?: components["schemas"]["Ref"];
+            site: components["schemas"]["Ref"];
             /**
-             * Format: double
-             * @description Seen at the server
-             * @example 9023456
+             * @description Which system it comes from, in the words of source of the server
+             * @example flo
              */
-            inside_bytes: number | null;
+            source: string;
+            /**
+             * @example {
+             *       "env": "prod"
+             *     }
+             */
+            tags: {
+                [key: string]: string;
+            };
+        };
+        /** @description One address or range of a server. A flow belongs to the smallest range that holds the address. In that range an entry with the port of the flow wins over one without ports, and that one over one without a protocol. */
+        ServerEntryInput: {
+            /** @description Those of the server, for a protocol that has ports. Empty or missing: all. For other: one port, or all */
+            ports?: components["schemas"]["PortSpan"][];
             /**
              * Format: int64
-             * @description Far addresses at the server. They need not be the ones that came to this public address: the server can have another one
-             * @example 312
+             * @description 6 is TCP, and 17 is UDP. 0: any. For other: not 0
+             * @example 6
              */
-            inside_clients: number | null;
+            protocol: number;
             /**
-             * Format: double
-             * @description Seen at the public address. null: not known, because a router was silent
-             * @example 9123456
-             */
-            outside_bytes: number | null;
-            /**
-             * Format: int64
-             * @description Far addresses at the public address
-             * @example 340
-             */
-            outside_clients: number | null;
-            server: components["schemas"]["PublishedServer"];
-            /**
-             * @description both: a client of the public address reached the server. outside-only: none of them did. inside-only: nobody came to the public address, and somebody reached the server. unknown: a side did not see everything, and the other one does not say it
-             * @example both
+             * @description How the Internet reaches it. no: it should not. same: at this address, without NAT. other: at public_address, through NAT
+             * @example no
              * @enum {string}
              */
-            state: "both" | "outside-only" | "inside-only" | "none" | "unknown";
+            public: "no" | "same" | "other";
+            /**
+             * @description Only for other, and needed there
+             * @example
+             */
+            public_address?: string;
+            /**
+             * Format: int64
+             * @description Only for other. 0: all, as for ports
+             * @example 0
+             */
+            public_port?: number;
+            /**
+             * @description One address or a range, IPv4 or IPv6. For other, one address
+             * @example 192.0.2.20
+             */
+            range: string;
         };
         /** @description A client is the end that started a conversation, and the server is the other one. */
-        ServerPage: {
-            about: components["schemas"]["AddressExplained"];
+        ServerFigures: {
             /**
              * Format: double
              * @description Traffic of all their conversations with it, both ways together
@@ -8099,6 +8368,50 @@ export interface components {
             sites: components["schemas"]["ServerSite"][];
             unstarted: components["schemas"]["Unstarted"];
         };
+        /** @description One published server in the time in which it was published. Bytes are in and out together, of traffic with outside addresses only */
+        ServerJoined: {
+            /**
+             * @description In words
+             * @example 312 of 340 clients reached the server.
+             */
+            detail: string;
+            /**
+             * Format: double
+             * @description Seen at the server
+             * @example 9023456
+             */
+            inside_bytes: number | null;
+            /**
+             * Format: int64
+             * @description Far addresses at the server. They need not be the ones that came to this public address: the server can have another one
+             * @example 312
+             */
+            inside_clients: number | null;
+            /**
+             * Format: double
+             * @description Seen at the public address. null: not known, because a router was silent
+             * @example 9123456
+             */
+            outside_bytes: number | null;
+            /**
+             * Format: int64
+             * @description Far addresses at the public address
+             * @example 340
+             */
+            outside_clients: number | null;
+            /** @description An id below 0: no published server, but an entry of an enterprise server that is public at its own address. Both of its addresses are then the same one, or a range */
+            server: components["schemas"]["PublishedServer"];
+            /**
+             * @description both: a client of the public address reached the server. outside-only: none of them did. inside-only: nobody came to the public address, and somebody reached the server. unknown: a side did not see everything, and the other one does not say it
+             * @example both
+             * @enum {string}
+             */
+            state: "both" | "outside-only" | "inside-only" | "none" | "unknown";
+        };
+        /** @description One address as a server. */
+        ServerPage: {
+            about: components["schemas"]["AddressExplained"];
+        } & components["schemas"]["ServerFigures"];
         ServerSite: {
             /**
              * Format: double
@@ -8117,6 +8430,31 @@ export interface components {
              */
             last: string;
             site: components["schemas"]["Ref"];
+        };
+        ServerSiteLine: {
+            /**
+             * Format: double
+             * @description Traffic of the past day at this site, of all of them. What two of them exchange counts once. null: as at EnterpriseServer
+             * @example 912345678901
+             */
+            bytes_day: number | null;
+            /**
+             * Format: int64
+             * @description That have an address there
+             * @example 12
+             */
+            servers: number;
+            /** @description Its id is a value for the filter site of the list. 0: no known site */
+            site: components["schemas"]["Ref"];
+        };
+        /** @description All lines, and never a page of them. */
+        ServerSiteList: {
+            items: components["schemas"]["ServerSiteLine"][];
+            /**
+             * Format: int64
+             * @example 1
+             */
+            total: number;
         };
         ServerUse: {
             /**
@@ -9151,6 +9489,12 @@ export interface components {
              */
             senders_waiting: number;
             /**
+             * Format: date-time
+             * @description The traffic of the enterprise servers is counted for all that was stored before this moment. It is 1 to 2 minutes ago as a rule. null: nothing is counted yet
+             * @example 2026-12-26T14:58:00Z
+             */
+            servers_counted: string | null;
+            /**
              * Format: int64
              * @description Records that wait for the database
              * @example 0
@@ -9277,6 +9621,58 @@ export interface components {
              * @example 1
              */
             total: number;
+        };
+        TalkerList: {
+            /**
+             * @description true: the numbers are not exact, because there are very many records
+             * @example false
+             */
+            about: boolean;
+            /**
+             * @description There are more than these
+             * @example true
+             */
+            more: boolean;
+            /** @description Why the list is empty, lacks a part or is not sure, and what to choose, such as a shorter period. Missing: nothing to say */
+            note?: string;
+            rows: components["schemas"]["TalkerRow"][];
+            /**
+             * Format: double
+             * @description Only for clients and destinations: the share of the traffic of which nobody knows who began it, 0 to 1. It counts in neither list. null, or missing: not known
+             * @example 0.02
+             */
+            unstarted?: number | null;
+        };
+        TalkerRow: {
+            /**
+             * Format: double
+             * @description Only for grew: the period before. 0: nothing then, so the row is new. null: no data
+             * @example 512345678901
+             */
+            before?: number | null;
+            /**
+             * @description As in a ranking. Its id is a value for a Term
+             * @example {
+             *       "detail": "S01",
+             *       "id": "198.18.0.10",
+             *       "name": "s01-ws-010.example.com"
+             *     }
+             */
+            key: components["schemas"]["Key"];
+            /**
+             * @description For a host: the enterprise server that has its address now. Missing: none
+             * @example {
+             *       "id": "101",
+             *       "kind": "server",
+             *       "name": "Payroll"
+             *     }
+             */
+            server?: components["schemas"]["Ref"];
+            /**
+             * Format: double
+             * @example 912345678901
+             */
+            value: number;
         };
         Template: {
             content: components["schemas"]["DashboardContent"];
@@ -9439,6 +9835,47 @@ export interface components {
             vakr_interface?: string;
             /** @example https://vakr.example.com/devices?name={name} */
             vakr_router?: string;
+        };
+        /** @description Each list has its largest first. The direction of the question holds for all lists but clients and destinations, which ask who began. */
+        TopTalkers: {
+            /** @description The same about the period before, for grew. As before in Answer */
+            before: components["schemas"]["Info"];
+            /**
+             * @description As in Answer. Never for app
+             * @example true
+             */
+            both_ends: boolean;
+            /** @description Hosts that began a connection to it. For an application: hosts that began one in it */
+            clients: components["schemas"]["TalkerList"];
+            /** @description Pairs of addresses and ports with their protocol, both directions together. One long connection is one, however many records it has */
+            connections: components["schemas"]["TalkerList"];
+            /** @description Hosts to which it began a connection. For an application: hosts to which somebody began one in it */
+            destinations: components["schemas"]["TalkerList"];
+            /** @description Bytes, in and out together, against the period of the same length just before. The largest growth first, by amount */
+            grew: components["schemas"]["TalkerList"];
+            info: components["schemas"]["Info"];
+            /** @description Packets, in and out together */
+            packets: components["schemas"]["TalkerList"];
+            /** @description Bytes that it received */
+            received: components["schemas"]["TalkerList"];
+            /** @description Bytes that it sent */
+            sent: components["schemas"]["TalkerList"];
+            /** @description Bytes, in and out together */
+            volume: components["schemas"]["TalkerList"];
+        };
+        TopTalkersQuery: components["schemas"]["Focus"] & {
+            /**
+             * @description What a row is
+             * @example host
+             * @enum {string}
+             */
+            by: "host" | "site" | "app";
+            /**
+             * Format: int64
+             * @description Rows of each list. 10, unless said otherwise
+             * @example 10
+             */
+            limit?: number;
         };
         UnknownTraffic: {
             /**
@@ -11673,6 +12110,275 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    listEnterpriseServers: {
+        parameters: {
+            query?: {
+                /**
+                 * @description A part of a name or a note, an address or a range, or what flo knows of an address: its organization, label, function or tags
+                 * @example payroll
+                 */
+                find?: string;
+                /** @description From next of the page before, with the same filters and the same order */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 200, unless said otherwise */
+                limit?: components["parameters"]["Limit"];
+                /** @description The column to sort by, with - in front for the largest first. What is not known stands last. Not given: by name. organization is that of the first address */
+                order?: "name" | "-name" | "organization" | "-organization" | "bytes_day" | "-bytes_day" | "source" | "-source" | "changed_at" | "-changed_at";
+                /** @description With an address at this site. 0: with one in no known site, or with no address at all */
+                site?: number;
+                /** @description With an address of this organization. 0: with one of none */
+                organization?: number;
+                /** @description no: the Internet should reach none of its addresses. yes: it may reach at least one. finding: the Internet reached one that is not marked as public */
+                public?: "no" | "yes" | "finding";
+                /**
+                 * @description true: only those that have ended. Else those that go on or are still to come
+                 * @example false
+                 */
+                ended?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseServerList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    createEnterpriseServer: {
+        parameters: {
+            query?: {
+                /** @description Change nothing. Answer with the effect */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterpriseServerInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseServer"];
+                };
+            };
+            /** @description With dry_run: nothing is saved. What it would do */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Effect"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    listServerSites: {
+        parameters: {
+            query?: {
+                /**
+                 * @description A part of a name or a note, an address or a range, or what flo knows of an address: its organization, label, function or tags
+                 * @example payroll
+                 */
+                find?: string;
+                /** @description no: the Internet should reach none of its addresses. yes: it may reach at least one. finding: the Internet reached one that is not marked as public */
+                public?: "no" | "yes" | "finding";
+                /**
+                 * @description true: only those that have ended. Else those that go on or are still to come
+                 * @example false
+                 */
+                ended?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerSiteList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    getEnterpriseServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseServer"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    updateEnterpriseServer: {
+        parameters: {
+            query: {
+                /**
+                 * @description The revision that you changed. 409 when it is no longer the newest
+                 * @example 3
+                 */
+                revision: components["parameters"]["Revision"];
+                /** @description Change nothing. Answer with the effect */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterpriseServerInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseServer"];
+                };
+            };
+            /** @description With dry_run: nothing is saved. What it would do */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Effect"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    deleteEnterpriseServer: {
+        parameters: {
+            query: {
+                /**
+                 * @description The revision that you changed. 409 when it is no longer the newest
+                 * @example 3
+                 */
+                revision: components["parameters"]["Revision"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    getEnterpriseServerPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Focus"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseServerPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
             default: components["responses"]["ErrorOther"];
         };
     };
@@ -14004,48 +14710,6 @@ export interface operations {
             default: components["responses"]["ErrorOther"];
         };
     };
-    createPublishedServer: {
-        parameters: {
-            query?: {
-                /** @description Change nothing. Answer with the effect */
-                dry_run?: components["parameters"]["DryRun"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PublishedServerInput"];
-            };
-        };
-        responses: {
-            /** @description Done */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublishedServer"];
-                };
-            };
-            /** @description With dry_run: nothing is saved. What it would do */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Effect"];
-                };
-            };
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            409: components["responses"]["Error409"];
-            422: components["responses"]["Error422"];
-            default: components["responses"]["ErrorOther"];
-        };
-    };
     getPublishedServer: {
         parameters: {
             query?: never;
@@ -14070,88 +14734,6 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
-            default: components["responses"]["ErrorOther"];
-        };
-    };
-    updatePublishedServer: {
-        parameters: {
-            query: {
-                /**
-                 * @description The revision that you changed. 409 when it is no longer the newest
-                 * @example 3
-                 */
-                revision: components["parameters"]["Revision"];
-                /** @description Change nothing. Answer with the effect */
-                dry_run?: components["parameters"]["DryRun"];
-            };
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PublishedServerInput"];
-            };
-        };
-        responses: {
-            /** @description Done */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublishedServer"];
-                };
-            };
-            /** @description With dry_run: nothing is saved. What it would do */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Effect"];
-                };
-            };
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
-            422: components["responses"]["Error422"];
-            default: components["responses"]["ErrorOther"];
-        };
-    };
-    deletePublishedServer: {
-        parameters: {
-            query: {
-                /**
-                 * @description The revision that you changed. 409 when it is no longer the newest
-                 * @example 3
-                 */
-                revision: components["parameters"]["Revision"];
-            };
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error400"];
-            401: components["responses"]["Error401"];
-            403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
-            409: components["responses"]["Error409"];
             default: components["responses"]["ErrorOther"];
         };
     };
@@ -16750,6 +17332,37 @@ export interface operations {
             403: components["responses"]["Error403"];
             409: components["responses"]["Error409"];
             422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    getTopTalkers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopTalkersQuery"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopTalkers"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
             default: components["responses"]["ErrorOther"];
         };
     };

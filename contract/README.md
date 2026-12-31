@@ -54,6 +54,10 @@ An area belongs to the part of flo that serves it. That part may add to its file
   `chstore` writes a part down before it goes. Late rows can fill a piece of it again, so whoever reads such a table looks at the end of
   its last removed part first. The query layer does. `removed_day` stays for the release before: `flod` takes over its days at
   each start, and nobody else reads it.
+- **Two programs write to the flow database.** `flod` writes the records and most summaries. `flo-worker` writes `server_5m`, `server_1h` and `server_counted`, and corrects
+  stored days. `flod` never asks the tables by server which batches they hold, or it would wait for one that it never sent there. It does drop their old parts.
+- **Both rows of a flow between two servers say the same.** The top of `clickhouse/0505_servers.sql` has the three conditions that keep one of them. Every question to these
+  tables needs one.
 - In PostgreSQL, text that is sorted or compared has `COLLATE "C"`. A list that a person sorts by a column has `COLLATE flo_natural` instead: the order
   of the pages, in a collation that flo makes itself (`0457_order.sql`). No index has it.
 - A row that PostgreSQL gives as JSON is read with `internal/pgjson`: it turns each time into UTC.
@@ -71,7 +75,8 @@ An area belongs to the part of flo that serves it. That part may add to its file
 A number in a flow record is never given to another thing. An older copy of the settings database does not know the newest
 numbers, and would give them out again. So **`flo restore`, and the rollback of `flo self-update`, call `numbers.Raise`
 (`internal/numbers`) before any service starts.** The rollback takes the numbers of the newer settings database first. It moves each sequence above what the flow database and the last published
-settings use. It raises the version of the settings too: `flod` takes only a newer one.
+settings use, also that of the enterprise servers. The migration that brought these (`postgres/0460_servers.sql`) begins their numbers at the seconds since 2026: a release
+that did not know them cannot raise them, and a way back and forward again must not give a used number to another server. It raises the version of the settings too: `flod` takes only a newer one.
 
 An update saves `settings.json` and the collector's last good copy beside the copy of the settings database, and a rollback puts
 them back. `flod` reads settings of its own format and of the one before. The files of the spool carry a format number under the

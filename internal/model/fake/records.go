@@ -103,7 +103,7 @@ func (q Querier) conversation(i int, end time.Time) apitypes.Conversation {
 	return c
 }
 
-// Parse knows "field:value" and site codes. Any other word is a mistake.
+// Parse knows "field:value", site codes and the slugs of servers. Any other word is a mistake.
 func (q Querier) Parse(_ context.Context, _ model.Viewer, text string) (*model.Parsed, error) {
 	p := new(model.Parsed)
 	place := func(i int) int64 { return int64(utf8.RuneCountInString(text[:i])) } // in characters, as flo-api
@@ -116,6 +116,14 @@ func (q Querier) Parse(_ context.Context, _ model.Viewer, text string) (*model.P
 			field, value = "site", w
 		}
 		name, id := value, value
+		if _, f, _ := model.FindField(field); f.Name == "server" {
+			id = ""
+			for _, s := range Servers() {
+				if s.Slug == strings.ToLower(value) {
+					id, name = fmt.Sprint(s.Id), s.Name
+				}
+			}
+		}
 		if field == "site" {
 			id = ""
 			for _, s := range q.S.Sites {
@@ -134,7 +142,7 @@ func (q Querier) Parse(_ context.Context, _ model.Viewer, text string) (*model.P
 	return p, nil
 }
 
-// Suggest gives the sites whose code begins with the last word.
+// Suggest gives the sites whose code begins with the last word, and the servers whose name does.
 func (q Querier) Suggest(_ context.Context, _ model.Viewer, text string) (*model.Suggestions, error) {
 	s := new(model.Suggestions)
 	at := strings.LastIndex(text, " ") + 1
@@ -146,13 +154,18 @@ func (q Querier) Suggest(_ context.Context, _ model.Viewer, text string) (*model
 			s.Items = append(s.Items, apitypes.Suggestion{Ref: r, Text: "site:" + x.Code, Start: int64(utf8.RuneCountInString(text[:at]))})
 		}
 	}
+	for _, x := range Servers() {
+		if last != "" && strings.HasPrefix(x.Slug, last) && len(s.Items) < 20 {
+			s.Items = append(s.Items, apitypes.Suggestion{Ref: ref("server", x.Id, x.Name), Text: "server:" + x.Slug, Start: int64(utf8.RuneCountInString(text[:at]))})
+		}
+	}
 	return s, nil
 }
 
 // ExplainAddress says the same of every address but its site.
 func (q Querier) ExplainAddress(_ context.Context, _ model.Viewer, a netip.Addr) (*model.AddressExplained, error) {
 	out := &model.AddressExplained{Notes: []string{}, Address: a.String(), Site: ref("site", int64(model.SiteUnknown), "Not known"), Range: ref("range", int64(model.RangeUnassigned), "Private, in no range"),
-		Scope: "private", Class: "internal"}
+		Scope: "private", Class: "internal", Server: serverOf(a)}
 	for _, r := range q.S.Ranges {
 		if r.Prefix.Contains(a) {
 			site := q.S.Sites[r.Site-firstSite]

@@ -177,10 +177,16 @@ func (m *mock) example(w http.ResponseWriter, r *http.Request, route contract.Ro
 		var sent map[string]any
 		if json.Unmarshal(body, &sent) == nil {
 			for name, value := range sent {
+				if name == "entries" { // of a server: what flo knows of each address stands beside it
+					value = beside(value, thing[name])
+				}
 				if _, has := thing[name]; has {
 					thing[name] = value
 				}
 			}
+		}
+		if server, ok := thing["server"].(map[string]any); ok && op.OperationID == "getEnterpriseServerPage" {
+			thing["server"] = m.find("listEnterpriseServers", r.PathValue("id"), server)
 		}
 	case isObject && r.PathValue("id") != "" && thing["id"] != nil:
 		if all := m.doc.Paths.Value(strings.TrimSuffix(route.Path, "/{id}")); all != nil && all.Get != nil {

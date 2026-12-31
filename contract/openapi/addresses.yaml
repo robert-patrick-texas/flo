@@ -1,5 +1,5 @@
-# Address ranges, the sources that they come from, imports, conflicts, servers behind the
-# firewall, and names of hosts. Watched and threat ranges are in the part security: here a read-only account does not
+# Address ranges, the sources that they come from, imports, conflicts, enterprise servers, the addresses that
+# they have outside the firewall, and names of hosts. Watched and threat ranges are in the part security: here a read-only account does not
 # see them, and nobody sees a masked value but an admin.
 paths:
   /ranges:
@@ -418,7 +418,7 @@ paths:
       summary: The current data as CSV
       description: >-
         The same columns that an import takes. organizations and labels are for everyone; the
-        others need an admin. hosts has the given names only: an import would make a given name of a looked-up one.
+        others need an admin. published-servers has the public addresses alone, and servers has each server with all of its entries. hosts has the given names only: an import would make a given name of a looked-up one.
       tags: [addresses]
       x-role: read-only
       parameters:
@@ -434,7 +434,8 @@ paths:
   /published-servers:
     get:
       operationId: listPublishedServers
-      summary: List published-servers
+      summary: List the addresses that servers have outside
+      description: 'Only to read: a public address belongs to a server, and changes with it. See /enterprise-servers'
       tags: [addresses]
       x-role: read-only
       parameters:
@@ -453,34 +454,11 @@ paths:
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         default: {$ref: '#/components/responses/ErrorOther'}
-    post:
-      operationId: createPublishedServer
-      summary: Add a published server
-      tags: [addresses]
-      x-role: operator
-      parameters:
-        - {$ref: '#/components/parameters/DryRun'}
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/PublishedServerInput'}}}
-      responses:
-        '201':
-          description: Done
-          content: {application/json: {schema: {$ref: '#/components/schemas/PublishedServer'}}}
-        '202':
-          description: 'With dry_run: nothing is saved. What it would do'
-          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
-        '400': {$ref: '#/components/responses/Error400'}
-        '401': {$ref: '#/components/responses/Error401'}
-        '403': {$ref: '#/components/responses/Error403'}
-        '409': {$ref: '#/components/responses/Error409'}
-        '422': {$ref: '#/components/responses/Error422'}
-        default: {$ref: '#/components/responses/ErrorOther'}
 
   /published-servers/{id}:
     get:
       operationId: getPublishedServer
-      summary: Read a published server
+      summary: Read a public address
       tags: [addresses]
       x-role: read-only
       parameters:
@@ -494,22 +472,123 @@ paths:
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
         default: {$ref: '#/components/responses/ErrorOther'}
+
+  /enterprise-servers:
+    get:
+      operationId: listEnterpriseServers
+      summary: List enterprise servers
+      tags: [addresses]
+      x-role: read-only
+      parameters:
+        - name: find
+          in: query
+          description: 'A part of a name or a note, an address or a range, or what flo knows of an address: its organization, label, function or tags'
+          schema: {type: string, maxLength: 200}
+          example: payroll
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+        - name: order
+          in: query
+          description: 'The column to sort by, with - in front for the largest first. What is not known stands last. Not given: by name. organization is that of the first address'
+          schema: {type: string, enum: [name, -name, organization, -organization, bytes_day, -bytes_day, source, -source, changed_at, -changed_at]}
+        - {name: site, in: query, description: 'With an address at this site. 0: with one in no known site, or with no address at all', schema: {type: integer, format: int64}}
+        - {name: organization, in: query, description: 'With an address of this organization. 0: with one of none', schema: {type: integer, format: int64}}
+        - name: public
+          in: query
+          description: >-
+            no: the Internet should reach none of its addresses. yes: it may reach at least one. finding: the Internet reached one that
+            is not marked as public
+          schema: {type: string, enum: ['no', 'yes', finding]}
+        - {name: ended, in: query, description: 'true: only those that have ended. Else those that go on or are still to come', schema: {type: boolean}, example: false}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/EnterpriseServerList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createEnterpriseServer
+      summary: Add a server
+      description: >-
+        409 when another server has the name, or the same address with the same ports at the same time, now or later: the answer names that
+        server. Of older flows the rule decides. flo then
+        counts the days again that still have flow records.
+      tags: [addresses]
+      x-role: operator
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/EnterpriseServerInput'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/EnterpriseServer'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /enterprise-servers/sites:
+    get:
+      operationId: listServerSites
+      summary: How many servers each site has
+      description: >-
+        The lines of the list by site: each site with a server, by the order of their codes, and last the servers with an address in no known site or
+        with none at all. A server with addresses at two sites counts at both. total is the number of lines.
+      tags: [addresses]
+      x-role: read-only
+      parameters:
+        - name: find
+          in: query
+          description: 'A part of a name or a note, an address or a range, or what flo knows of an address: its organization, label, function or tags'
+          schema: {type: string, maxLength: 200}
+          example: payroll
+        - name: public
+          in: query
+          description: >-
+            no: the Internet should reach none of its addresses. yes: it may reach at least one. finding: the Internet reached one that
+            is not marked as public
+          schema: {type: string, enum: ['no', 'yes', finding]}
+        - {name: ended, in: query, description: 'true: only those that have ended. Else those that go on or are still to come', schema: {type: boolean}, example: false}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/ServerSiteList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /enterprise-servers/{id}:
+    get:
+      operationId: getEnterpriseServer
+      summary: Read a server
+      tags: [addresses]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/EnterpriseServer'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
     put:
-      operationId: updatePublishedServer
-      summary: Change a published server
+      operationId: updateEnterpriseServer
+      summary: Change a server
+      description: >-
+        The body is the whole server: an entry that is not in it goes. A public address that goes is ended and not deleted, because older flows
+        keep it. 409 as at POST. A time in to ends the server.
       tags: [addresses]
       x-role: operator
       parameters:
         - {$ref: '#/components/parameters/Id'}
         - {$ref: '#/components/parameters/Revision'}
         - {$ref: '#/components/parameters/DryRun'}
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/PublishedServerInput'}}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/EnterpriseServerInput'}}}}
       responses:
-        '200':
-          description: Done
-          content: {application/json: {schema: {$ref: '#/components/schemas/PublishedServer'}}}
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/EnterpriseServer'}}}}
         '202':
           description: 'With dry_run: nothing is saved. What it would do'
           content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
@@ -521,9 +600,11 @@ paths:
         '422': {$ref: '#/components/responses/Error422'}
         default: {$ref: '#/components/responses/ErrorOther'}
     delete:
-      operationId: deletePublishedServer
-      summary: Delete a published server
-      description: Refused with 409 while something uses it. The answer names what does.
+      operationId: deleteEnterpriseServer
+      summary: Delete a server
+      description: >-
+        Its public addresses go too. Refused with 409 while something uses it, such as a dashboard or an alert rule: the answer names what does.
+        To keep its traffic under its name, end it in place of this.
       tags: [addresses]
       x-role: admin
       parameters:
@@ -536,6 +617,32 @@ paths:
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
         '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /enterprise-servers/{id}/page:
+    post:
+      operationId: getEnterpriseServerPage
+      summary: Who uses this server, and what does it need?
+      description: 'As /servers/{address}, for all of its addresses together. A client that used two of them counts once'
+      tags: [addresses]
+      x-role: read-only
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Focus'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/EnterpriseServerPage'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
   /host-names:
@@ -874,6 +981,7 @@ components:
             - organizations
             - labels
             - published-servers
+            - servers
             - hosts
             - hirdir
             - palo-alto
@@ -989,6 +1097,7 @@ components:
           properties:
             revision: {type: integer, format: int64, example: 3}
             site: {$ref: '#/components/schemas/Ref'}
+            server: {allOf: [{$ref: '#/components/schemas/Ref'}], description: 'The enterprise server that it belongs to. Missing: none, such as after that server was deleted'}
             source: {type: string, example: csv}
           required: [revision, source]
 
@@ -1000,6 +1109,153 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/PublishedServer'}}
         total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
         next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    EnterpriseServerInput:
+      type: object
+      description: 'A server: a name for addresses and ports inside the enterprise. Its form saves all of it at once.'
+      properties:
+        name: {type: string, maxLength: 120, description: 'No two servers have the same one, in any case of its letters', example: Payroll}
+        note: {type: string, maxLength: 500, example: Ask the finance team before a change}
+        from: {type: string, format: date-time, description: 'Its entries hold for flows that begin from then on. Missing: always'}
+        to: {type: string, format: date-time, description: 'And before then. A server that has ended keeps its older traffic. Missing: it goes on'}
+        entries: {type: array, items: {$ref: '#/components/schemas/ServerEntryInput'}, maxItems: 5000}
+      required: [name, entries]
+
+    ServerEntryInput:
+      type: object
+      description: >-
+        One address or range of a server. A flow belongs to the smallest range that holds the address. In that range an entry with the port of
+        the flow wins over one without ports, and that one over one without a protocol.
+      properties:
+        range: {type: string, maxLength: 100, description: 'One address or a range, IPv4 or IPv6. For other, one address', example: 192.0.2.20}
+        protocol: {type: integer, format: int64, minimum: 0, maximum: 255, description: '6 is TCP, and 17 is UDP. 0: any. For other: not 0', example: 6}
+        ports:
+          type: array
+          items: {$ref: '#/components/schemas/PortSpan'}
+          maxItems: 50
+          description: 'Those of the server, for a protocol that has ports. Empty or missing: all. For other: one port, or all'
+        public:
+          type: string
+          enum: ['no', same, other]
+          description: >-
+            How the Internet reaches it. no: it should not. same: at this address, without NAT. other: at public_address, through NAT
+          example: 'no'
+        public_address: {type: string, maxLength: 45, description: 'Only for other, and needed there', example: ''}
+        public_port: {type: integer, format: int64, minimum: 0, maximum: 65535, description: 'Only for other. 0: all, as for ports', example: 0}
+      required: [range, protocol, public]
+
+    PortSpan:
+      type: object
+      description: Some ports in a row, both ends included. For a single one, from and to are the same.
+      properties:
+        from: {type: integer, format: int64, minimum: 1, maximum: 65535, example: 8000}
+        to: {type: integer, format: int64, minimum: 1, maximum: 65535, example: 8100}
+      required: [from, to]
+
+    ServerEntry:
+      description: >-
+        ServerEntryInput as stored, with what flo knows of the address. That comes from the ranges and the names of now, and nobody types it
+        here. For a range it is what holds for all of it.
+      allOf:
+        - {$ref: '#/components/schemas/ServerEntryInput'}
+        - type: object
+          properties:
+            source: {type: string, description: 'Which system it comes from, in the words of source of the server', example: flo}
+            site: {$ref: '#/components/schemas/Ref'}
+            organization:
+              allOf: [{$ref: '#/components/schemas/Ref'}]
+              description: 'Missing: none. So are label, function and host_name'
+            label: {$ref: '#/components/schemas/Ref'}
+            function: {type: string, example: servers}
+            tags: {type: object, additionalProperties: {type: string}, example: {env: prod}}
+            class: {type: string, description: A read-only account never sees threat or watched, example: internal}
+            host_name: {type: string, example: payroll01.example.com}
+          required: [source, site, tags, class]
+
+    EnterpriseServer:
+      type: object
+      description: EnterpriseServerInput as stored.
+      properties:
+        id: {type: integer, format: int64, description: 'Its number in the tables of traffic. Never used again', example: 101}
+        revision: {type: integer, format: int64, description: For the next change, example: 3}
+        name: {type: string, example: Payroll}
+        slug: {type: string, description: 'For the search box: server:payroll', example: payroll}
+        note: {type: string, example: Ask the finance team before a change}
+        from: {type: string, format: date-time, description: 'Missing: always'}
+        to: {type: string, format: date-time, description: 'Missing: it goes on'}
+        entries:
+          type: array
+          items: {$ref: '#/components/schemas/ServerEntry'}
+          description: Also the public addresses that a file or a firewall brought. A public address that has ended is not here
+        source:
+          type: string
+          description: 'Which system it comes from: flo (somebody typed it), csv or palo-alto. More can come, such as hirdir and infoblox'
+          example: flo
+        changed_at: {type: string, format: date-time, example: '2026-12-20T14:00:00Z'}
+        updated_by: {type: string, description: Shown name of the person who changed it last, example: Example Operator}
+        bytes_day:
+          type: number
+          format: double
+          nullable: true
+          description: 'Its traffic of the past day, in and out together. What two of its addresses exchange counts once. null: not counted yet, or the flow database does not answer'
+          example: 81234567890
+        counted_since:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'The traffic before this moment is not known, and that is not zero. null: nothing is counted yet'
+          example: '2026-12-16T00:00:00Z'
+        counting:
+          type: boolean
+          description: >-
+            flo counts the stored days, for the first time or again after a change of a server. Until it is done, an amount can be missing, or be that of before the change
+          example: false
+        reached:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            How many Internet clients of the past day began a connection to an entry that is not public, and got through. Above 0 it is a
+            finding. null: not known
+          example: 0
+      required: [id, revision, name, slug, entries, source, changed_at, bytes_day, counted_since, counting, reached]
+
+    EnterpriseServerList:
+      type: object
+      description: A page of EnterpriseServer.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/EnterpriseServer'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    ServerSiteLine:
+      type: object
+      description: ''
+      properties:
+        site:
+          allOf: [{$ref: '#/components/schemas/Ref'}]
+          description: 'Its id is a value for the filter site of the list. 0: no known site'
+        servers: {type: integer, format: int64, description: That have an address there, example: 12}
+        bytes_day: {type: number, format: double, nullable: true, description: 'Traffic of the past day at this site, of all of them. What two of them exchange counts once. null: as at EnterpriseServer', example: 912345678901}
+      required: [site, servers, bytes_day]
+
+    ServerSiteList:
+      type: object
+      description: All lines, and never a page of them.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ServerSiteLine'}, maxItems: 1000}
+        total: {type: integer, format: int64, example: 1}
+
+    EnterpriseServerPage:
+      description: As ServerPage, for a server with all of its addresses.
+      allOf:
+        - type: object
+          properties:
+            server: {$ref: '#/components/schemas/EnterpriseServer'}
+          required: [server]
+        - {$ref: '#/components/schemas/ServerFigures'}
 
     HostNameInput:
       type: object

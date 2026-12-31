@@ -97,7 +97,11 @@ components:
         One published server in the time in which it was published. Bytes are in and out together, of traffic with outside
         addresses only
       properties:
-        server: {$ref: '#/components/schemas/PublishedServer'}
+        server:
+          allOf: [{$ref: '#/components/schemas/PublishedServer'}]
+          description: >-
+            An id below 0: no published server, but an entry of an enterprise server that is public at its own address. Both of its addresses are then
+            the same one, or a range
         outside_bytes:
           type: number
           format: double

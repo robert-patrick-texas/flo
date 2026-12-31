@@ -253,8 +253,10 @@ components:
         name: {type: string, maxLength: 120, example: Circuit nearly full}
         kind:
           type: string
-          enum: [traffic, unusual, circuit, router, contact, fan-out]
-          description: contact is about watched and threat ranges
+          enum: [traffic, unusual, circuit, router, contact, fan-out, reached]
+          description: >-
+            contact is about watched and threat ranges. reached: the Internet reached a server that is not marked as public. It needs no
+            field of content
           example: circuit
         severity: {type: string, enum: [warning, critical], example: warning}
         content: {$ref: '#/components/schemas/RuleContent'}

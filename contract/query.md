@@ -26,7 +26,7 @@ source is near. **In** means that the destination is near.
 | Selection | Near end |
 |---|---|
 | Names a site, region or kind of site without an end | The end in that place |
-| Else names a host or address, else a label, else an organization, else a range | The end that matches |
+| Else names a host or address, else a server, else a label, else an organization, else a range | The end that matches |
 | Names `near.` or `far.` | As it says |
 | Nothing | The end with the higher rank: field site, then data center or gateway, then an enterprise address with no known site, then outside, then none (multicast) |
 
@@ -36,6 +36,7 @@ source is near. **In** means that the destination is near.
   `hosts` looks from both ends: see Numbers.
 - **A row of a ranking can be lower than the page of the same thing.** Traffic from S01 to S02 stands in the row of S01 only.
   Select S02, and it is there too, as in. So by what came in, a data center stands low. The rankings say so where nothing is selected.
+  A list of hosts, of sites or of servers asks with `both_ends` instead: see below.
 - **Beside a term for a site or a region, `site` and `near.site` differ.** With the region West, `site:S02` and `far.site:S02` also
   match the traffic from S01 to S02. For the traffic inside S02 alone, ask for `near.site:S02` and `far.site:S02`.
 - **In a ranking by `conversation`** the left end of the row is near where both could be, as in the search `a <-> b`. So both
@@ -53,6 +54,20 @@ source is near. **In** means that the destination is near.
   joined from the records: each direction of a conversation once, from the router that saw the most of it. Only in and out follow
   the interface: near and far follow the table above. In a ranking of ends by the number of `hosts`, in and out are those of the end,
   and not of the interface: see Numbers.
+
+**Lists of hosts, of sites and of servers: `both_ends`** (D-77). A person who reads "Busiest hosts" expects each one with all of its own traffic. So `/query`
+takes `both_ends` for the kind `ranking` with `near.host`, `near.site` or `near.server` alone in `group_by`. Any other question with it is refused with 422. The
+rule holds where nothing in the selection says which end is near, by the table above:
+
+- **A flow stands in the row of each of its ends,** as out of its source and as in to its destination. In and out are those of the host, the site or the
+  server, in the view `interface` too. Traffic inside one site, or between two addresses of one server, counts once for it, as out.
+- **Only ends in the enterprise have a row.** The Internet and multicast have none. "Site not known" has one. In a list of servers, what has no server has no
+  row: it is in `total` alone.
+- It holds for every measure, for `trend`, and for the other period of `compare`.
+- **`both_ends` in the answer is true then.** Where the selection does say which end is near, the rows are the same as without it, and the answer says
+  false.
+- So the row of a host, a site or a server is the number on its own page. Parts of a whole do not ask in this way: shares, stacked series, a Sankey, a heatmap and
+  what changed.
 
 ## The selection
 
@@ -81,6 +96,7 @@ comes from the flow records, and reaches back only as far as they are kept. *Par
 | `as` | AS number | yes | | Of an outside address |
 | `host` | Address | yes | yes | One address. `host_5m` answers for enterprise hosts at the near end |
 | `address` | Address, prefix or host name | yes | yes | Only in a term. A prefix that is a known range needs no records |
+| `server` | ID | yes | | The enterprise server of the address, by the entries of now. 0 in an answer: none. A term cannot select that. In `group_by` it goes only with the time, `site`, `app` and `initiator`: see [Servers](#servers) |
 | `port` | Number | yes | yes | |
 | `app` | ID | | | Application category. 1 is Unclassified |
 | `tag` | ID | | yes | A flow can have several, so rows can add up to more than the total |
@@ -128,6 +144,7 @@ The query layer chooses, and `info.resolution` says what it read. The first one 
 | `outside` | `counted` (mark 1) | the same. Only where a term holds the question to traffic with an end of scope `internet` |
 | `range_pair` | `counted` | site, region, kind of site, app, initiator, range, label, organization, group, provider, scope, class |
 | `host_5m` | `counted` | host as a near end, with site. Only without an application, and not beside a site, region or kind of site without an end. A host whose range is newer than the period comes from the records up to then |
+| `server` | `counted` | server, with site, region, kind of site, app, initiator. Only where a term or `group_by` names a server |
 | `interface` | `interface` | router, interface, role, circuit, carrier, app, dscp |
 | `flow` | all | everything |
 
@@ -143,6 +160,10 @@ there under no list. While there is such a range, a question about lists is answ
 selected, the row whose `site` has a higher rank than its `far_site`, and for the same rank the one with direction out. With
 sites selected, the row whose `site` is one of them, and when `far_site` is one too, only direction out. `total` comes from
 `site_pair`. What has no enterprise host at its near end is in `rest`.
+
+**`server` has two rows for a flow between two servers,** one for each end, and none for a flow without one. Each row names the server and the site of both ends, so
+the query layer keeps one of the two and then finds the near end as in `site_pair`. [`0505_servers.sql`](clickhouse/0505_servers.sql) says which one it keeps. In
+`group_by` without `both_ends`, the row "no server" (0) is the total of `site_pair` less the rows of the servers.
 
 A period that does not begin or end at a step of its table takes its ends from a finer table that is still kept. When
 there is none, flo reads whole steps, and `info.from` and `info.to` say which period it read. So a total is never of
@@ -169,6 +190,27 @@ start of the oldest day on.
 For a period up to 3 days the steps are the finest ones of the table: minutes for `site_pair` and `interface`, 5 minutes for
 the others. Beyond that they are hours, or the next ones that are still kept.
 
+### Servers
+
+An enterprise server is a name for addresses and ports. **Each end of a flow belongs to one at most:** the smallest range that holds the address wins, and in it
+the entry with the port. `internal/servers` has the rule, and nobody writes it a second time. The port is that of the server's own end.
+
+- **`flo-worker` counts by server, 1 to 2 minutes after the flows are stored** (`server_5m`, `server_1h`). `server_counted` says how far it is.
+- **A term `server` alone is up to date:** flo takes the newest batches from the flow records, by the addresses of the server
+  (`Table.Pieces`). [`0505_servers.sql`](clickhouse/0505_servers.sql) says how the two join, so that no flow counts twice and none is missing.
+- **A question that groups by server ends at the last whole 5 minutes that are counted,** and `info.to` says so. So does one that only leaves a server out. What a
+  router sends late stands under "no server" until it is counted, a minute or two.
+- **A term `server` goes with every field and every view.** Where the table does not have the other fields, the flow records answer, as far back as they are kept. In
+  the view `outside` a server has only its addresses that pass without NAT.
+- **In `group_by`, `server` stands once, in the view `counted`,** and beside it only `site`, `app`, `initiator`, `hour` and `weekday`. The selection
+  may then have these, `server`, `region` and `site_kind`. The measure `hosts` does not go with it. All else is refused with 422.
+- **What is not counted is never zero.** The traffic of a server is known from its `counted_since` on: `info.from` says so, and a note gives the reason. Where
+  the question has several servers, it begins with the one that was counted first, and a note names the others with their moments. In the row of a server that is
+  counted later than the period begins, an amount or a point of 0 from before that is null. Both amounts of the other period are null when the counting began after
+  the start of that period. When nothing is counted yet, a question for some servers is answered from the flow records, as far back as they are kept, and one that
+  groups by server is refused in words.
+- **The days that still have flow records follow the servers of now.** After a change flo counts them again. Older time stays as it was counted.
+
 ### Range numbers
 
 A stored flow carries the number of the range that was the smallest one on arrival. So the numbers of a range are its own; those
@@ -180,8 +222,11 @@ comes from the range around it, and a note says so.
 
 ## Numbers
 
-- `rows` and `rest` add up to `total`, but for `tag`, for `hosts`, because different hosts cannot be added, and for a rate by
+- `rows` and `rest` add up to `total`, but for `tag`, for `hosts`, because different hosts cannot be added, with `both_ends`, and for a rate by
   `hour` or `weekday`. An export says how much is in no row of its file.
+- **With `both_ends` in the answer, `rows` and `rest` add up to more than `total`:** what two hosts or two sites exchange is in the rows of both. `total` counts
+  each flow once, as always. In a list of servers they can also add up to less, because the traffic without a server is in `total` alone. `rest` is the sum of
+  the other rows by the same rule, and never `total` less the rows. Every page and command that shows such a list says so.
 - **Two periods compare over the same length.** Where one of them has only whole hours or minutes left, both are cut to the whole
   steps in them, and a note says so. Where that is not possible, the answer is incomplete. A rate compares anyhow.
 - A rate of in is over `info.seconds_in`, and one of out over `info.seconds_out`: the minutes whose coverage in that direction is
@@ -274,11 +319,12 @@ Words are joined by "and". Upper and lower case are the same.
 | Type | Means |
 |---|---|
 | `192.0.2.77`, `192.0.2.0/24`, `2001:db8:42::/48` | That address or range, at either end |
-| `s01-ws-149` | A site, a router or a host with exactly this name. Then a label, application, region, group, organization, provider, circuit or tag with this name. Then the hosts whose names begin with the word |
+| `s01-ws-149` | A site, a router or a host with exactly this name. Then a label, application, region, group, organization, provider, circuit, tag or server with this name. Then the hosts whose names begin with the word |
 | `S01 backup` | The one thing with exactly this name of several words, such as a circuit. Without one, each word by itself |
 | `S01`, `site:S01`, `site:S01,S02` | A site, or one of two |
 | `far.site:DC1` | The far end is there |
 | `region:west` `router:s01-wan-r01` `interface:s01-wan-r01:Te0/0/0` `circuit:"S01 main"` | By name. Quotes hold a name with spaces. Two quote signs inside quotes are one that belongs to the name |
+| `server:payroll` | An enterprise server, by its slug. `far.server:payroll` for the far end |
 | `label:contractors` `org:ops-field` `group:internet-business` `app:voice-and-video` `tag:teams-unmarked` `provider:microsoft-365` | By slug: small letters, and a dash for all else |
 | `port 445`, `port:445`, `tcp/443`, `udp`, `dscp:46`, `dscp:EF`, `as:64500` | |
 | `threat`, `watched`, `extranet`, `internal`, `internet` | A class. The first two need an operator |

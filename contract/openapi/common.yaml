@@ -62,7 +62,7 @@ components:
           maxLength: 32
           description: >-
             site, router, interface, label, group, category, tag, organization, dashboard, host,
-            server, circuit, range, provider, alert_rule
+            server (an enterprise server, by its number), circuit, range, provider, alert_rule
           example: site
         id: {type: string, maxLength: 64, description: 'Its ID, or the address of a host', example: '101'}
         name: {type: string, example: S01}

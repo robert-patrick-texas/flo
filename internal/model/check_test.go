@@ -36,6 +36,18 @@ func TestCheck(t *testing.T) {
 		{"threat, as a reader", ReadOnly, Question{Terms: is("far.class", "extranet", "threat")}, "refused"},
 		{"threat, as an operator", Operator, Question{Terms: is("far.class", "threat")}, ""},
 		{"extranet, as a reader", ReadOnly, Question{Terms: is("far.class", "extranet")}, ""},
+		{"a server with anything", ReadOnly, Question{View: apitypes.QueryViewOutside, Terms: is("server", "101"), GroupBy: []string{"far.host", "port"}}, ""},
+		{"no server, as a term", ReadOnly, Question{View: apitypes.QueryViewCounted, Terms: is("near.server", "0")}, "not_possible"},
+		{"by server, site and application, in a region", ReadOnly, Question{View: apitypes.QueryViewCounted, Terms: is("region", "101"), GroupBy: []string{"server", "far.site", "app"}}, ""},
+		{"by server and host", ReadOnly, Question{View: apitypes.QueryViewCounted, GroupBy: []string{"near.server", "far.host"}}, "not_possible"},
+		{"server to server", ReadOnly, Question{View: apitypes.QueryViewCounted, GroupBy: []string{"near.server", "far.server"}}, "not_possible"},
+		{"by server, for one port", ReadOnly, Question{View: apitypes.QueryViewCounted, Terms: is("port", "443"), GroupBy: []string{"server"}}, "not_possible"},
+		{"by server, on a router", ReadOnly, Question{View: apitypes.QueryViewInterface, Terms: is("router", "301"), GroupBy: []string{"server"}}, "not_possible"},
+		{"hosts with all of their traffic", ReadOnly, Question{View: apitypes.QueryViewCounted, Kind: apitypes.QueryKindRanking, GroupBy: []string{"near.host"}, BothEnds: true}, ""},
+		{"servers with all of their traffic", ReadOnly, Question{View: apitypes.QueryViewCounted, Kind: apitypes.QueryKindRanking, GroupBy: []string{"near.server"}, BothEnds: true}, ""},
+		{"servers by the number of hosts", ReadOnly, Question{View: apitypes.QueryViewCounted, Measure: apitypes.MeasureHosts, GroupBy: []string{"near.server"}}, "not_possible"},
+		{"sites with all of their traffic, over time", ReadOnly, Question{View: apitypes.QueryViewCounted, Kind: apitypes.QueryKindSeries, GroupBy: []string{"near.site"}, BothEnds: true}, "not_possible"},
+		{"applications with all of their traffic", ReadOnly, Question{View: apitypes.QueryViewCounted, Kind: apitypes.QueryKindRanking, GroupBy: []string{"app"}, BothEnds: true}, "not_possible"},
 	} {
 		var p apitypes.Problem
 		if err := (Viewer{Role: c.role}).Check(c.q); err != nil && !errors.As(err, &p) {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/servers"
 )
 
 // Settings is a SettingsSource that always gives the same settings.
@@ -75,6 +76,10 @@ type Directory struct {
 	Given map[netip.Addr]bool // of Hosts: the names that somebody gave
 	AS    map[uint32]string
 	Rows  []model.SourceRange
+
+	Table   servers.Table // the enterprise servers. The zero value: none
+	Changes uint64        // the number that Servers gives beside them
+	Named   []servers.Server
 }
 
 func (d Directory) HostNames(context.Context, []netip.Addr) (map[netip.Addr]string, error) {
@@ -99,6 +104,12 @@ func (d Directory) ASNames(context.Context, []uint32) (map[uint32]string, error)
 func (d Directory) Covering(_ context.Context, a netip.Addr) ([]model.SourceRange, error) {
 	return slices.DeleteFunc(slices.Clone(d.Rows), func(r model.SourceRange) bool { return !r.Prefix.Contains(a) }), nil
 }
+
+func (d Directory) Servers(context.Context) (*servers.Table, uint64, error) {
+	return &d.Table, d.Changes, nil
+}
+
+func (d Directory) ServerNames(context.Context) ([]servers.Server, error) { return d.Named, nil }
 
 // Importer gives a fixed Import.
 type Importer struct {

@@ -36,6 +36,7 @@ var Fields = []Field{
 	{Name: "as", Kind: FieldNumber, Ends: true, Group: true, Select: true},
 	{Name: "host", Kind: FieldText, Ends: true, Group: true, Select: true},
 	{Name: "address", Kind: FieldText, Ends: true, Select: true},
+	{Name: "server", Kind: FieldID, Ends: true, Group: true, Select: true}, // in group_by only beside serverBeside
 	{Name: "port", Kind: FieldNumber, Ends: true, Group: true, Select: true},
 	{Name: "app", Kind: FieldID, Group: true, Select: true},
 	{Name: "tag", Kind: FieldID, Group: true, Select: true},

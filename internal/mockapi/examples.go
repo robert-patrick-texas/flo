@@ -91,6 +91,9 @@ func (m *mock) list(page map[string]any, operation string, r *http.Request, s sc
 		}
 	}
 	query := r.URL.Query()
+	if operation == "listEnterpriseServers" {
+		items = slices.DeleteFunc(items, func(v any) bool { return !chosen(v.(map[string]any), query) })
+	}
 	if find := strings.ToLower(query.Get("find")); find != "" {
 		items = slices.DeleteFunc(items, func(v any) bool {
 			text, _ := json.Marshal(v)
@@ -179,6 +182,8 @@ func (m *mock) rows(operation string) []map[string]any {
 		}
 	case "listDashboards", "listTemplates":
 		return m.dashboards(operation)
+	case "listEnterpriseServers", "listServerSites":
+		return servers(operation)
 	case "listLabels":
 		for _, x := range n.Labels {
 			add(map[string]any{"id": x.ID, "name": x.Name, "slug": x.Slug})

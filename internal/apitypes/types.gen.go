@@ -69,6 +69,7 @@ const (
 	AlertRuleKindCircuit AlertRuleKind = "circuit"
 	AlertRuleKindContact AlertRuleKind = "contact"
 	AlertRuleKindFanOut  AlertRuleKind = "fan-out"
+	AlertRuleKindReached AlertRuleKind = "reached"
 	AlertRuleKindRouter  AlertRuleKind = "router"
 	AlertRuleKindTraffic AlertRuleKind = "traffic"
 	AlertRuleKindUnusual AlertRuleKind = "unusual"
@@ -82,6 +83,8 @@ func (e AlertRuleKind) Valid() bool {
 	case AlertRuleKindContact:
 		return true
 	case AlertRuleKindFanOut:
+		return true
+	case AlertRuleKindReached:
 		return true
 	case AlertRuleKindRouter:
 		return true
@@ -117,6 +120,7 @@ const (
 	AlertRuleInputKindCircuit AlertRuleInputKind = "circuit"
 	AlertRuleInputKindContact AlertRuleInputKind = "contact"
 	AlertRuleInputKindFanOut  AlertRuleInputKind = "fan-out"
+	AlertRuleInputKindReached AlertRuleInputKind = "reached"
 	AlertRuleInputKindRouter  AlertRuleInputKind = "router"
 	AlertRuleInputKindTraffic AlertRuleInputKind = "traffic"
 	AlertRuleInputKindUnusual AlertRuleInputKind = "unusual"
@@ -130,6 +134,8 @@ func (e AlertRuleInputKind) Valid() bool {
 	case AlertRuleInputKindContact:
 		return true
 	case AlertRuleInputKindFanOut:
+		return true
+	case AlertRuleInputKindReached:
 		return true
 	case AlertRuleInputKindRouter:
 		return true
@@ -838,6 +844,7 @@ const (
 	ImportInputKindPublishedServers ImportInputKind = "published-servers"
 	ImportInputKindRanges           ImportInputKind = "ranges"
 	ImportInputKindRouters          ImportInputKind = "routers"
+	ImportInputKindServers          ImportInputKind = "servers"
 	ImportInputKindSites            ImportInputKind = "sites"
 )
 
@@ -863,6 +870,8 @@ func (e ImportInputKind) Valid() bool {
 	case ImportInputKindRanges:
 		return true
 	case ImportInputKindRouters:
+		return true
+	case ImportInputKindServers:
 		return true
 	case ImportInputKindSites:
 		return true
@@ -1735,6 +1744,48 @@ func (e SenderFormat) Valid() bool {
 	}
 }
 
+// Defines values for ServerEntryPublic.
+const (
+	ServerEntryPublicNo    ServerEntryPublic = "no"
+	ServerEntryPublicOther ServerEntryPublic = "other"
+	ServerEntryPublicSame  ServerEntryPublic = "same"
+)
+
+// Valid indicates whether the value is a known member of the ServerEntryPublic enum.
+func (e ServerEntryPublic) Valid() bool {
+	switch e {
+	case ServerEntryPublicNo:
+		return true
+	case ServerEntryPublicOther:
+		return true
+	case ServerEntryPublicSame:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServerEntryInputPublic.
+const (
+	ServerEntryInputPublicNo    ServerEntryInputPublic = "no"
+	ServerEntryInputPublicOther ServerEntryInputPublic = "other"
+	ServerEntryInputPublicSame  ServerEntryInputPublic = "same"
+)
+
+// Valid indicates whether the value is a known member of the ServerEntryInputPublic enum.
+func (e ServerEntryInputPublic) Valid() bool {
+	switch e {
+	case ServerEntryInputPublicNo:
+		return true
+	case ServerEntryInputPublicOther:
+		return true
+	case ServerEntryInputPublicSame:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServerJoinedState.
 const (
 	ServerJoinedStateBoth        ServerJoinedState = "both"
@@ -2122,6 +2173,48 @@ func (e TokenInputKind) Valid() bool {
 	case TokenInputKindDisplay:
 		return true
 	case TokenInputKindService:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TopTalkersQueryBy.
+const (
+	TopTalkersQueryByApp  TopTalkersQueryBy = "app"
+	TopTalkersQueryByHost TopTalkersQueryBy = "host"
+	TopTalkersQueryBySite TopTalkersQueryBy = "site"
+)
+
+// Valid indicates whether the value is a known member of the TopTalkersQueryBy enum.
+func (e TopTalkersQueryBy) Valid() bool {
+	switch e {
+	case TopTalkersQueryByApp:
+		return true
+	case TopTalkersQueryByHost:
+		return true
+	case TopTalkersQueryBySite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TopTalkersQueryDirection.
+const (
+	TopTalkersQueryDirectionBoth TopTalkersQueryDirection = "both"
+	TopTalkersQueryDirectionIn   TopTalkersQueryDirection = "in"
+	TopTalkersQueryDirectionOut  TopTalkersQueryDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the TopTalkersQueryDirection enum.
+func (e TopTalkersQueryDirection) Valid() bool {
+	switch e {
+	case TopTalkersQueryDirectionBoth:
+		return true
+	case TopTalkersQueryDirectionIn:
+		return true
+	case TopTalkersQueryDirectionOut:
 		return true
 	default:
 		return false
@@ -2614,6 +2707,90 @@ func (e ListDashboardsParamsOf) Valid() bool {
 	case ListDashboardsParamsOfMe:
 		return true
 	case ListDashboardsParamsOfShared:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListEnterpriseServersParamsOrder.
+const (
+	ListEnterpriseServersParamsOrderBytesDay          ListEnterpriseServersParamsOrder = "bytes_day"
+	ListEnterpriseServersParamsOrderChangedAt         ListEnterpriseServersParamsOrder = "changed_at"
+	ListEnterpriseServersParamsOrderMinusBytesDay     ListEnterpriseServersParamsOrder = "-bytes_day"
+	ListEnterpriseServersParamsOrderMinusChangedAt    ListEnterpriseServersParamsOrder = "-changed_at"
+	ListEnterpriseServersParamsOrderMinusName         ListEnterpriseServersParamsOrder = "-name"
+	ListEnterpriseServersParamsOrderMinusOrganization ListEnterpriseServersParamsOrder = "-organization"
+	ListEnterpriseServersParamsOrderMinusSource       ListEnterpriseServersParamsOrder = "-source"
+	ListEnterpriseServersParamsOrderName              ListEnterpriseServersParamsOrder = "name"
+	ListEnterpriseServersParamsOrderOrganization      ListEnterpriseServersParamsOrder = "organization"
+	ListEnterpriseServersParamsOrderSource            ListEnterpriseServersParamsOrder = "source"
+)
+
+// Valid indicates whether the value is a known member of the ListEnterpriseServersParamsOrder enum.
+func (e ListEnterpriseServersParamsOrder) Valid() bool {
+	switch e {
+	case ListEnterpriseServersParamsOrderBytesDay:
+		return true
+	case ListEnterpriseServersParamsOrderChangedAt:
+		return true
+	case ListEnterpriseServersParamsOrderMinusBytesDay:
+		return true
+	case ListEnterpriseServersParamsOrderMinusChangedAt:
+		return true
+	case ListEnterpriseServersParamsOrderMinusName:
+		return true
+	case ListEnterpriseServersParamsOrderMinusOrganization:
+		return true
+	case ListEnterpriseServersParamsOrderMinusSource:
+		return true
+	case ListEnterpriseServersParamsOrderName:
+		return true
+	case ListEnterpriseServersParamsOrderOrganization:
+		return true
+	case ListEnterpriseServersParamsOrderSource:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListEnterpriseServersParamsPublic.
+const (
+	ListEnterpriseServersParamsPublicFinding ListEnterpriseServersParamsPublic = "finding"
+	ListEnterpriseServersParamsPublicNo      ListEnterpriseServersParamsPublic = "no"
+	ListEnterpriseServersParamsPublicYes     ListEnterpriseServersParamsPublic = "yes"
+)
+
+// Valid indicates whether the value is a known member of the ListEnterpriseServersParamsPublic enum.
+func (e ListEnterpriseServersParamsPublic) Valid() bool {
+	switch e {
+	case ListEnterpriseServersParamsPublicFinding:
+		return true
+	case ListEnterpriseServersParamsPublicNo:
+		return true
+	case ListEnterpriseServersParamsPublicYes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListServerSitesParamsPublic.
+const (
+	ListServerSitesParamsPublicFinding ListServerSitesParamsPublic = "finding"
+	ListServerSitesParamsPublicNo      ListServerSitesParamsPublic = "no"
+	ListServerSitesParamsPublicYes     ListServerSitesParamsPublic = "yes"
+)
+
+// Valid indicates whether the value is a known member of the ListServerSitesParamsPublic enum.
+func (e ListServerSitesParamsPublic) Valid() bool {
+	switch e {
+	case ListServerSitesParamsPublicFinding:
+		return true
+	case ListServerSitesParamsPublicNo:
+		return true
+	case ListServerSitesParamsPublicYes:
 		return true
 	default:
 		return false
@@ -3527,6 +3704,9 @@ type AddressExplained struct {
 	// Scope Example: private
 	Scope string `json:"scope"`
 
+	// Server The enterprise server that has this address now, whatever the port. Missing: none
+	Server Ref `json:"server,omitempty,omitzero"`
+
 	// Site A thing with its name, so that a page can link to it.
 	Site Ref `json:"site"`
 }
@@ -3672,7 +3852,7 @@ type AlertRule struct {
 	// InWords Example: When a circuit is over 90% of its rate for 5 minutes
 	InWords string `json:"in_words"`
 
-	// Kind contact is about watched and threat ranges
+	// Kind contact is about watched and threat ranges. reached: the Internet reached a server that is not marked as public. It needs no field of content
 	//
 	// Example: circuit
 	Kind AlertRuleKind `json:"kind"`
@@ -3711,7 +3891,7 @@ type AlertRule struct {
 	UpdatedBy string `json:"updated_by,omitempty,omitzero"`
 }
 
-// AlertRuleKind contact is about watched and threat ranges
+// AlertRuleKind contact is about watched and threat ranges. reached: the Internet reached a server that is not marked as public. It needs no field of content
 //
 // Example: circuit
 type AlertRuleKind string
@@ -3729,7 +3909,7 @@ type AlertRuleInput struct {
 	// Example: true
 	Enabled bool `json:"enabled"`
 
-	// Kind contact is about watched and threat ranges
+	// Kind contact is about watched and threat ranges. reached: the Internet reached a server that is not marked as public. It needs no field of content
 	//
 	// Example: circuit
 	Kind AlertRuleInputKind `json:"kind"`
@@ -3741,7 +3921,7 @@ type AlertRuleInput struct {
 	Severity AlertRuleInputSeverity `json:"severity"`
 }
 
-// AlertRuleInputKind contact is about watched and threat ranges
+// AlertRuleInputKind contact is about watched and threat ranges. reached: the Internet reached a server that is not marked as public. It needs no field of content
 //
 // Example: circuit
 type AlertRuleInputKind string
@@ -3767,6 +3947,11 @@ type Answer struct {
 	// Before The same about the other period, with compare. A change is not sure when less than 99% of one of the two is covered
 	Before Info `json:"before,omitempty,omitzero"`
 
+	// BothEnds true: each row has all of its own traffic, at both ends of a flow. A flow between two of them is in both rows. false or missing: nobody asked for it, or the selection says which end is near, so it changes nothing
+	//
+	// Example: false
+	BothEnds bool `json:"both_ends,omitempty,omitzero"`
+
 	// Columns group_by again
 	//
 	// Example: ["app"]
@@ -3789,7 +3974,7 @@ type Answer struct {
 	// Example: 60
 	Points int64 `json:"points,omitempty,omitzero"`
 
-	// Rest What the limit cut off. rows and rest add up to total.
+	// Rest What the limit cut off. rows and rest add up to total, but not with both_ends in the answer.
 	Rest Rest `json:"rest"`
 
 	// Rows Without the rest
@@ -4456,6 +4641,11 @@ type Collector struct {
 	// Example: 4100
 	SearchableMs float64 `json:"searchable_ms"`
 
+	// ServersCounted As in Status, for the records of this collector. null: nothing is counted yet
+	//
+	// Example: 2026-12-26T14:58:00Z
+	ServersCounted *time.Time `json:"servers_counted"`
+
 	// Shortened Summaries that flo shortened because of the limit. Not those that only a person shortened
 	//
 	// Example: []
@@ -5106,6 +5296,157 @@ type Effect struct {
 	//
 	// Example: ["The range 192.0.2.64/26 leaves Internet business."]
 	Warnings []string `json:"warnings"`
+}
+
+// EnterpriseServer EnterpriseServerInput as stored.
+type EnterpriseServer struct {
+	// BytesDay Its traffic of the past day, in and out together. What two of its addresses exchange counts once. null: not counted yet, or the flow database does not answer
+	//
+	// Example: 81234567890
+	BytesDay *float64 `json:"bytes_day"`
+
+	// ChangedAt Example: 2026-12-20T14:00:00Z
+	ChangedAt time.Time `json:"changed_at"`
+
+	// CountedSince The traffic before this moment is not known, and that is not zero. null: nothing is counted yet
+	//
+	// Example: 2026-12-16T00:00:00Z
+	CountedSince *time.Time `json:"counted_since"`
+
+	// Counting flo counts the stored days, for the first time or again after a change of a server. Until it is done, an amount can be missing, or be that of before the change
+	//
+	// Example: false
+	Counting bool `json:"counting"`
+
+	// Entries Also the public addresses that a file or a firewall brought. A public address that has ended is not here
+	Entries []ServerEntry `json:"entries"`
+
+	// From Missing: always
+	From time.Time `json:"from,omitempty,omitzero"`
+
+	// Id Its number in the tables of traffic. Never used again
+	//
+	// Example: 101
+	Id int64 `json:"id"`
+
+	// Name Example: Payroll
+	Name string `json:"name"`
+
+	// Note Example: Ask the finance team before a change
+	Note string `json:"note,omitempty,omitzero"`
+
+	// Reached How many Internet clients of the past day began a connection to an entry that is not public, and got through. Above 0 it is a finding. null: not known
+	//
+	// Example: 0
+	Reached *int64 `json:"reached"`
+
+	// Revision For the next change
+	//
+	// Example: 3
+	Revision int64 `json:"revision"`
+
+	// Slug For the search box: server:payroll
+	//
+	// Example: payroll
+	Slug string `json:"slug"`
+
+	// Source Which system it comes from: flo (somebody typed it), csv or palo-alto. More can come, such as hirdir and infoblox
+	//
+	// Example: flo
+	Source string `json:"source"`
+
+	// To Missing: it goes on
+	To time.Time `json:"to,omitempty,omitzero"`
+
+	// UpdatedBy Shown name of the person who changed it last
+	//
+	// Example: Example Operator
+	UpdatedBy string `json:"updated_by,omitempty,omitzero"`
+}
+
+// EnterpriseServerInput A server: a name for addresses and ports inside the enterprise. Its form saves all of it at once.
+type EnterpriseServerInput struct {
+	Entries []ServerEntryInput `json:"entries"`
+
+	// From Its entries hold for flows that begin from then on. Missing: always
+	From time.Time `json:"from,omitempty,omitzero"`
+
+	// Name No two servers have the same one, in any case of its letters
+	//
+	// Example: Payroll
+	Name string `json:"name"`
+
+	// Note Example: Ask the finance team before a change
+	Note string `json:"note,omitempty,omitzero"`
+
+	// To And before then. A server that has ended keeps its older traffic. Missing: it goes on
+	To time.Time `json:"to,omitempty,omitzero"`
+}
+
+// EnterpriseServerList A page of EnterpriseServer.
+type EnterpriseServerList struct {
+	Items []EnterpriseServer `json:"items"`
+
+	// Next Give this as cursor for the next page. Missing on the last one
+	Next string `json:"next,omitempty,omitzero"`
+
+	// Total All that match, not only this page
+	//
+	// Example: 1
+	Total int64 `json:"total"`
+}
+
+// EnterpriseServerPage As ServerPage, for a server with all of its addresses.
+type EnterpriseServerPage struct {
+	// Bytes Traffic of all their conversations with it, both ways together
+	//
+	// Example: 912345678901
+	Bytes *float64 `json:"bytes"`
+
+	// Clients Different enterprise hosts that used it. null: no router reported
+	//
+	// Example: 212
+	Clients *int64 `json:"clients"`
+
+	// Info Stands on every answer that has numbers.
+	Info Info `json:"info"`
+
+	// MoreNeeds There are more than these
+	//
+	// Example: false
+	MoreNeeds bool `json:"more_needs"`
+
+	// MoreServices It offers more than these
+	//
+	// Example: false
+	MoreServices bool `json:"more_services"`
+
+	// Needs What it needs to work: other servers that it starts conversations with
+	Needs []ServiceNeed `json:"needs"`
+
+	// Outage What an outage would touch, in words. "At least" when a part of the traffic is missing
+	//
+	// Example: 212 hosts at 14 sites used it in this period.
+	Outage string `json:"outage"`
+
+	// Outside Different clients outside
+	//
+	// Example: 0
+	Outside *int64 `json:"outside"`
+
+	// Server EnterpriseServerInput as stored.
+	Server EnterpriseServer `json:"server"`
+
+	// Services What it offers, the busiest first
+	Services []ServiceUse `json:"services"`
+
+	// Sites Who uses it, by site
+	Sites []ServerSite `json:"sites"`
+
+	// Unstarted Share of the traffic of this host of which nobody knows who started it, 0 to 1. It is in no list of clients and servers. null: not known
+	//
+	// Example: 0.02
+	Unstarted *Unstarted `json:"unstarted"`
 }
 
 // Export defines model for Export.
@@ -7491,6 +7832,15 @@ type PinInput struct {
 // Example: query
 type PinInputSource string
 
+// PortSpan Some ports in a row, both ends included. For a single one, from and to are the same.
+type PortSpan struct {
+	// From Example: 8000
+	From int64 `json:"from"`
+
+	// To Example: 8100
+	To int64 `json:"to"`
+}
+
 // Problem Every error. title says what happened, and next says what to do about it.
 type Problem struct {
 	// Code Fixed word for programs, such as not_signed_in, wrong_revision, in_use, unknown_name
@@ -7627,6 +7977,9 @@ type PublishedServer struct {
 	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
+	// Server The enterprise server that it belongs to. Missing: none, such as after that server was deleted
+	Server Ref `json:"server,omitempty,omitzero"`
+
 	// ServerAddress Example: 192.0.2.215
 	ServerAddress string `json:"server_address"`
 
@@ -7727,6 +8080,11 @@ type Quality struct {
 
 // Query One question. Its answer has the same shape for a total, a chart over time, a ranking and a matrix.
 type Query struct {
+	// BothEnds Each host, site or server counts with all of its own traffic, and not only where it is the near end. Only for the kind ranking with near.host, near.site or near.server alone in group_by. rows and rest then do not add up to total
+	//
+	// Example: false
+	BothEnds bool `json:"both_ends,omitempty,omitzero"`
+
 	// Compare The other period. Rows then have before_in and before_out.
 	Compare Compare `json:"compare,omitempty,omitzero"`
 
@@ -8108,7 +8466,7 @@ type Ref struct {
 	// Example: 101
 	Id string `json:"id"`
 
-	// Kind site, router, interface, label, group, category, tag, organization, dashboard, host, server, circuit, range, provider, alert_rule
+	// Kind site, router, interface, label, group, category, tag, organization, dashboard, host, server (an enterprise server, by its number), circuit, range, provider, alert_rule
 	//
 	// Example: site
 	Kind string `json:"kind"`
@@ -8189,7 +8547,7 @@ type RegionList struct {
 	Total int64 `json:"total"`
 }
 
-// Rest What the limit cut off. rows and rest add up to total.
+// Rest What the limit cut off. rows and rest add up to total, but not with both_ends in the answer.
 type Rest struct {
 	// Count How many rows
 	//
@@ -8869,6 +9227,156 @@ type SenderList struct {
 	Total int64 `json:"total"`
 }
 
+// ServerEntry ServerEntryInput as stored, with what flo knows of the address. That comes from the ranges and the names of now, and nobody types it here. For a range it is what holds for all of it.
+type ServerEntry struct {
+	// Class A read-only account never sees threat or watched
+	//
+	// Example: internal
+	Class string `json:"class"`
+
+	// Function Example: servers
+	Function string `json:"function,omitempty,omitzero"`
+
+	// HostName Example: payroll01.example.com
+	HostName string `json:"host_name,omitempty,omitzero"`
+
+	// Label A thing with its name, so that a page can link to it.
+	Label Ref `json:"label,omitempty,omitzero"`
+
+	// Organization Missing: none. So are label, function and host_name
+	Organization Ref `json:"organization,omitempty,omitzero"`
+
+	// Ports Those of the server, for a protocol that has ports. Empty or missing: all. For other: one port, or all
+	Ports []PortSpan `json:"ports,omitempty,omitzero"`
+
+	// Protocol 6 is TCP, and 17 is UDP. 0: any. For other: not 0
+	//
+	// Example: 6
+	Protocol int64 `json:"protocol"`
+
+	// Public How the Internet reaches it. no: it should not. same: at this address, without NAT. other: at public_address, through NAT
+	//
+	// Example: no
+	Public ServerEntryPublic `json:"public"`
+
+	// PublicAddress Only for other, and needed there
+	//
+	// Example:
+	PublicAddress string `json:"public_address,omitempty,omitzero"`
+
+	// PublicPort Only for other. 0: all, as for ports
+	//
+	// Example: 0
+	PublicPort int64 `json:"public_port,omitempty,omitzero"`
+
+	// Range One address or a range, IPv4 or IPv6. For other, one address
+	//
+	// Example: 192.0.2.20
+	Range string `json:"range"`
+
+	// Site A thing with its name, so that a page can link to it.
+	Site Ref `json:"site"`
+
+	// Source Which system it comes from, in the words of source of the server
+	//
+	// Example: flo
+	Source string `json:"source"`
+
+	// Tags Example: {"env":"prod"}
+	Tags map[string]string `json:"tags"`
+}
+
+// ServerEntryPublic How the Internet reaches it. no: it should not. same: at this address, without NAT. other: at public_address, through NAT
+//
+// Example: no
+type ServerEntryPublic string
+
+// ServerEntryInput One address or range of a server. A flow belongs to the smallest range that holds the address. In that range an entry with the port of the flow wins over one without ports, and that one over one without a protocol.
+type ServerEntryInput struct {
+	// Ports Those of the server, for a protocol that has ports. Empty or missing: all. For other: one port, or all
+	Ports []PortSpan `json:"ports,omitempty,omitzero"`
+
+	// Protocol 6 is TCP, and 17 is UDP. 0: any. For other: not 0
+	//
+	// Example: 6
+	Protocol int64 `json:"protocol"`
+
+	// Public How the Internet reaches it. no: it should not. same: at this address, without NAT. other: at public_address, through NAT
+	//
+	// Example: no
+	Public ServerEntryInputPublic `json:"public"`
+
+	// PublicAddress Only for other, and needed there
+	//
+	// Example:
+	PublicAddress string `json:"public_address,omitempty,omitzero"`
+
+	// PublicPort Only for other. 0: all, as for ports
+	//
+	// Example: 0
+	PublicPort int64 `json:"public_port,omitempty,omitzero"`
+
+	// Range One address or a range, IPv4 or IPv6. For other, one address
+	//
+	// Example: 192.0.2.20
+	Range string `json:"range"`
+}
+
+// ServerEntryInputPublic How the Internet reaches it. no: it should not. same: at this address, without NAT. other: at public_address, through NAT
+//
+// Example: no
+type ServerEntryInputPublic string
+
+// ServerFigures A client is the end that started a conversation, and the server is the other one.
+type ServerFigures struct {
+	// Bytes Traffic of all their conversations with it, both ways together
+	//
+	// Example: 912345678901
+	Bytes *float64 `json:"bytes"`
+
+	// Clients Different enterprise hosts that used it. null: no router reported
+	//
+	// Example: 212
+	Clients *int64 `json:"clients"`
+
+	// Info Stands on every answer that has numbers.
+	Info Info `json:"info"`
+
+	// MoreNeeds There are more than these
+	//
+	// Example: false
+	MoreNeeds bool `json:"more_needs"`
+
+	// MoreServices It offers more than these
+	//
+	// Example: false
+	MoreServices bool `json:"more_services"`
+
+	// Needs What it needs to work: other servers that it starts conversations with
+	Needs []ServiceNeed `json:"needs"`
+
+	// Outage What an outage would touch, in words. "At least" when a part of the traffic is missing
+	//
+	// Example: 212 hosts at 14 sites used it in this period.
+	Outage string `json:"outage"`
+
+	// Outside Different clients outside
+	//
+	// Example: 0
+	Outside *int64 `json:"outside"`
+
+	// Services What it offers, the busiest first
+	Services []ServiceUse `json:"services"`
+
+	// Sites Who uses it, by site
+	Sites []ServerSite `json:"sites"`
+
+	// Unstarted Share of the traffic of this host of which nobody knows who started it, 0 to 1. It is in no list of clients and servers. null: not known
+	//
+	// Example: 0.02
+	Unstarted *Unstarted `json:"unstarted"`
+}
+
 // ServerJoined One published server in the time in which it was published. Bytes are in and out together, of traffic with outside addresses only
 type ServerJoined struct {
 	// Detail In words
@@ -8896,7 +9404,7 @@ type ServerJoined struct {
 	// Example: 340
 	OutsideClients *int64 `json:"outside_clients"`
 
-	// Server PublishedServerInput as stored.
+	// Server An id below 0: no published server, but an entry of an enterprise server that is public at its own address. Both of its addresses are then the same one, or a range
 	Server PublishedServer `json:"server"`
 
 	// State both: a client of the public address reached the server. outside-only: none of them did. inside-only: nobody came to the public address, and somebody reached the server. unknown: a side did not see everything, and the other one does not say it
@@ -8910,7 +9418,7 @@ type ServerJoined struct {
 // Example: both
 type ServerJoinedState string
 
-// ServerPage A client is the end that started a conversation, and the server is the other one.
+// ServerPage One address as a server.
 type ServerPage struct {
 	// About What an address is, and which source says so.
 	About AddressExplained `json:"about"`
@@ -8978,6 +9486,30 @@ type ServerSite struct {
 
 	// Site A thing with its name, so that a page can link to it.
 	Site Ref `json:"site"`
+}
+
+// ServerSiteLine defines model for ServerSiteLine.
+type ServerSiteLine struct {
+	// BytesDay Traffic of the past day at this site, of all of them. What two of them exchange counts once. null: as at EnterpriseServer
+	//
+	// Example: 912345678901
+	BytesDay *float64 `json:"bytes_day"`
+
+	// Servers That have an address there
+	//
+	// Example: 12
+	Servers int64 `json:"servers"`
+
+	// Site Its id is a value for the filter site of the list. 0: no known site
+	Site Ref `json:"site"`
+}
+
+// ServerSiteList All lines, and never a page of them.
+type ServerSiteList struct {
+	Items []ServerSiteLine `json:"items"`
+
+	// Total Example: 1
+	Total int64 `json:"total"`
 }
 
 // ServerUse defines model for ServerUse.
@@ -9777,6 +10309,11 @@ type Status struct {
 	// SendersWaiting Example: 1
 	SendersWaiting int64 `json:"senders_waiting"`
 
+	// ServersCounted The traffic of the enterprise servers is counted for all that was stored before this moment. It is 1 to 2 minutes ago as a rule. null: nothing is counted yet
+	//
+	// Example: 2026-12-26T14:58:00Z
+	ServersCounted *time.Time `json:"servers_counted"`
+
 	// SpoolRecords Records that wait for the database
 	//
 	// Example: 0
@@ -9938,6 +10475,49 @@ type TagList struct {
 	//
 	// Example: 1
 	Total int64 `json:"total"`
+}
+
+// TalkerList defines model for TalkerList.
+type TalkerList struct {
+	// About true: the numbers are not exact, because there are very many records
+	//
+	// Example: false
+	About bool `json:"about"`
+
+	// More There are more than these
+	//
+	// Example: true
+	More bool `json:"more"`
+
+	// Note Why the list is empty, lacks a part or is not sure, and what to choose, such as a shorter period. Missing: nothing to say
+	Note string      `json:"note,omitempty,omitzero"`
+	Rows []TalkerRow `json:"rows"`
+
+	// Unstarted Only for clients and destinations: the share of the traffic of which nobody knows who began it, 0 to 1. It counts in neither list. null, or missing: not known
+	//
+	// Example: 0.02
+	Unstarted *float64 `json:"unstarted"`
+}
+
+// TalkerRow defines model for TalkerRow.
+type TalkerRow struct {
+	// Before Only for grew: the period before. 0: nothing then, so the row is new. null: no data
+	//
+	// Example: 512345678901
+	Before *float64 `json:"before"`
+
+	// Key As in a ranking. Its id is a value for a Term
+	//
+	// Example: {"detail":"S01","id":"198.18.0.10","name":"s01-ws-010.example.com"}
+	Key Key `json:"key"`
+
+	// Server For a host: the enterprise server that has its address now. Missing: none
+	//
+	// Example: {"id":"101","kind":"server","name":"Payroll"}
+	Server Ref `json:"server,omitempty,omitzero"`
+
+	// Value Example: 912345678901
+	Value float64 `json:"value"`
 }
 
 // Template defines model for Template.
@@ -10109,6 +10689,83 @@ type ToolLinks struct {
 	// VakrRouter Example: https://vakr.example.com/devices?name={name}
 	VakrRouter string `json:"vakr_router,omitempty,omitzero"`
 }
+
+// TopTalkers Each list has its largest first. The direction of the question holds for all lists but clients and destinations, which ask who began.
+type TopTalkers struct {
+	// Before The same about the period before, for grew. As before in Answer
+	Before Info `json:"before"`
+
+	// BothEnds As in Answer. Never for app
+	//
+	// Example: true
+	BothEnds bool `json:"both_ends"`
+
+	// Clients Hosts that began a connection to it. For an application: hosts that began one in it
+	Clients TalkerList `json:"clients"`
+
+	// Connections Pairs of addresses and ports with their protocol, both directions together. One long connection is one, however many records it has
+	Connections TalkerList `json:"connections"`
+
+	// Destinations Hosts to which it began a connection. For an application: hosts to which somebody began one in it
+	Destinations TalkerList `json:"destinations"`
+
+	// Grew Bytes, in and out together, against the period of the same length just before. The largest growth first, by amount
+	Grew TalkerList `json:"grew"`
+
+	// Info Stands on every answer that has numbers.
+	Info Info `json:"info"`
+
+	// Packets Packets, in and out together
+	Packets TalkerList `json:"packets"`
+
+	// Received Bytes that it received
+	Received TalkerList `json:"received"`
+
+	// Sent Bytes that it sent
+	Sent TalkerList `json:"sent"`
+
+	// Volume Bytes, in and out together
+	Volume TalkerList `json:"volume"`
+}
+
+// TopTalkersQuery defines model for TopTalkersQuery.
+type TopTalkersQuery struct {
+	// By What a row is
+	//
+	// Example: host
+	By TopTalkersQueryBy `json:"by"`
+
+	// Direction both, unless said otherwise
+	//
+	// Example: both
+	Direction TopTalkersQueryDirection `json:"direction,omitempty,omitzero"`
+
+	// Limit Rows of each list. 10, unless said otherwise
+	//
+	// Example: 10
+	Limit int64 `json:"limit,omitempty,omitzero"`
+
+	// Search And this text, in the words of the search box. An unknown name is an error
+	//
+	// Example: site:S01 app:backup
+	Search string `json:"search,omitempty,omitzero"`
+
+	// Selection All of these
+	Selection []Term `json:"selection,omitempty,omitzero"`
+
+	// Time A period. Give last, preset, or from and to. A moving one follows the clock.
+	Time TimeRange `json:"time"`
+}
+
+// TopTalkersQueryBy What a row is
+//
+// Example: host
+type TopTalkersQueryBy string
+
+// TopTalkersQueryDirection both, unless said otherwise
+//
+// Example: both
+type TopTalkersQueryDirection string
 
 // UnknownTraffic defines model for UnknownTraffic.
 type UnknownTraffic struct {
@@ -10900,6 +11557,75 @@ type ChangeDisabledParams struct {
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
 }
 
+// ListEnterpriseServersParams defines parameters for ListEnterpriseServers.
+type ListEnterpriseServersParams struct {
+	// Find A part of a name or a note, an address or a range, or what flo knows of an address: its organization, label, function or tags
+	Find string `form:"find,omitempty" json:"find,omitempty,omitzero"`
+
+	// Cursor From next of the page before, with the same filters and the same order
+	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
+
+	// Limit 200, unless said otherwise
+	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest first. What is not known stands last. Not given: by name. organization is that of the first address
+	Order ListEnterpriseServersParamsOrder `form:"order,omitempty" json:"order,omitempty,omitzero"`
+
+	// Site With an address at this site. 0: with one in no known site, or with no address at all
+	Site int64 `form:"site,omitempty" json:"site,omitempty,omitzero"`
+
+	// Organization With an address of this organization. 0: with one of none
+	Organization int64 `form:"organization,omitempty" json:"organization,omitempty,omitzero"`
+
+	// Public no: the Internet should reach none of its addresses. yes: it may reach at least one. finding: the Internet reached one that is not marked as public
+	Public ListEnterpriseServersParamsPublic `form:"public,omitempty" json:"public,omitempty,omitzero"`
+
+	// Ended true: only those that have ended. Else those that go on or are still to come
+	Ended bool `form:"ended,omitempty" json:"ended,omitempty,omitzero"`
+}
+
+// ListEnterpriseServersParamsOrder defines parameters for ListEnterpriseServers.
+type ListEnterpriseServersParamsOrder string
+
+// ListEnterpriseServersParamsPublic defines parameters for ListEnterpriseServers.
+type ListEnterpriseServersParamsPublic string
+
+// CreateEnterpriseServerParams defines parameters for CreateEnterpriseServer.
+type CreateEnterpriseServerParams struct {
+	// DryRun Change nothing. Answer with the effect
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
+
+// ListServerSitesParams defines parameters for ListServerSites.
+type ListServerSitesParams struct {
+	// Find A part of a name or a note, an address or a range, or what flo knows of an address: its organization, label, function or tags
+	Find string `form:"find,omitempty" json:"find,omitempty,omitzero"`
+
+	// Public no: the Internet should reach none of its addresses. yes: it may reach at least one. finding: the Internet reached one that is not marked as public
+	Public ListServerSitesParamsPublic `form:"public,omitempty" json:"public,omitempty,omitzero"`
+
+	// Ended true: only those that have ended. Else those that go on or are still to come
+	Ended bool `form:"ended,omitempty" json:"ended,omitempty,omitzero"`
+}
+
+// ListServerSitesParamsPublic defines parameters for ListServerSites.
+type ListServerSitesParamsPublic string
+
+// DeleteEnterpriseServerParams defines parameters for DeleteEnterpriseServer.
+type DeleteEnterpriseServerParams struct {
+	// Revision The revision that you changed. 409 when it is no longer the newest
+	Revision Revision `form:"revision" json:"revision"`
+}
+
+// UpdateEnterpriseServerParams defines parameters for UpdateEnterpriseServer.
+type UpdateEnterpriseServerParams struct {
+	// Revision The revision that you changed. 409 when it is no longer the newest
+	Revision Revision `form:"revision" json:"revision"`
+
+	// DryRun Change nothing. Answer with the effect
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
+
 // ExplainInterfaceParams defines parameters for ExplainInterface.
 type ExplainInterfaceParams struct {
 	// At Now, unless said otherwise
@@ -11265,27 +11991,6 @@ type ListPublishedServersParams struct {
 
 // ListPublishedServersParamsOrder defines parameters for ListPublishedServers.
 type ListPublishedServersParamsOrder string
-
-// CreatePublishedServerParams defines parameters for CreatePublishedServer.
-type CreatePublishedServerParams struct {
-	// DryRun Change nothing. Answer with the effect
-	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
-}
-
-// DeletePublishedServerParams defines parameters for DeletePublishedServer.
-type DeletePublishedServerParams struct {
-	// Revision The revision that you changed. 409 when it is no longer the newest
-	Revision Revision `form:"revision" json:"revision"`
-}
-
-// UpdatePublishedServerParams defines parameters for UpdatePublishedServer.
-type UpdatePublishedServerParams struct {
-	// Revision The revision that you changed. 409 when it is no longer the newest
-	Revision Revision `form:"revision" json:"revision"`
-
-	// DryRun Change nothing. Answer with the effect
-	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
-}
 
 // GetQualityParams defines parameters for GetQuality.
 type GetQualityParams struct {
@@ -11849,6 +12554,15 @@ type SetDemoJSONRequestBody = DemoSwitch
 // ChangeDisabledJSONRequestBody defines body for ChangeDisabled for application/json ContentType.
 type ChangeDisabledJSONRequestBody = DisabledAction
 
+// CreateEnterpriseServerJSONRequestBody defines body for CreateEnterpriseServer for application/json ContentType.
+type CreateEnterpriseServerJSONRequestBody = EnterpriseServerInput
+
+// UpdateEnterpriseServerJSONRequestBody defines body for UpdateEnterpriseServer for application/json ContentType.
+type UpdateEnterpriseServerJSONRequestBody = EnterpriseServerInput
+
+// GetEnterpriseServerPageJSONRequestBody defines body for GetEnterpriseServerPage for application/json ContentType.
+type GetEnterpriseServerPageJSONRequestBody = Focus
+
 // CreateExportJSONRequestBody defines body for CreateExport for application/json ContentType.
 type CreateExportJSONRequestBody = ExportRequest
 
@@ -11941,12 +12655,6 @@ type ListPathDifferencesJSONRequestBody = Focus
 
 // UpdateProviderJSONRequestBody defines body for UpdateProvider for application/json ContentType.
 type UpdateProviderJSONRequestBody = ProviderInput
-
-// CreatePublishedServerJSONRequestBody defines body for CreatePublishedServer for application/json ContentType.
-type CreatePublishedServerJSONRequestBody = PublishedServerInput
-
-// UpdatePublishedServerJSONRequestBody defines body for UpdatePublishedServer for application/json ContentType.
-type UpdatePublishedServerJSONRequestBody = PublishedServerInput
 
 // QueryJSONRequestBody defines body for Query for application/json ContentType.
 type QueryJSONRequestBody = Query
@@ -12055,6 +12763,9 @@ type CreateTokenJSONRequestBody = TokenInput
 
 // SetToolLinksJSONRequestBody defines body for SetToolLinks for application/json ContentType.
 type SetToolLinksJSONRequestBody = ToolLinks
+
+// GetTopTalkersJSONRequestBody defines body for GetTopTalkers for application/json ContentType.
+type GetTopTalkersJSONRequestBody = TopTalkersQuery
 
 // CreateWatchRangeJSONRequestBody defines body for CreateWatchRange for application/json ContentType.
 type CreateWatchRangeJSONRequestBody = WatchRangeInput

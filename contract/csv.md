@@ -6,7 +6,9 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 - UTF-8, with a comma between fields. Lines that begin with `#` are left out.
 - A mistake names its line, and nothing of the file is taken.
 - Things name each other by code or name: a site by its code, a router by its name.
-- A file adds and changes. It removes what it does not name only with `--replace`.
+- A file adds and changes. It removes what it does not name only with `--replace`. A server that a file brought is then ended and not
+  deleted, so older traffic keeps its name. With `--replace`, each of the files `servers` and `published-servers` also ends what the other one
+  brought. So keep all servers in `servers`: `flo import download servers` writes them with their public addresses.
 - Text that begins with `=`, `+`, `-` or `@` gets an apostrophe in a file that flo writes, and so does a line that would begin with
   `#`. An import takes it off again.
 
@@ -20,6 +22,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | `organizations` | **`code`**, **`name`**, `parent` |
 | `labels` | **`label`**, **`range`** |
 | `published-servers` | **`application`**, **`protocol`**, **`public_address`**, **`public_port`**, **`server_address`**, **`server_port`**, `site` |
+| `servers` | **`server`**, **`address`**, `protocol`, `ports`, `public`, `public_address`, `public_port` |
 | `hosts` | **`address`**, **`name`** |
 | `as-data` | **`prefix`**, **`as`**, `name` |
 
@@ -28,6 +31,11 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | `kind` | `field` (the default), `data-center` or `gateway`: a data center or place that leads to the Internet. A cloud network is a site of the kind `data-center` |
 | `behind` | The code of the site whose firewall this one lies behind, such as `DC1` for a DMZ or a VPN there. What comes from its addresses then [counts only where it arrives from that firewall](flows.md). That site lies behind none itself. `none` takes it away. The other site can have a later line |
 | `address` of a router | The one that it sends flows from |
+| `server` | The name of an enterprise server, such as `Payroll`. Rows with one name are one server, in any case of its letters. Each row is one entry of it |
+| `address` of a server | One address or range inside the enterprise, IPv4 or IPv6 |
+| `ports` | Those of the server, for `tcp` and `udp`, with a space between them: `443 8000-8100`. Empty: all |
+| `public` | How the Internet reaches it: `no` (the default), `same`: at this address, without NAT, or `other`: at the `public_address` |
+| `public_address`, `public_port` in `servers` | Only for `other`, and `public_address` is needed there. An empty `public_port` is all ports, and then `ports` is empty too |
 | `address` of a host | One address, IPv4 or IPv6, also one outside. Each address stands in one row |
 | `name` of a host | Letters, digits, dots, hyphens and underscores, such as `s01-ph-073.example.com`. flo keeps it in small letters. It wins over the name that a name server says. A file that flo writes has no names from a name server |
 | `position` | `site-core`, `site-edge`, `hub`, `cloud-edge`, `inside` or `internet-edge` |
@@ -43,7 +51,7 @@ the columns, in any order. Columns in bold must be there. An empty field means "
 | `tags` | `key=value`, with `;` between them |
 | `overrule` | `fields` or `all`: [what it does](../docs/design/addresses.md#overruling-smaller-ranges) |
 | `expires` | `2027-06-30`: the last day. It ends at midnight in the time zone of flo (`time.zone`) |
-| `protocol` | `tcp`, `udp` or a number |
+| `protocol` | `tcp`, `udp` or a number. In `servers`, empty: any |
 
 In `ranges`, the word `none` clears a value on purpose, and in the column `behind` of `sites` too.
 

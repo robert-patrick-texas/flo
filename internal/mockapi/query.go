@@ -23,6 +23,12 @@ func (m *mock) own(operation string, s scene) func(*http.Request) (any, error) {
 		return asked(s, viewer, q.Flows, func(p *model.FlowPage) { p.Items, p.Next = nil, "" })
 	case "listConversations":
 		return asked(s, viewer, q.Conversations, func(p *model.ConversationPage) { p.Items, p.Next, p.OneWay = nil, "", 0 })
+	case "getTopTalkers":
+		return asked(s, viewer, q.TopTalkers, func(t *apitypes.TopTalkers) {
+			for _, l := range []*apitypes.TalkerList{&t.Volume, &t.Received, &t.Sent, &t.Packets, &t.Connections, &t.Clients, &t.Destinations, &t.Grew} {
+				l.Rows, l.More = []apitypes.TalkerRow{}, false
+			}
+		})
 	case "getMe":
 		return func(*http.Request) (any, error) { return s.me(), nil }
 	case "signIn", "signInDisplay":

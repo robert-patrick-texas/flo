@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/netip"
 	"time"
+
+	"github.com/robert-patrick-texas/flo/internal/servers"
 )
 
 // The interfaces between the parts. The package that is named after each one implements it, and the
@@ -95,6 +97,13 @@ type Directory interface {
 	ASNames(context.Context, []uint32) (map[uint32]string, error)
 	// Covering gives what each source says of the ranges that hold an address.
 	Covering(context.Context, netip.Addr) ([]SourceRange, error)
+	// Servers gives the enterprise servers in force, with the inside addresses of the published ones, and a number that grows with each
+	// change of a server: also of its name, of the moment since which it is counted, and by another program. An answer that is kept is one
+	// for that number.
+	Servers(context.Context) (*servers.Table, uint64, error)
+	// ServerNames gives the name of every server, also of one that has ended, in the order of the names, and since when each is counted.
+	// Whoever keeps an answer with both asks Servers first: then what is new here has a new number the next time.
+	ServerNames(context.Context) ([]servers.Server, error)
 }
 
 // Querier answers every question about flows. Package query. It never takes typed text into SQL. An error
