@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -123,15 +124,12 @@ func (o *Contacts) finish(hosts map[netip.Addr]*Contact, zone *time.Location) {
 }
 
 // days gives the days that have flow records, the newest first.
-func (c *Chores) days(ctx context.Context) (out []uint32, err error) {
+func (c *Chores) days(ctx context.Context) ([]uint32, error) {
 	db, err := c.o.Flows(ctx)
 	if err != nil {
 		return nil, jobs.Away(err, time.Minute)
 	}
-	var n proto.ColUInt32
-	err = db.Do(ctx, ch.Query{Body: "SELECT DISTINCT toUInt32OrZero(partition) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = 'flow' ORDER BY n DESC",
-		Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error { out = append(out, n...); return nil }})
-	return out, err
+	return chdb.Numbers(ctx, db, "SELECT DISTINCT toUInt32OrZero(partition) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = 'flow' ORDER BY n DESC")
 }
 
 // contacts adds what one day has. The host is the other end of the flow. The numbers of the day are those of all hosts, also where the

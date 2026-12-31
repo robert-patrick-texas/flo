@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/ClickHouse/ch-go/chpool"
+
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/jobs"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -20,6 +22,35 @@ type span struct {
 	needs     []uint32  // the days whose records its totals come from
 }
 
+// Day is a day whose records are all there, for whoever makes other totals from them (internal/jobs/servercount).
+type Day struct {
+	From, To time.Time // the whole hours that its records give in full
+	work     *work
+	span     span
+}
+
+// Days gives those of a period of whole hours, the oldest first. What the last records of a day leave in the first hour of the next one belongs to it
+// when that next day has no records.
+func Days(ctx context.Context, flows *chpool.Pool, from, to time.Time) (out []Day, err error) {
+	w := &work{flows: flows, from: from, to: to}
+	list, _, err := w.days(ctx)
+	if err != nil {
+		return nil, err
+	}
+	there, err := chdb.Numbers(ctx, flows, "SELECT DISTINCT toUInt32OrZero(partition) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = 'flow' UNION DISTINCT "+removedDays)
+	for _, d := range list {
+		x := Day{d.from, d.to, w, d}
+		if next := d.to; next.Equal(next.Truncate(day)) && !slices.Contains(there, ymd(next)) {
+			x.To = next.Add(hour)
+		}
+		out = append(out, x)
+	}
+	return out, err
+}
+
+// Still says whether all records of the day are there as they were at Days. Ask right before its totals change.
+func (d Day) Still(ctx context.Context) (bool, error) { return d.work.has(ctx, d.span) }
+
 // days gives the days of the period that still have their records, and counts the others. The first hour of a day holds a part of the
 // records of the day before: where those are gone, the rebuild begins an hour later, or it would lose that part.
 func (w *work) days(ctx context.Context) (out []span, gone int, err error) {
@@ -30,7 +61,7 @@ func (w *work) days(ctx context.Context) (out []span, gone int, err error) {
 	if err := w.settle(ctx, there); err != nil {
 		return nil, 0, err
 	}
-	removed, err := numbersOf(ctx, w.flows, removedDays)
+	removed, err := chdb.Numbers(ctx, w.flows, removedDays)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -82,13 +113,13 @@ const removedDays = "SELECT partition AS n FROM removed_part WHERE table = 'flow
 
 // whole gives the days that have all their records.
 func (w *work) whole(ctx context.Context) ([]uint32, error) {
-	return numbersOf(ctx, w.flows, `SELECT DISTINCT toUInt32OrZero(partition) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = 'flow'
+	return chdb.Numbers(ctx, w.flows, `SELECT DISTINCT toUInt32OrZero(partition) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = 'flow'
 		AND n NOT IN (`+removedDays+")")
 }
 
 // settle ends the correction of each day that an earlier try left half done, and whose records went since: its other totals stay as they were.
 func (w *work) settle(ctx context.Context, whole []uint32) error {
-	half, err := numbersOf(ctx, w.flows, "SELECT DISTINCT day AS n FROM half_day")
+	half, err := chdb.Numbers(ctx, w.flows, "SELECT DISTINCT day AS n FROM half_day")
 	for _, n := range half {
 		if err == nil && !slices.Contains(whole, n) {
 			err = chdb.Exec(ctx, w.flows, fmt.Sprintf("ALTER TABLE half_day DROP PARTITION %d", n))
@@ -97,12 +128,17 @@ func (w *work) settle(ctx context.Context, whole []uint32) error {
 	return err
 }
 
-// still says in an error that records went which the totals of a day come from: by their age, a limit or a person. A total of what is left would
-// be too small, and nobody could make it again. Records are written down before they go, so what was read before this question was whole. The next
-// try leaves out what is gone.
-func (w *work) still(ctx context.Context, d span) error {
+// has says that no records went which the totals of a day come from: by their age, a limit or a person. A total of what is left would be too small, and
+// nobody could make it again. Records are written down before they go, so what was read before this question was whole.
+func (w *work) has(ctx context.Context, d span) (bool, error) {
 	whole, err := w.whole(ctx)
-	if err == nil && slices.ContainsFunc(d.needs, func(n uint32) bool { return !slices.Contains(whole, n) }) {
+	return err == nil && !slices.ContainsFunc(d.needs, func(n uint32) bool { return !slices.Contains(whole, n) }), err
+}
+
+// still is has with an error for no. The next try leaves out what is gone.
+func (w *work) still(ctx context.Context, d span) error {
+	ok, err := w.has(ctx, d)
+	if err == nil && !ok {
 		return jobs.Away(errors.New("flow records of this day or the one before went while they were corrected, so their totals stay as they are"), time.Minute)
 	}
 	return err

@@ -30,19 +30,20 @@ func clear(ctx context.Context, flows *chpool.Pool, tables ...string) error {
 	return nil
 }
 
-// room refuses a day whose copy would not leave space for the flows that arrive: they go first. The job waits then. It may have corrected
-// the records of the day already and not their totals, so it must go on by itself when there is space.
-func (w *work) room(ctx context.Context, partition uint32, copies uint64) error {
-	size, err := chdb.Number(ctx, w.flows, fmt.Sprintf("SELECT sum(bytes_on_disk) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = 'flow' AND partition = '%d'", partition))
+// Room refuses work whose copies would not leave space for the flows that arrive: they go first. The job waits then. It may have corrected the
+// records of a day already and not their totals, so it must go on by itself when there is space. parts says in SQL what is copied. The work needs that
+// size some times over, and more bytes beside it. work and options are for the words.
+func Room(ctx context.Context, flows *chpool.Pool, parts string, copies, more uint64, work, options string) error {
+	size, err := chdb.Number(ctx, flows, "SELECT sum(bytes_on_disk) AS n FROM system.parts WHERE database = currentDatabase() AND active AND ("+parts+")")
 	if err != nil {
 		return err
 	}
-	free, err := chdb.Number(ctx, w.flows, "SELECT free_space AS n FROM system.disks WHERE name = 'default'")
+	free, err := chdb.Number(ctx, flows, "SELECT free_space AS n FROM system.disks WHERE name = 'default'")
 	if err != nil {
 		return err
 	}
-	if need := copies * size; free < need {
-		return jobs.Away(errInput(fmt.Sprintf("The flow database needs %d MB of free space to correct this day, and has %d MB.", need>>20, free>>20), "Make space on its disk, or keep fewer days (retention.flow_days). The correction then goes on by itself."), 10*time.Minute)
+	if need := copies*size + more; free < need {
+		return jobs.Away(errInput(fmt.Sprintf("The flow database needs %d MB of free space %s, and has %d MB.", need>>20, work, free>>20), "Make space on its disk, or keep fewer days ("+options+"). The job then goes on by itself."), 10*time.Minute)
 	}
 	return nil
 }
@@ -133,8 +134,12 @@ func Free(ctx context.Context, c control.Collector, flows func(context.Context) 
 }
 
 // release gives the delivery back. An exchange without an answer may still run later, and would take away the flows that flod stores from
-// now on. So its table beside goes first: then it does nothing. As long as the flow database refuses that, the hold stays in force.
+// now on. So its table beside goes first: then it does nothing. As long as the flow database refuses that, the hold stays in force. Once it is
+// given back, a second call does nothing.
 func (h *held) release(ctx context.Context, flows *chpool.Pool) error {
+	if h.id == "" {
+		return nil
+	}
 	for h.open != "" {
 		one, stop := context.WithTimeout(context.WithoutCancel(ctx), swapTime/2)
 		err := clear(one, flows, h.open)
@@ -150,7 +155,11 @@ func (h *held) release(ctx context.Context, flows *chpool.Pool) error {
 		case <-time.After(time.Second):
 		}
 	}
-	return h.by.Release(context.WithoutCancel(ctx), h.id)
+	err := h.by.Release(context.WithoutCancel(ctx), h.id)
+	if err == nil {
+		h.id = ""
+	}
+	return err
 }
 
 func (h *held) take(ctx context.Context) error {

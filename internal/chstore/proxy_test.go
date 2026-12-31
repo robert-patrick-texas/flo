@@ -207,7 +207,9 @@ func TestAnOutageLeavesNoTrace(t *testing.T) {
 	}
 	names := []string{"router_1m", "coverage_1m", "collector_1m"}
 	for _, t := range tables {
-		names = append(names, t.name)
+		if !t.apart {
+			names = append(names, t.name)
+		}
 	}
 	for _, name := range names {
 		if one, two := contents(t, always, name), contents(t, broken, name); one != two || one == "0 rows, 0" {

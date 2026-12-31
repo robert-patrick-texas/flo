@@ -93,7 +93,7 @@ func (w *work) summaries(ctx context.Context, h *held, begin, end time.Time) err
 // replace makes the partitions of a table again that a time lies in. What is outside the time stays as it is, also where its records are
 // gone. rows gives the statement for the time itself, from the condition of the partition and the highest batch of each collector there.
 func (w *work) replace(ctx context.Context, h *held, table string, daily bool, begin, end time.Time, rows func(part, highest string) string) error {
-	for _, p := range partitionsOf(daily, begin, end) {
+	for _, p := range PartitionsOf(daily, begin, end) {
 		part := fmt.Sprintf("toYYYYMM(time) = %d", p)
 		if daily {
 			part = fmt.Sprintf("toYYYYMMDD(time) = %d", p)
@@ -125,7 +125,8 @@ func (w *work) replace(ctx context.Context, h *held, table string, daily bool, b
 	return nil
 }
 
-func partitionsOf(daily bool, begin, end time.Time) (out []uint32) {
+// PartitionsOf gives the partitions that a time lies in, of a table that has one for each day, or for each month.
+func PartitionsOf(daily bool, begin, end time.Time) (out []uint32) {
 	for t := begin.Truncate(day); t.Before(end); t = t.Add(day) {
 		p := ymd(t)
 		if !daily {

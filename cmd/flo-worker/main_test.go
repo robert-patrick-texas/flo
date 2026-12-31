@@ -17,6 +17,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
+	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/config"
 	"github.com/robert-patrick-texas/flo/internal/connect"
 	"github.com/robert-patrick-texas/flo/internal/control"
@@ -119,6 +120,7 @@ func TestTheWorkerAtWork(t *testing.T) {
 		t.Errorf("%+v", s.Interfaces)
 	}
 	theFirewall(t, api, db)
+	theServers(t, c, db)
 	stop()
 }
 
@@ -183,6 +185,19 @@ func theFirewall(t *testing.T, api *imports.Imports, db *pgxpool.Pool) {
 	if len(notes) == 0 || i.Plan.Added == 0 || !slices.Contains(i.Plan.Effect.Warnings, notes[0]) {
 		t.Errorf("the plan adds %d, and warns of %q. The file has the notes %q", i.Plan.Added, i.Plan.Effect.Warnings, notes)
 	}
+}
+
+// theServers stores a flow. Within a minute flo-worker counts the stored days by the enterprise servers.
+func theServers(t *testing.T, c *config.Config, db *pgxpool.Pool) {
+	t.Helper()
+	o, err := chdb.OptionsFrom(c, false)
+	must(t, err)
+	flows, err := chdb.Open(t.Context(), o)
+	must(t, err)
+	defer flows.Close()
+	must(t, chdb.Exec(t.Context(), flows, "INSERT INTO flow (time, collector, batch, start, end, stored, mark) SELECT now(), 1, 1, now64(3), now64(3), now(), 1"))
+	must(t, chdb.Exec(t.Context(), flows, "INSERT INTO collector_1m (time, collector) SELECT now(), 1"))
+	wants(t, db, "done", "SELECT state FROM job WHERE kind = 'count-servers'")
 }
 
 func second[T any](_ T, err error) error { return err }

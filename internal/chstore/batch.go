@@ -23,6 +23,9 @@ type table struct {
 	name string
 	day  bool // one partition for each day, else for each month
 	days func(Keep) int
+	// apart: flo-worker writes it, some minutes behind (servers.go). Nobody may ask it which batches flod has stored: flod would wait for ever for
+	// one that it never sent there.
+	apart bool
 }
 
 func flowDays(k Keep) int      { return k.Flows }
@@ -33,12 +36,13 @@ func healthDays(k Keep) int    { return k.Health }
 
 // tables have a batch number in each row.
 var tables = []table{
-	{"flow", true, flowDays},
-	{"interface_1m", true, minuteDays}, {"interface_1h", false, hourDays},
-	{"site_pair_1m", true, minuteDays}, {"site_pair_1h", false, hourDays},
-	{"range_pair_5m", true, minuteDays}, {"range_pair_1h", false, rangeHourDays},
-	{"outside_5m", true, minuteDays}, {"outside_1h", false, hourDays},
-	{"host_5m", true, minuteDays},
+	{name: "flow", day: true, days: flowDays},
+	{name: "interface_1m", day: true, days: minuteDays}, {name: "interface_1h", days: hourDays},
+	{name: "site_pair_1m", day: true, days: minuteDays}, {name: "site_pair_1h", days: hourDays},
+	{name: "range_pair_5m", day: true, days: minuteDays}, {name: "range_pair_1h", days: rangeHourDays},
+	{name: "outside_5m", day: true, days: minuteDays}, {name: "outside_1h", days: hourDays},
+	{name: "host_5m", day: true, days: minuteDays},
+	{name: "server_5m", day: true, days: minuteDays, apart: true}, {name: "server_1h", days: hourDays, apart: true},
 }
 
 // partition gives the partition of a time in seconds, and where the condition that names it in a query.
@@ -151,9 +155,13 @@ func (s *Store) send(ctx context.Context, db *chpool.Pool, b *spool.Batch, p pie
 	if p.stored != nil {
 		p.stored.Data = slices.Repeat([]proto.DateTime{proto.ToDateTime(s.o.Clock.Now())}, len(p.stored.Data))
 	}
-	id := fmt.Sprintf("%s-%d", s.insertName(b, p.table.name), p.partition)
-	if err := db.Do(ctx, ch.Query{Body: p.in.Into(p.table.name), Input: p.in, QueryID: id}); err != nil {
-		return fmt.Errorf("batch %d for the table %s: %w", b.Number, p.table.name, err)
+	return p.insert(ctx, db, p.table.name, s.insertName(b, p.table.name), b.Number)
+}
+
+// insert puts the rows into a table, with one insert. name begins its ID.
+func (p piece) insert(ctx context.Context, db *chpool.Pool, table, name string, batch uint64) error {
+	if err := db.Do(ctx, ch.Query{Body: p.in.Into(table), Input: p.in, QueryID: fmt.Sprintf("%s-%d", name, p.partition)}); err != nil {
+		return fmt.Errorf("batch %d for the table %s: %w", batch, table, err)
 	}
 	return nil
 }

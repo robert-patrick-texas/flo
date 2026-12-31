@@ -91,7 +91,7 @@ func (s *Store) dropOld(ctx context.Context, db *chpool.Pool, own parts, gone re
 	keep, now := s.o.Keep(), s.o.Clock.Now()
 	all := slices.Clone(tables)
 	for _, name := range healthTables {
-		all = append(all, table{name, false, healthDays})
+		all = append(all, table{name: name, days: healthDays})
 	}
 	var errs []error
 	for _, t := range all {

@@ -11,7 +11,7 @@ changed.
 | `make web-check` | Types, lint, unit tests and the build of the web pages | Node.js |
 | `make web-e2e` | The pages in a browser against the mock API. `E2E=start` chooses a file | Docker |
 | `make e2e` | The whole of flo with generated flows. `FLO_TEST_SLOW=1` adds the case that needs 9 minutes of real time | PostgreSQL, Docker |
-| `make outage` | The store while ClickHouse is killed 20 times and then stops for ten minutes. `FLO_TEST_OUTAGE=1m` makes it shorter. Then a rebuild, with a kill in each swap. Then `TestASmallDisk`: a disk of 500 MB fills, and the oldest days go in time. It has a ClickHouse of its own, at the port after `PORT` | the same |
+| `make outage` | The store while ClickHouse is killed 20 times and then stops for ten minutes. `FLO_TEST_OUTAGE=1m` makes it shorter. Then a rebuild, with a kill in each swap. Then the count by server, with 20 kills. Then `TestASmallDisk`: a disk of 500 MB fills, and the oldest days go in time. It has a ClickHouse of its own, at the port after `PORT` | the same |
 | `make load` | [Load](#the-load-tests). Hours, alone on the host. `RUN=TestPT06Pages` chooses | the same |
 | `make load-small` | The same with a small load: 20 minutes for all of it, 3 to 9 for one test with `RUN=`. It tries the tests, and proves nothing | the same |
 | `make load-pages` | Writes `tests/load/pages.json` new: what each page asks | Node.js, Docker |
@@ -93,6 +93,22 @@ These make a run smaller. Without them, a run has the size of [PILOT.md](../PILO
   afternoon than at night. So the totals are known. But every host comes back in every hour, and none is new.
 - **`pages.json`** says what each page asks, step by step. A step begins when the one before has all its answers. Edit it by
   hand, or add the page to `web/e2e-load/record.spec.ts` and run `make load-pages`.
+
+## The speed of the count by server
+
+`flo-worker` counts each minute what every enterprise server sent and received. A minute of full load, 6 million flow records, must take 10 seconds at
+most: ClickHouse reads with 4 threads, and Go looks for the servers with 8. `TestTheSpeedOfTheCount` measures it, on a host that does nothing else:
+
+```bash
+FLO_LOAD_COUNT=1 make test-db RACE= PKG="-v ./internal/jobs/servercount" RUN=TestTheSpeedOfTheCount
+```
+
+- It stores ten minutes of made-up records for 5,000 servers and 250 sites, and counts the last one. Then it counts the whole hour again, as the
+  job `count-servers` does with each stored day. Then it does so once more beside 60 million other rows of that month. It prints all three times, and how
+  long new batches had to wait for the last one.
+- **It is a hard case:** nearly each record gives a row of its own, 5 million of them. With real flows many records add up to one row.
+- **No count is lost or doubled by a stop:** `TestAStopBeforeEachStatement` stops the work before each statement that writes. `TestKills` kills `flo-worker`
+  20 times, and `TestAServerThatIsKilledWhileFloCounts` kills ClickHouse 20 times. `make outage` runs the last one.
 
 ## Rules
 

@@ -113,21 +113,25 @@ func number(name string, n uint64) proto.Parameter {
 	return proto.Parameter{Key: name, Value: "'" + strconv.FormatUint(n, 10) + "'"}
 }
 
+// counted holds how far flo-worker has counted a collector by server. A batch below that is never counted, so no new one may take such a number.
+const counted = "server_counted"
+
 // Highest gives the highest batch number of a collector in any table, if it is from or higher, else 0.
 func (s *Store) Highest(ctx context.Context, collector uint16, from uint64) (uint64, error) {
 	db, err := s.db(ctx)
 	if err != nil {
 		return 0, err
 	}
-	most := uint64(0)
+	most, err := highest(ctx, db, counted, collector, from)
 	for _, t := range tables {
-		n, err := highest(ctx, db, t.name, collector, from)
 		if err != nil {
 			return 0, err
 		}
+		var n uint64
+		n, err = highest(ctx, db, t.name, collector, from)
 		most = max(most, n)
 	}
-	return most, nil
+	return most, err
 }
 
 // Has says whether the table of flow records has this batch or a later one.
@@ -147,6 +151,9 @@ func (s *Store) Ends(ctx context.Context, collector uint16, from uint64) ([]uint
 	}
 	var out []uint64
 	for _, t := range tables {
+		if t.apart {
+			continue
+		}
 		n, err := highest(ctx, db, t.name, collector, from)
 		if err != nil {
 			return nil, err
@@ -249,8 +256,14 @@ func (s *Store) Begin(ctx context.Context, collector uint16) error {
 	if err != nil {
 		return err
 	}
-	const mine = " WHERE startsWith(query_id, {name:String}) AND user = currentUser()"
-	name := proto.Parameter{Key: "name", Value: "'" + s.queryName(collector) + "'"}
+	return EndQueries(ctx, db, s.queryName(collector))
+}
+
+// EndQueries stops the queries of this user in this database whose ID begins with a name, and waits until none runs. Who has lost an answer calls it before it asks
+// what is stored: a statement that still runs may end well after that.
+func EndQueries(ctx context.Context, db *chpool.Pool, begins string) error {
+	const mine = " WHERE startsWith(query_id, {name:String}) AND user = currentUser() AND current_database = currentDatabase()" // the demo has a database of its own
+	name := proto.Parameter{Key: "name", Value: "'" + begins + "'"}
 	for {
 		if err := chdb.Exec(ctx, db, "KILL QUERY"+mine+" ASYNC FORMAT Null", name); err != nil {
 			return fmt.Errorf("the inserts that still run cannot be stopped: %w", err)

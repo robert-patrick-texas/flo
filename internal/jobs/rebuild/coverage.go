@@ -38,7 +38,7 @@ func (w *work) measures(ctx context.Context, h *held, begin, end time.Time) erro
 	const again = `INSERT INTO rebuild_router_1m SELECT m.* REPLACE (least(n.records, m.records) AS not_set, (m.router, toUnixTimestamp(m.time)) IN (SELECT router, minute FROM missed) AS unmetered) FROM (SELECT * FROM router_1m FINAL WHERE %s AND %s) AS m
 		LEFT JOIN (SELECT router, domain, collector, toStartOfMinute(received) AS time, count() AS records FROM flow WHERE time >= %d AND time < %d AND received >= %d AND received < %d AND in_role = %d AND (mark != %d OR %s)
 			GROUP BY router, domain, collector, toStartOfMinute(received)) AS n USING (router, domain, collector, time)`
-	for _, p := range partitionsOf(false, begin, end) {
+	for _, p := range PartitionsOf(false, begin, end) {
 		part := fmt.Sprintf("toYYYYMM(time) = %d", p)
 		if err := w.fill(ctx, h, "router_1m", p, inside, fmt.Sprintf(again, part, inside, begin.Add(-late).Unix(), end.Add(hour).Unix(), begin.Unix(), end.Unix(), model.RoleNotSet, model.Extra, w.leftWithoutRole()), missed); err != nil {
 			return err
@@ -176,7 +176,7 @@ func (w *work) cover(ctx context.Context, h *held, begin, end time.Time, rules *
 		list += fmt.Sprintf(", %d", m*60)
 	}
 	inside := fmt.Sprintf("time >= %d AND time < %d AND toUnixTimestamp(time) IN (%s)", begin.Unix(), end.Unix(), list)
-	for _, p := range partitionsOf(false, begin, end) {
+	for _, p := range PartitionsOf(false, begin, end) {
 		if rows[p] == nil {
 			continue
 		}

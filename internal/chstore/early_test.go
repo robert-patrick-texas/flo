@@ -24,6 +24,7 @@ func old(t *testing.T, s *Store, ago ...int) {
 		b.Health = []model.Health{health(0)}
 		b.Health[0].Collector.Time = ten.AddDate(0, 0, -day).Unix()
 		testdb.Must(t, s.Prepare(b)(t.Context(), false))
+		byServer(t, s, b)
 	}
 }
 

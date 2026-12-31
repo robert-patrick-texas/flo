@@ -6,6 +6,7 @@ import (
 
 	"github.com/ClickHouse/ch-go"
 
+	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/counting"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -19,7 +20,7 @@ func (w *work) behind(ctx context.Context) error {
 	if !w.coverage {
 		return nil
 	}
-	sites, err := numbersOf(ctx, w.flows, fmt.Sprintf("SELECT DISTINCT src_site AS n FROM flow WHERE time >= %d AND time < %d AND in_role = %d AND mark = %d AND src_site >= %d",
+	sites, err := chdb.Numbers(ctx, w.flows, fmt.Sprintf("SELECT DISTINCT src_site AS n FROM flow WHERE time >= %d AND time < %d AND in_role = %d AND mark = %d AND src_site >= %d",
 		w.from.Unix(), w.to.Unix(), model.RoleFirewall, model.Counted, model.FirstNumber))
 	if err != nil {
 		return err
@@ -47,7 +48,7 @@ func (w *work) ends(ctx context.Context) error {
 	for _, x := range w.settings.Routers {
 		site[x.ID] = x.Site
 	}
-	stale, err := numbersOf(ctx, w.flows, fmt.Sprintf("SELECT DISTINCT router AS n FROM flow WHERE time >= %d AND time < %d AND %s", w.from.Unix(), w.to.Unix(), counting.OtherWay(counting.At("in_if", w.leaving()...))), long...)
+	stale, err := chdb.Numbers(ctx, w.flows, fmt.Sprintf("SELECT DISTINCT router AS n FROM flow WHERE time >= %d AND time < %d AND %s", w.from.Unix(), w.to.Unix(), counting.OtherWay(counting.At("in_if", w.leaving()...))), long...)
 	if err != nil || len(stale) == 0 {
 		return err
 	}

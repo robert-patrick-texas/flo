@@ -43,6 +43,9 @@ type Options struct {
 	Folder    string // settings.directory, where the AS data is
 	Collector control.Collector
 	Search    model.Querier // reads the text of tag-add
+	// Servers makes the totals by server of some whole hours again, from the records as they are now (internal/jobs/servercount). nil: nobody
+	// counts by server
+	Servers func(ctx context.Context, begin, end time.Time) error
 
 	poll   time.Duration // between two looks at flod. 0: a second
 	copies uint64        // see usualCopies. A test asks for more than any disk has
@@ -237,16 +240,7 @@ func (r *Rebuilder) work(ctx context.Context, in settings.RoleRebuild) (*work, e
 }
 
 func (w *work) partitions(ctx context.Context, table string) ([]uint32, error) {
-	return numbersOf(ctx, w.flows, "SELECT DISTINCT toUInt32OrZero(partition) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = '"+table+"' ORDER BY n")
-}
-
-func numbersOf(ctx context.Context, db *chpool.Pool, sql string, settings ...ch.Setting) (out []uint32, err error) {
-	var n proto.ColUInt32
-	err = db.Do(ctx, ch.Query{Body: sql, Settings: settings, Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error {
-		out = append(out, n...)
-		return nil
-	}})
-	return out, err
+	return chdb.Numbers(ctx, w.flows, "SELECT DISTINCT toUInt32OrZero(partition) AS n FROM system.parts WHERE database = currentDatabase() AND active AND table = '"+table+"' ORDER BY n")
 }
 
 // day corrects one day.
@@ -254,7 +248,8 @@ func (w *work) day(ctx context.Context, o Options, d span) (read uint64, err err
 	if err := w.empty(ctx, "flow"); err != nil { // it may still hold what the day before had
 		return 0, err
 	}
-	if err := w.room(ctx, d.partition, o.copies); err != nil {
+	records := fmt.Sprintf("table = 'flow' AND partition = '%d'", d.partition)
+	if err := Room(ctx, w.flows, records, o.copies, 0, "to correct this day", "retention.flow_days"); err != nil {
 		return 0, err
 	}
 	// Batches come in order. So all but the newest one of each collector are stored whole, and most of the day is copied while flod
@@ -302,8 +297,25 @@ func (w *work) day(ctx context.Context, o Options, d span) (read uint64, err err
 		if err := w.totals(ctx, h, begin, end); err != nil {
 			return fmt.Errorf("the records of this day are corrected, and a part of its totals is not, until this job has run to its end: %w", err)
 		}
+		if err := w.byServer(ctx, o, h, begin, end); err != nil {
+			return err
+		}
 		return chdb.Exec(ctx, w.flows, fmt.Sprintf("ALTER TABLE half_day DROP PARTITION %d", d.partition))
 	})
+}
+
+// byServer makes the totals by server follow. flod does not write their tables, so its flows need not wait for them.
+func (w *work) byServer(ctx context.Context, o Options, h *held, begin, end time.Time) error {
+	if !w.sums || o.Servers == nil {
+		return nil
+	}
+	if err := h.release(ctx, w.flows); err != nil {
+		return err
+	}
+	if err := o.Servers(ctx, begin, end); err != nil {
+		return fmt.Errorf("the records of this day are corrected, and its totals by server are not, until this job has run to its end: %w", err)
+	}
+	return nil
 }
 
 // totals makes again what adds up the records.

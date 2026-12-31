@@ -5,13 +5,14 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // half gives the time whose totals follow the records of a day. That is more when an earlier rebuild left the day half corrected.
 func (w *work) half(ctx context.Context, d span) (begin, end time.Time, err error) {
 	begin, end = d.from.Truncate(hour), d.to.Add(2*hour-time.Second).Truncate(hour)
-	left, err := numbersOf(ctx, w.flows, fmt.Sprintf("SELECT toUInt32(arrayJoin([begin, end])) AS n FROM half_day WHERE day = %d ORDER BY n", d.partition))
+	left, err := chdb.Numbers(ctx, w.flows, fmt.Sprintf("SELECT toUInt32(arrayJoin([begin, end])) AS n FROM half_day WHERE day = %d ORDER BY n", d.partition))
 	if err == nil && len(left) > 0 {
 		begin, end = model.Earlier(begin, time.Unix(int64(left[0]), 0).UTC()), model.Later(end, time.Unix(int64(left[len(left)-1]), 0).UTC())
 		w.sums, w.coverage = true, true

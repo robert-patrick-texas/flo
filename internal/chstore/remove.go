@@ -145,5 +145,6 @@ var summaryNames = map[string]string{
 	"site_pair_1m": "Sites by the minute", "site_pair_1h": "Sites by the hour",
 	"range_pair_5m": "Ranges by 5 minutes", "range_pair_1h": "Ranges by the hour",
 	"outside_5m": "Outside networks by 5 minutes", "outside_1h": "Outside networks by the hour",
-	"host_5m": "Hosts by 5 minutes",
+	"host_5m":   "Hosts by 5 minutes",
+	"server_5m": "Servers by 5 minutes", "server_1h": "Servers by the hour",
 }

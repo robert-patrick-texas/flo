@@ -116,3 +116,13 @@ func Number(ctx context.Context, p *chpool.Pool, sql string, params ...proto.Par
 		}})
 	return last, err
 }
+
+// Numbers runs a query whose answer is a list of UInt32 in a column with the name n.
+func Numbers(ctx context.Context, db *chpool.Pool, sql string, settings ...ch.Setting) (out []uint32, err error) {
+	var n proto.ColUInt32
+	err = db.Do(ctx, ch.Query{Body: sql, Settings: settings, Result: proto.Results{{Name: "n", Data: &n}}, OnResult: func(context.Context, proto.Block) error {
+		out = append(out, n...)
+		return nil
+	}})
+	return out, err
+}

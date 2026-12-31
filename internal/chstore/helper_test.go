@@ -1,8 +1,11 @@
 package chstore
 
 import (
+	"crypto/rand"
+	"encoding/binary"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +15,8 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
+	"github.com/robert-patrick-texas/flo/internal/spool"
+	"github.com/robert-patrick-texas/flo/internal/spread"
 	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
@@ -168,4 +173,53 @@ func contents(t *testing.T, db *chpool.Pool, table string) string {
 		t.Fatal(err)
 	}
 	return testdb.Text(t, db, "SELECT concat(toString(count()), ' rows, ', toString(groupBitXor(cityHash64(*)))) AS n FROM "+table)
+}
+
+// byServer stores the rows of a batch by server, as flo-worker does. Each address is a server here.
+func byServer(t testing.TB, s *Store, b *spool.Batch) {
+	t.Helper()
+	db, err := s.db(t.Context())
+	testdb.Must(t, err)
+	sum := spread.NewServers(0, 0)
+	for i := range b.Flows {
+		f := &b.Flows[i]
+		from, to := f.Span()
+		src, dst := f.Src.As16(), f.Dst.As16()
+		sum.Add(from, to, model.Amount{Bytes: f.Bytes, Packets: f.Packets, Flows: 1}, spread.Ends{SrcServer: 1 + binary.BigEndian.Uint32(src[12:]), DstServer: 1 + binary.BigEndian.Uint32(dst[12:]),
+			SrcSite: f.SrcFacts.Site, DstSite: f.DstFacts.Site, Category: f.Category, Initiator: f.Initiator})
+	}
+	fine, byHour := spread.ServerRows(sum)
+	for table, rows := range map[string][]spread.Row[spread.Server]{"server_5m": fine, "server_1h": byHour} {
+		for _, p := range ServerPieces(table, rows, b.Collector, b.Number) {
+			testdb.Must(t, p.Store(t.Context(), db, p.Table(), "test-"+rand.Text(), false))
+		}
+	}
+}
+
+// flod never sent anything to the tables by server. It must not wait for a batch there, and not send one again for it. But a new number is above what
+// is counted.
+func TestFlodDoesNotWaitForTheServers(t *testing.T) {
+	db, o := database(t)
+	s := newStore(t, o)
+	b := batch(7, 1_000, ten)
+	testdb.Must(t, s.Prepare(b)(t.Context(), false))
+	if lacks, err := s.Lacks(t.Context(), b); lacks || err != nil {
+		t.Errorf("a batch that is there lacks something (%v)", err)
+	}
+	ends, err := s.Ends(t.Context(), 1, 1)
+	testdb.Must(t, err)
+	if len(ends) != len(tables)-2 || slices.Min(ends) != 7 {
+		t.Errorf("the tables end at %v, want 7 in each of %d", ends, len(tables)-2)
+	}
+	for _, list := range pieces(b) {
+		for _, p := range list {
+			if p.table.apart {
+				t.Errorf("flod writes %s", p.table.name)
+			}
+		}
+	}
+	testdb.Must(t, execute(t, db, "INSERT INTO server_counted (collector, batch, taken, version) SELECT 1, 9, 9, 1"))
+	if n, err := s.Highest(t.Context(), 1, 1); n != 9 || err != nil {
+		t.Errorf("the highest number is %d, want 9 (%v)", n, err)
+	}
 }
