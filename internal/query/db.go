@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/ClickHouse/ch-go"
@@ -41,6 +42,8 @@ func (q *Querier) settings(ctx context.Context) []ch.Setting {
 		{Key: "max_memory_usage", Value: itoa(l.Memory), Important: true},
 		{Key: "max_rows_to_read", Value: itoa(l.ReadRecords), Important: true},
 		ch.SettingInt("max_threads", cores),
+		ch.SettingInt("max_query_size", 1<<20), // these two: for maxPieces ranges, in both directions
+		ch.SettingInt("max_ast_elements", 200_000),
 	}
 }
 
@@ -113,7 +116,7 @@ func problemOf(ctx context.Context, err error) error {
 		return apitypes.Problem{Code: "too_slow", Status: http.StatusServiceUnavailable, Title: "The answer took too long, so flo stopped.", Next: smaller}
 	case errors.As(err, &e) && e.IsCode(proto.ErrQueryWasCancelled, proto.ErrAborted, proto.ErrTooManySimultaneousQueries):
 		return away // it stops, or is full: both pass
-	case errors.As(err, &e) && e.IsCode(proto.ErrTooBigAst, proto.ErrTooDeepAst):
+	case errors.As(err, &e) && (e.IsCode(proto.ErrTooBigAst, proto.ErrTooDeepAst) || strings.Contains(e.Message, "tree is too big") || strings.Contains(e.Message, "Max query size exceeded")):
 		return apitypes.NotPossible("The selection is too long for one question.", "Take out some of its parts.")
 	case errors.As(err, &e) && e.IsCode(proto.ErrMemoryLimitExceeded):
 		return apitypes.NotPossible("The answer needs more memory than one question may use.", smaller)

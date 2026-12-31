@@ -22,9 +22,13 @@ type shape struct {
 func (q *question) selects(a *args, p *period, s shape) []string {
 	var out []string
 	for _, x := range p.pieces {
-		b := &builder{q: q, a: a, t: x.t, p: p}
-		if x.t != flow {
-			out = append(out, b.summary(x.spans, s))
+		b := &builder{q: q, a: a, t: x.t, p: p, late: x.late, once: q.both && !q.hosts}
+		switch {
+		case x.t.ofServers():
+			out = append(out, b.byServer(x.spans, s)...)
+			continue
+		case x.t != flow:
+			out = append(out, b.summary(x.spans, s, ""))
 			continue
 		}
 		for _, whole := range x.spans {
@@ -72,7 +76,7 @@ func (b *builder) frame(with []string, columns, where string) string {
 	if b.t == hosts5m[0] {
 		conds = append(conds, "(direction = 2) = c_o") // a flow between two hosts has two rows: the one of the near end
 	}
-	return "WITH " + strings.Join(with, ", ") + " SELECT " + columns + " FROM " + b.from() + " WHERE " + and(conds...)
+	return "WITH " + strings.Join(append(with, b.names()...), ", ") + " SELECT " + columns + " FROM " + b.from() + " WHERE " + and(conds...)
 }
 
 // ends adds the names that say which end of a record is the near one. keep is the condition of the records that have one.
@@ -109,7 +113,7 @@ func (b *builder) nearIs(side string) string {
 }
 
 func (b *builder) direction() string {
-	if b.q.view != apitypes.QueryViewInterface || b.q.centers || b.q.ranksEnds() {
+	if b.q.view != apitypes.QueryViewInterface || b.q.centers || b.q.both || b.q.ranksEnds() {
 		if b.q.pairs {
 			return "if(if(c_tie, src_addr <= dst_addr, c_o), 2, 1)"
 		}
@@ -128,15 +132,15 @@ func (b *builder) from() string {
 	return b.t.name
 }
 
-// summary reads whole steps.
-func (b *builder) summary(spans []span, s shape) string {
+// summary reads whole steps. also is one more condition, or "".
+func (b *builder) summary(spans []span, s shape, also string) string {
 	low, high := spans[0].from, spans[0].to
 	var any []string
 	for _, x := range spans {
 		low, high = min(low, x.from), max(high, x.to)
 		any = append(any, "(time >= "+b.a.seconds(x.from/1000)+" AND time < "+b.a.seconds(x.to/1000)+")")
 	}
-	where := []string{"time >= " + b.a.seconds(low/1000) + " AND time < " + b.a.seconds(high/1000)}
+	where := []string{"time >= " + b.a.seconds(low/1000) + " AND time < " + b.a.seconds(high/1000), also}
 	if len(any) > 1 {
 		where = append(where, or(any...))
 	}
@@ -150,7 +154,11 @@ func (b *builder) summary(spans []span, s shape) string {
 	case lines[0], lines[1]:
 		where = append(where, b.chosen())
 	}
-	return b.frame([]string{"toInt64(toUnixTimestamp(time)) AS c_t"}, b.columns(s, "bytes", "packets", "flows"), and(where...))
+	with := []string{"toInt64(toUnixTimestamp(time)) AS c_t"}
+	if b.twice {
+		with = append(with, "arrayJoin([0, 1]) AS c_none")
+	}
+	return b.frame(with, b.columns(s, b.added("bytes"), b.added("packets"), b.added("flows")), and(where...))
 }
 
 // seconds is a stretch of the column time. inner: every record that begins in it lies whole in the period.
@@ -181,7 +189,7 @@ const longSelection = 8 << 10
 
 func (b *builder) long() bool {
 	near, tie, keep := b.orient()
-	return len(near)+len(tie)+len(keep)+len(strings.Join(b.conditions(), "")) > longSelection
+	return len(near)+len(tie)+len(keep)+len(strings.Join(append(b.conditions(), b.named...), "")) > longSelection
 }
 
 // records reads the part of each record that is in a stretch of time. The amounts are the difference of two running
@@ -193,8 +201,16 @@ func (b *builder) records(x span, at seconds, s shape) string {
 	if at.inner {
 		where[1], bytes, packets, flows = "", "bytes", "packets", "toUInt64(1)"
 	}
-	if b.q.view == apitypes.QueryViewInterface {
+	var side []string
+	if b.once {
+		var chosen string
+		side, chosen = b.side()
+		where = append(where, chosen)
+	} else if b.q.view == apitypes.QueryViewInterface {
 		where = append(where, b.chosen())
+	}
+	if b.late {
+		where = append(where, b.uncounted())
 	}
 	if len(b.q.tunnels) > 0 {
 		where = append(where, not(b.packed()))
@@ -221,13 +237,15 @@ func (b *builder) records(x span, at seconds, s shape) string {
 			"greatest(" + from + ", " + o + " + c_i * " + n + ") AS c_lo",
 			"least(" + to + ", " + o + " + (c_i + 1) * " + n + ") AS c_hi"}
 	}
-	with = append(with, "intDiv(c_lo, 1000) AS c_t")
+	with = append(append(with, "intDiv(c_lo, 1000) AS c_t"), side...)
 	return b.frame(with, b.columns(s, bytes, packets, flows), and(where...))
 }
 
 // onlyHosts is the condition that the near end is a host, where each row is one. "": there is none.
 func (b *builder) onlyHosts() string {
 	switch near := "if(c_o, src_scope, dst_scope)"; {
+	case b.q.both && b.q.has("host") && b.q.view == apitypes.QueryViewCounted:
+		return near + " BETWEEN 1 AND 3"
 	case b.q.hostTerm():
 	case b.q.family[0] == hosts5m[0]:
 		return near + " BETWEEN 1 AND 3" // as host_5m, which has enterprise hosts only

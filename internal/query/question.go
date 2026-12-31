@@ -20,6 +20,7 @@ type question struct {
 	by    []column
 	dir   model.Direction // 0: both
 	hosts bool            // the measure is the number of different hosts at the far end
+	both  bool            // each row has all of its own traffic, at both ends of a flow (contract/query.md, "both_ends")
 	pairs bool            // each row is a conversation: where both ends could be near, the left one is
 	whole bool            // the read for the rows gives the total of all hosts too: see oneRead
 
@@ -38,6 +39,8 @@ type question struct {
 	hidden    pairs          // for a reader: from each range that he does not see to the one that shows in its place
 	fresh     []*model.Range // new ranges: older records carry the number of a larger one
 	until     int64          // ms: up to when they do, or up to when host_5m has nothing of the host that is named
+	counts    *counts        // how far the tables by server go. nil: the question does not read them
+	wide      bool           // its servers have too many entries for a question to the records
 	notes     []string
 }
 
@@ -178,6 +181,8 @@ func (q *question) choice() family {
 			return outside
 		}
 		return records
+	case q.need["server"] && q.within(serverFacts):
+		return serverTables
 	case q.within(pairFacts):
 		return sitePairs
 	case q.heldOutside() && q.outside():

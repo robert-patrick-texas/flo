@@ -113,8 +113,8 @@ func (qu *question) sitesOf(names ...string) []uint32 {
 	return sorted(common)
 }
 
-// sitesNamed gives the sites of a term: itself, those of a region, or those of the ranges of a host, a label or an
-// organization. For a reader, a range that he does not see names no site: it would tell that there is one.
+// sitesNamed gives the sites of a term: itself, those of a region, or those of the ranges of a host, a server, a label or
+// an organization. For a reader, a range that he does not see names no site: it would tell that there is one.
 func (qu *question) sitesNamed(t term) map[uint32]bool {
 	ix, out := qu.ix, map[uint32]bool{}
 	hidden := func(r *model.Range) bool { return r.Ended != nil || qu.reader && r.WatchOnly }
@@ -135,15 +135,22 @@ func (qu *question) sitesNamed(t term) map[uint32]bool {
 				add(p.from[i])
 			}
 		}
-	case "host":
-		for _, a := range t.addrs {
+	case "host", "address", "server":
+		addrs, prefixes := t.addrs, t.prefixes
+		for _, p := range t.pieces {
+			if p.Range.IsSingleIP() {
+				addrs = append(addrs, p.Range.Addr())
+			} else {
+				prefixes = append(prefixes, p.Range)
+			}
+		}
+		for _, a := range addrs {
 			f, _ := ix.factsOf(a)
 			add(f.Site)
 		}
-	case "address":
 		for i := range ix.s.Ranges {
 			r := &ix.s.Ranges[i]
-			if slices.ContainsFunc(t.prefixes, r.Prefix.Overlaps) && !hidden(r) {
+			if slices.ContainsFunc(prefixes, r.Prefix.Overlaps) && !hidden(r) {
 				add(r.Site)
 			}
 		}

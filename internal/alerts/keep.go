@@ -115,8 +115,8 @@ func (e *Engine) details(ctx context.Context, r *rule, causes []cause) []detail 
 		a := r.open[c.key]
 		if a != nil {
 			d.More, d.Since, d.Focus = a.detail.More, a.detail.Since, a.detail.Focus
-			// These two look at an hour, and it moves on. What the alert says stays that of the worst hour.
-			if (r.kind == "contact" || r.kind == "fan-out") && c.value <= a.detail.Value {
+			// These look at an hour or a day, and it moves on. What the alert says stays that of the worst one.
+			if (r.kind == "contact" || r.kind == "fan-out" || r.kind == "reached") && c.value <= a.detail.Value {
 				causes[i].title, d.Why, d.Value = a.title, a.detail.Why, a.detail.Value
 			}
 		}

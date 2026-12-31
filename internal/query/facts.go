@@ -9,10 +9,7 @@ import (
 )
 
 // table finds what an address is by the settings in force, as the collector does. It is made when the first question needs it.
-func (ix *index) table() *ranges.Table {
-	ix.once.Do(func() { ix.addresses = ranges.TableOf(ix.s) })
-	return ix.addresses
-}
+func (ix *index) table() *ranges.Table { return ix.addresses() }
 
 // listOf gives the published list that holds all of a range outside the enterprise. 0: none. Its flows carry the number of the
 // range, and are in the list too. A list that holds only a part of a range cannot be seen from that number.

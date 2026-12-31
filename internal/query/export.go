@@ -212,6 +212,9 @@ func (q *Querier) exportQuery(ctx context.Context, v model.Viewer, in model.Quer
 	if !series && len(a.Columns) > 0 {
 		s.leftOut(a)
 	}
+	if a.BothEnds {
+		s.note = strings.TrimSpace(s.note + " Each row has all of its own traffic, so what two of them exchange is in both rows.")
+	}
 	s.stopped = a.Rest.Count > 0 && len(a.Rows) == most
 	return s.end(nil)
 }

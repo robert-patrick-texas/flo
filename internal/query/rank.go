@@ -44,7 +44,7 @@ type totals struct {
 // different hosts, and also the flows whose near end is no host. In the view interface a total looks at other ends than a row, and a flow
 // with two tags would be read twice.
 func (q *question) oneRead() bool {
-	return q.hosts && q.view == apitypes.QueryViewCounted && !q.pairs && q.parts == 0 && !q.has("tag")
+	return q.hosts && q.view == apitypes.QueryViewCounted && !q.pairs && q.parts == 0 && !q.has("tag") && (!q.both || q.has("host"))
 }
 
 // order says how to rank: what a unit of in and of out is worth in each period, and what goes first.
@@ -65,7 +65,7 @@ func (q *question) sum(column string, compare bool) string {
 		if q.hosts {
 			return fmt.Sprintf("uniqExactIf(h, d = %d AND w = %d)", d, w)
 		}
-		return fmt.Sprintf("sumIf(%s, d = %d AND w = %d)", column, d, w)
+		return q.notBelow(fmt.Sprintf("sumIf(%s, d = %d AND w = %d)", column, d, w))
 	}
 	return one(1, 0) + " AS i0, " + one(2, 0) + " AS o0, " + one(1, 1) + " AS i1, " + one(2, 1) + " AS o1"
 }
@@ -79,13 +79,13 @@ func (q *question) groupedSQL(a *args, periods []*period, keys []column, column 
 	for i := range keys {
 		names = append(names, fmt.Sprintf("k%d", i))
 	}
-	list := append(append([]string{}, names...), q.sum(column, len(periods) > 1), "sumIf(b, w = 0) AS m0", "sumIf(b, w = 1) AS m1")
+	list := append(append([]string{}, names...), q.sum(column, len(periods) > 1), q.notBelow("sumIf(b, w = 0)")+" AS m0", q.notBelow("sumIf(b, w = 1)")+" AS m1")
 	sql := "SELECT " + strings.Join(append(list, more...), ", ") + " FROM (" + strings.Join(parts, " UNION ALL ") + ")"
 	switch {
 	case q.whole: // r is 1 for a row, 2 for what is no host, and 0 for the total
 		sql = "SELECT r, " + strings.TrimPrefix(sql, "SELECT ") + " GROUP BY GROUPING SETS ((r, " + strings.Join(names, ", ") + "), ())"
 	case len(names) > 0:
-		sql += " GROUP BY " + strings.Join(names, ", ")
+		sql += " GROUP BY " + strings.Join(names, ", ") + q.some()
 	}
 	if tests := q.sizeTests(map[string]string{"bytes": "sumIf(b, w = 0)", "packets": "sumIf(p, w = 0)", "seconds": "intDiv(maxIf(e, w = 0) - minIf(s, w = 0), 1000)"}); len(tests) > 0 {
 		there := "countIf(w = 0) > 0" // a conversation of the other period alone has no size in this one
@@ -242,7 +242,7 @@ func (q *Querier) points(ctx context.Context, qu *question, p *period, keys []co
 		if qu.hosts {
 			return fmt.Sprintf("uniqExactIf(h, d = %d)", d)
 		}
-		return fmt.Sprintf("sumIf(%s, d = %d)", column, d)
+		return qu.notBelow(fmt.Sprintf("sumIf(%s, d = %d)", column, d))
 	}
 	sql := "SELECT " + texts + " AS t, c, " + sum(1) + " AS i, " + sum(2) + " AS o FROM (" + strings.Join(parts, " UNION ALL ") + ")" + filter + " GROUP BY " + names + "c"
 	var text proto.ColStr

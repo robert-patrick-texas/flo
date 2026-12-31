@@ -143,7 +143,7 @@ const (
 // one judges a rule and keeps what it found. run ends before ctx: then the rule stays as it is until a later minute. An
 // error is one of the settings database, and ends the run: any other one is the problem of the rule alone.
 func (e *Engine) one(run, ctx context.Context, r *rule, now time.Time) (opened, closed int, problem string, err error) {
-	if r.kind == "fan-out" && now.Sub(r.checked).Abs() < fanEvery { // a check that lies far ahead is from a time when the clock was
+	if now.Sub(r.checked).Abs() < rest(r.kind) { // a check that lies far ahead is from a time when the clock was
 		return 0, 0, "", nil
 	}
 	began := time.Now()
@@ -224,6 +224,8 @@ func (e *Engine) judge(ctx context.Context, r *rule, now time.Time) (*found, err
 		err = e.contacts(ctx, r, f)
 	case "fan-out":
 		err = e.fanOut(ctx, r, f)
+	case "reached":
+		err = e.reached(ctx, r, f)
 	default:
 		err = apitypes.NotPossible("This version of flo does not know rules of the kind "+r.kind+".", "Update flo.")
 	}

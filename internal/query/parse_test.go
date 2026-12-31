@@ -297,7 +297,10 @@ type asked struct {
 	n *int
 }
 
-func (a asked) FindHosts(context.Context, string) ([]netip.Addr, error) { *a.n++; return nil, nil }
+func (a asked) FindHosts(ctx context.Context, begin string) ([]netip.Addr, error) {
+	*a.n++
+	return a.Directory.FindHosts(ctx, begin)
+}
 
 // TestLookupsHaveALimit: one text asks the directory once for each word, and no more after it is refused or nobody waits.
 func TestLookupsHaveALimit(t *testing.T) {

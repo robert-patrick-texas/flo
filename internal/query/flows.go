@@ -264,7 +264,11 @@ func (b *builder) side() (with []string, where string) {
 		return nil, ""
 	}
 	in, out := "("+b.chosenAt("in_if")+")", "("+b.chosenAt("out_if")+")"
-	switch b.q.dir {
+	dir := b.q.dir
+	if b.q.both {
+		dir = 0 // it is that of the row, and not of the interface
+	}
+	switch dir {
 	case model.In:
 		return []string{"1 AS c_side", "in_if AS c_if"}, in
 	case model.Out:

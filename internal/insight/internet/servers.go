@@ -15,6 +15,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
+	"github.com/robert-patrick-texas/flo/internal/servers"
 )
 
 // maxServers is how many the page shows (contract/openapi/internet.yaml). The total says how many there are.
@@ -32,6 +33,11 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 	if err != nil {
 		return nil, err
 	}
+	same, askedSame, err := p.atOwnAddress(ctx, terms, list)
+	if err != nil {
+		return nil, err
+	}
+	chosen, asked = append(chosen, same...), append(asked, askedSame...)
 	reached, info, err := p.Questions.Reached(ctx, v, f.Time, asked)
 	if err != nil {
 		return nil, err
@@ -47,16 +53,17 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 		if !during(s.PublishedServer, info) {
 			continue
 		}
-		at, unseen := s.site, gap{}
-		switch {
-		case at < model.FirstNumber:
+		unseen := gap{}
+		if s.site < model.FirstNumber {
 			unseen = noSite
-		case !measured[query.SiteDirection{Site: at, Direction: model.In}].Whole || !measured[query.SiteDirection{Site: at, Direction: model.Out}].Whole:
-			unseen = silent
-			short[p.Questions.Ref("site", at).Name] = true
-		}
-		if s.Site.Id == "" && at >= model.FirstNumber {
-			s.Site = p.Questions.Ref("site", at)
+		} else {
+			if s.Site.Id == "" {
+				s.Site = p.Questions.Ref("site", s.site)
+			}
+			if !measured[query.SiteDirection{Site: s.site, Direction: model.In}].Whole || !measured[query.SiteDirection{Site: s.site, Direction: model.Out}].Whole {
+				unseen = silent
+				short[p.Questions.Ref("site", s.site).Name] = true
+			}
 		}
 		var also []string
 		for _, o := range s.also {
@@ -72,12 +79,14 @@ func (p *Page) Servers(ctx context.Context, v model.Viewer, f apitypes.Focus, li
 	for _, name := range slices.Sorted(maps.Keys(short)) {
 		out.Info.Coverage.Notes = append(slices.Clone(out.Info.Coverage.Notes), "The routers inside "+name+" did not report all of this period.")
 	}
-	slices.SortStableFunc(out.Items, func(a, b apitypes.ServerJoined) int {
-		return cmp.Or(-cmp.Compare(model.OrZero(a.OutsideBytes)+model.OrZero(a.InsideBytes), model.OrZero(b.OutsideBytes)+model.OrZero(b.InsideBytes)), strings.Compare(a.Server.Name, b.Server.Name))
-	})
+	slices.SortStableFunc(out.Items, byTraffic)
 	out.Total = int64(len(out.Items))
 	out.Items = out.Items[:min(len(out.Items), maxServers)]
 	return out, nil
+}
+
+func byTraffic(a, b apitypes.ServerJoined) int {
+	return cmp.Or(-cmp.Compare(model.OrZero(a.OutsideBytes)+model.OrZero(a.InsideBytes), model.OrZero(b.OutsideBytes)+model.OrZero(b.InsideBytes)), strings.Compare(a.Server.Name, b.Server.Name))
 }
 
 // during says whether a server was published in the period of an answer.
@@ -113,11 +122,7 @@ func (p *Page) choose(terms []model.Term, list []apitypes.PublishedServer) ([]pl
 	if _, err := matches(terms, 0); err != nil {
 		return nil, nil, err // also without a server
 	}
-	at := map[string][]apitypes.PublishedServer{}
-	for _, s := range list {
-		at[s.ServerAddress] = append(at[s.ServerAddress], s)
-	}
-	table := ranges.TableOf(p.Settings.Current())
+	table, at := ranges.TableOf(p.Settings.Current()), byInside(list)
 	var chosen []placed
 	var asked []query.Published
 	for _, s := range list {
@@ -141,6 +146,70 @@ func (p *Page) choose(terms []model.Term, list []apitypes.PublishedServer) ([]pl
 		asked = append(asked, query.Published{Protocol: uint8(s.Protocol), Public: netip.AddrPortFrom(public, uint16(s.PublicPort)), Server: netip.AddrPortFrom(server, uint16(innerPort(s))), From: s.From, To: s.To})
 	}
 	return chosen, asked, nil
+}
+
+// atOwnAddress gives the entries of enterprise servers that are public without NAT, in the form of the others: the same address outside and inside.
+// They are in no list of published servers, so each has a number below 0 here.
+func (p *Page) atOwnAddress(ctx context.Context, terms []model.Term, list []apitypes.PublishedServer) (chosen []placed, asked []query.Published, err error) {
+	pieces, names, err := p.Questions.ServerPieces(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	table, there := ranges.TableOf(p.Settings.Current()), byInside(list)
+	at := func(ms int64) time.Time {
+		if ms == 0 {
+			return time.Time{}
+		}
+		return time.UnixMilli(ms).UTC()
+	}
+	id := int64(0)
+	for _, s := range names {
+		for _, e := range pieces[s.Number] {
+			if !e.Public {
+				continue
+			}
+			address, port := e.Range.String(), int64(0)
+			if e.Range.IsSingleIP() {
+				address = e.Range.Addr().String()
+			}
+			if slices.ContainsFunc(there[address], func(o apitypes.PublishedServer) bool { return publishes(o, &e.Entry) }) {
+				continue
+			}
+			site := table.Find(e.Range.Addr()).Site
+			fits, err := matches(terms, site, e.Range.Addr())
+			if err != nil {
+				return nil, nil, err
+			}
+			if !fits {
+				continue
+			}
+			if len(e.Ports) == 1 && e.Ports[0].From == e.Ports[0].To {
+				port = int64(e.Ports[0].From)
+			}
+			id--
+			chosen = append(chosen, placed{site: site, PublishedServer: apitypes.PublishedServer{Id: id, Name: s.Name, Protocol: int64(e.Protocol), PublicAddress: address, PublicPort: port, ServerAddress: address, ServerPort: port,
+				From: at(e.From), To: at(e.To), Server: apitypes.Ref{Kind: "server", Id: strconv.FormatUint(uint64(s.Number), 10), Name: s.Name}, Source: "flo"}})
+			asked = append(asked, query.Published{Same: &e})
+		}
+	}
+	return chosen, asked, nil
+}
+
+// byInside finds the published servers of an address inside.
+func byInside(list []apitypes.PublishedServer) map[string][]apitypes.PublishedServer {
+	out := map[string][]apitypes.PublishedServer{}
+	for _, s := range list {
+		out[s.ServerAddress] = append(out[s.ServerAddress], s)
+	}
+	return out
+}
+
+// publishes says that an entry is there because the firewall publishes its address, the one of o inside, at another one. Such an entry holds no longer
+// than o: with a time of its own, the server is public at its own address too. An entry has whole milliseconds, rounded up.
+func publishes(o apitypes.PublishedServer, e *servers.Entry) bool {
+	port := innerPort(o)
+	return o.DisabledAt.IsZero() && o.Protocol == int64(e.Protocol) && o.From.UnixMilli() <= e.From && (o.To.IsZero() || e.To != 0 && e.To <= o.To.Add(time.Millisecond-1).UnixMilli()) &&
+		(port == 0 && len(e.Ports) == 0 || len(e.Ports) == 1 && int64(e.Ports[0].From) == port && int64(e.Ports[0].To) == port)
 }
 
 // matches says that every part of the selection fits a server. only() let through nothing but a site or an address.

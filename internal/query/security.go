@@ -163,7 +163,7 @@ func (b *builder) marked(with, columns []string, where string) string {
 		}
 		all = append(all, c)
 	}
-	return "WITH " + strings.Join(with, ", ") + " SELECT " + strings.Join(columns, ", ") + ", toBool(" + cmp.Or(and(sel...), "1") + ") AS sel FROM flow WHERE " + and(all...)
+	return "WITH " + strings.Join(append(with, b.names()...), ", ") + " SELECT " + strings.Join(columns, ", ") + ", toBool(" + cmp.Or(and(sel...), "1") + ") AS sel FROM flow WHERE " + and(all...)
 }
 
 // mine is the condition that the source is at the end that the selection is about. "": it is about no end.

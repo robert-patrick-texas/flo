@@ -41,6 +41,7 @@ type span struct{ from, to int64 } // ms
 type piece struct {
 	t     *table
 	spans []span
+	late  bool // only the records that no table by server has yet
 }
 
 // period is one stretch of time and what is read for it. from and to can grow to whole steps of a table.
@@ -48,6 +49,7 @@ type period struct {
 	from, to int64
 	pieces   []piece
 	uneven   bool  // not of the length of the period that it is compared with
+	lacks    bool  // a note says what is missing
 	first    int64 // when the oldest data begins: see filled
 	notes    []string
 	cov      *coverage
@@ -69,7 +71,7 @@ func (p *period) filled() *period {
 			}
 		}
 		if len(spans) > 0 {
-			x.pieces = append(x.pieces, piece{at.t, spans})
+			x.pieces = append(x.pieces, piece{at.t, spans, at.late})
 		}
 	}
 	return &x
@@ -88,8 +90,11 @@ type planner struct {
 // one that is still kept (contract/query.md, "Which table").
 func (q *question) plan(k *kept, from, to time.Time) *period {
 	p := &period{from: from.UnixMilli(), to: to.UnixMilli()}
-	pl := &planner{family: q.family, kept: k, p: p, zone: q.zone}
-	if p.from == p.to {
+	pl := &planner{family: q.family, kept: q.keptOf(k), p: p, zone: q.zone}
+	switch {
+	case p.from == p.to && q.onlyTables():
+		p.notes = append(p.notes, "The traffic by server of this period is not counted yet.")
+	case p.from == p.to:
 		p.notes = append(p.notes, NotYet)
 	}
 	if (q.parts != 0 || q.points) && slices.ContainsFunc(offsets(q.zone, p.from, p.to), func(o offset) bool { return o.ahead%hour != 0 }) {
@@ -121,10 +126,14 @@ func (q *question) plan(k *kept, from, to time.Time) *period {
 		pl.cover(have, until, last)
 		a = until
 	}
-	pl.cover(a, b, level)
+	if q.ofServers() {
+		pl.servers(q, a, b, level)
+	} else {
+		pl.cover(a, b, level)
+	}
 	if len(p.pieces) == 0 {
 		p.from = min(p.from, p.to)
-		p.pieces = []piece{{flow, []span{{0, 0}}}} // nothing is kept: a SELECT that finds nothing
+		p.pieces = []piece{{t: flow, spans: []span{{0, 0}}}} // nothing is kept: a SELECT that finds nothing
 	}
 	if pl.mixed {
 		p.notes = append(p.notes, "A router gave its interfaces new numbers in this period, and the records have expired. In that hour or minute the figures of two interfaces are mixed.")
@@ -225,7 +234,7 @@ func (pl *planner) add(t *table, a, b int64) {
 	}
 	i := slices.IndexFunc(pl.p.pieces, func(x piece) bool { return x.t == t })
 	if i < 0 {
-		pl.p.pieces = append(pl.p.pieces, piece{t, []span{{a, b}}})
+		pl.p.pieces = append(pl.p.pieces, piece{t: t, spans: []span{{a, b}}})
 		return
 	}
 	pl.p.pieces[i].spans = append(pl.p.pieces[i].spans, span{a, b})

@@ -33,8 +33,8 @@ Out by counters, 112 Mbps at most  ▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂
                                            s19-ws-028.example.com      30.8 Mbps    s19-ws-028.example.com     30.8 Mbps
                                            s20-ws-029.example.com      29.4 Mbps    s20-ws-029.example.com     29.4 Mbps
                                            40 more, 648 Mbps                        40 more, 648 Mbps
-
-
+                                           What two of them exchange is in both
+                                           rows.
 
 
 Tab next list  Enter narrow  o open host  / search  t period  Esc back  ? all keys  q quit

@@ -5,6 +5,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // ranking is one long list, that can be shown by another thing with a key: pick a row, and see what it is made of.
@@ -25,7 +26,7 @@ func (r *ranking) asks(s selection) []question {
 	if r.by.needsRouter(s) {
 		return nil
 	}
-	q := apitypes.Query{Kind: apitypes.QueryKindRanking, GroupBy: []string{r.by.field}, Limit: 40, Order: r.order, Trend: true}
+	q := apitypes.Query{Kind: apitypes.QueryKindRanking, GroupBy: []string{r.by.field}, Limit: 40, Order: r.order, Trend: true, BothEnds: model.OwnTraffic([]string{r.by.field})}
 	if r.compare != "" {
 		q.Compare.With = r.compare
 	}
@@ -129,6 +130,9 @@ func (r *ranking) draw(m *Model, w, h int) []string {
 	var note []string
 	if r.by.field == "router" && m.selection.counted() {
 		note = wrap("Each flow stands in the row of the router that counted it. Traffic into a site is counted where it enters, often in a data center.", w)
+	}
+	if a.BothEnds {
+		note = wrap(BothEnds, w)
 	}
 	r.table.at(idsOf(a.Rows, idOfRow)) // the mark goes with its row
 	columns, cells := r.usual(m, a, w)

@@ -211,8 +211,13 @@ func (e *Engine) passed(ctx context.Context, r *rule, w *watched, from, to time.
 	return blocked, nil
 }
 
-// fanEvery is how often flo counts the contacts of all hosts: it reads an hour of records for that.
-const fanEvery = 5 * time.Minute
+// rest is how long a rule of a kind waits for its next look. These two read an hour and a day of records for each one.
+func rest(kind string) time.Duration {
+	if kind == "fan-out" || kind == "reached" {
+		return 5 * time.Minute
+	}
+	return 0
+}
 
 // scanner is a host with the other ends of the conversations that it began.
 type scanner struct {

@@ -62,7 +62,15 @@ func (q *Querier) Newest(ctx context.Context) (time.Time, error) {
 }
 
 // Ref names a thing of the settings in force, such as a site by its number. kind is a field, such as router.
-func (q *Querier) Ref(kind string, id uint32) apitypes.Ref { return q.current().ref(kind, id) }
+func (q *Querier) Ref(kind string, id uint32) apitypes.Ref {
+	ix := q.current()
+	if kind == "server" {
+		if r, err := q.roster(context.Background()); err == nil { // without an answer it shows its number
+			ix = ix.with(r)
+		}
+	}
+	return ix.ref(kind, id)
+}
 
 // InterfaceID is SQL that gives the interface behind a column of flow such as in_if, for records from from to to. 0: the
 // settings know none. It holds the moment of each record against the time in which the index meant the interface.

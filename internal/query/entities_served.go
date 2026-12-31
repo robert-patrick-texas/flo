@@ -21,9 +21,11 @@ import (
 type Serving struct {
 	Focus          model.Focus
 	Server, Client netip.Addr // only this one. The zero address: any
-	ClientSite     uint32     // only clients at this site, and servers at other sites of the enterprise. 0: any
-	By             []ServedBy // what a row is about. None: one row for all
-	Limit          int
+	// The same for an enterprise server, by its number, with all of its addresses. What two of them exchange is not its use. 0: any.
+	ServerOf, ClientOf uint32
+	ClientSite         uint32     // only clients at this site, and servers at other sites of the enterprise. 0: any
+	By                 []ServedBy // what a row is about. None: one row for all
+	Limit              int
 }
 
 // ServedBy is one column of the answer to Serving.
@@ -70,6 +72,13 @@ func (q *Querier) Serving(ctx context.Context, v model.Viewer, in Serving) (*Ser
 	if err != nil {
 		return nil, err
 	}
+	if qu.ix.servers == nil && in.ServerOf+in.ClientOf != 0 {
+		r, err := q.roster(ctx)
+		if err != nil {
+			return nil, err
+		}
+		qu.ix = qu.ix.with(r)
+	}
 	qu.dir = directionOf(string(in.Focus.Direction))
 	if err := qu.prepare(); err != nil {
 		return nil, err
@@ -113,7 +122,7 @@ func (q *Querier) settledPeriod(t model.TimeRange) (*period, error) {
 // clients of those alone: the clients of every server would not fit into the memory of a question. Those of one site do, nearly always.
 func (q *Querier) served(ctx context.Context, qu *question, p *period, in Serving) ([]Served, error) {
 	twice := slices.Contains(in.By, ByServer)
-	if twice && (in.ClientSite != 0 || in.Client.IsValid()) {
+	if twice && (in.ClientSite != 0 || in.ClientOf != 0 || in.Client.IsValid()) {
 		list, err := q.servedBy(ctx, qu, p, in, false)
 		if e, ok := errors.AsType[*ch.Exception](err); !ok || !e.IsCode(proto.ErrMemoryLimitExceeded) {
 			return list, err
@@ -133,6 +142,15 @@ func (q *Querier) servedBy(ctx context.Context, qu *question, p *period, in Serv
 	}
 	if in.Client.IsValid() {
 		where = and(where, client("addr")+" = "+a.address(in.Client))
+	}
+	if id := in.ServerOf + in.ClientOf; id != 0 { // one of the two
+		pieces, _ := qu.ix.servers.piecesOf([]uint32{id})
+		src, dst := b.atServer(pieces, "src"), b.atServer(pieces, "dst")
+		began, answered := "("+src+" AND NOT "+dst+")", "("+dst+" AND NOT "+src+")"
+		if in.ServerOf != 0 {
+			began, answered = answered, began
+		}
+		where = and(where, "if(initiator = 1, "+began+", "+answered+")")
 	}
 	if in.ClientSite != 0 {
 		here := a.number(int64(in.ClientSite))

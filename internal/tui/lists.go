@@ -9,6 +9,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
+	"github.com/robert-patrick-texas/flo/internal/model"
 )
 
 // dimension is a thing that traffic can be shown by.
@@ -32,6 +33,7 @@ var dimensions = []dimension{
 	{"app", "Applications", ""},
 	{"near.site", "Sites", ""},
 	{"near.host", "Hosts", ""},
+	{"near.server", "Servers", "server "},
 	{"far.host", "Hosts at the other end", "other end "},
 	{"far.site", "Sites at the other end", "other end "},
 	{"far.provider", "Clouds and providers", ""},
@@ -49,6 +51,9 @@ var dimensions = []dimension{
 	{"interface", "Interfaces", ""},
 	{"circuit", "Circuits", ""},
 }
+
+// BothEnds stands below a list of hosts, sites or servers (contract/query.md, "both_ends"). The web pages say the same.
+const BothEnds = "Each with all of its own traffic. What two of them exchange is in both rows."
 
 func dimensionOf(field string) int {
 	return slices.IndexFunc(dimensions, func(d dimension) bool { return d.field == field })
@@ -80,7 +85,7 @@ func newRanked(name, field, title string) ranked {
 }
 
 func (r *ranked) question(s selection, limit int64) question {
-	return s.chart(r.name, apitypes.Query{Kind: apitypes.QueryKindRanking, GroupBy: []string{r.field}, Limit: limit})
+	return s.chart(r.name, apitypes.Query{Kind: apitypes.QueryKindRanking, GroupBy: []string{r.field}, Limit: limit, BothEnds: model.OwnTraffic([]string{r.field})})
 }
 
 func (r *ranked) draw(m *Model, w, h int) []string {
@@ -90,7 +95,11 @@ func (r *ranked) draw(m *Model, w, h int) []string {
 	}
 	r.table.at(idsOf(a.Rows, idOfRow)) // the mark goes with its row
 	rest := restWords(m, a)
-	room := h - 1
+	var note []string
+	if a.BothEnds && h >= roomForNote {
+		note = wrap("What two of them exchange is in both rows.", w-2)
+	}
+	room := h - 1 - len(note)
 	if rest != "" {
 		room--
 	}
@@ -110,8 +119,14 @@ func (r *ranked) draw(m *Model, w, h int) []string {
 	if rest != "" {
 		out = append(out, faint(left("  "+rest, w)))
 	}
+	for _, words := range note {
+		out = append(out, faint(left("  "+words, w)))
+	}
 	return out
 }
+
+// roomForNote is the height from which on a short list has room for a note.
+const roomForNote = 10
 
 // nothing says why a list has no rows. Only a complete answer knows that there was no traffic.
 func nothing(info apitypes.Info) string {

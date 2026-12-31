@@ -204,10 +204,7 @@ func dress(ctx context.Context, db *pgxpool.Pool, now time.Time, rules ...*apity
 
 // unjudged says that nobody judged a rule lately, or nothing. A rule without a turn says so itself: Engine.one.
 func unjudged(kind string, written time.Time, checked *time.Time, now time.Time) string {
-	soon := 3 * Every
-	if kind == "fan-out" {
-		soon += fanEvery
-	}
+	soon := 3*Every + rest(kind)
 	switch {
 	case checked != nil && now.Sub(*checked).Abs() <= soon:
 		return ""

@@ -3,16 +3,17 @@ package query
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"net/http"
 	"net/netip"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/servers"
 )
 
 // Questions of the page Internet and cloud that no chart can ask.
@@ -60,6 +61,9 @@ type Published struct {
 	Protocol       uint8
 	Public, Server netip.AddrPort
 	From, To       time.Time // when it was published. To zero: it still is
+	// Same is an entry of an enterprise server that is public at its own addresses, without NAT: the same address and port outside and inside.
+	// It says all else too. nil: Public and Server do.
+	Same *servers.Piece
 }
 
 // Reached is the traffic between a published server and outside addresses: in and out together, and the number of those
@@ -75,6 +79,15 @@ type Reached struct {
 func (q *Querier) Reached(ctx context.Context, v model.Viewer, t model.TimeRange, list []Published) ([]Reached, *model.Info, error) {
 	if len(list) > maxPublished {
 		return nil, nil, apitypes.NotPossible("There are too many published servers for one question.", "Select a site.")
+	}
+	conditions := 0
+	for _, s := range list {
+		if s.Same != nil {
+			conditions += conditionsOf(s.Same)
+		}
+	}
+	if conditions > maxPieces {
+		return nil, nil, apitypes.NotPossible("There are too many ranges that are public at their own addresses for one question.", "Select a site.")
 	}
 	begin := time.Now()
 	p, err := q.settledPeriod(t)
@@ -106,31 +119,10 @@ func (q *Querier) Reached(ctx context.Context, v model.Viewer, t model.TimeRange
 // reached matches each record twice: its destination is the server, or its source is.
 func (q *Querier) reached(ctx context.Context, p *period, list []Published, out []Reached) error {
 	a := &args{}
-	rows, addrs := make([]string, 0, 2*len(list)), make([]netip.Addr, 0, 2*len(list))
-	for i, s := range list {
-		since, until := max(p.from, s.From.UnixMilli()), p.to
-		if !s.To.IsZero() {
-			until = min(until, s.To.UnixMilli())
-		}
-		row := func(at netip.AddrPort, mark model.Mark) {
-			addrs = append(addrs, at.Addr())
-			rows = append(rows, fmt.Sprintf("(%d,%s,%d,%d,%d,%d,%d)", i, quote(mapped(at.Addr())), at.Port(), s.Protocol, mark, since, until))
-		}
-		row(s.Public, model.Outside)
-		row(s.Server, model.Counted)
-	}
-	servers := "(SELECT s.1 AS s_n, s.2 AS s_addr, s.3 AS s_port, s.4 AS s_protocol, s.5 AS s_mark, s.6 AS s_from, s.7 AS s_to FROM (SELECT arrayJoin(" + a.array("Tuple(UInt32, IPv6, UInt16, UInt8, UInt8, Int64, Int64)", rows) + ") AS s))"
-	b := &builder{a: a}
-	way := func(ours, theirs string) string {
-		// The records stand in a SELECT of their own, so that the memory sees that nothing after the period is read.
-		records := "SELECT " + ours + "_addr, " + ours + "_port, " + theirs + "_addr, mark, protocol, bytes, from_ms, to_ms FROM flow WHERE " +
-			and(b.during(span{p.from, p.to}), in(ours+"_addr", a.addresses(addrs)), "mark IN (1, 3)", theirs+"_scope = 5")
-		return "WITH s_from AS c_lo, s_to AS c_hi SELECT s_n AS n, s_mark AS m, " + theirs + "_addr AS client, " + part("bytes") + " AS b FROM (" + records + ") AS f INNER JOIN " + servers + " AS s ON " + ours + "_addr = s_addr WHERE " +
-			and("mark = s_mark", "protocol = s_protocol", "(s_port = 0 OR "+ours+"_port = s_port)", "c_lo < c_hi", "from_ms < c_hi", "(to_ms > c_lo OR from_ms >= c_lo)")
-	}
+	parts := aimed(a, p.span(), aimsOf(p, list), "mark IN (1, 3)", false, "mark AS m, "+part("bytes")+" AS b")
 	var n proto.ColUInt32
 	var outside, inside, came, reached, both proto.ColUInt64
-	clients := "SELECT n, client, sumIf(b, m = 3) AS b_out, sumIf(b, m = 1) AS b_in, countIf(m = 3) > 0 AS c_out, countIf(m = 1) > 0 AS c_in FROM (" + way("dst", "src") + " UNION ALL " + way("src", "dst") + ") GROUP BY n, client"
+	clients := "SELECT n, client, sumIf(b, m = 3) AS b_out, sumIf(b, m = 1) AS b_in, countIf(m = 3) > 0 AS c_out, countIf(m = 1) > 0 AS c_in FROM (" + strings.Join(parts, " UNION ALL ") + ") GROUP BY n, client"
 	return q.ask(ctx, "SELECT n, sum(b_out) AS outside, sum(b_in) AS inside, countIf(c_out) AS came, countIf(c_in) AS reached, countIf(c_out AND c_in) AS both FROM ("+clients+") GROUP BY n", a,
 		proto.Results{{Name: "n", Data: &n}, {Name: "outside", Data: &outside}, {Name: "inside", Data: &inside}, {Name: "came", Data: &came}, {Name: "reached", Data: &reached}, {Name: "both", Data: &both}}, func(count int) error {
 			for i := range count {
@@ -138,6 +130,40 @@ func (q *Querier) reached(ctx context.Context, p *period, list []Published, out 
 			}
 			return nil
 		})
+}
+
+// aimsOf gives what to look for: a published server at two addresses, and an entry without NAT at one.
+func aimsOf(p *period, list []Published) (out []aim) {
+	first := map[uint32][]servers.Entry{} // of each server: a flow that fits two of its entries counts at the first one
+	for i, s := range list {
+		if s.Same != nil {
+			own := servers.Piece{Entry: s.Same.Entry, Not: slices.Clone(s.Same.Not)}
+			for _, e := range first[own.Server] {
+				if own.Range.Contains(e.Range.Addr()) {
+					own.Not = append(own.Not, e)
+				}
+			}
+			if own.Range.IsSingleIP() { // aimed looks at two ranges in their order
+				first[own.Server] = append(first[own.Server], own.Entry)
+			}
+			out = append(out, aim{n: uint32(i), pieces: []servers.Piece{own}, from: p.from, to: p.to})
+			continue
+		}
+		at := func(a netip.AddrPort, mark model.Mark) {
+			e := servers.Entry{Range: netip.PrefixFrom(a.Addr().Unmap(), a.Addr().Unmap().BitLen()), Protocol: s.Protocol}
+			if a.Port() != 0 {
+				e.Ports = []servers.PortRange{{From: a.Port(), To: a.Port()}}
+			}
+			x := aim{n: uint32(i), pieces: []servers.Piece{{Entry: e}}, mark: mark, from: max(p.from, s.From.UnixMilli()), to: p.to}
+			if !s.To.IsZero() {
+				x.to = min(x.to, s.To.UnixMilli())
+			}
+			out = append(out, x)
+		}
+		at(s.Public, model.Outside)
+		at(s.Server, model.Counted)
+	}
+	return out
 }
 
 // Measured says how much of a period flo measured of one site, in one direction.

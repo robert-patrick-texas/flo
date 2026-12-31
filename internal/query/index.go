@@ -36,8 +36,8 @@ type index struct {
 	carriers  []string                  // each one once; a carrier's number is its place, from 1
 	entries   []entry
 
-	once      sync.Once
-	addresses *ranges.Table // table gives it
+	addresses func() *ranges.Table // table gives it
+	servers   *roster              // of the question. nil: it needs none
 }
 
 // ruleOf is a rule with the category or the tag that it belongs to.
@@ -79,6 +79,7 @@ func newIndex(s *model.Settings) *index {
 		tags:       byID(s.Tags, func(x *model.Tag) uint32 { return x.ID }),
 		rules:      map[uint32]ruleOf{},
 		circuitOf:  map[uint32]*model.Circuit{},
+		addresses:  sync.OnceValue(func() *ranges.Table { return ranges.TableOf(s) }),
 	}
 	for i := range s.Sites {
 		if s.Sites[i].Kind != model.FieldSite {

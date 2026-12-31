@@ -64,6 +64,11 @@ func (ix *index) name(field string, id uint32) (name, detail string) {
 			return t.Name, ""
 		}
 		return fixed(id, map[uint32]string{0: "No tag"}, "Tag"), ""
+	case "server":
+		if s := ix.server(id); s != nil {
+			return s.Name, ""
+		}
+		return fixed(id, map[uint32]string{0: "No server"}, "Server"), ""
 	}
 	return ix.lineName(field, id)
 }

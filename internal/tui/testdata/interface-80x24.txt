@@ -17,8 +17,8 @@ Out by counters, 112 Mbps at most  ▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂
   Software upd…   295 Mbps    s03-ws-012.…   154 Mbps    s03-ws-012.…   154 Mbps
   Backup          236 Mbps    s04-ws-013.…   123 Mbps    s04-ws-013.…   123 Mbps
   File services   197 Mbps    s05-ws-014.…   103 Mbps    s05-ws-014.…   103 Mbps
-  Web browsing    169 Mbps    s06-ws-015.…  88.1 Mbps    s06-ws-015.…  88.1 Mbps
-  Databases       148 Mbps    s07-ws-016.…  77.1 Mbps    s07-ws-016.…  77.1 Mbps
-  Mail            131 Mbps    s08-ws-017.…  68.5 Mbps    s08-ws-017.…  68.5 Mbps
-  Unclassified    118 Mbps    40 more, 648 Mbps          40 more, 648 Mbps
+  Web browsing    169 Mbps    40 more, 648 Mbps          s06-ws-015.…  88.1 Mbps
+  Databases       148 Mbps    What two of them           s07-ws-016.…  77.1 Mbps
+  Mail            131 Mbps    exchange is in both        s08-ws-017.…  68.5 Mbps
+  Unclassified    118 Mbps    rows.                      40 more, 648 Mbps
 Tab next list  Enter narrow  o open host  / search  Esc back  ? all keys  q quit

@@ -282,8 +282,12 @@ func TestTheFirewallIsNoHost(t *testing.T) {
 // TestEveryFieldAnswers groups by each field and selects by each value that it gave, in every view that has it. A field
 // whose SQL is wrong fails here, and so does one whose values cannot be selected again.
 func TestEveryFieldAnswers(t *testing.T) {
-	q, _ := working(t, 15)
+	q, list := working(t, 15)
 	when := lastHours(3)
+	x := farm(t)
+	summarize(t, q.o.Pool, counted(list), byServers(x), 1, 1)
+	markCounted(t, q.o.Pool, 1, 1, 1, now, now, x.Mark())
+	withFarm(x, december(1, 0, 0))(&q.o)
 	for _, view := range []apitypes.QueryView{"counted", "interface", "outside"} {
 		var held []model.Term
 		if view == "interface" {
@@ -295,7 +299,7 @@ func TestEveryFieldAnswers(t *testing.T) {
 				names = append(names, "near."+f.Name, "far."+f.Name, "src."+f.Name, "dst."+f.Name)
 			}
 			for _, name := range names {
-				if !f.Group || f.Name == "data_center" {
+				if !f.Group || f.Name == "data_center" || f.Name == "server" && view != "counted" {
 					continue
 				}
 				by := ask(t, q, model.Query{View: view, Kind: "ranking", GroupBy: []string{name}, Limit: 100, Time: when, Selection: held})
@@ -303,7 +307,7 @@ func TestEveryFieldAnswers(t *testing.T) {
 					t.Errorf("%s by %s has no rows", view, name)
 				}
 				for _, r := range by.Rows[:min(1, len(by.Rows))] {
-					if f.Select && r.Key[0].Id != "" && !(f.Name == "tag" && r.Key[0].Id == "0") {
+					if f.Select && r.Key[0].Id != "" && !((f.Name == "tag" || f.Name == "server") && r.Key[0].Id == "0") {
 						again := ask(t, q, model.Query{View: view, Kind: "total", Time: when, Selection: append(slices.Clone(held), is(name, r.Key[0].Id))})
 						// Named without an end, a value can be at either one. So there may be more, and never less.
 						if both(again.Total)[0]+both(again.Total)[1] < both(r)[0]+both(r)[1] {

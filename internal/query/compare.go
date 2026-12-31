@@ -20,6 +20,15 @@ func (q *Querier) settled(from, to time.Time) time.Time {
 	return to
 }
 
+// settled is the same for a question. One that only the tables by server can answer ends where these do.
+func (j *job) settled(from, to time.Time) time.Time {
+	to = j.q.settled(from, to)
+	if j.qu.onlyTables() {
+		to = model.Later(from, model.Earlier(to, time.UnixMilli(j.qu.counts.tableEnd())))
+	}
+	return to
+}
+
 // times gives the period, and the one to compare with.
 func (j *job) times(from, to time.Time) ([]stretch, error) {
 	const step = time.Millisecond // what the tables know: else a period and the one before it are not of one length
@@ -29,7 +38,7 @@ func (j *job) times(from, to time.Time) ([]stretch, error) {
 		return times, nil
 	}
 	a, b, err := j.q.other(j.in.Compare, from, to)
-	return append(times, stretch{a.Truncate(step), j.q.settled(a, b).Truncate(step)}), err
+	return append(times, stretch{a.Truncate(step), j.settled(a, b).Truncate(step)}), err
 }
 
 type stretch struct{ from, to time.Time }

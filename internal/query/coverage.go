@@ -80,6 +80,9 @@ func (q *Querier) coverage(ctx context.Context, qu *question, p *period, c cells
 	default:
 		cov.out.Status = apitypes.CoverageStatusIncomplete
 	}
+	if p.lacks && seen.any {
+		cov.out.Status = apitypes.CoverageStatusIncomplete
+	}
 	if p.uneven && seen.any {
 		cov.out.Status = apitypes.CoverageStatusIncomplete
 		cov.out.Notes = append([]string{"flo could not read two periods of the same length, so their amounts do not compare. Choose whole hours, or compare a rate."}, cov.out.Notes...)

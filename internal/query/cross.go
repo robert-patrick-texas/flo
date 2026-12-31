@@ -30,7 +30,7 @@ func (q *Querier) crossed(ctx context.Context, qu *question, periods []*period, 
 		texts, names = append(texts, text+" AS "+name), append(names, name)
 	}
 	sql := "SELECT " + strings.Join(texts, ", ") + ", " + qu.sum(column, len(periods) > 1) + " FROM (" + strings.Join(parts, " UNION ALL ") + ") GROUP BY " +
-		strings.Join(names, ", ") + " LIMIT " + itoa(maxCells+1)
+		strings.Join(names, ", ") + qu.some() + " LIMIT " + itoa(maxCells+1)
 	cols := make([]proto.ColStr, len(names))
 	nums := make([]proto.ColUInt64, 4)
 	var result proto.Results

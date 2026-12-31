@@ -97,6 +97,15 @@ func (p *parser) lineThings(field string) ([]thing, bool) {
 		for _, x := range p.ix.carriers {
 			out = append(out, thing{x, x, x, ""})
 		}
+	case "server":
+		r, err := p.servers()
+		if err != nil {
+			p.fault = err
+			break
+		}
+		for _, x := range r.list {
+			out = append(out, thing{itoa(x.Number), x.Slug, x.Name, ""})
+		}
 	default:
 		return nil, false
 	}
@@ -162,7 +171,7 @@ func distance(a, b string, limit int) int {
 }
 
 // namedFields are those whose things a word names without the field, after a site, a router and a host. All of them are offered too.
-var namedFields = []string{"label", "app", "region", "group", "organization", "provider", "circuit", "tag"}
+var namedFields = []string{"label", "app", "region", "group", "organization", "provider", "circuit", "tag", "server"}
 
 // longName is of how many words a name can be that is typed without quotes.
 const longName = 8
@@ -267,11 +276,11 @@ const maxSuggestions = 20
 // Suggest gives names for the last word of the text: those that begin with it come before those that hold it. Words before it
 // that are in the name too belong to it: a suggestion says from which character on it takes the place of the text.
 func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*model.Suggestions, error) {
-	p := &parser{q: q, ix: q.current(), v: v}
+	p := q.parser(ctx, v)
 	out := &model.Suggestions{Items: []apitypes.Suggestion{}}
 	text, w := lastWord(text)
 	last, minus := strings.CutPrefix(unmarked(w.text), "-")
-	fields := []string{"site", "region", "app", "label", "group", "organization", "router", "provider", "circuit", "tag"}
+	fields := []string{"site", "region", "app", "label", "group", "organization", "router", "provider", "circuit", "tag", "server"}
 	name, begin, given := strings.Cut(last, ":")
 	lead := ""
 	if given {
@@ -313,7 +322,7 @@ func (q *Querier) Suggest(ctx context.Context, v model.Viewer, text string) (*mo
 			}
 		}
 	}
-	err := p.suggestHosts(ctx, begin, given, int64(w.start), out)
+	err := cmp.Or(p.suggestHosts(ctx, begin, given, int64(w.start), out), p.fault)
 	slices.SortStableFunc(out.Items, func(a, b apitypes.Suggestion) int { return cmp.Compare(a.Start, b.Start) }) // the most words first
 	for i := range out.Items {
 		if minus {

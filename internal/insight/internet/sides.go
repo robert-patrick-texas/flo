@@ -9,6 +9,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/ranges"
+	"github.com/robert-patrick-texas/flo/internal/servers"
 )
 
 // Why one side of the firewall cannot answer for a selection.
@@ -34,8 +35,15 @@ func (p *Page) Sides(ctx context.Context, v model.Viewer, f apitypes.Focus) (*ap
 	}
 	out := &apitypes.InsideOutside{}
 	table := ranges.TableOf(p.Settings.Current())
+	entries, _, err := p.Questions.Servers(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for _, t := range terms {
 		in, outside := p.sidesOf(table, t)
+		if _, f, _ := model.FindField(t.Field); f.Name == "server" {
+			outside = p.serverOutside(table, entries, t.Values)
+		}
 		if in != "" {
 			out.NoInside = in
 		}
@@ -104,6 +112,19 @@ func (p *Page) sidesOf(table *ranges.Table, t model.Term) (inside, outside strin
 		}
 	}
 	return inside, outside
+}
+
+// serverOutside says why a server means nothing outside: the firewall translates one of its addresses.
+func (p *Page) serverOutside(table *ranges.Table, entries *servers.Table, values []string) string {
+	for _, value := range values {
+		id, _ := strconv.ParseUint(value, 10, 32) // the question layer refuses what is no number
+		for _, e := range entries.Pieces(uint32(id)) {
+			if _, outside := sideOf(p.scopeOf(table, "address", e.Range.String())); outside != "" {
+				return outside
+			}
+		}
+	}
+	return ""
 }
 
 // classOutside says why a class means nothing outside. A list of threats has addresses of the Internet, which both sides see.

@@ -101,26 +101,51 @@ func (p *Pages) unstarted(ctx context.Context, v model.Viewer, f model.Focus) (*
 	return &share, nil
 }
 
-// Server says who uses a server, from where, what it needs, and what an outage would touch.
+// Server says who uses the server at an address, from where, what it needs, and what an outage would touch.
 func (p *Pages) Server(ctx context.Context, v model.Viewer, a netip.Addr, f model.Focus) (*apitypes.ServerPage, error) {
-	serving := func(in query.Serving, to **query.ServedPage) func(context.Context) error {
-		in.Focus = f
-		return func(ctx context.Context) (err error) { *to, err = p.Questions.Serving(ctx, v, in); return err }
-	}
 	var known *model.AddressExplained
-	var services, sites, everybody, needs *query.ServedPage
-	var unstarted *float64
+	var x *apitypes.ServerFigures
 	err := query.Together(ctx,
 		func(ctx context.Context) (err error) { known, err = p.Questions.ExplainAddress(ctx, v, a); return err },
-		func(ctx context.Context) (err error) { services, err = p.offers(ctx, v, a, f); return err },
-		func(ctx context.Context) (err error) { unstarted, err = p.unstarted(ctx, v, f); return err },
-		serving(query.Serving{Server: a, By: []query.ServedBy{query.ByClientSite}, Limit: maxSites}, &sites),
-		serving(query.Serving{Server: a, Limit: 1}, &everybody),
-		serving(query.Serving{Client: a, By: []query.ServedBy{query.ByServer, query.ByService, query.ByApp}, Limit: maxNeeds}, &needs))
+		func(ctx context.Context) (err error) {
+			x, err = p.figures(ctx, v, f, query.Serving{Server: a}, query.Serving{Client: a})
+			return err
+		})
 	if err != nil {
 		return nil, err
 	}
-	out := &apitypes.ServerPage{About: *known, Services: uses(services), MoreServices: services.More, Sites: []apitypes.ServerSite{}, Needs: needed(needs), MoreNeeds: needs.More, Unstarted: unstarted, Info: everybody.Info}
+	return &apitypes.ServerPage{About: *known, Bytes: x.Bytes, Clients: x.Clients, Info: x.Info, MoreNeeds: x.MoreNeeds, MoreServices: x.MoreServices, Needs: x.Needs, Outage: x.Outage, Outside: x.Outside,
+		Services: x.Services, Sites: x.Sites, Unstarted: x.Unstarted}, nil
+}
+
+// EnterpriseServer is Server for all addresses of an enterprise server together. f is about it already (About).
+func (p *Pages) EnterpriseServer(ctx context.Context, v model.Viewer, s *apitypes.EnterpriseServer, f model.Focus) (*apitypes.EnterpriseServerPage, error) {
+	x, err := p.figures(ctx, v, f, query.Serving{ServerOf: uint32(s.Id)}, query.Serving{ClientOf: uint32(s.Id)})
+	if err != nil {
+		return nil, err
+	}
+	return &apitypes.EnterpriseServerPage{Server: *s, Bytes: x.Bytes, Clients: x.Clients, Info: x.Info, MoreNeeds: x.MoreNeeds, MoreServices: x.MoreServices, Needs: x.Needs, Outage: x.Outage, Outside: x.Outside,
+		Services: x.Services, Sites: x.Sites, Unstarted: x.Unstarted}, nil
+}
+
+// figures asks who used a server and what it needs. used and asks name the server, as the one that answers and as the one that asks.
+func (p *Pages) figures(ctx context.Context, v model.Viewer, f model.Focus, used, asks query.Serving) (*apitypes.ServerFigures, error) {
+	serving := func(in query.Serving, by []query.ServedBy, limit int, to **query.ServedPage) func(context.Context) error {
+		in.Focus, in.By, in.Limit = f, by, limit
+		return func(ctx context.Context) (err error) { *to, err = p.Questions.Serving(ctx, v, in); return err }
+	}
+	var services, sites, everybody, needs *query.ServedPage
+	var unstarted *float64
+	err := query.Together(ctx,
+		func(ctx context.Context) (err error) { unstarted, err = p.unstarted(ctx, v, f); return err },
+		serving(used, []query.ServedBy{query.ByService, query.ByApp}, maxServices, &services),
+		serving(used, []query.ServedBy{query.ByClientSite}, maxSites, &sites),
+		serving(used, nil, 1, &everybody),
+		serving(asks, []query.ServedBy{query.ByServer, query.ByService, query.ByApp}, maxNeeds, &needs))
+	if err != nil {
+		return nil, err
+	}
+	out := &apitypes.ServerFigures{Services: uses(services), MoreServices: services.More, Sites: []apitypes.ServerSite{}, Needs: needed(needs), MoreNeeds: needs.More, Unstarted: unstarted, Info: everybody.Info}
 	for _, r := range sites.Rows {
 		out.Sites = append(out.Sites, apitypes.ServerSite{Site: r.ClientSite, Clients: r.Clients + r.Outside, Bytes: r.Bytes, Last: r.Last})
 	}

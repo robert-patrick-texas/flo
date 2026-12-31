@@ -130,12 +130,24 @@ func only(yes bool, s string) []string {
 // store writes flows to every table, as the collector would.
 func store(t *testing.T, p *chpool.Pool, flows []model.Flow) {
 	t.Helper()
+	storeBatch(t, p, flows, 1, 1)
+}
+
+func storeBatch(t *testing.T, p *chpool.Pool, flows []model.Flow, collector, batch int) {
+	t.Helper()
 	var rows []string
 	for i := range flows {
-		rows = append(rows, flowRow(&flows[i]))
+		rows = append(rows, strings.Replace(flowRow(&flows[i]), "\t1\t1\t", fmt.Sprintf("\t%d\t%d\t", collector, batch), 1)) // behind time and router
 	}
 	load(t, p, "flow", flowColumns, rows)
-	for _, s := range summaries {
+	summarize(t, p, flows, summaries, collector, batch)
+}
+
+// summarize adds flows to some tables.
+func summarize(t *testing.T, p *chpool.Pool, flows []model.Flow, into []summary, collector, batch int) {
+	t.Helper()
+	var rows []string
+	for _, s := range into {
 		for suffix, step := range s.steps {
 			sums := map[string][3]uint64{}
 			for i := range flows {
@@ -163,7 +175,7 @@ func store(t *testing.T, p *chpool.Pool, flows []model.Flow) {
 			}
 			rows = rows[:0]
 			for k, v := range sums {
-				rows = append(rows, row(k, v[0], v[1], v[2], 1, 1))
+				rows = append(rows, row(k, v[0], v[1], v[2], batch, collector))
 			}
 			load(t, p, s.name+"_"+suffix, "time UInt32, "+s.columns+", bytes UInt64, packets UInt64, flows UInt64, batch UInt64, collector UInt16", rows)
 		}

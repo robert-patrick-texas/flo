@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
@@ -79,8 +80,10 @@ type parser struct {
 	v   model.Viewer
 	out *model.Parsed
 
-	hosts map[string][]netip.Addr // what the directory said of a word
-	names map[string]string       // the field of each thing, by its name in small letters. See phrase
+	servers func() (*roster, error) // asked for when a word could be one, and once
+	fault   error                   // why nobody knows them
+	hosts   map[string][]netip.Addr // what the directory said of a word
+	names   map[string]string       // the field of each thing, by its name in small letters. See phrase
 }
 
 // mistake is a word that means nothing. It is never left out without a word about it.
@@ -90,7 +93,8 @@ func (m mistake) Error() string { return string(m) }
 
 // Parse reads the text of the search box: contract/query.md, "The search box".
 func (q *Querier) Parse(ctx context.Context, v model.Viewer, text string) (*model.Parsed, error) {
-	p := &parser{q: q, ix: q.current(), v: v, hosts: map[string][]netip.Addr{}, out: &model.Parsed{Terms: []model.Term{}, Chips: []apitypes.Chip{}, Mistakes: []apitypes.SearchMistake{}}}
+	p := q.parser(ctx, v)
+	p.hosts, p.out = map[string][]netip.Addr{}, &model.Parsed{Terms: []model.Term{}, Chips: []apitypes.Chip{}, Mistakes: []apitypes.SearchMistake{}}
 	if utf8.RuneCountInString(text) > maxText {
 		return nil, apitypes.Invalid("The search text is too long.", "Use "+itoa(maxText)+" characters at most.")
 	}
@@ -131,7 +135,14 @@ func (q *Querier) Parse(ctx context.Context, v model.Viewer, text string) (*mode
 		}
 		left = -1
 	}
+	if p.fault != nil && len(p.out.Mistakes) > 0 {
+		return nil, p.fault // a word can be the name of a server
+	}
 	return p.out, nil
+}
+
+func (q *Querier) parser(ctx context.Context, v model.Viewer) *parser {
+	return &parser{q: q, ix: q.current(), v: v, servers: sync.OnceValues(func() (*roster, error) { return q.roster(ctx) })}
 }
 
 const oneAtEachSide = "Write one address, site or range at each side of <->, such as S01 <-> S02."
@@ -280,7 +291,7 @@ var short = map[string]string{"org": "organization", "started": "initiator", "ip
 
 // titles are the names of the fields for a chip.
 var titles = map[string]string{"site": "Site", "region": "Region", "site_kind": "Kind of site", "label": "Label", "organization": "Organization", "range": "Range", "scope": "Scope", "class": "Class",
-	"provider": "Provider", "group": "Group", "as": "AS", "host": "Host", "address": "Address", "port": "Port", "app": "Application", "tag": "Tag", "initiator": "Started", "protocol": "Protocol", "service": "Service",
+	"provider": "Provider", "group": "Group", "as": "AS", "host": "Host", "address": "Address", "server": "Server", "port": "Port", "app": "Application", "tag": "Tag", "initiator": "Started", "protocol": "Protocol", "service": "Service",
 	"dscp": "DSCP", "router_app": "Router's application", "vrf": "VRF", "router": "Router", "interface": "Interface", "role": "Role", "circuit": "Circuit", "carrier": "Carrier", "hour": "Hour", "weekday": "Day"}
 
 // values reads "field:a,b". The field may have an end.

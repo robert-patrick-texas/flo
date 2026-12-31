@@ -39,29 +39,33 @@ func (q *Querier) Query(ctx context.Context, v model.Viewer, in model.Query) (*m
 func (q *Querier) query(ctx context.Context, v model.Viewer, in model.Query, maxLimit int, timeout time.Duration) (*model.Answer, error) {
 	begin := time.Now()
 	j := &job{q: q, in: in, limit: int(cmp.Or(in.Limit, 10)), maxLimit: maxLimit}
-	question := model.Question{View: in.View, GroupBy: in.GroupBy, Whole: slices.Contains(in.GroupBy, "conversation")}
+	question := model.Question{View: in.View, GroupBy: in.GroupBy, Whole: slices.Contains(in.GroupBy, "conversation"), Kind: in.Kind, Measure: in.Measure, BothEnds: in.BothEnds}
 	qu, err := q.question(ctx, v, question, in.Selection, in.Search)
 	if err != nil {
 		return nil, err
 	}
-	j.qu = qu
+	j.qu, qu.both = qu, in.BothEnds && !qu.namesEnd()
 	if err := j.check(); err != nil {
 		return nil, err
+	}
+	if qu.wide && !qu.ofServers() {
+		return nil, tooWide
 	}
 	from, to, err := model.Resolve(in.Time, model.Settled(q.o.Clock.Now()), q.o.Zone())
 	if err != nil {
 		return nil, err
 	}
-	to = q.settled(from, to)
-	times, err := j.times(from, to)
-	if err != nil {
-		return nil, err
-	}
 	err = q.gated(ctx, v, timeout, func(ctx context.Context) error {
-		if err := j.plan(ctx, times); err != nil {
-			return err
-		}
-		return j.run(ctx)
+		return j.steady(ctx, func(ctx context.Context) error {
+			times, err := j.times(from, j.settled(from, to))
+			if err == nil {
+				err = j.plan(ctx, times)
+			}
+			if err != nil {
+				return err
+			}
+			return j.run(ctx)
+		})
 	})
 	if err != nil {
 		return nil, err
@@ -87,6 +91,13 @@ func (q *Querier) question(ctx context.Context, v model.Viewer, in model.Questio
 		return nil, err
 	}
 	ix := q.current()
+	if in.ByServer() {
+		r, err := q.roster(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ix = ix.with(r)
+	}
 	terms, err := q.resolve(ctx, ix, v, in.Terms)
 	if err != nil {
 		return nil, err
@@ -98,6 +109,12 @@ func (q *Querier) question(ctx context.Context, v model.Viewer, in model.Questio
 			continue
 		}
 		qu.terms = append(qu.terms, t)
+	}
+	if ix.servers != nil {
+		_, n := ix.servers.piecesOf(qu.serverIDs())
+		if qu.wide = n > maxPieces; qu.wide && in.Kind == "" { // it is no Query, and only the records answer
+			return nil, tooWide
+		}
 	}
 	return qu, nil
 }
@@ -213,13 +230,13 @@ func (j *job) plan(ctx context.Context, times []stretch) error {
 
 // apart says that the rows do not add up to the total, or leave out flows: then the total is asked by itself.
 func (j *job) apart() bool {
-	return j.qu.hosts || j.qu.has("tag") || (j.qu.family[0] == hosts5m[0] && !j.qu.hostTerm())
+	return j.qu.hosts || j.qu.has("tag") || j.qu.both || (j.qu.family[0] == hosts5m[0] && !j.qu.hostTerm())
 }
 
 // planAlone makes the question without group_by. Asked by itself, it chooses its own tables.
 func (j *job) planAlone() {
 	alone := *j.qu
-	alone.by = nil
+	alone.by, alone.both = nil, false
 	j.alone, j.alonePeriods = &alone, j.periods
 	if len(j.qu.by) == 0 || !j.apart() {
 		return
@@ -229,6 +246,9 @@ func (j *job) planAlone() {
 		alone.needs(t.field, t.ids)
 	}
 	alone.pick()
+	if alone.ofServers() && !j.qu.ofServers() {
+		alone.family = records // nobody looked how far those tables go
+	}
 	j.alonePeriods = nil
 	for _, p := range j.periods {
 		j.alonePeriods = append(j.alonePeriods, alone.plan(j.kept, time.UnixMilli(p.from), time.UnixMilli(p.to)))
@@ -277,7 +297,11 @@ func (j *job) seconds(p *period, keys []apitypes.Key) [3]int64 {
 func (j *job) row(a amount, keys []apitypes.Key) model.Row {
 	s := j.seconds(j.periods[0], keys)
 	r := model.Row{Key: keys, In: j.value(a.in, s[model.In], model.In), Out: j.value(a.out, s[model.Out], model.Out)}
-	if len(j.periods) > 1 {
+	since := j.countedSince(keys)
+	if since > j.periods[0].from {
+		r.In, r.Out = notZero(r.In), notZero(r.Out)
+	}
+	if len(j.periods) > 1 && since <= j.periods[1].from { // nobody can compare with a part
 		s := j.seconds(j.periods[1], keys)
 		r.BeforeIn, r.BeforeOut = j.value(a.wasIn, s[model.In], model.In), j.value(a.wasOut, s[model.Out], model.Out)
 	}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/servers"
 )
 
 // term is one part of the selection after its values are checked against the settings.
@@ -20,16 +21,17 @@ type term struct {
 	end      string // "", near, far, src or dst
 	narrows  bool   // group without an end: it is about the far end, and never decides which end that is
 	not      bool
-	ids      []uint32       // for a field with numbers, and for words as their number
-	words    []string       // router_app
-	addrs    []netip.Addr   // host
-	prefixes []netip.Prefix // address
-	rank     int            // which row of the table of near ends it belongs to: 1 a place, 2 a host, 3 a label, 4 an organization, 5 a range. 0: none
-	over     bool           // bytes, packets and seconds: over the number, else under it
+	ids      []uint32        // for a field with numbers, and for words as their number
+	words    []string        // router_app
+	addrs    []netip.Addr    // host
+	prefixes []netip.Prefix  // address
+	pieces   []servers.Piece // server
+	rank     int             // which row of the table of near ends it belongs to: 1 a place, 2 a host, 3 a server, 4 a label, 5 an organization, 6 a range. 0: none
+	over     bool            // bytes, packets and seconds: over the number, else under it
 	number   uint64
 }
 
-var nearRank = map[string]int{"site": 1, "region": 1, "site_kind": 1, "host": 2, "address": 2, "label": 3, "organization": 4, "range": 5}
+var nearRank = map[string]int{"site": 1, "region": 1, "site_kind": 1, "host": 2, "address": 2, "server": 3, "label": 4, "organization": 5, "range": 6}
 
 // maxHostNames is how many addresses one host name may stand for.
 const maxHostNames = 100
@@ -83,6 +85,9 @@ func (q *Querier) values(ctx context.Context, ix *index, v model.Viewer, r *term
 			return err
 		}
 		r.ids = append(r.ids, n)
+	}
+	if r.field == "server" {
+		r.pieces, _ = ix.servers.piecesOf(r.ids)
 	}
 	return nil
 }
@@ -299,6 +304,8 @@ func (ix *index) exists(v model.Viewer, field string, n uint32, text string) err
 		found = ix.interfaces[n] != nil
 	case "circuit":
 		found = ix.circuits[n] != nil || n == 0
+	case "server":
+		found = ix.server(n) != nil
 	}
 	if disabled {
 		return apitypes.Problem{Code: "disabled", Status: http.StatusUnprocessableEntity, Title: fmt.Sprintf("The %s in this question is disabled.", strings.ReplaceAll(field, "_", " ")), Next: "Enable it, or choose another one."}

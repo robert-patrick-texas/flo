@@ -4,7 +4,6 @@ import (
 	"maps"
 	"net/netip"
 	"slices"
-	"strings"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -23,7 +22,10 @@ type builder struct {
 	t *table
 	p *period
 
-	once bool // a list of records: each one once, also when it arrived and left by chosen interfaces
+	once  bool     // a list of records: each one once, also when it arrived and left by chosen interfaces
+	late  bool     // only what no table by server has yet
+	twice bool     // each row of a table by server once with its servers, and once taken away without them: see bare
+	named []string // long conditions, which stand in the SELECT once: see atServer
 }
 
 // lead gives what a number leads to, or 0.
@@ -35,6 +37,9 @@ func (b *builder) lead(column string, p pairs) string {
 func (b *builder) col(fact, side string) string {
 	if fact == "range" && b.ranged() {
 		return "c_range_" + side // frame gives it: the text is long
+	}
+	if fact == "server" {
+		return b.serverColumn(side)
 	}
 	switch b.t {
 	case flow:
@@ -57,7 +62,7 @@ func (b *builder) col(fact, side string) string {
 			return pick("toUInt32(0)", "asn")
 		}
 		return pick("toUInt32(0)", "provider") // range
-	case hosts5m[0]:
+	case hosts5m[0], serverTables[0], serverTables[1]:
 		if fact == "host" {
 			return "host" // only the near end is asked for
 		}
@@ -116,15 +121,11 @@ func (b *builder) end(t term, side string) string {
 	case "organization":
 		var all []uint32
 		for _, id := range t.ids {
-			all = append(all, ix.family(id)...)
-		}
-		if slices.Contains(t.ids, 0) {
-			all = []uint32{0}
-			for _, id := range t.ids {
-				if id != 0 {
-					all = append(all, ix.family(id)...)
-				}
+			if id == 0 { // none, and not those without a parent
+				all = append(all, 0)
+				continue
 			}
+			all = append(all, ix.family(id)...)
 		}
 		return b.inMap(b.col("range", side), ix.rangeOf(t.field), all)
 	case "range":
@@ -152,6 +153,11 @@ func (b *builder) end(t term, side string) string {
 		return "bitAnd(" + b.col("class", side) + ", " + b.a.number(int64(mask)) + ") != 0"
 	case "group":
 		return b.grouped(t.ids, side)
+	case "server":
+		if b.t == flow {
+			return b.atServer(t.pieces, side)
+		}
+		return in(b.col("server", side), b.a.ids(t.ids))
 	case "host":
 		is := in(b.col("host", side), b.a.addresses(t.addrs))
 		if b.t == hosts5m[0] { // a row knows one of the two hosts: the source of what goes out
@@ -199,99 +205,6 @@ func (b *builder) grouped(ids []uint32, side string) string {
 		any = append(any, not(or(all...)))
 	}
 	return or(any...)
-}
-
-// orient says which end is near: contract/query.md, "Near, far, in and out". keep is the condition that an end fits.
-//
-// Where near. and far. fit both ways, and where nothing is selected, the site with the higher rank is near. Where the
-// selection names one end and both fit it, or the ranks are equal, the source is near.
-func (b *builder) orient() (near, tie, keep string) {
-	if b.q.eachEnd() {
-		inside := func(side string) string { return b.col("site", side) + " NOT IN (1, 3)" }
-		near := map[model.Direction]string{0: "arrayJoin([1, 0])", model.In: "0", model.Out: "1"}[b.q.dir] // out of a row is what its end sent
-		return near, "0", "if(c_o, " + inside("src") + " OR NOT " + inside("dst") + ", " + inside("dst") + ")"
-	}
-	anchors := b.q.anchors()
-	var fitS, fitD, scoreS, scoreD []string
-	for _, t := range anchors {
-		scoreS, scoreD = append(scoreS, "("+b.end(t, "src")+")"), append(scoreD, "("+b.end(t, "dst")+")")
-	}
-	s, d := strings.Join(scoreS, " + "), strings.Join(scoreD, " + ")
-	if len(anchors) > 0 {
-		fitS, fitD = append(fitS, "("+s+") > 0"), append(fitD, "("+d+") > 0")
-	}
-	for _, t := range b.q.terms {
-		if t.not || t.narrows || (t.end != "near" && t.end != "far") {
-			continue
-		}
-		one, other := "src", "dst"
-		if t.end == "far" {
-			one, other = other, one
-		}
-		fitS, fitD = append(fitS, "("+b.end(t, one)+")"), append(fitD, "("+b.end(t, other)+")")
-	}
-	fs, fd := and(fitS...), and(fitD...)
-	if b.q.centers { // arriving from the WAN: out of its source. Leaving by it: in to its destination
-		if fs == "" {
-			return "c_side = 1", "0", ""
-		}
-		return "c_side = 1", "0", "if(c_side = 1, " + fs + ", " + fd + ")"
-	}
-	if len(anchors) == 0 {
-		s, d = b.standing("src"), b.standing("dst")
-	}
-	if fs == "" {
-		return s + " >= " + d, s + " = " + d, ""
-	}
-	return fs + " AND (NOT " + fd + " OR " + s + " >= " + d + ")", fs + " AND " + fd + " AND " + s + " = " + d, "(" + fs + " OR " + fd + ")"
-}
-
-// eachEnd says that a flow stands at both of its ends, so far as they are in the enterprise: different hosts are counted, and nothing
-// says which end is near. With one end alone, a server that sends to all field sites would be the far end of each, and have no row.
-// What came through a line has one other end, but for rows that are ends themselves.
-func (q *question) eachEnd() bool {
-	return q.hosts && (q.view == apitypes.QueryViewCounted || q.ranksEnds()) && !q.pairs && !q.centers && !q.namesEnd()
-}
-
-// ranksEnds says that each row is an end, such as a host, and has the number of hosts that it met: those that it sent to, and those
-// that sent to it.
-func (q *question) ranksEnds() bool {
-	return q.hosts && slices.ContainsFunc(q.by, func(c column) bool { return c.end == "near" })
-}
-
-// namesEnd says that the selection is about one end.
-func (q *question) namesEnd() bool {
-	return len(q.anchors()) > 0 || slices.ContainsFunc(q.terms, func(t term) bool { return !t.not && !t.narrows && (t.end == "near" || t.end == "far") })
-}
-
-// standing ranks an end when nothing is selected: a field site, then a data center, then an enterprise address with no
-// known site, then outside, then none.
-func (b *builder) standing(side string) string {
-	if b.q.view == apitypes.QueryViewOutside {
-		if b.t == flow {
-			return "toUInt8(" + leaves + " = " + map[string]string{"src": "1", "dst": "0"}[side] + ")"
-		}
-		return "toUInt8(direction = " + map[string]string{"src": "2", "dst": "1"}[side] + ")"
-	}
-	site := b.col("site", side)
-	return "multiIf(" + site + " = 3, 1, " + site + " = 1, 2, " + site + " = 2, 3, " + in(site, b.a.ids(b.q.ix.centers)) + ", 4, 5)"
-}
-
-// anchors are the terms that say which end is near: those without an end, of the first kind that the selection has.
-func (q *question) anchors() []term {
-	best := 0
-	for _, t := range q.terms {
-		if t.end == "" && !t.not && t.rank > 0 && (best == 0 || t.rank < best) {
-			best = t.rank
-		}
-	}
-	var out []term
-	for _, t := range q.terms {
-		if t.end == "" && !t.not && best > 0 && t.rank == best {
-			out = append(out, t)
-		}
-	}
-	return out
 }
 
 // conditions are those of all terms, but for near. and far., which orient has. A group without an end stands here: the near end

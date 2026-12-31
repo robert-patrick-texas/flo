@@ -80,6 +80,8 @@ func Rule(kind string, c *apitypes.RuleContent) string {
 			s += ", and sends at least " + Limit(c.Minimum, apitypes.MeasureBytes)
 		}
 		return s
+	case "reached":
+		return "When the Internet reaches a server that is not marked as public"
 	}
 	return ""
 }

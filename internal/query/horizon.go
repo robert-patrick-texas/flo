@@ -10,11 +10,12 @@ import (
 
 // kept says since when each table has everything, in ms. 0: since flo began. newest is the newest data.
 type kept struct {
-	since  map[string]int64
-	begin  int64 // the oldest row of all: the first flow, as far as the finer tables still know it
-	gone   int64 // before this moment no table has a row any more, and flo measured then. 0: begin is the first flow of all
-	newest int64
-	half   []span // whose records are corrected, and their totals not yet
+	since   map[string]int64
+	removed map[string]int64 // the end of the parts of each table that went early
+	begin   int64            // the oldest row of all: the first flow, as far as the finer tables still know it
+	gone    int64            // before this moment no table has a row any more, and flo measured then. 0: begin is the first flow of all
+	newest  int64
+	half    []span // whose records are corrected, and their totals not yet
 }
 
 // keptFor is how long nobody asks again after a fault. The answer itself holds for the questions of one look at the tables (nextLook): a month
@@ -63,7 +64,7 @@ func (q *Querier) extent(ctx context.Context, look *reading) (*kept, error) {
 		return nil, look.err
 	}
 	first := map[string]int64{}
-	k := &kept{since: map[string]int64{}, half: look.half}
+	k := &kept{since: map[string]int64{}, removed: look.removed, half: look.half}
 	all := []*table{flow}
 	for _, f := range []family{sitePairs, rangePairs, outside, lines, hosts5m} {
 		all = append(all, f[:len(f)-1]...)

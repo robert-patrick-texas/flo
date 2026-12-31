@@ -48,9 +48,9 @@ Out  5.70 Gbps
                                                                                             S19       224 Mbps    s19-ws-028.example.com                                                        257 Mbps
                                                                                             S20       213 Mbps    s20-ws-029.example.com                                                        245 Mbps
                                                                                             85 more, 7.16 Gbps    40 more, 5.40 Gbps
-
-
-
+                                                                                            What two of them      What two of them exchange is in both rows.
+                                                                                            exchange is in
+                                                                                            both rows.
 
 
 

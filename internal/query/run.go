@@ -16,7 +16,7 @@ const maxNamed = 10_000
 
 // run asks the database and makes the answer.
 func (j *job) run(ctx context.Context) error {
-	j.a = &model.Answer{Measure: j.in.Measure, Columns: j.in.GroupBy, Info: j.q.info(j.qu.ix, j.periods[0], j.kept)}
+	j.a = &model.Answer{Measure: j.in.Measure, Columns: j.in.GroupBy, BothEnds: j.qu.both, Info: j.q.info(j.qu.ix, j.periods[0], j.kept)}
 	if j.a.Columns == nil || len(j.qu.by) == 0 {
 		j.a.Columns = []string{}
 	}
@@ -114,8 +114,8 @@ func (j *job) total(ctx context.Context, all totals) (total, whole amount, err e
 		return *all.alone, *all.alone, nil
 	}
 	total, err = j.q.one(ctx, j.alone, j.alonePeriods, j.column)
-	if j.qu.has("tag") {
-		return total, all.amount, err // a flow with two tags is in two rows
+	if j.qu.has("tag") || j.qu.both {
+		return total, all.amount, err // a flow with two tags is in two rows, and so is one with an end in each
 	}
 	return total, total, err
 }
@@ -132,11 +132,11 @@ func (j *job) lines(ctx context.Context, rows []group) error {
 			return err
 		}
 		for i, g := range rows {
-			line := found[strings.Join(g.keys, "\n")]
+			line, since := found[strings.Join(g.keys, "\n")], j.countedSince(j.a.Rows[i].Key)
 			if j.in.Kind == apitypes.QueryKindSeries {
-				j.a.Rows[i].PointsIn, j.a.Rows[i].PointsOut = j.both(line)
+				j.a.Rows[i].PointsIn, j.a.Rows[i].PointsOut = j.both(line, since)
 			} else {
-				j.a.Rows[i].Trend = j.together(line)
+				j.a.Rows[i].Trend = j.together(line, since)
 			}
 		}
 	}
@@ -155,7 +155,7 @@ func (j *job) lines(ctx context.Context, rows []group) error {
 	if err != nil {
 		return err
 	}
-	j.a.Total.PointsIn, j.a.Total.PointsOut = j.both(all[""])
+	j.a.Total.PointsIn, j.a.Total.PointsOut = j.both(all[""], 0)
 	j.peak()
 	if len(rows) > 0 && !j.qu.hosts && !j.qu.has("tag") {
 		j.a.Rest.Row.PointsIn = j.left(j.a.Total.PointsIn, func(r model.Row) []*float64 { return r.PointsIn })
@@ -183,8 +183,8 @@ func (j *job) left(total []*float64, of func(model.Row) []*float64) []*float64 {
 	return out
 }
 
-// both gives the points for in and for out. A point without a minute that has data is null.
-func (j *job) both(line [][2]uint64) (in, out []*float64) {
+// both gives the points for in and for out. A point without a minute that has data is null, and so is one with nothing that begins before since.
+func (j *job) both(line [][2]uint64, since int64) (in, out []*float64) {
 	cov := j.periods[0].cov.cells
 	in, out = make([]*float64, len(cov)), make([]*float64, len(cov))
 	for i, c := range cov {
@@ -198,13 +198,16 @@ func (j *job) both(line [][2]uint64) (in, out []*float64) {
 		if c.clear[model.Out] > 0 {
 			out[i] = j.value(a[1], c.seconds[model.Out], model.Out)
 		}
+		if since > max(j.cells.begin(i).UnixMilli(), j.periods[0].from) {
+			in[i], out[i] = notZero(in[i]), notZero(out[i])
+		}
 	}
 	return in, out
 }
 
 // together gives in and out as one line. A point is null when one of the two is not known: half of it would look like a fall.
-func (j *job) together(line [][2]uint64) []*float64 {
-	in, out := j.both(line)
+func (j *job) together(line [][2]uint64, since int64) []*float64 {
+	in, out := j.both(line, since)
 	if j.qu.dir != 0 {
 		return map[model.Direction][]*float64{model.In: in, model.Out: out}[j.qu.dir]
 	}
