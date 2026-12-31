@@ -38,6 +38,7 @@ var rights = []struct {
 	{"watch", model.Operator, model.Operator, model.Operator, model.Admin},
 	{"range", model.Admin, model.Admin, model.Admin, model.Admin},
 	{"published-server", model.ReadOnly, model.Operator, model.Operator, model.Admin},
+	{"server", model.ReadOnly, model.Operator, model.Operator, model.Admin},
 	{"host-name", model.ReadOnly, model.Operator, model.Operator, model.Admin},
 	{"source", model.Admin, model.Admin, model.Admin, model.Admin},
 	{"account", model.Admin, model.Admin, model.Admin, model.Admin},
@@ -134,7 +135,9 @@ func boolToInt(b bool) int {
 
 func idOf(v any) int64 { return reflect.ValueOf(v).Elem().FieldByName("Id").Int() }
 
-func subjects() []subject { return slices.Concat(networked(), definitions(), addressed()) }
+func subjects() []subject {
+	return slices.Concat(networked(), definitions(), addressed(), withServers())
+}
 
 func networked() []subject {
 	name := func(n int) string { return fmt.Sprintf("Example %d", n) }
@@ -237,11 +240,6 @@ func addressed() []subject {
 				return apitypes.RangeEntryInput{Prefix: fmt.Sprintf("198.18.%d.0/24", n), Function: "voice", Tags: map[string]string{"region": "west"}}
 			},
 			func(in apitypes.RangeEntryInput) apitypes.RangeEntryInput { in.Scope = "private"; return in }),
-		life("published-server", func(b *bench) *Set[apitypes.PublishedServerInput, apitypes.PublishedServer] { return b.Servers },
-			func(_ *bench, n int) apitypes.PublishedServerInput {
-				return apitypes.PublishedServerInput{Name: name(n), Protocol: 6, PublicAddress: fmt.Sprintf("203.0.113.%d", n), PublicPort: 443, ServerAddress: "192.0.2.215", ServerPort: 8443}
-			},
-			func(in apitypes.PublishedServerInput) apitypes.PublishedServerInput { in.ServerPort = 443; return in }),
 		life("host-name", func(b *bench) *Set[apitypes.HostNameInput, apitypes.HostName] { return b.GivenNames },
 			func(_ *bench, n int) apitypes.HostNameInput {
 				return apitypes.HostNameInput{Address: fmt.Sprintf("203.0.113.%d", n), Name: "web.example.com"}

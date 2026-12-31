@@ -110,22 +110,25 @@ func serverRow(d *data, r *row) {
 	for _, column := range []string{"public_address", "server_address"} {
 		r.needed(column)
 	}
-	switch s := strings.ToLower(r.needed("protocol")); s {
-	case "tcp":
-		x.Protocol = 6
-	case "udp":
-		x.Protocol = 17
-	default:
-		n, err := strconv.ParseUint(s, 10, 8)
-		if err != nil && s != "" {
-			r.bad("protocol", "%q is not tcp, udp or a number up to 255", s)
-		}
-		x.Protocol = uint8(n)
-	}
+	r.needed("protocol")
+	x.Protocol = r.protocol("protocol")
 	r.once("public_address", strconv.Itoa(int(x.Protocol)), x.PublicAddress.String(), strconv.Itoa(int(x.PublicPort)))
 	if x.PublicAddress.IsValid() && x.ServerAddress.IsValid() {
 		d.Servers = append(d.Servers, x)
 	}
+}
+
+// protocol reads tcp, udp or a number. An empty cell is 0.
+func (r *row) protocol(column string) uint8 {
+	text := r.text(column)
+	if text == "" {
+		return 0
+	}
+	p, err := settings.ReadProtocol(text)
+	if err != nil {
+		r.bad(column, "%s", err)
+	}
+	return p
 }
 
 func hostRow(d *data, r *row) {

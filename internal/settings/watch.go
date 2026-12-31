@@ -93,15 +93,17 @@ func enterprise(now *model.Settings, p netip.Prefix) string {
 	return ""
 }
 
-func (s *Store) servers() *Set[apitypes.PublishedServerInput, apitypes.PublishedServer] {
-	return &Set[apitypes.PublishedServerInput, apitypes.PublishedServer]{s: s, kind: "published-server", word: "published server", op: "PublishedServer", table: "published_server", sourced: true,
-		fields: storedFields + ", x.name, x.protocol, x.public_address, x.public_port, x.server_address, x.server_port, x.site_id, x.source, lower(x.valid) AS from, upper(x.valid) AS to, " + refSite + " AS site",
-		from:   joinSite, order: "x.name", find: "concat_ws(' ', x.name, host(x.public_address), host(x.server_address), s.code)",
+func (s *Store) publishedServers() *Set[apitypes.PublishedServerInput, apitypes.PublishedServer] {
+	return &Set[apitypes.PublishedServerInput, apitypes.PublishedServer]{s: s, kind: "published-server", word: "published server", op: "PublishedServer", by: "EnterpriseServer", table: "published_server", sourced: true,
+		fields: storedFields + ", x.name, x.protocol, x.public_address, x.public_port, x.server_address, x.server_port, x.site_id, x.source, lower(x.valid) AS from, upper(x.valid) AS to, " + refSite + " AS site, " + ref("server", "v.id", "v.name", "NULL") + " AS server",
+		from:   joinSite + " LEFT JOIN server v ON v.id = x.server_id", order: "x.name", find: "concat_ws(' ', x.name, host(x.public_address), host(x.server_address), s.code)",
 		sorts: map[string]string{"name": natural("x.name"), "public_address": "x.public_address", "server_address": "x.server_address", "site": natural("s.code"),
 			"from": "lower(x.valid)", "source": natural("x.source")},
 		check: func(ctx context.Context, tx *Tx, old *apitypes.PublishedServer, in *apitypes.PublishedServerInput) error {
 			var m mistakes
-			m.line("name", &in.Name, 1)
+			if m.line("name", &in.Name, 1); old == nil || old.Name != in.Name {
+				m.typeable("name", in.Name) // it is the name of a server
+			}
 			m.address("public_address", &in.PublicAddress)
 			m.address("server_address", &in.ServerAddress)
 			m.mapping(in)
@@ -126,6 +128,17 @@ func (s *Store) servers() *Set[apitypes.PublishedServerInput, apitypes.Published
 		columns: func(in *apitypes.PublishedServerInput) map[string]any {
 			return map[string]any{"name": in.Name, "protocol": in.Protocol, "public_address": in.PublicAddress, "public_port": in.PublicPort,
 				"server_address": in.ServerAddress, "server_port": in.ServerPort, "site_id": in.SiteId, "valid": period(in.From, in.To)}
+		},
+		after: func(ctx context.Context, tx *Tx, id int64, old *apitypes.PublishedServer, in *apitypes.PublishedServerInput) error {
+			if old != nil {
+				if err := tx.changesServer(ctx, id); err != nil || model.Slug(old.Name) == model.Slug(in.Name) {
+					return err
+				}
+			}
+			return tx.joinServer(ctx, id, in)
+		},
+		removes: func(ctx context.Context, tx *Tx, id int64, _ *apitypes.PublishedServer) error {
+			return tx.changesServer(ctx, id)
 		}}
 }
 
@@ -133,7 +146,7 @@ func (s *Store) servers() *Set[apitypes.PublishedServerInput, apitypes.Published
 func (m *mistakes) mapping(in *apitypes.PublishedServerInput) {
 	switch ports := in.Protocol == 6 || in.Protocol == 17 || in.Protocol == 132; { // TCP, UDP and SCTP
 	case in.Protocol == 0:
-		m.add("protocol", "0 is no protocol of a server: 6 is TCP, and 17 is UDP")
+		m.add("protocol", "needs one, such as TCP (6) or UDP (17): an address with another one outside cannot have any protocol")
 	case (in.PublicPort == 0) != (in.ServerPort == 0):
 		m.add("public_port", "0 means all ports, so both ports are 0, or none is")
 	case !ports && in.PublicPort != 0:
@@ -158,8 +171,12 @@ func (m *mistakes) mapping(in *apitypes.PublishedServerInput) {
 	}
 }
 
+// period is a time without a begin or an end where one is the zero time.
 func period(from, to time.Time) pgtype.Range[pgtype.Timestamptz] {
-	r := pgtype.Range[pgtype.Timestamptz]{Lower: pgtype.Timestamptz{Time: from, Valid: true}, LowerType: pgtype.Inclusive, UpperType: pgtype.Unbounded, Valid: true}
+	r := pgtype.Range[pgtype.Timestamptz]{LowerType: pgtype.Unbounded, UpperType: pgtype.Unbounded, Valid: true}
+	if !from.IsZero() {
+		r.Lower, r.LowerType = pgtype.Timestamptz{Time: from, Valid: true}, pgtype.Inclusive
+	}
 	if !to.IsZero() {
 		r.Upper, r.UpperType = pgtype.Timestamptz{Time: to, Valid: true}, pgtype.Exclusive
 	}

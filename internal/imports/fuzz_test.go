@@ -21,6 +21,7 @@ func FuzzCSV(f *testing.F) {
 		"interfaces":        "router,name,role,addresses\ns01-wan-r01,Gi0/0/0,hosts,198.51.100.1;fe80::1\n",
 		"circuits":          "name,router,interface,rate_in,rate_out\nS01 main,s01-wan-r01,Gi0/0/0,100M,100M\n",
 		"published-servers": "application,protocol,public_address,public_port,server_address,server_port\nPortal,tcp,203.0.113.5,443,198.51.100.5,8443\n",
+		"servers":           "server,address,protocol,ports,public\nPortal,2001:db8:d001::5,tcp,443 8000-8100,same\n",
 	} {
 		if d := readCSV(kind, []byte(text)); len(d.Mistakes) > 0 {
 			f.Errorf("the example of %s: %+v", kind, d.Mistakes)

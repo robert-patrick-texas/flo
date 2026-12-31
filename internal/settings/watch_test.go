@@ -287,7 +287,7 @@ func TestDaysThatNobodyMeans(t *testing.T) {
 		at := time.Date(year, 6, 1, 0, 0, 0, 0, time.UTC)
 		_, _, err := b.Tags.Create(b.ctx, b.operator, apitypes.TagInput{Name: "Old", From: at, Enabled: true, Rules: []apitypes.RuleTests{{Dscp: []int64{8}}}}, true)
 		b.wants(err, want)
-		_, _, err = b.Servers.Create(b.ctx, b.admin, apitypes.PublishedServerInput{Name: "Portal", Protocol: 6, PublicAddress: "203.0.113.80", PublicPort: 443, ServerAddress: "192.0.2.215", ServerPort: 443, From: at}, true)
+		_, _, err = b.PublishedServers.Create(b.ctx, b.admin, apitypes.PublishedServerInput{Name: "Portal", Protocol: 6, PublicAddress: "203.0.113.80", PublicPort: 443, ServerAddress: "192.0.2.215", ServerPort: 443, From: at}, true)
 		b.wants(err, want)
 	}
 }

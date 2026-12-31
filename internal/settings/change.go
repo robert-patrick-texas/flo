@@ -40,6 +40,7 @@ type Tx struct {
 	warnings  []string
 	approval  string
 	usedBy    []apitypes.Ref
+	servers   map[int64]bool // an import changed their public addresses: see changedServers
 }
 
 // Say adds to the summary of the version, such as "Import of ranges.csv: 12 added, 3 changed".
@@ -99,13 +100,18 @@ func (s *Store) Change(ctx context.Context, who audit.Actor, dry bool, work func
 	if err != nil {
 		return nil, err
 	}
-	tx := &Tx{Tx: db, Who: who, s: s, dry: dry}
+	tx := &Tx{Tx: db, Who: who, s: s, dry: dry, servers: map[int64]bool{}}
 	before, err := s.newest(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
 	if err := work(ctx, tx); err != nil {
 		return nil, err
+	}
+	if len(tx.servers) > 0 { // only now: an import can end an address and bring it again
+		if err := tx.changedServers(ctx); err != nil {
+			return nil, err
+		}
 	}
 	p := &Preview{Before: before, After: before}
 	if tx.publish {

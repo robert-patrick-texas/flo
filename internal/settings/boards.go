@@ -292,7 +292,7 @@ func checkAlertRule(ctx context.Context, tx *Tx, old *apitypes.AlertRule, in *ap
 		if c.Contacts <= 0 {
 			m.add("content.contacts", "is missing: how many hosts in an hour")
 		}
-	case "contact":
+	case "contact", "reached":
 	default:
 		m.add("kind", "is not one that flo knows")
 	}

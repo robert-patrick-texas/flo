@@ -158,7 +158,7 @@ func TestTheWayBackAndLaterPlaces(t *testing.T) {
 	l, _, err := b.Locations.Create(b.ctx, b.admin, apitypes.LocationInput{Name: "Room", SiteId: two, Enabled: true}, false)
 	must(t, err)
 	in := apitypes.PublishedServerInput{Name: "web", Protocol: 6, PublicAddress: "198.51.100.80", PublicPort: 443, ServerAddress: "192.0.2.215", ServerPort: 8443, SiteId: &two}
-	v, _, err := b.Servers.Create(b.ctx, b.admin, in, false)
+	v, _, err := b.PublishedServers.Create(b.ctx, b.admin, in, false)
 	must(t, err)
 	later := b.label("Contractors", "198.18.1.0/24")
 	p := b.backTo(good)
@@ -167,10 +167,10 @@ func TestTheWayBackAndLaterPlaces(t *testing.T) {
 	}
 	_, err = b.Locations.Get(b.ctx, b.admin, l.Id)
 	b.wants(err, "not_found")
-	v, err = b.Servers.Get(b.ctx, b.admin, v.Id)
+	v, err = b.PublishedServers.Get(b.ctx, b.admin, v.Id)
 	must(t, err)
 	in.SiteId, in.Name = v.SiteId, "web 2"
-	_, _, err = b.Servers.Update(b.ctx, b.admin, v.Id, v.Revision, in, false)
+	_, _, err = b.PublishedServers.Update(b.ctx, b.admin, v.Id, v.Revision, in, false)
 	b.wants(err, "")
 	// And forward again: the location comes back with its site.
 	b.backTo(uint32(b.count("SELECT max(version) FROM settings_version WHERE summary LIKE '%Contractors%'")))

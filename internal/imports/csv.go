@@ -27,7 +27,7 @@ const (
 // readers has one function for each CSV file. AS data is not here: a full table has more rows than an import takes.
 var readers = map[string]func(*data, *row){
 	"sites": siteRow, "routers": routerRow, "interfaces": interfaceRow, "circuits": circuitRow, "ranges": rangeRow,
-	"organizations": organizationRow, "labels": labelRow, "published-servers": serverRow, "hosts": hostRow,
+	"organizations": organizationRow, "labels": labelRow, "published-servers": serverRow, "servers": namedServerRow, "hosts": hostRow,
 }
 
 // readCSV reads a file. What is wrong is in Mistakes, each with its line.

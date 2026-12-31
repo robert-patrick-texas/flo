@@ -291,17 +291,17 @@ func TestProviderLists(t *testing.T) {
 func TestPublishedServers(t *testing.T) {
 	b := newBench(t)
 	in := apitypes.PublishedServerInput{Name: "Partner portal", Protocol: 6, PublicAddress: "203.0.113.80", PublicPort: 443, ServerAddress: "192.0.2.215", ServerPort: 8443}
-	one, _, err := b.Servers.Create(b.ctx, b.admin, in, false)
+	one, _, err := b.PublishedServers.Create(b.ctx, b.admin, in, false)
 	must(t, err)
 	in.Name = "New portal"
-	_, _, err = b.Servers.Create(b.ctx, b.admin, in, false)
+	_, _, err = b.PublishedServers.Create(b.ctx, b.admin, in, false)
 	b.wants(err, "taken")
 	end := one.From.AddDate(0, 0, 1)
 	in.Name, in.To = one.Name, end
-	_, _, err = b.Servers.Update(b.ctx, b.admin, one.Id, 1, in, false)
+	_, _, err = b.PublishedServers.Update(b.ctx, b.admin, one.Id, 1, in, false)
 	must(t, err)
 	in.Name, in.From, in.To = "New portal", end, in.From
-	two, _, err := b.Servers.Create(b.ctx, b.admin, in, false)
+	two, _, err := b.PublishedServers.Create(b.ctx, b.admin, in, false)
 	must(t, err)
 	if !two.From.Equal(end) || !two.To.IsZero() {
 		t.Errorf("the second one holds from %v to %v", two.From, two.To)
@@ -311,7 +311,7 @@ func TestPublishedServers(t *testing.T) {
 		server                 string
 		want                   string
 	}{{6, 443, 0, "192.0.2.215", "invalid"}, {47, 5, 5, "192.0.2.215", "invalid"}, {0, 0, 0, "192.0.2.215", "invalid"}, {6, 443, 443, "2001:db8::1", "invalid"}, {47, 0, 0, "192.0.2.215", ""}, {17, 0, 0, "192.0.2.215", ""}, {1, 0, 0, "192.0.2.215", ""}, {58, 0, 0, "192.0.2.215", "invalid"}} {
-		_, _, err := b.Servers.Create(b.ctx, b.admin, apitypes.PublishedServerInput{Name: "x", Protocol: x.protocol, PublicAddress: "203.0.113.9", PublicPort: x.public, ServerAddress: x.server, ServerPort: x.port}, true)
+		_, _, err := b.PublishedServers.Create(b.ctx, b.admin, apitypes.PublishedServerInput{Name: "x", Protocol: x.protocol, PublicAddress: "203.0.113.9", PublicPort: x.public, ServerAddress: x.server, ServerPort: x.port}, true)
 		b.wants(err, x.want)
 	}
 }

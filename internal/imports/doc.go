@@ -16,6 +16,7 @@ type data struct {
 	entries  []entry // instead of Import.Ranges
 	watched  []watched
 	hosts    []host
+	named    []namedServer     // of a file with enterprise servers. Import.Servers has the published ones
 	replaces map[string]string // hirdir: the key of old hardware to that of the new one
 	notes    []string          // what a person should know of the file
 	warning  string            // what a person should know of the source itself, such as that its token ends

@@ -143,7 +143,7 @@ func (s *Store) sites() *Set[apitypes.SiteInput, apitypes.Site] {
 			"routers": siteRouters, "ranges": siteRanges, "source": natural("x.source")},
 		filters: map[string]string{"region": "x.region_id = @region", "kind": "x.kind = @kind"},
 		uses: union(used("router", "router", "name", "o.site_id = {id}"), used("location", "location", "name", "o.site_id = {id}"),
-			used("published-server", "published_server", "name", "o.site_id = {id}"), used("site", "site", "code", "o.behind_id = {id}"), inGroups("sites"), inRules("sites"),
+			used("site", "site", "code", "o.behind_id = {id}"), inGroups("sites"), inRules("sites"),
 			"SELECT "+ref("range", "e.id", "e.prefix::text", "NULL")+" FROM range_entry e JOIN site o ON upper(o.code) = upper(e.site) WHERE o.id = {id}"),
 		taken: map[string]string{"site_code_key": "code"},
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Site, in *apitypes.SiteInput) error {
@@ -177,6 +177,11 @@ func (s *Store) sites() *Set[apitypes.SiteInput, apitypes.Site] {
 		},
 		columns: func(in *apitypes.SiteInput) map[string]any {
 			return map[string]any{"code": in.Code, "name": in.Name, "kind": string(in.Kind), "latitude": in.Latitude, "longitude": in.Longitude, "region_id": in.RegionId, "behind_id": in.BehindId}
+		},
+		// Only an import says the site of a public address, and nobody could take it away before the site goes.
+		removes: func(ctx context.Context, tx *Tx, id int64, _ *apitypes.Site) error {
+			_, err := tx.Exec(ctx, "UPDATE published_server SET site_id = NULL WHERE site_id = $1", id)
+			return err
 		},
 		// The entries name a site by its code, so they follow it.
 		after: func(ctx context.Context, tx *Tx, _ int64, old *apitypes.Site, in *apitypes.SiteInput) error {

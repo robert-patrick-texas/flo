@@ -28,6 +28,7 @@ type Set[In, Out any] struct {
 	kind  string // the word in the audit, in the history and in a Ref, such as label
 	word  string // the same for people. "" means kind
 	op    string // the end of its operationIds: createLabel has Label
+	by    string // the same for those that change it, when it changes with another kind. "" means op
 	table string
 	key   string // its column with the ID. "" means id
 
@@ -59,6 +60,7 @@ type Set[In, Out any] struct {
 	brings  func(*In) bool                                                      // the input changes something that its JSON does not show
 	seals   func(*In) (use string, plain []byte, err error)                     // that secret, for the column secrets
 	removes func(context.Context, *Tx, int64, *Out) error                       // refuses, or ends what belongs to it
+	more    func(context.Context, querier, []*Out) error                        // lists in it that a query of their own reads faster
 	fix     func(model.Viewer, *Out)                                            // what is easier in Go than in SQL, and what this viewer may not see
 	listed  func(context.Context, audit.Actor, []Out) error                     // what the audit says of a look at these
 }
@@ -205,7 +207,18 @@ func (t *Set[In, Out]) page(ctx context.Context, v model.Viewer, f Filter) (*Pag
 		last.Key, last.ID = key, id
 		return nil
 	})
+	if err == nil && t.more != nil {
+		err = t.more(ctx, t.s.db, pointers(p.Items))
+	}
 	return p, err
+}
+
+func pointers[T any](list []T) []*T {
+	out := make([]*T, len(list))
+	for i := range list {
+		out[i] = &list[i]
+	}
+	return out
 }
 
 func (t *Set[In, Out]) conditions(v model.Viewer, f Filter) (string, pgx.NamedArgs, error) {
@@ -279,7 +292,11 @@ func (t *Set[In, Out]) one(ctx context.Context, db querier, v model.Viewer, id i
 	if err := db.QueryRow(ctx, t.body(t.order, t.where()+" AND "+t.id()+" = @id", ""), args).Scan(&raw, nil, nil); err != nil {
 		return nil, explain(err, t.name(), nil)
 	}
-	return t.read(v, raw)
+	out, err := t.read(v, raw)
+	if err == nil && t.more != nil {
+		err = t.more(ctx, db, []*Out{out})
+	}
+	return out, err
 }
 
 // content gives the fields of In as they are stored, so without any secret. It goes to the audit and the history.

@@ -373,7 +373,7 @@ func (i *Imports) RollBack(ctx context.Context, who audit.Actor, id int64) (*api
 		return nil, apitypes.Problem{Code: "not_applied", Status: http.StatusConflict, Title: "Only an import that was applied can be taken back.", Next: "Open it again and look at its state."}
 	}
 	if version == nil {
-		return nil, apitypes.Problem{Code: "not_possible", Status: http.StatusConflict, Title: "This import made no new version of the settings, so there is none to go back to.", Next: "Correct what it changed on the page of each thing. Published servers, names of hosts and AS data are such things."}
+		return nil, apitypes.Problem{Code: "not_possible", Status: http.StatusConflict, Title: "This import made no new version of the settings, so there is none to go back to.", Next: "Correct what it changed on the page of each thing. Servers, names of hosts and AS data are such things."}
 	}
 	var later, before *int64
 	err = i.o.DB.QueryRow(ctx, `SELECT (SELECT min(v.version) FROM settings_version v WHERE v.version > $1 AND (v.actor <> $2 OR EXISTS (SELECT FROM import i WHERE i.settings_version = v.version))),

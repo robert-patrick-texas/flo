@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/contract"
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -81,7 +82,8 @@ func TestOrdersOfTheContract(t *testing.T) {
 	b := newBench(t)
 	inGo := map[string][]string{ // the settings database does not have them: internal/api
 		"listRouters": {"state"}, "listInterfaces": {"bytes_day", "counted_day", "traffic"}, "listWatchRanges": {"contacts_week"},
-		"listRanges": {"prefix", "site", "organization", "class", "bytes_day"}, // the merged table is in memory
+		"listRanges":            {"prefix", "site", "organization", "class", "bytes_day"},      // the merged table is in memory
+		"listEnterpriseServers": {"name", "organization", "bytes_day", "source", "changed_at"}, // and so are all servers
 	}
 	want := map[string][]string{}
 	routes, err := contract.Routes()
@@ -112,7 +114,8 @@ func TestOrdersOfTheContract(t *testing.T) {
 	}
 }
 
-// alike fills each list with 23 rows. Most values are there several times, and what can be unknown is unknown in some.
+// alike fills each list with 23 rows. Most values are there several times, and what can be unknown is unknown in some. The times of the two lists of host
+// names differ in the digits of their fractions.
 const alike = `
 INSERT INTO region (name, code) SELECT (ARRAY['West', 'west 2', 'West 10', 'Ost'])[1 + i % 4] || repeat(' ', i) || i, CASE WHEN i % 3 > 0 THEN (ARRAY['r2', 'R10', 'r02'])[1 + i % 3] END FROM generate_series(1, 23) i;
 INSERT INTO site (code, name, kind, region_id, source) SELECT 'S' || i, 'Example', (ARRAY['field', 'data-center', 'gateway'])[1 + i % 3], CASE WHEN i % 4 > 0 THEN (SELECT min(id) FROM region) + i % 5 END, (ARRAY['flo', 'hirdir'])[1 + i % 2] FROM generate_series(1, 23) i;
@@ -129,8 +132,8 @@ INSERT INTO range_entry (source_id, prefix, site, expires, updated_by) SELECT o.
 INSERT INTO watch_range (prefix, class, owner, reason, expires) SELECT set_masklen('203.0.113.0'::inet + i, 32)::cidr, 'watched', 'Example', 'Ticket ' || i % 4, CASE WHEN i % 3 > 0 THEN current_date + i % 4 END FROM generate_series(1, 23) i;
 INSERT INTO published_server (name, protocol, public_address, public_port, server_address, server_port, site_id, valid, source) SELECT 'Server ' || i % 4, 6, '203.0.113.0'::inet + i % 5 * 9, i, '198.18.0.0'::inet + i % 7 * 9, 443,
 	CASE WHEN i % 3 > 0 THEN (SELECT min(id) FROM site) + i % 3 END, tstzrange(now() - i % 4 * interval '1 day', NULL), (ARRAY['flo', 'csv'])[1 + i % 2] FROM generate_series(1, 23) i;
-INSERT INTO host_name (address, name, looked_up_at) SELECT '198.18.0.0'::inet + i * 9, CASE WHEN i % 5 > 0 THEN (ARRAY['pc-2', 'pc-10', 'pc-02'])[1 + i % 3] || '.example.com' END, now() - i % 4 * interval '1 day' FROM generate_series(1, 20) i;
-INSERT INTO given_name (address, name, source, updated_at) SELECT '198.18.0.0'::inet + i * 9, (ARRAY['pc-1', 'pc-10', 'srv'])[1 + i % 3] || '.example.com', (ARRAY['flo', 'csv'])[1 + i % 2], now() - i % 4 * interval '1 day' FROM generate_series(15, 38) i;
+INSERT INTO host_name (address, name, looked_up_at) SELECT '198.18.0.0'::inet + i * 9, CASE WHEN i % 5 > 0 THEN (ARRAY['pc-2', 'pc-10', 'pc-02'])[1 + i % 3] || '.example.com' END, date_trunc('day', now()) + '0.54208 s' - i % 4 * interval '1 day' FROM generate_series(1, 20) i;
+INSERT INTO given_name (address, name, source, updated_at) SELECT '198.18.0.0'::inet + i * 9, (ARRAY['pc-1', 'pc-10', 'srv'])[1 + i % 3] || '.example.com', (ARRAY['flo', 'csv'])[1 + i % 2], date_trunc('day', now()) + '0.520475 s' - i % 4 * interval '1 day' FROM generate_series(15, 38) i;
 INSERT INTO conflict (kind, object, field, winner_source, winner_value, loser_source, loser_value, first_at) SELECT 'range', '198.18.' || i % 5 || '.0/24', 'field ' || i, 'csv', CASE WHEN i % 3 > 0 THEN 'S' || i % 4 END, 'Infoblox', repeat('S' || i % 3, 400), now() - i % 4 * interval '1 day' FROM generate_series(1, 23) i;
 INSERT INTO account (sign_in, name, role, password_hash, last_sign_in) SELECT 'person' || i, 'Person ' || i % 4, (ARRAY['admin', 'operator', 'read-only'])[1 + i % 3], '!', CASE WHEN i % 3 > 0 THEN now() - i % 4 * interval '1 day' END FROM generate_series(1, 20) i;
 INSERT INTO dashboard (name, owner_id, shared, content, opened_at) SELECT 'Board ' || i % 4, (SELECT min(id) FROM account) + i % 3, i % 2 = 0, '{"panels": []}', CASE WHEN i % 3 > 0 THEN now() - i % 4 * interval '1 day' END FROM generate_series(1, 23) i;
@@ -210,6 +213,9 @@ func asSorted(b *bench, what, column string, rows []map[string]any) {
 		}
 		if v != nil {
 			seen[i] = new(fmt.Sprint(v))
+			if at, err := time.Parse(time.RFC3339, *seen[i]); err == nil { // PostgreSQL leaves out the zeros at the end of a fraction
+				*seen[i] = at.UTC().Format("2006-01-02T15:04:05.000000Z")
+			}
 		}
 	}
 	want, err := list[*string](b.ctx, b.db, "SELECT coalesce(to_jsonb(w), 'null') FROM unnest($1::text[]) WITH ORDINALITY AS l (w, n) ORDER BY "+by+" NULLS LAST, n", seen)
@@ -272,7 +278,7 @@ func TestPagesWhileRowsChange(t *testing.T) {
 		must(t, err)
 	}
 	names := func(f Filter) (out []string, next string) {
-		p, err := b.Servers.List(b.ctx, b.admin, f)
+		p, err := b.PublishedServers.List(b.ctx, b.admin, f)
 		must(t, err)
 		for _, x := range p.Items {
 			out = append(out, x.Name)

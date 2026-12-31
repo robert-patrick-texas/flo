@@ -36,6 +36,7 @@ var columns = []column{
 	{"tag", "id", []string{"SELECT toUInt64(max(arrayMax(tags))) AS n FROM flow"}},
 	{"rule", "number", []string{"SELECT toUInt64(max(rule)) AS n FROM flow"}},
 	{"range_number", "number", []string{"SELECT toUInt64(greatest(max(src_range), max(dst_range))) AS n FROM range_pair_1h", "SELECT toUInt64(greatest(max(src_range), max(dst_range))) AS n FROM flow"}},
+	{"server", "id", []string{"SELECT toUInt64(greatest(max(server), max(far_server))) AS n FROM server_1h", "SELECT toUInt64(greatest(max(server), max(far_server))) AS n FROM server_5m"}},
 	{"settings_version", "version", []string{"SELECT toUInt64(max(settings)) AS n FROM flow", "SELECT toUInt64(max(settings)) AS n FROM collector_1m"}},
 }
 

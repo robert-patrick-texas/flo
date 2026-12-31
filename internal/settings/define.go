@@ -44,8 +44,12 @@ func inViews(field string) string {
 func (m *mistakes) named(name, note *string) {
 	m.line("name", name, 1)
 	m.text("note", note, 0)
-	if *name != "" && model.Slug(*name) == "" {
-		m.add("name", "holds no letter and no digit, so nobody could type it in a search")
+	m.typeable("name", *name)
+}
+
+func (m *mistakes) typeable(field, name string) {
+	if name != "" && model.Slug(name) == "" {
+		m.add(field, "holds no letter and no digit, so nobody could type it in a search")
 	}
 }
 

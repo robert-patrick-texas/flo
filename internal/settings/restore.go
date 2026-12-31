@@ -70,7 +70,7 @@ func (tx *Tx) snapshot(ctx context.Context) ([]byte, error) {
 
 // Restore goes back to a version: it makes a new one with the old address data, routers, roles of interfaces and
 // definitions. What flo learned from routers since then stays, such as the name and the index of an interface. Accounts,
-// dashboards, alerts, published servers and names of hosts stay.
+// dashboards, alerts, servers and names of hosts stay.
 func (s *Store) Restore(ctx context.Context, who audit.Actor, version uint32, dry bool) (*Preview, error) {
 	if err := Check(who.Viewer, "restoreSettings"); err != nil {
 		return nil, err
@@ -225,7 +225,7 @@ func (tx *Tx) returning(ctx context.Context, routers json.RawMessage) ([]int64, 
 func (tx *Tx) settlePlaces(ctx context.Context) error {
 	for _, x := range []struct{ kind, action, warning, sql string }{
 		{"location", audit.Deleted, "These locations go with their site", "UPDATE location x SET deleted_at = now()"},
-		{"published-server", audit.Changed, "These published servers have no site any more", "UPDATE published_server x SET site_id = NULL"},
+		{"published-server", audit.Changed, "These public addresses of servers have no site any more", "UPDATE published_server x SET site_id = NULL"},
 	} {
 		type row struct {
 			ID   int64  `json:"id"`

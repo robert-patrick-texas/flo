@@ -21,6 +21,7 @@ func TestNumbersAfterARestore(t *testing.T) {
 	for _, sql := range []string{
 		"INSERT INTO site_pair_1h (time, src_site, dst_site, category) VALUES (now(), 140, 1, 120)",
 		"INSERT INTO range_pair_1h (time, src_range, dst_range) VALUES (now(), 1, 2400)",
+		"INSERT INTO server_1h (time, server, far_server, direction) VALUES (now(), 4000000, 4000007, 1)",
 		"INSERT INTO flow (time, rule, tags, settings) VALUES (now(), 180, [101, 107], 60)",
 	} {
 		if err := chdb.Exec(t.Context(), flows, sql); err != nil {
@@ -45,7 +46,7 @@ func TestNumbersAfterARestore(t *testing.T) {
 		want          int64
 	}{
 		{"site", "id", 141}, {"category", "id", 121}, {"range_number", "number", 2411}, {"tag", "id", 108},
-		{"rule", "number", 181}, {"settings_version", "version", 62}, {"interface", "id", 513},
+		{"rule", "number", 181}, {"settings_version", "version", 62}, {"interface", "id", 513}, {"server", "id", 4000008},
 		{"router", "id", 100}, {"label", "id", 100}, // nothing used one: the sequence begins as it should
 	} {
 		var next int64

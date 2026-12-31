@@ -21,7 +21,8 @@ import (
 func (s *Store) addresses() {
 	s.Entries = s.entries()
 	s.Watched = s.watch()
-	s.Servers = s.servers()
+	s.EnterpriseServers = s.enterpriseServers()
+	s.PublishedServers = s.publishedServers()
 	s.Providers = s.providers()
 	s.Sources = s.sources()
 	s.Conflicts = s.conflicts()

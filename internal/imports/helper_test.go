@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -79,6 +80,22 @@ func (b *bench) planOf(who audit.Actor, kind, content string, replace bool) *api
 	i, err = b.Get(b.ctx, who, i.Id)
 	must(b.t, err)
 	return i
+}
+
+// plansForNothing has PostgreSQL look at the tables of the servers again and again, as it does by itself at any moment. In the middle of an import it
+// sees no row of it, and then plans for a table without any. The import must not get slow by that.
+func (b *bench) plansForNothing() (stop func()) {
+	ctx, stop := context.WithCancel(b.t.Context())
+	go func() {
+		for ctx.Err() == nil {
+			_, _ = b.db.Exec(ctx, "ANALYZE server, server_entry, published_server")
+			select {
+			case <-time.After(200 * time.Millisecond):
+			case <-ctx.Done():
+			}
+		}
+	}()
+	return stop
 }
 
 func inputOf(kind, content string) apitypes.ImportInput {

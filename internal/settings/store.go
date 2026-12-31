@@ -40,31 +40,33 @@ type Store struct {
 	o       Options
 	current atomic.Pointer[model.Settings]
 	views   *views // of the settings in force
+	servers serverCache
 
-	Regions        *Set[apitypes.RegionInput, apitypes.Region]
-	Sites          *Set[apitypes.SiteInput, apitypes.Site]
-	Locations      *Set[apitypes.LocationInput, apitypes.Location]
-	Organizations  *Set[apitypes.OrganizationInput, apitypes.Organization]
-	Routers        *Set[apitypes.RouterInput, apitypes.Router]
-	Interfaces     *Set[apitypes.InterfaceInput, apitypes.Interface]
-	Circuits       *Set[apitypes.CircuitInput, apitypes.Circuit]
-	Credentials    *Set[apitypes.SnmpCredentialInput, apitypes.SnmpCredential]
-	Labels         *Set[apitypes.LabelInput, apitypes.Label]
-	Groups         *Set[apitypes.GroupInput, apitypes.Group]
-	Categories     *Set[apitypes.CategoryInput, apitypes.Category]
-	Tags           *Set[apitypes.TagInput, apitypes.Tag]
-	Providers      *Set[apitypes.ProviderInput, apitypes.Provider]
-	Entries        *Set[apitypes.RangeEntryInput, apitypes.RangeEntry]
-	Watched        *Set[apitypes.WatchRangeInput, apitypes.WatchRange]
-	Servers        *Set[apitypes.PublishedServerInput, apitypes.PublishedServer]
-	GivenNames     *Set[apitypes.HostNameInput, apitypes.HostName] // creates, changes and deletes one
-	Names          *Set[apitypes.HostNameInput, apitypes.HostName] // lists these and the looked-up ones
-	Conflicts      *Set[apitypes.ConflictChoice, apitypes.Conflict]
-	Sources        *Set[apitypes.SourceInput, apitypes.Source]
-	Dashboards     *Set[apitypes.DashboardInput, apitypes.Dashboard]
-	AlertRules     *Set[apitypes.AlertRuleInput, apitypes.AlertRule]
-	Accounts       *Set[apitypes.AccountInput, apitypes.Account]
-	Investigations *Set[apitypes.InvestigationInput, apitypes.Investigation]
+	Regions           *Set[apitypes.RegionInput, apitypes.Region]
+	Sites             *Set[apitypes.SiteInput, apitypes.Site]
+	Locations         *Set[apitypes.LocationInput, apitypes.Location]
+	Organizations     *Set[apitypes.OrganizationInput, apitypes.Organization]
+	Routers           *Set[apitypes.RouterInput, apitypes.Router]
+	Interfaces        *Set[apitypes.InterfaceInput, apitypes.Interface]
+	Circuits          *Set[apitypes.CircuitInput, apitypes.Circuit]
+	Credentials       *Set[apitypes.SnmpCredentialInput, apitypes.SnmpCredential]
+	Labels            *Set[apitypes.LabelInput, apitypes.Label]
+	Groups            *Set[apitypes.GroupInput, apitypes.Group]
+	Categories        *Set[apitypes.CategoryInput, apitypes.Category]
+	Tags              *Set[apitypes.TagInput, apitypes.Tag]
+	Providers         *Set[apitypes.ProviderInput, apitypes.Provider]
+	Entries           *Set[apitypes.RangeEntryInput, apitypes.RangeEntry]
+	Watched           *Set[apitypes.WatchRangeInput, apitypes.WatchRange]
+	EnterpriseServers *Set[apitypes.EnterpriseServerInput, apitypes.EnterpriseServer]
+	PublishedServers  *Set[apitypes.PublishedServerInput, apitypes.PublishedServer] // imports write them. A person changes a public address with its server
+	GivenNames        *Set[apitypes.HostNameInput, apitypes.HostName]               // creates, changes and deletes one
+	Names             *Set[apitypes.HostNameInput, apitypes.HostName]               // lists these and the looked-up ones
+	Conflicts         *Set[apitypes.ConflictChoice, apitypes.Conflict]
+	Sources           *Set[apitypes.SourceInput, apitypes.Source]
+	Dashboards        *Set[apitypes.DashboardInput, apitypes.Dashboard]
+	AlertRules        *Set[apitypes.AlertRuleInput, apitypes.AlertRule]
+	Accounts          *Set[apitypes.AccountInput, apitypes.Account]
+	Investigations    *Set[apitypes.InvestigationInput, apitypes.Investigation]
 }
 
 // New makes a store. Call Refresh or Run before Current.

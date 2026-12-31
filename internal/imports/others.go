@@ -131,7 +131,7 @@ type server struct {
 	ServerPort    int64
 	SiteID        *int64
 	Site          string
-	From          time.Time
+	From          time.Time // zero: no begin
 	Source        string
 	To            time.Time // zero: no end
 }
@@ -151,7 +151,7 @@ func (c *change) servers(ctx context.Context, list []model.ImportedServer) error
 		return nil
 	}
 	have, err := all(ctx, c.tx, func(s *server) string { return serverKey(s.Protocol, s.PublicAddress, s.PublicPort) }, `SELECT p.id, p.name, p.protocol::bigint, host(p.public_address), p.public_port::bigint, host(p.server_address), p.server_port::bigint,
-		p.site_id, coalesce(s.code, ''), lower(p.valid), p.source, coalesce(upper(p.valid), '0001-01-01Z') FROM published_server p LEFT JOIN site s ON s.id = p.site_id WHERE p.deleted_at IS NULL AND p.valid @> now()`)
+		p.site_id, coalesce(s.code, ''), coalesce(lower(p.valid), '0001-01-01Z'), p.source, coalesce(upper(p.valid), '0001-01-01Z') FROM published_server p LEFT JOIN site s ON s.id = p.site_id WHERE p.deleted_at IS NULL AND p.valid @> now()`)
 	if err != nil {
 		return err
 	}
@@ -180,7 +180,7 @@ func (c *change) servers(ctx context.Context, list []model.ImportedServer) error
 func (c *change) endServer(ctx context.Context, s *server, at time.Time) error {
 	in := s.input()
 	in.To = at.UTC().Truncate(time.Microsecond)
-	_, err := c.store.Servers.UpdateIn(ctx, c.tx, s.ID, settings.Newest, in)
+	_, err := c.store.PublishedServers.UpdateIn(ctx, c.tx, s.ID, settings.Newest, in)
 	return err
 }
 
@@ -215,7 +215,7 @@ func (c *change) server(ctx context.Context, s model.ImportedServer, old *server
 	return c.try(ctx, s.Line, object, func() error {
 		if old != nil && after["server"] == "" {
 			want.From, want.To = old.From, old.To // a file knows neither
-			_, err := c.store.Servers.UpdateIn(ctx, c.tx, old.ID, settings.Newest, want.input())
+			_, err := c.store.PublishedServers.UpdateIn(ctx, c.tx, old.ID, settings.Newest, want.input())
 			return err
 		}
 		if old != nil {
@@ -226,7 +226,7 @@ func (c *change) server(ctx context.Context, s model.ImportedServer, old *server
 				return err
 			}
 		}
-		_, _, err := c.store.Servers.CreateIn(ctx, c.tx, want.input())
+		_, _, err := c.store.PublishedServers.CreateIn(ctx, c.tx, want.input())
 		return err
 	})
 }

@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"maps"
@@ -58,7 +59,7 @@ func (t *Set[In, Out]) Delete(ctx context.Context, who audit.Actor, id, revision
 
 // CreateIn adds one within a larger change.
 func (t *Set[In, Out]) CreateIn(ctx context.Context, tx *Tx, in In) (int64, *Out, error) {
-	if err := Check(tx.Who.Viewer, "create"+t.op); err != nil {
+	if err := Check(tx.Who.Viewer, "create"+cmp.Or(t.by, t.op)); err != nil {
 		return 0, nil, err
 	}
 	if err := new(mistakes).within(&in); err != nil {
@@ -170,7 +171,7 @@ func (t *Set[In, Out]) assignments(tx *Tx, args pgx.NamedArgs, old *Out, in *In)
 
 // UpdateIn changes one within a larger change.
 func (t *Set[In, Out]) UpdateIn(ctx context.Context, tx *Tx, id, revision int64, in In) (*Out, error) {
-	if err := Check(tx.Who.Viewer, "update"+t.op); err != nil {
+	if err := Check(tx.Who.Viewer, "update"+cmp.Or(t.by, t.op)); err != nil {
 		return nil, err
 	}
 	if err := new(mistakes).within(&in); err != nil {
@@ -243,7 +244,7 @@ func (t *Set[In, Out]) same(old *Out, in *In) (bool, error) {
 
 // DeleteIn takes one away within a larger change.
 func (t *Set[In, Out]) DeleteIn(ctx context.Context, tx *Tx, id, revision int64) error {
-	if err := Check(tx.Who.Viewer, "delete"+t.op); err != nil {
+	if err := Check(tx.Who.Viewer, "delete"+cmp.Or(t.by, t.op)); err != nil {
 		return err
 	}
 	old, err := t.one(ctx, tx, tx.Who.Viewer, id)
