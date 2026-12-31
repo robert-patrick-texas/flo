@@ -29,6 +29,9 @@ clients and destinations, and what grew most. **Rows** takes hosts, sites or app
 **Each host, site and server in a list has all of its own traffic.** What two of them exchange is in both rows. So never add up the rows: take the total. Data centers
 and their servers stand on top on most days, because most traffic ends there.
 
+**In and Out are those of the row:** what this host, site or server received and sent. That holds with a router or a circuit selected too, where a chart over time shows what came
+in and went out by its interfaces.
+
 **Shares and Over time do add up.** There each flow stands once, at the field site when nothing is selected.
 
 ## See what crosses a data center

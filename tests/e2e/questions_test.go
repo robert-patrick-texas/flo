@@ -67,7 +67,7 @@ var questions = []question{
 		"top apps --circuit 'S20 main' --measure bits_per_second --limit 8", "", "rows", ranked("app")},
 	{"Which sites would gain from their own Internet exit?", "/internet/exits", `{}`,
 		"internet exits --limit 100", "week", "items", map[string]string{"site": "site.name", "internet_p95": "internet_p95", "circuit_share": "circuit_share", "largest_provider": "providers.0.provider.name", "provider_share": "providers.0.share"}},
-	{"What would a routing change affect?", ranking, `{"view":"interface","kind":"ranking","group_by":["near.site"],"limit":20,"measure":"bytes","selection":[{"field":"router","values":["{dc1-hub-r01}"]}]}`,
+	{"What would a routing change affect?", ranking, `{"view":"interface","kind":"ranking","group_by":["near.site"],"both_ends":true,"limit":20,"measure":"bytes","selection":[{"field":"router","values":["{dc1-hub-r01}"]}]}`,
 		"top sites --router dc1-hub-r01 --limit 20", "", "rows", ranked("near.site")},
 	{"What would a routing change affect?", "/path", `{"near":"site/{S03}","far":"site/{DC1}"}`,
 		"path S03 DC1", "", "out.hops", map[string]string{"router": "router.name", "bytes": "bytes", "share": "share"}},
