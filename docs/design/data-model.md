@@ -115,6 +115,9 @@ Narrow summaries, written with the same batch as the records:
 | `outside` | 5 minutes, 1 hour | mark, site, direction, provider list, AS number, category | Counted records with an end outside, and beside them every record seen outside the firewall |
 | `host_5m` | 5 minutes | site, site of the other end, enterprise host, direction | Counted records |
 
+One more has the traffic of the [enterprise servers](servers.md): `server_5m`, with steps of 5 minutes and an hour. It has one row for each server, direction, its site,
+the other server and site, category, and who started it. `flo-worker` writes it from the stored records, a minute or two later, and `flod` knows nothing of it.
+
 Each holds bytes, packets and flows, the collector, and the highest batch number in the row.
 Each has its own table for each step, such as `site_pair_1h`, written from the same batch.
 
@@ -371,7 +374,8 @@ this, so a page can show a gap as a gap.
 | Dashboard version | dashboard, number, author, content |
 | Investigation | title, ticket number, author, pinned queries with their time, notes |
 | Alert rule and alert | kind, selection, limit, minimum; opened, closed, cause, seen by |
-| Published server | name, public address and port, server address and port, site, valid from, valid to |
+| Enterprise server | name, note, since, until, source, counted since; for each entry: range, protocol, ports, whether it is public at its own address ([servers](servers.md)) |
+| Published server | the server it belongs to, name, public address and port, server address and port, site, valid from, valid to |
 | Source and conflict | kind, address, last good run; range, field, both values |
 | SNMP credential | name, version, user, level; the secrets sealed for `flo-worker`, never shown again |
 | Watched or threat range | prefix, class, owner, reason, expires. Those from a CSV too |

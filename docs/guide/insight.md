@@ -11,16 +11,19 @@
 | Path | Which routers carried this conversation, each way? |
 | Server | Who uses this server, what does it need to work, and what would an outage stop? |
 
-Three things to know:
+Four things to know:
 
 - **Traffic outside the firewall is the same traffic again.** flo shows it beside the view inside, and
   never adds the two.
+- **Internet and cloud shows both sides of your public servers:** what came to the public address outside, and what reached the server inside. Say under
+  [Definitions, Servers](definitions.md#servers) which address is public. One without NAT needs no second address.
 - **Only operators and admins see threat and watched ranges.** For everybody else, such an address looks
   like any other.
 - **A forecast says what it assumes.** It needs ten working days of
   flows, so two weeks at least, and more flows make it better.
 
-**For one server,** open **Server** and type its address in the search box. The headline says how many hosts
+**For one server,** open **Server** and type its address in the search box. Or click its name under **Definitions, Servers**: then the page is about all of its
+addresses together. The headline says how many hosts
 at how many sites used it. Below stands how much traffic an outage would stop: what others did with the
 server, and what it began itself.
 

@@ -288,7 +288,7 @@ If hirdir becomes the place that merges Infoblox, network discovery and team ass
 
 ## Published servers and NAT
 
-This optional input lets flo join inbound server traffic across the firewall. It accepts what `flo firewall extract` takes from a Palo Alto configuration in XML, or a CSV. The first version reads no `set` commands:
+A published server is an address of an [enterprise server](servers.md) that the Internet reaches at another address, by NAT. With it flo joins inbound server traffic across the firewall. This optional input accepts what `flo firewall extract` takes from a Palo Alto configuration in XML, or a CSV. The first version reads no `set` commands:
 
 ```csv
 application,protocol,public_address,public_port,server_address,server_port,site
@@ -296,7 +296,8 @@ Partner portal,tcp,198.51.100.80,443,192.0.2.215,8443,DC1
 Public DNS,udp,198.51.100.53,53,192.0.2.210,53,DC1
 ```
 
-Operators and admins also add and change servers by hand, under Definitions (D-68).
+Each row belongs to the enterprise server with its name, and flo makes that server when there is none. Operators and admins also give a server a public address in its form, under Definitions, Servers (D-68). An
+address that passes without NAT needs no row here: its server says "At this address".
 
 The configuration supplies more than published servers:
 
@@ -305,7 +306,7 @@ The configuration supplies more than published servers:
 | Destination translation to a fixed address | Published server, with its public and internal address and port |
 | Static source translation marked bidirectional | Published server in both directions |
 | Dynamic source translation | Outbound user pool addresses |
-| No translation | Ranges that pass without NAT |
+| No translation | Ranges that pass without NAT. For a global IPv6 range that is what flo takes anyway; for one that a rule translates it suggests `registered-internal` |
 | Destination translation across several servers | Application name only; the server chosen for each session is unknown |
 
 - **Propose, then review.** Palo Alto applies [the first rule that matches, from the top down](https://docs.paloaltonetworks.com/ngfw/networking/nat/nat-policy-rules), and rules can depend on zone and destination. flo suggests scopes from them, and a person approves.

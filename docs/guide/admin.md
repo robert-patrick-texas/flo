@@ -4,7 +4,8 @@
 
 ![The routers of the demo network](pictures/routers.png)
 
-- **Collector health:** flows a second, memory, how each router sends, and [how much space the flows have](#the-space-for-the-flows).
+- **Collector health:** flows a second, memory, how each router sends, and [how much space the flows have](#the-space-for-the-flows). **Servers counted** says up to when the traffic
+  by server is complete. That is a minute or two ago. flo warns when it is more than 15 minutes: look at `systemctl status flo-worker`.
 - **Routers:** a router that sends flows and is not known waits here. Accept it, or ignore it. Then set
   the roles of its interfaces: flo suggests one from the description.
 - **A DMZ or a VPN is a site of its own.** Say under Places whose firewall it lies behind, or what it sends counts nowhere
@@ -12,8 +13,8 @@
 - **A router that measures only its LANs, in both directions:** say under Interfaces that what arrives on its tunnel and on its line is measured where it leaves, or the answers of the
   Internet count nowhere ([how](../operations/routers.md#both-directions-on-the-lans)).
 - **Places and Address data:** import a CSV. flo first shows what the file changes, and changes nothing
-  until you apply it. You can take an import back, but not one of host names, published servers or AS data. Before you import names, save those of
-  now: `flo import download hosts > hosts.csv`. For servers write `published-servers` in place of `hosts`. [The files](../../contract/csv.md) have their own page.
+  until you apply it. You can take an import back, but not one of host names, servers, published servers or AS data. Before you import names, save those of
+  now: `flo import download hosts > hosts.csv`. For servers write `servers` or `published-servers` in place of `hosts`. [The files](../../contract/csv.md) have their own page.
   The page of a past import has "Save the file": change it, and import it again. flo keeps the file and the plan of the newest
   20 of each source and kind. Older ones stay in the list without them.
 - **Sources:** connect hirdir, vakr, Infoblox, or the address lists of cloud providers. What a source
@@ -28,7 +29,8 @@
   admins do all. A token is for a program, or for [a screen on a wall](dashboards.md#put-one-on-a-wall).
 - **Jobs:** what flo does in the background. First comes what waits or runs, what people asked for, and what failed and has not
   worked since. Under it, **Routine work** has one row for each kind, with how often flo began it by itself in the past 30 days, and
-  how often that failed. Choose a kind to see its runs, also those that people asked for. "Back to all kinds" brings the first list back.
+  how often that failed. Choose a kind to see its runs, also those that people asked for. "Back to all kinds" brings the first list back. **count-servers** counts the stored days again after somebody changed a [server](definitions.md#servers). When it waits, its row says
+  why, such as for space on the disk.
 - **Settings:** where vakr, hirdir and sunstone are. Then the page of a router or a site has a link to
   them.
 - **Audit:** who changed what, and when. "Searched" shows who looked for which host or address, and only an admin sees that. flo keeps

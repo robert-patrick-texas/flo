@@ -21,7 +21,7 @@ from the prototype.
 | Part | Holds |
 |---|---|
 | Header, one row | Name, pages, a bell with the number of open alerts, theme menu, account menu |
-| Selection | Search; pickers for traffic group, site, data center, router, interface, label, organization; chips for what is chosen; Back one step; Clear all |
+| Selection | Search; pickers for traffic group, site, data center, router, interface, label, organization, server; chips for what is chosen; Back one step; Clear all |
 | Direction and time | In and out, inbound, outbound, total; who started it; period; time slider; Share |
 | Note | Resolution, age of the newest data, and coverage. Always there |
 
@@ -39,6 +39,7 @@ quality, Admin.** Insight and Definitions open a menu.
 | **Welcome** | After the first sign-in: what is set up, what is missing, and the next step. A switch to the demo network | Admins |
 | **Explore** | The headline; who started what; traffic over time; what changed; map; busiest sites and hosts; who talks to what (Sankey); where the other end is; networks by application | Everyone |
 | Explore, other views | Conversations with both directions and the routers that saw each one; and each chart above at full size | Everyone |
+| Explore, top talkers | Eight short lists side by side for whatever is selected: volume, received, sent, packets, connections, clients, destinations, and what grew most. The rows are hosts, sites or applications | Everyone |
 | Explore, compare | Any two periods side by side, ranked by amount and by percent | Everyone |
 | **Dashboards** | Built-in ones and templates. Make, copy, change, arrange, share, go back to an earlier version, import and export. Wall displays that turn pages by themselves | Everyone sees; operators and admins make |
 | **Insight: Internet and cloud** | Providers and AS numbers, each cloud's share by site, circuits to the Internet, and the outside view beside the inside one | Everyone |
@@ -54,10 +55,11 @@ quality, Admin.** Insight and Definitions open a menu.
 | **Definitions: Applications** | Categories in order, their rules, provider lists | The same |
 | **Definitions: Tags** | Rules that mark flows on arrival, with an optional period | The same |
 | **Definitions: Organizations** (new) | The list with parent, ranges and traffic; add, change, assign ranges; import and export CSV; share with no organization | Everyone sees; **only admins change** |
-| **Definitions: Published servers** | Which server inside answers for a public address, since when and until when; add and change; a way to the traffic of each one | Everyone sees; operators and admins change; **only admins delete and import** |
+| **Definitions: Servers** | Each enterprise server with its addresses, how the Internet reaches each of them, the traffic of the past day and where it comes from. Grouped by site, by organization or not at all; add, change and end; the way to its page and to its traffic ([design](servers.md)) | Everyone sees; operators and admins change; **only admins delete and import** |
+| **Server** | Who uses it, from which sites, what it needs, and what an outage would touch: for all of its addresses, or for one address | Everyone |
 | **Definitions: Host names** | The name of each address, and whether somebody gave it, a file brought it or a name server said it; add and change; clear the looked-up ones | Everyone sees; operators and admins change; **only admins delete, import and clear** |
 | **Data quality** (new) | Can I trust these numbers? See below | Everyone |
-| **Admin: Collector health** | Flows a second, processor, memory, disk and its limit, spool, and each router | Admins |
+| **Admin: Collector health** | Flows a second, processor, memory, disk and its limit, spool, up to when servers are counted, and each router | Admins |
 | **Admin: Routers** | Waiting senders, accept, discover, interfaces and their roles | Admins |
 | **Admin: Jobs** | What waits or runs, what people asked for, and what failed and has not worked since. Under it one row for each kind of routine work, with its runs, its failures and the last good run | Admins |
 | **Admin: Places, Address data, Sources, SNMP credentials, Users, Tokens, Settings, Disabled objects, Dashboards, Audit** | Lists, imports with a preview, conflicts between sources, and forms | Admins |
@@ -73,6 +75,19 @@ quality, Admin.** Insight and Definitions open a menu.
 | Unknown traffic | Enterprise addresses in no known range; share with no category; share with no organization; what enterprise addresses send from a firewall that their site does not lie behind, which does not count there; traffic at another site than its range says |
 | In against out | Bytes that entered the network against bytes that left it |
 | Imports | Last good run of each source |
+
+## Lists of hosts, sites and servers
+
+**Each row has all of its own traffic,** at both ends of a flow (D-77). So the number beside a host is the one on the page of that host, and data centers and their
+servers stand on top on most days.
+
+- **This holds** for Busiest hosts and Busiest sites, Rankings by Host, by Site and by Server, the map, the wall with every site, the looks Ranking, Table and Map of a
+  dashboard, Top talkers, the terminal page and `flo top`.
+- **A flow between two of them is in both rows,** so the rows add up to more than the total. Each list says so. In a list of servers they can also add up to less:
+  traffic without a server has no row.
+- **Charts of parts of a whole add up, as before:** Shares, Over time, the Sankey, the heatmap and What changed. There each flow stands at its near end.
+- **With a site, a host or a label selected** both ways are the same: a list shows what is at the selected end.
+- **The Internet and multicast have no row:** they are no host and no site of the enterprise.
 
 ## Lists of any length
 

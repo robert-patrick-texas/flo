@@ -7,6 +7,8 @@
 flo status                                      # is all well?
 flo top apps --last 1h                          # what uses the network
 flo top hosts --site S03 --last 24h             # who, at one site
+flo top talkers --last 1h                       # who talks the most, in eight short lists
+flo servers show Payroll                        # what flo knows of a server
 flo conversations --host 198.18.3.16 --last 1h  # with whom
 flo explain 198.18.3.16                         # what flo knows of an address
 ```

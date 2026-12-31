@@ -14,6 +14,23 @@ you selected. The charts below say more about the same traffic.
 
 **Back** takes one step back. **Clear all** begins again.
 
+## See who talks the most
+
+Open **Top talkers** in Explore. It has eight short lists for what you selected: who has the most traffic, received the most, sent the most, has the most packets, connections,
+clients and destinations, and what grew most. **Rows** takes hosts, sites or applications. Click a row to see only that one, and **All** for up to 50 rows.
+
+- **A connection** is one pair of addresses and ports with its protocol, however long it lasts. **Clients** are hosts that began one, and **destinations** are
+  hosts to which one was begun.
+- These three come from the flow records, so they go back only as far as those. With very many records the numbers are estimates, and the page says so.
+- In a terminal: `sudo flo top talkers`.
+
+## Why the rows add up to more than the total
+
+**Each host, site and server in a list has all of its own traffic.** What two of them exchange is in both rows. So never add up the rows: take the total. Data centers
+and their servers stand on top on most days, because most traffic ends there.
+
+**Shares and Over time do add up.** There each flow stands once, at the field site when nothing is selected.
+
 ## See what crosses a data center
 
 Open **Sankey** in Explore, and choose **Data center on the way** as the middle. Each stream goes from a site
@@ -30,6 +47,7 @@ Type in the box at the top:
 | `198.18.3.16` | One address |
 | `198.18.3.0/24` | A range |
 | `app:backup` | One application |
+| `server:payroll` | One [server](definitions.md#servers), with all of its addresses |
 | `-app:backup` | All but that one |
 | `port 445` | One port |
 | `internet` | What goes to the Internet or comes from it |

@@ -12,6 +12,7 @@ The exact forms of routes, tables and queries are in [`contract/`](../../contrac
 | [counting.md](counting.md) | How each flow counts once, interface roles, address scopes |
 | [architecture.md](architecture.md) | The parts chosen, sizing, retention |
 | [components.md](components.md) | The collector, CLI, API, web interface and worker; routers, sites, users, dashboards, sharing and export |
+| [servers.md](servers.md) | Enterprise servers: what one is, which flow belongs to it, who counts it and when, public addresses with and without NAT |
 | [addresses.md](addresses.md) | Ranked sources, labels, traffic groups, application categories, tags, disabling and deleting |
 | [resilience.md](resilience.md) | One, two or three VMs; anycast; where flo can run; containers |
 | [operations.md](operations.md) | The package, self-update, database updates |

@@ -42,7 +42,7 @@ The hub interface facing a cloud edge router is the same trap. Cloud edge router
 
 ## Address scopes
 
-Registration does not tell flo how to treat an address. Two facts do: is the range routed inside the enterprise, and does the Internet firewall translate it? An enterprise range with no explicit setting is treated as translated, because NAT is the default at the firewalls.
+Registration does not tell flo how to treat an address. Two facts do: is the range routed inside the enterprise, and does the Internet firewall translate it? An enterprise range with no explicit setting is treated as translated when it is IPv4, because NAT is the default at the firewalls. A global IPv6 range, in `2000::/3`, passes without NAT (D-75), and `fc00::/7` is private. Where a firewall does translate IPv6, give the range the scope `registered-internal`.
 
 | Scope | Seen inside | Seen outside | How flo treats it |
 | --- | --- | --- | --- |
@@ -57,7 +57,9 @@ These scopes need three rules:
 
 - **Check enterprise prefixes before public ASN data.** Otherwise a registered range used only inside shows up as an Internet destination.
 - **Show when an internal-only range appears untranslated at the Internet edge.** The page Data quality does, and no alert rule. It means a NAT gap, a route leak or a spoofed source.
-- **Import published server mappings.** Inbound server NAT is firewall configuration, not a log. A Palo Alto configuration extract or a CSV lets flo join both sides for those servers. Outbound user traffic still cannot be joined.
+- **Say which public address leads to which server.** Inbound server NAT is firewall configuration, not a log. The form of a [server](servers.md), a CSV or a Palo Alto configuration extract lets flo join both sides for those servers. Outbound user traffic that is translated still cannot be joined.
+
+**Without NAT flo can say more:** which inside host an outside flow belongs to, and what the firewall stopped. The scope changes these words and findings, and never a total: each flow counts once, inside.
 
 A separate class marks ranges as threat, watched or extranet. Prefixes, sites, classes and tags come from ranked sources, with CSV highest. The design is in [addresses](addresses.md).
 

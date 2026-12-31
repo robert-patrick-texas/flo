@@ -13,6 +13,7 @@ why. It closes by itself when the cause ends.
 | Router | A router that is silent |
 | Contact | Traffic with a threat or watched range. Only operators and admins see these |
 | Many contacts | A host that tries many others |
+| Reached server | A [server](definitions.md#servers) that the Internet reached, and that is not marked as public |
 
 Operators and admins make rules under **Alerts, Rules**.
 

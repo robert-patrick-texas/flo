@@ -22,6 +22,13 @@ but do not trust its totals until this page is done.
 
 Ask before step 5. A change on a router belongs to the people who run it.
 
+**While flows come in, tell flo two things about the network.** Neither changes a total, so there is no hurry:
+
+- **Name the servers that people ask about,** under Definitions, Servers, or with `flo import servers`. flo then counts the stored days for them too, so a name that comes a week
+  later loses nothing while the flow records are there.
+- **Look at the scopes of the IPv6 ranges** under Admin, Address data. A global range without one passes the firewall without NAT for flo. Where your firewall translates IPv6, give
+  the range the scope `registered-internal`. Then look at Data quality: it should report no NAT gap that you know to be wrong.
+
 ## What to measure
 
 For each router (sending address and observation domain):

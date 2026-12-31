@@ -40,25 +40,15 @@ What the pilot teaches in a real network comes first, and changes this list.
 4. **Single sign-on,** and the identity of people behind an address.
 5. **Other sources and targets:** NetBox, Nautobot, cloud flow logs, a SIEM.
 
-## Wishes from the first look at the pilot
-
-From the maintainer, 2026-12-28. "Small" is a change in one place, "middle" touches the API or the settings, "large" needs a design first. The numbers that are missing here are built: the [changelog](../CHANGELOG.md) has them. Decided: F-06 marks new flows only (D-30).
-
-| No. | Wish | What flo does today | What to do | Size |
-|---|---|---|---|---|
-| F-06 | Enterprise servers: a name for addresses and ranges, with a protocol and ports if wanted | A label names addresses and ranges, without ports, and works for past flows too. A tag takes addresses, protocols and ports together, but marks new flows only. Neither is called a server | One page Servers for both kinds, with and without a public address. An entry marks the flows that arrive from then on (D-30). The page says so, and leads to the same addresses in Explore for the time before. To mark stored flows again can come later | Large |
-
-F-06 needs its design first.
-
 ## Wishes from the first answers about a real network
 
-From the maintainer, 2026-12-28. Each needs its design first.
+From the maintainer, 2026-12-28. Each needs its design first. "Middle" touches the API or the settings, and "large" touches more. The numbers that are missing here are built: the [changelog](../CHANGELOG.md) has them.
 
 | No. | Wish | What flo does today | What to do | Size |
 |---|---|---|---|---|
 | F-16 | VPN and zero trust access by pool | The tunnel is in the outside totals, and the people in it are a range inside. Nothing joins the two | A list of gateways, each with its outside addresses and its inside pools. A page sets the volume of both beside each other, and never adds them. Where an outside address also carries other traffic, such as outbound NAT, the page says that the outside part is not known | Middle |
 | F-17 | Ranges by VRF (O-11) | The VRF of each flow is stored and can be searched. Ranges do not know it | A range can name its VRF. Routers number their VRFs each in their own way, so flo needs the names from them | Large |
-| F-18 | Proxies, forward and reverse (O-13) | Both legs count. A label can name a proxy, and a published server its public address | A list of proxies with front and back addresses. A page says what went through one | Middle, with F-06 |
+| F-18 | Proxies, forward and reverse (O-13) | Both legs count. A label or a [server](design/servers.md) can name a proxy, with its public address | A list of proxies with front and back addresses. A page says what went through one | Middle |
 | F-19 | Cloud networks | A cloud network is a site, and the role `cloud` counts what comes from it. Address lists of providers name the far end | Provider, region and account for each network, and how it is connected: a private line, a tunnel over the Internet, or not at all. Then the flow logs of the clouds, for what no router sees (D-42) | Large |
 | F-20 | Pass summaries on to long-term storage (D-43) | Alerts go out by webhook and syslog. Flows and summaries stay in flo | Send summaries by syslog or HTTP to a system such as Splunk. Off as shipped. A receiver that is slow or away never costs a flow | Middle |
 | F-21 | Accounts that see chosen sites only | Every account sees all sites (D-53). The API decides what a role may do, and every question to the flow database carries who asks | An account has a list of sites. The API adds it to each question, and closes each route that is not made for such an account yet. The far end shows with the name of its site (D-65) | Large |
@@ -77,3 +67,7 @@ From the maintainer, 2026-12-28. Each needs its design first.
 - The list of sources shows the first 200, and does not say that there are more.
 - While somebody loads more of a long list, a row can move to a page that is loaded already. It is then missing until the list loads again.
 - The page Interfaces begins with the traffic of the past day. With more than 5,000 interfaces it says each time that these are too many, and shows the usual order.
+- **Servers:** when `flo-worker` is away for longer than the flow records are kept, what went in that time is missing by server. When it is back, the servers are counted from the oldest whole day of flow records on. Pages say so, and no longer show the older amounts, although the tables still have them. `server_counted` could keep the time that is missing.
+- In the list of servers by site, a server at two sites shows its whole traffic under both.
+- A public address from the file `published-servers` or from a firewall holds from its import on. So its server shows less than its address had, or 0 bytes, for the time before, and the list does not say why. The file `servers` has no such limit.
+- The clash of two servers is a text above the form. The row with the address is not marked.

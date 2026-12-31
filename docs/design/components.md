@@ -332,12 +332,12 @@ The list is kept in flo, or synced from hirdir. vakr supplies interfaces only (D
 | --- | --- | --- | --- |
 | Search, open dashboards, share a view, export | Yes | Yes | Yes |
 | Create, edit, disable and enable labels, groups, applications and tags | No | Yes | Yes |
-| Add, change and end published servers (D-68) | No | Yes | Yes |
+| Add, change and end servers, with their public addresses (D-68, D-74) | No | Yes | Yes |
 | Give names to hosts, and change them (D-71) | No | Yes | Yes |
 | Create and change dashboards | No | Yes | Yes |
-| Delete shared objects, published servers and names of hosts too | No | No | Yes |
+| Delete shared objects, servers and names of hosts too | No | No | Yes |
 | Import labels from a CSV | No | Yes | Yes |
-| Import any other list, such as sites, ranges, published servers or names of hosts | No | No | Yes |
+| Import any other list, such as sites, ranges, servers or names of hosts | No | No | Yes |
 | Clear looked-up names. Remove flow records, on the command line | No | No | Yes |
 | Open the Admin page and run its commands | No | No | Yes |
 
@@ -407,6 +407,7 @@ A dashboard is a saved set of panels. A panel is one API query plus a visual, so
 | Refresh ASN and cloud address data | Daily | 2 |
 | Mark coverage gaps and add substituted traffic | Every minute | 1 |
 | Rebuild summaries after a role change | On demand | 1 |
+| Count the traffic of the enterprise servers ([servers](servers.md#who-counts-and-when)) | Every minute, and the stored days again after a change | Built |
 | Run scheduled reports and evaluate alerts | On schedule | 4 |
 | Archive closed days | Daily | 5 |
 
