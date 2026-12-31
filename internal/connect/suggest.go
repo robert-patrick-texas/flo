@@ -73,6 +73,7 @@ func (x *Extract) Suggest(ctx context.Context) (*model.Import, []string, error) 
 			s.bothWays(i)
 		case r.SourceNAT != "":
 			s.pool(&x.Rules[i])
+			s.hidden(i)
 		default:
 			s.untranslated(i)
 		}
@@ -307,13 +308,30 @@ func agree(a *lead, b *model.ImportedServer) bool {
 	return a.ServerAddress == b.ServerAddress && a.PublicPort == a.ServerPort && b.PublicPort == b.ServerPort // one of them is for all ports
 }
 
+// leads says that one of some zones of a firewall leads to the Internet.
+func (s *suggestion) leads(r *NATRule, zones []string) bool {
+	return slices.ContainsFunc(zones, func(z string) bool { return s.outside[place{r.Firewall, z}] })
+}
+
+// hidden takes global ranges of IPv6 whose addresses the firewall translates on the way to the Internet. Nobody would guess that: without a scope they pass
+// with their own (docs/DECISIONS.md, D-75). It is as sure of a rule as untranslated.
+func (s *suggestion) hidden(at int) {
+	r, m := &s.rules[at], &s.matches[at]
+	if parseServices(r.Services) != nil || !m.everyDestination || !s.leads(r, r.To) || s.leads(r, r.From) || slices.Contains(r.From, anything) {
+		return
+	}
+	for _, p := range addresses(r.Source) {
+		if p.Addr().Is6() {
+			s.scope([]netip.Prefix{p}, model.ScopeRegistered, "")
+		}
+	}
+}
+
 // untranslated takes ranges that keep their address on the Internet. It is sure only of a rule for every partner and every
 // service, between the inside and a zone that leads to the Internet.
 func (s *suggestion) untranslated(at int) {
 	r, m := &s.rules[at], &s.matches[at]
-	leads := func(zones []string) bool {
-		return slices.ContainsFunc(zones, func(z string) bool { return s.outside[place{r.Firewall, z}] })
-	}
+	leads := func(zones []string) bool { return s.leads(r, zones) }
 	from, to := leads(r.From) || slices.Contains(r.From, anything), leads(r.To) || slices.Contains(r.To, anything)
 	var own []string
 	switch {

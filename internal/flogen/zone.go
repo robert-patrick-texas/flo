@@ -55,25 +55,25 @@ func v6(parts ...uint16) netip.Addr {
 	return netip.AddrFrom16(b)
 }
 
-// host gives one address. In a network of 32 or more addresses, host 0 is number 10: the ones before it are routers.
-func (z *Zone) host(i int) netip.Addr {
-	b := z.prefix.Addr().As16()
-	if z.prefix.Bits() <= z.prefix.Addr().BitLen()-5 {
+// Host gives one address of a network. In one of 32 or more addresses, host 0 is number 10: the ones before it are routers.
+func Host(p netip.Prefix, i int) netip.Addr {
+	b := p.Addr().As16()
+	if p.Bits() <= p.Addr().BitLen()-5 {
 		i += 10
-	} else if z.prefix.Bits() < z.prefix.Addr().BitLen() {
+	} else if !p.IsSingleIP() {
 		i++
 	}
 	n := binary.BigEndian.Uint32(b[12:]) + uint32(i)
 	binary.BigEndian.PutUint32(b[12:], n)
 	a := netip.AddrFrom16(b)
-	if z.prefix.Addr().Is4() {
+	if p.Addr().Is4() {
 		return a.Unmap()
 	}
 	return a
 }
 
 func (n *Network) end(z *Zone, i int) *End {
-	a := z.host(i % max(1, z.hosts))
+	a := Host(z.prefix, i%max(1, z.hosts))
 	if e := n.ends[a]; e != nil {
 		return e
 	}

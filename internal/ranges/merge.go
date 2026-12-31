@@ -103,9 +103,12 @@ func (k *known) complete(n *node) model.Range {
 	return r
 }
 
-// scope gives what the sources say. Without that, private address space is private, and a public range of the
-// enterprise is translated at the firewall, because that is the rule there (docs/design/counting.md). Any other
-// one is outside. This decides what the role firewall counts.
+// global6 is the address space of IPv6 that is routed on the Internet.
+var global6 = Prefixes("2000::/3")
+
+// scope gives what the sources say. Without that, private address space is private. A public range of the enterprise is
+// translated at the firewall when it is IPv4, and passes it with its own addresses when it is IPv6: that is the rule
+// there (docs/DECISIONS.md, D-75). Any other one is outside. Only that last word decides what the role firewall counts.
 func (n *node) scope() (s model.Scope) {
 	if within(noSiteSpace, n.prefix) {
 		return model.ScopeNone
@@ -117,6 +120,8 @@ func (n *node) scope() (s model.Scope) {
 	switch {
 	case within(privateSpace, n.prefix):
 		return model.ScopePrivate
+	case n.enterprise && within(global6, n.prefix):
+		return model.ScopeRegisteredRaw
 	case n.enterprise:
 		return model.ScopeRegistered
 	}

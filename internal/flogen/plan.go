@@ -203,7 +203,7 @@ func (n *Network) addField(i int, has shape) {
 	for f := range 2 { // the routers are the first hosts of the user network
 		for j, r := range []*Router{s.edge, s.second} {
 			if r != nil && r.ifs["hosts"] != nil {
-				r.ifs["hosts"].addr[f] = s.zones["users"][f].host(j - 9)
+				r.ifs["hosts"].addr[f] = Host(s.zones["users"][f].prefix, j-9)
 			}
 		}
 	}

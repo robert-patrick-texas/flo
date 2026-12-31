@@ -72,7 +72,7 @@ func store(ctx context.Context, db *settings.Store, tx *settings.Tx, source int6
 	}
 	for _, x := range got.Servers {
 		in := apitypes.PublishedServerInput{Name: x.Name, Protocol: int64(x.Protocol), PublicAddress: x.PublicAddress.String(), PublicPort: int64(x.PublicPort), ServerAddress: x.ServerAddress.String(), ServerPort: int64(x.ServerPort), From: x.From}
-		if _, _, err := db.Servers.CreateIn(ctx, tx, in); err != nil {
+		if _, _, err := db.PublishedServers.CreateIn(ctx, tx, in); err != nil {
 			return fmt.Errorf("%s, port %d: %w", x.Name, x.PublicPort, err)
 		}
 	}

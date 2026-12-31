@@ -134,6 +134,11 @@ var mergeCases = []struct {
 	{"fields: nor with a scope of its own", rows{ofCSV("198.18.240.0/20", "scope=internet", "overrule=fields"), ofInfoblox("198.18.241.0/24", "site=S01", "scope=private")}, "198.18.241.0/24", "outside internet internet"},
 	{"multicast", rows{ofCSV("ff05::/16", "site=S01", "scope=private")}, "ff05::/16", "none none internal"},
 	{"the word none for a scope", rows{ofCSV("192.0.2.0/24", "site=S01", "scope=registered-no-nat"), ofCSV("192.0.2.64/26", "scope=none")}, "192.0.2.64/26", "S01 registered-internal internal"},
+	{"a global range of IPv6", rows{ofCSV("2001:db8:1::/48", "site=S01")}, "2001:db8:1::/48", "S01 registered-no-nat internal"},
+	{"a source says that the firewall translates it", rows{ofInfoblox("2001:db8:1::/48", "site=S01", "scope=registered-internal"), ofCSV("2001:db8:1::/48", "site=S02")}, "2001:db8:1::/48", "S02 registered-internal internal"},
+	{"inside such a range", rows{ofCSV("2001:db8:1::/48", "site=S01", "scope=registered-internal"), ofCSV("2001:db8:1:7::/64", "site=S02")}, "2001:db8:1:7::/64", "S02 registered-internal internal"},
+	{"a local range of IPv6 is private", rows{ofCSV("fd00:db8::/48", "site=S01")}, "fd00:db8::/48", "S01 private internal"},
+	{"a global range of IPv6 that nobody calls the enterprise's", rows{ofCSV("2001:db8:1::/48", "org=partner-a")}, "2001:db8:1::/48", "outside internet internet partner-a"},
 	{"the same without a site", rows{ofCSV("192.0.2.0/24", "scope=registered-no-nat"), ofCSV("192.0.2.64/26", "scope=none")}, "192.0.2.64/26", "unknown registered-internal internal"},
 }
 
