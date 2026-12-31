@@ -2,6 +2,58 @@
 
 What changed for the people who run and use flo. The newest version comes first.
 
+## 0.4.0 - 2026-12-31
+
+This release lets you name your servers, shows who talks the most, and ranks hosts and sites by all of their own traffic. **After the update flo counts the stored days once, and the order in lists of hosts and sites changes:** see Additional Notes.
+
+### New
+
+- **Servers, a page under Definitions.** Give a server a name, such as Payroll, with its addresses, ranges and ports. flo then shows its traffic by that name. The list is grouped by site, by organization, or not at all, and shows what flo knows of each address: site, organization, label, function and tags. Operators and admins add, change and end servers, and everybody sees them. Only admins delete and import them.
+- **Each address of a server says how the Internet reaches it:** not at all, at this address without NAT, or at another address. So a server can have IPv4 behind NAT and IPv6 without.
+- **A new server has the traffic of the stored days too,** 10 days as shipped, and not only that of new flows. After each change flo counts these days again.
+- **A page for each server, for all of its addresses together:** who uses it, from which sites, what it needs, and what an outage would touch.
+- **Server is a filter and a field:** at the top of each page, in Rankings, Over time, Compare, the Sankey and the heatmap, on dashboards, in alerts, and in the search as `server:payroll`. Look up an address and the card of a host name the server of an address.
+- **"Reached, not marked":** flo says when clients on the Internet began a connection to a server at an address that is not marked as public, and got through the firewall. It stands on the list and on the page of the server, and an alert rule of the kind Reached server tells you.
+- **Top talkers, a view in Explore.** Eight short lists side by side for what you selected: volume, received, sent, packets, connections, clients, destinations, and what grew most. The rows are hosts, sites or applications.
+- **flo counts connections.** A connection is one pair of addresses and ports with its protocol, however many flow records it has. Clients are hosts that began one, and destinations are hosts to which one was begun.
+- **Import servers from a CSV,** one row for each address: under Admin, Imports, or with `flo import servers`. With `--replace` it ends the servers that a file brought before and this one leaves out, also those from a file `published-servers`. Their older traffic keeps its name.
+- **New commands:** `flo servers list`, `show`, `add`, `change`, `end` and `delete`, `flo top servers` and `flo top talkers`. The terminal page has a list of servers.
+- **Collector health and `flo status` say up to when servers are counted.** More than 15 minutes behind is a warning. Prometheus gets `flo_servers_counted_timestamp_seconds`.
+- **Internet and cloud shows servers that are public at their own address,** without NAT, beside the published ones.
+- **A panel of a dashboard says when its numbers begin later than the period of the page,** and why. Before, it showed the amounts of a few days under a period of 30 days without a word.
+
+### Changed
+
+- **Lists of hosts and sites count each one with all of its own traffic,** at both ends of a flow: Busiest hosts and Busiest sites, Rankings, the map, the wall with every site, dashboards, the terminal page, `flo top hosts` and `flo top sites`. Before, a flow stood at one end only, the field site when nothing was selected. Shares, Over time, the Sankey, the heatmap, What changed and `flo compare` count as before.
+- **Servers takes the place of Published servers.** The update gives each published server the server with its name. The old addresses of the page lead to the new one.
+- **A public address from a file or a firewall joins the server with its name,** and flo makes that server when there is none.
+- **A global IPv6 range of yours without a scope passes the firewall without NAT.** Before, flo took it for translated, and Data quality reported NAT gaps that were none. IPv4 stays as it was, and `fc00::/7` is private.
+- **From a Palo Alto rule that translates a global IPv6 range on the way to the Internet,** flo suggests the scope `registered-internal`.
+- **A correction of stored flows makes the totals by server again too,** so it takes longer. flo takes in new flows during that part.
+- **The limits of the disk, the days that flo keeps and `flo flows remove` include two more summaries:** Servers by 5 minutes and Servers by the hour.
+- **Host names says "flo" and who gave the name,** in place of "Given here".
+- **A site can be deleted when only a published server names it.** The public address then has no site.
+- **A form under Admin puts the cursor in the first field with a mistake.**
+
+### Fixed
+
+- **When flo refuses a change and the reason belongs to no single field,** the focus goes back to the button below the reason. Before, a person who uses the keyboard had to begin at the top of the page again.
+- **On a phone, the link to the traffic of a row stood too close to the button below it.**
+- **A large import of published servers is much faster:** 4,000 rows take about 4 seconds.
+
+### Additional Notes
+
+- **The first count.** After the update flo counts the stored days once. This takes minutes for a small network, and can take hours for a large one. It never holds up a flow. Admin, Jobs shows it as count-servers and says how far it is. Until it is done, a server has no amount, and `flo status` can warn that the servers were never counted.
+- **Hosts and sites stand in another order than before.** Data centers and their servers stand on top on most days, and their numbers are larger. What two hosts or two sites exchange is in both rows, so the rows add up to more than the total. **A script that adds up the rows of `flo top hosts` or `flo top sites` now gets more than the total:** let it read the total. In the API, `/query` answers as before unless `both_ends` is true.
+- **Look at the scopes of your IPv6 ranges.** When your firewall translates IPv6, give the range the scope `registered-internal`. The scope changes findings and words, and never a total. Records that are stored already keep their old scope, so Data quality can show old NAT gaps until those days are gone.
+- **`/published-servers` can no longer be changed by the API.** To change a public address, change its server: `/enterprise-servers`. Scripts can still read the list.
+- **After the update, two published servers that lead to the same address and port inside are two servers with one address.** All of their traffic goes to one of them: to the one that a person typed, or else to the older one. When people typed both, flo asks for one of them to give the address up, or to end, before it saves another change of either one. When a file or a firewall brought one of them, flo does not ask: look for such pairs in the list of servers, under Inside.
+- **Lists of hosts with an application or a port selected take about twice as long,** because each host now stands there with all of its own traffic.
+- **Connections, clients and destinations go back only as far as the flow records.** With more than 100 million records in the selection the numbers are estimates, within about 1.5 percent, and flo says so.
+- **`flo status -o csv` has a new column, `servers_counted`,** before `alerts_open`.
+- **To go back to 0.3.0:** `sudo flo self-update --rollback` works. All settings are then those from before the update: the servers that you named are gone, and so is every other change since then. flo lists these changes first. Everybody must sign in again.
+- TypeScript stays at version 6 for now, because the tools of Svelte do not take version 7 yet.
+
 ## 0.3.0 - 2026-12-30
 
 This release keeps the flows within the space that you give them, and lets you give names to hosts. **There is no way back to 0.2.0 after this update:** see Additional Notes.
