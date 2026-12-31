@@ -1,6 +1,6 @@
 # Screenshots
 
-**These pictures show flo 0.1.0 with its demo network.** The network is made up: `sudo flo demo` puts such a network on your
+**These pictures show flo 0.4.0 with its demo network.** The network is made up: `sudo flo demo` puts such a network on your
 own server. Click a picture to see it in full size.
 
 flo has nine themes. Most pictures here use Dark, and some use Energy or Federal. [One dashboard in three themes](#themes)
@@ -31,9 +31,16 @@ Traffic into the sites is above the line, and traffic out of them is below it. T
 
 [![The overview of Explore in the theme Dark](explore.png)](explore.png)
 
+### Top talkers
+
+Eight short lists show who has the most traffic, connections and clients. A host that belongs to a server has its name beside it. The picture shows the
+first four.
+
+[![The first four lists of Top talkers in the theme Dark](top-talkers.png)](top-talkers.png)
+
 ### Map
 
-A larger dot is a busier site. This picture uses the theme Energy.
+A larger dot is a busier site. The list beside the map counts each site with all of its own traffic. This picture uses the theme Energy.
 
 [![The map of sites and data centers in the theme Energy](map.png)](map.png)
 
@@ -71,9 +78,25 @@ See how full each circuit is. This picture uses the theme Energy.
 
 [![The circuits against their rate in the theme Energy](capacity.png)](capacity.png)
 
+## Servers
+
+Give a server a name once, by its addresses and ports. flo then shows its traffic by that name. Read more in [Definitions](../guide/definitions.md#servers).
+
+### The list
+
+The servers stand by site. Each one says how the Internet reaches it, and how much traffic it had in the past day.
+
+[![The list of servers by site in the theme Dark](servers.png)](servers.png)
+
+### One server
+
+This page puts all addresses of a server together. The upper part shows who uses it, from which sites, and for what. This picture uses the theme Energy.
+
+[![The page of the server Backup in the theme Energy](server.png)](server.png)
+
 ## One site
 
-Each site, router, interface and host has a page of its own. At this site, web browsing fills most of the circuit since 13:00.
+Each site, router, interface and host has a page of its own. At this site most of the traffic is web browsing on its way out, and a backup runs at night.
 
 [![The page of one field site in the theme Dark](site.png)](site.png)
 
