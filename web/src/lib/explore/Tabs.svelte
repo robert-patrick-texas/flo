@@ -10,7 +10,7 @@
 	const at = $derived(viewOf(pathIn(page.url.pathname)));
 	const tabs = $derived(tabsFor(focus.terms, at));
 	/** The lists have amounts of their own, in bytes. */
-	const lists = ['/conversations', '/records', '/line'];
+	const lists = ['/talkers', '/conversations', '/records', '/line'];
 	/** A ranking by a number of hosts has a measure already. */
 	const hosts = $derived(at === '/rankings' && (focus.option('order') ?? '').endsWith('hosts'));
 	const measured = $derived(!lists.includes(at) && !hosts);

@@ -4,7 +4,7 @@ import type { Answer, Question } from '../ask/ask.ts';
 import { viewFor } from '../api/view.ts';
 import { covered } from '../format.ts';
 import { periodName } from '../frame/periods.ts';
-import { worded } from '../explore/fields.ts';
+import { bothEnds, worded } from '../explore/fields.ts';
 import { period } from '../time.ts';
 import { ranked, slotOf, type Ranked } from '../charts/series.ts';
 import { isChosen, sameTerm, type Choice, type Term } from '../state/terms.ts';
@@ -33,6 +33,8 @@ const ROW = 27;
 const TOUCH_ROW = 40;
 const CHANGE = 62;
 const HEAD = 30;
+/** The sentence below a list whose rows add up to more than the total: two lines in a narrow panel. */
+const BOTH = 40;
 /** How many rows a panel of this height has room for. A taller one asks for more. */
 export function rowsIn(l: Look, height: number, finger = false): number {
 	const room = height - EDGES;
@@ -96,9 +98,14 @@ export function questionOf(
 	const l = lookOf(p);
 	if (!l?.kind || !p.query) return null;
 	const focus = focusOf(p, now);
-	const limit = limitOf(l, p.query, height, finger);
+	const query = { ...p.query };
+	delete query.both_ends;
+	// The look decides, and not what was stored: shares and streams have to add up. So a panel of before counts as one of now.
+	const both = ['bars', 'table', 'map'].includes(l.id) ? bothEnds(query.group_by ?? []) : {};
+	const limit = limitOf(l, query, height - (both.both_ends ? BOTH : 0), finger);
 	return {
-		...p.query,
+		...query,
+		...both,
 		...focus,
 		view: viewFor(p.query.view, [...(focus.selection ?? []), ...typed]),
 		...(limit ? { limit } : {})

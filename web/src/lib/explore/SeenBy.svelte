@@ -2,7 +2,7 @@
 	/** The routers that recorded one conversation, in the order of the path, and which record counts. */
 	import type { Schema } from '../api/client.ts';
 	import Dialog from '../forms/Dialog.svelte';
-	import { count, words } from '../format.ts';
+	import { plural, words } from '../format.ts';
 	import { pageOf } from '../entity/open.ts';
 	import { when } from '../time.ts';
 	import { appOf, lasted, MARKS, STARTED, toPair } from './records.ts';
@@ -41,7 +41,10 @@
 							{@render line(s.in_interface)} to {@render line(s.out_interface)}
 						</span>
 						<span class="line right">
-							{words(s.bytes, 'bytes')}, {count(s.packets)} packets, {count(s.records)} records
+							{words(s.bytes, 'bytes')}, {plural(s.packets, 'packet')}, {plural(
+								s.records,
+								'record'
+							)}
 						</span>
 					</li>
 				{/each}

@@ -8,7 +8,7 @@ const PAGES: Record<string, string> = {
 	router: '/routers/',
 	interface: '/interfaces/',
 	host: '/hosts/',
-	server: '/servers/',
+	server: '/enterprise-servers/',
 	category: '/apps/',
 	app: '/apps/',
 	dashboard: '/dashboards/',

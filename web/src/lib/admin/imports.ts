@@ -34,8 +34,13 @@ export const KINDS: readonly { value: Kind; name: string; columns: string }[] = 
 	{ value: 'labels', name: 'Labels', columns: 'label, range' },
 	{
 		value: 'published-servers',
-		name: 'Published servers',
+		name: 'Public addresses of servers',
 		columns: 'application, protocol, public_address, public_port, server_address, server_port, site'
+	},
+	{
+		value: 'servers',
+		name: 'Servers',
+		columns: 'server, address, protocol, ports, public, public_address, public_port'
 	},
 	{ value: 'hosts', name: 'Host names', columns: 'address, name' },
 	{ value: 'hirdir', name: 'Exchange file of hirdir', columns: '' },

@@ -22,6 +22,11 @@ test('a chip says its field, its end and its values in words', () => {
 		value: 'over 1.00 GB'
 	});
 	expect(chipText({ field: 'initiator', values: ['far'] }).value).toBe('at the other end');
+	learn('server', '12', 'Payroll');
+	expect(chipText({ field: 'far.server', values: ['12'] })).toEqual({
+		kind: 'Server, other end',
+		value: 'Payroll'
+	});
 	expect(nameOf('app', '1')).toBe('Unclassified');
 	expect(nameOf('router', '301')).toBe('number 301');
 });

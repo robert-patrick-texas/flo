@@ -39,6 +39,12 @@ test('a file that is ready is offered', async () => {
 	]);
 });
 
+test('a file with one row has no "1 rows"', async () => {
+	vi.spyOn(api, 'POST').mockResolvedValue(job('done', { rows: 1 }));
+	await exportAll(ask);
+	expect(notices.list).toMatchObject([{ text: 'flo-flows.csv is ready: 1 row.' }]);
+});
+
 test('a file that failed says why', async () => {
 	vi.spyOn(api, 'POST').mockResolvedValue(
 		job('failed', { error: 'The space for exports is used up.' })

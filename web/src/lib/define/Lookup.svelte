@@ -54,6 +54,7 @@
 	const facts = $derived((a: Schema['AddressExplained']) =>
 		(
 			[
+				['Server', a.server ? [a.server] : ''],
 				['Site', [a.site]],
 				['Range', a.range.name],
 				['Organization', a.organization ? [a.organization] : 'None'],

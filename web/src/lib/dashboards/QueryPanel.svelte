@@ -2,6 +2,8 @@
 	/** A panel that asks about flows. `draw` is for a place that draws the answer in its own way, such as the map of a wall. */
 	import type { Snippet } from 'svelte';
 	import { chart, useAnswer, type Answered, type Asked } from '../ask/ask.ts';
+	import Both from '../frame/Both.svelte';
+	import { reachOf } from '../explore/reach.ts';
 	import Panel from '../frame/Panel.svelte';
 	import { focus } from '../state/focus.svelte.ts';
 	import { need } from '../state/names.svelte.ts';
@@ -54,7 +56,16 @@
 		if (!own || own.status === 'complete') return false;
 		return own.status !== all?.status || own.share !== all.share;
 	});
-	const note = $derived(noteOf(panel, gap ? answer.data?.info : undefined));
+	/** What else it knows less than the page. One with a period of its own begins when that does. */
+	const reach = $derived.by(() => {
+		if (page.isPending || page.isPlaceholderData || answer.isPlaceholderData)
+			return { since: '', lines: [] };
+		const less = reachOf(answer.data?.info, page.data?.info);
+		return panel.own_focus ? { ...less, since: '' } : less;
+	});
+	const note = $derived(
+		[reach.since, noteOf(panel, gap ? answer.data?.info : undefined)].filter(Boolean).join('. ')
+	);
 	$effect(() => need(panel.query?.selection ?? []));
 	const map = $derived(look.id === 'map' ? [1, 1.5, 2.25, 3.4, 5] : undefined);
 	const lists = $derived(look.kind === 'ranking' || look.kind === 'cross');
@@ -74,6 +85,14 @@
 	{...full ? { full } : {}}
 >
 	{#snippet children(a)}
-		{#if draw}{@render draw(a)}{:else}<Visual {panel} {look} answer={a} {gap} bind:zoom />{/if}
+		{#if draw}{@render draw(a)}{:else}<Visual
+				{panel}
+				{look}
+				answer={a}
+				{gap}
+				{reach}
+				bind:zoom
+			/>{/if}
+		<Both of={a} />
 	{/snippet}
 </Panel>

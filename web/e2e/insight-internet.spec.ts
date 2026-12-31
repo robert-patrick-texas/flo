@@ -108,6 +108,26 @@ test('published servers take only the site of the selection, and the panel says 
 	expect(all.at(-1)?.selection).toMatchObject([{ field: 'site', values: ['201'] }]);
 });
 
+test('a range leads to its server, because it is no host', async ({ page }) => {
+	const range = '2001:db8:d001:9::/64';
+	await changes<Schema['ServersJoined']>(page, '/internet/servers', (json) => {
+		const [first] = json.items;
+		if (first)
+			Object.assign(first.server, {
+				public_address: range,
+				server_address: range,
+				server: { kind: 'server', id: '101', name: 'Payroll' }
+			});
+	});
+	await open(page, PAGE);
+	const servers = panel(page, 'Published servers across the firewall');
+	await expect(servers.getByRole('link', { name: range })).toHaveAttribute(
+		'href',
+		/\/enterprise-servers\/101/
+	);
+	await expect(servers.getByRole('button', { name: range })).toHaveCount(0);
+});
+
 test('what the selection leaves out is no missing setting', async ({ page }) => {
 	await changes<Schema['ServersJoined']>(page, '/internet/servers', (json) => {
 		Object.assign(json, { items: [], total: 0 });
@@ -125,7 +145,7 @@ test('what the selection leaves out is no missing setting', async ({ page }) => 
 	);
 	await open(page, PAGE);
 	await expect(servers).toContainText(
-		'No server was published in this period. Operators and admins add them under Definitions, Published servers.'
+		'No server was published in this period. Operators and admins add them under Definitions, Servers.'
 	);
 });
 

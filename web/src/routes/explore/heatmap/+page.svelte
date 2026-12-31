@@ -5,7 +5,8 @@
 	import CrossPanel from '#lib/explore/CrossPanel.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import ColorChoice from '#lib/explore/ColorChoice.svelte';
-	import { FIELDS, HOUR, oneOf } from '#lib/explore/fields.ts';
+	import { offered, WITH_SERVERS } from '#lib/entity/byserver.ts';
+	import { HOUR, oneOf } from '#lib/explore/fields.ts';
 	import { NETWORK } from '#lib/explore/networks.ts';
 	import NetworksPanel from '#lib/explore/NetworksPanel.svelte';
 	import OfRouters from '#lib/explore/OfRouters.svelte';
@@ -13,10 +14,14 @@
 
 	/** Without a choice: networks by application. */
 	const chosen = $derived(focus.option('rows') !== null);
-	const rows = $derived(oneOf(FIELDS, focus.option('rows'), 'near.site'));
-	const ROWS = [NETWORK, ...FIELDS];
-	const COLS = [HOUR, ...FIELDS];
+	const beside = $derived((id?: string) => ({
+		selection: focus.terms,
+		group_by: id ? [id] : []
+	}));
+	const rows = $derived(oneOf(offered(WITH_SERVERS, beside()), focus.option('rows'), 'near.site'));
+	const COLS = $derived(offered([HOUR, ...WITH_SERVERS], beside(rows.id)));
 	const cols = $derived(oneOf(COLS, focus.option('cols'), 'app'));
+	const ROWS = $derived([NETWORK, ...offered(WITH_SERVERS, beside(chosen ? cols.id : undefined))]);
 </script>
 
 <Choices>

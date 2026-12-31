@@ -19,7 +19,8 @@ const PAGES = [
 	'/labels',
 	'/applications',
 	'/organizations',
-	'/published-servers',
+	'/enterprise-servers',
+	'/enterprise-servers/101',
 	'/host-names',
 	'/quality',
 	'/alerts',
@@ -96,10 +97,16 @@ test('the root leads to the first page, and the menu to the others', async ({ pa
 	expect(out).toEqual([]);
 });
 
-test('a published server leads to its page below the path', async ({ page }) => {
+test('a server leads to its page below the path, and so does an address of it', async ({
+	page
+}) => {
 	const out = strays(page);
 	await open(page, '/flo/published-servers');
-	await page.getByTitle('Open its page in Insight').first().click();
+	await expect(page).toHaveURL(/\/flo\/enterprise-servers$/);
+	await page.getByRole('link', { name: 'Payroll' }).first().click();
+	await expect(page).toHaveURL(/\/flo\/enterprise-servers\/101\?/);
+	await settled(page);
+	await page.getByTitle('Open the page of this address').first().click();
 	await expect(page).toHaveURL(/\/flo\/servers\?/);
 	await settled(page);
 	expect(out).toEqual([]);

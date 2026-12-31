@@ -55,8 +55,13 @@ export function limitOf(
 	return fields.includes('router') ? 'noted' : null;
 }
 
-/** For a stack, whose height is the total. A flow can have several tags, so theirs would stand higher (contract/query.md). */
-export const STACKED = FIELDS.filter((f) => f.id !== 'tag');
+/**
+ * A list of these counts each one with all of its own traffic, at both ends of a flow (contract/query.md, "both_ends"). The parts of a
+ * whole never ask in this way: they add up to the total.
+ */
+const LISTED = ['near.host', 'near.site', 'near.server'];
+export const bothEnds = (fields: readonly string[]): { both_ends?: true } =>
+	fields.length === 1 && LISTED.includes(fields[0] ?? '') ? { both_ends: true } : {};
 
 /** These fields of the list, in this order. */
 export const some = (...ids: string[]): FieldOf[] =>

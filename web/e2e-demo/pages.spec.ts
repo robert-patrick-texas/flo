@@ -54,6 +54,7 @@ async function things(page: Page): Promise<string[]> {
 		`/apps/${await first('/categories?find=Backup')}`,
 		`/hosts/${pilot.busy}`,
 		`/servers/${pilot.busy}`,
+		`/enterprise-servers/${await first('/enterprise-servers?find=Payroll')}`,
 		`/investigations/${kept.id}`,
 		`/investigations/${kept.id}/print`,
 		...boards.items.filter((d) => d.builtin).map((d) => `/dashboards/${d.id}`),

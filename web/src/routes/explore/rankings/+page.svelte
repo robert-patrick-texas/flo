@@ -1,8 +1,9 @@
 <script lang="ts">
 	/** Any field ranked by what matters to the person: most sent, most received, or the most hosts (R-15). */
+	import { offered, WITH_SERVERS } from '#lib/entity/byserver.ts';
 	import Choice from '#lib/explore/Choice.svelte';
 	import Choices from '#lib/explore/Choices.svelte';
-	import { FIELDS, oneOf } from '#lib/explore/fields.ts';
+	import { bothEnds, oneOf } from '#lib/explore/fields.ts';
 	import OfRouters from '#lib/explore/OfRouters.svelte';
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import { BETWEEN } from '#lib/frame/states.ts';
@@ -15,27 +16,36 @@
 		{ id: 'hosts', name: 'Sent to the most hosts' },
 		{ id: 'by-hosts', name: 'Received from the most hosts' }
 	] as const;
-	const by = $derived(oneOf(FIELDS, focus.option('by'), 'near.site'));
 	const chosen = $derived(oneOf(ORDERS, focus.option('order'), 'both'));
 	const order = $derived(chosen.id);
 	const hosts = $derived(
 		order === 'hosts' ? ('out' as const) : order === 'by-hosts' ? ('in' as const) : undefined
 	);
+	const asks = $derived({
+		selection: focus.terms,
+		...(hosts ? { measure: 'hosts' as const } : {})
+	});
+	const fields = $derived(offered(WITH_SERVERS, asks));
+	const by = $derived(oneOf(fields, focus.option('by'), 'near.site'));
+	/** flo does not know the number of hosts by server. */
+	const orders = $derived(
+		by.id.endsWith('.server') ? ORDERS.filter((o) => !o.id.endsWith('hosts')) : ORDERS
+	);
 	/** "Most sent" is about what was sent alone, also where the page shows both or inbound. */
 	const one = $derived(order === 'in' || order === 'out' ? { order, direction: order } : {});
-	/** Without a selection each flow stands at one end. */
+	/** Without a selection each flow stands at one end, but in a list of hosts, sites or servers. */
 	const note = $derived(
-		focus.empty && !hosts && by.id.startsWith('near.')
+		focus.empty && !hosts && by.id.startsWith('near.') && !bothEnds([by.id]).both_ends
 			? `${BETWEEN} Choose one to see all of its traffic`
 			: undefined
 	);
 </script>
 
 <Choices>
-	<Choice label="Rank" options={FIELDS} value={by.id} onchoose={(f) => focus.setOption('by', f)} />
+	<Choice label="Rank" options={fields} value={by.id} onchoose={(f) => focus.setOption('by', f)} />
 	<Choice
 		label="By"
-		options={ORDERS}
+		options={orders}
 		value={order}
 		onchoose={(o) => focus.setOption('order', o === 'both' ? null : o)}
 	/>

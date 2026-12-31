@@ -3,6 +3,7 @@
 	import { api } from '../api/client.ts';
 	import { chart, useAnswer, useGet } from '../ask/ask.ts';
 	import SmallLine from '../charts/SmallLine.svelte';
+	import { bothEnds } from '../explore/fields.ts';
 	import Said from '../frame/Said.svelte';
 	import { troubleOf } from '../frame/states.ts';
 	import Waiting from '../frame/Waiting.svelte';
@@ -17,7 +18,13 @@
 	const LINE = 18;
 	const sites = useWallSites();
 	const traffic = useAnswer(() =>
-		chart({ kind: 'ranking', group_by: ['near.site'], limit: 500, trend: true })
+		chart({
+			kind: 'ranking',
+			group_by: ['near.site'],
+			...bothEnds(['near.site']),
+			limit: 500,
+			trend: true
+		})
 	);
 	/** The same question as that of the panel with the circuits. */
 	const circuits = useGet(
@@ -38,8 +45,8 @@
 	);
 	const wide = $derived(room.w >= 700);
 	const head = $derived(wide ? HEAD : HEAD * 1.8);
-	/** On a narrow screen the last line takes three. */
-	const foot = $derived(4 + LINE * (wide ? 1 : 3));
+	/** So many lines the words below the cells take. */
+	const foot = $derived(4 + LINE * (room.w >= 1300 ? 1 : wide ? 2 : 4));
 	const grid = $derived({ w: room.w, h: room.h - head - foot });
 	const sheet = $derived(sheetOf(cells, grid, turn));
 	const cell = $derived((grid.w - BETWEEN * (sheet.columns - 1)) / sheet.columns);
@@ -101,6 +108,7 @@
 					? '. Where it comes from flows, the line carries more'
 					: ''}
 			</span>{/if}
+		{#if seen?.both_ends}<span>The line below a site is all of its own traffic</span>{/if}
 		{#if traffic.error && cells.length > 0}<span class="bad">▲ The traffic is not known.</span>{/if}
 		{#if sheet.pages > 1}<span>
 				Page {(turn % sheet.pages) + 1} of {sheet.pages} of all sites, worst first

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { nothing } from './words.ts';
+import { from, nothing } from './words.ts';
 
 const empty = { find: '', show: 'all', role: 'admin', lookups: false } as const;
 
@@ -30,4 +30,11 @@ test('a filter or a search that finds nothing says so', () => {
 		'No looked-up name yet. flo asks your name servers about hosts with traffic, every ten minutes.'
 	);
 	expect(nothing({ ...empty, find: '192.0.2.0/24' })).toBe('No name fits "192.0.2.0/24".');
+});
+
+test('a name says which system it comes from, and who gave it in flo', () => {
+	expect(from({ source: 'flo', updated_by: 'Example Admin' })).toBe('flo, Example Admin');
+	expect(from({ source: 'flo' })).toBe('flo');
+	expect(from({ source: 'csv', updated_by: 'Example Admin' })).toBe('CSV');
+	expect(from({ source: 'dns' })).toBe('Name server');
 });

@@ -26,6 +26,7 @@
 			value ? [{ name, text: value }] : [];
 		return [
 			...text('Name', a.name),
+			...ref('Server', a.server),
 			...ref('Site', a.site),
 			...ref('Range', a.range),
 			...ref('Organization', a.organization),

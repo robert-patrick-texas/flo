@@ -11,7 +11,8 @@ const FIELDS: Record<string, string> = {
 	router: 'router',
 	interface: 'interface',
 	category: 'app',
-	app: 'app'
+	app: 'app',
+	server: 'server'
 };
 const only = (field: string, id: string): Schema['Focus'] => ({
 	selection: [{ field, values: [id] }],

@@ -89,6 +89,8 @@ const FIELDS: readonly string[] = [
 	'near.region',
 	'near.host',
 	'far.host',
+	'near.server',
+	'far.server',
 	'near.organization',
 	'far.organization',
 	'near.label',
@@ -142,8 +144,16 @@ const takes = (l: Look, field: string): boolean =>
 			(field !== 'tag' || (l.kind !== 'series' && l.id !== 'waffle'));
 export const fieldsFor = (l: Look): readonly (readonly [string, string])[] =>
 	FIELDS.filter((f) => takes(l, f)).map((f) => [f, fieldName(f)]);
-export const measuresFor = (l: Look): readonly (readonly [Measure, string])[] =>
-	l.id === 'count' ? [] : MEASURES.filter(([m]) => l.hosts || m !== 'hosts');
+/** flo does not know the number of hosts by server. */
+export const measuresFor = (
+	l: Look,
+	fields: readonly string[] = []
+): readonly (readonly [Measure, string])[] =>
+	l.id === 'count'
+		? []
+		: MEASURES.filter(
+				([m]) => m !== 'hosts' || (l.hosts && !fields.some((f) => f.endsWith('.server')))
+			);
 
 /** The looks that can draw this question as it is, for "Add to dashboard". */
 export function looksFor(q: Query): Look[] {
@@ -165,9 +175,15 @@ export function looksFor(q: Query): Look[] {
 	);
 }
 
-/** The question of a chart for a panel with this look, and nothing else of it changes. */
-export const kept = (l: Look, q: Query): Query =>
-	l.id === 'changed' && !BY_CHANGE.has(q.order) ? { ...q, order: 'change' } : q;
+/** The question of a chart for a panel with this look. */
+export function kept(l: Look, q: Query): Query {
+	const out = {
+		...q,
+		...(l.id === 'changed' && !BY_CHANGE.has(q.order) ? { order: 'change' as const } : {})
+	};
+	delete out.both_ends; // the look decides it each time: questionOf in panels.ts
+	return out;
+}
 
 /**
  * When nothing names a router any more, nothing says which interfaces are meant, and the API refuses that. The question is about

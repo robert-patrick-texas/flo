@@ -18,7 +18,7 @@ export const everybody: readonly string[] = [
 	'/applications',
 	'/tags',
 	'/organizations',
-	'/published-servers',
+	'/enterprise-servers',
 	'/host-names',
 	'/quality'
 ];

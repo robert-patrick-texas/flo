@@ -7,11 +7,13 @@
 	import { mapSites } from '../charts/map.ts';
 	import SiteMap from '../charts/SiteMap.svelte';
 	import { both, plural, whole } from '../format.ts';
+	import Both from '../frame/Both.svelte';
 	import { focus } from '../state/focus.svelte.ts';
 	import type { Numbers } from '../table/numbers.ts';
 	import { pageAt } from '../entity/open.ts';
 	import ChartPanel from './ChartPanel.svelte';
 	import { measure } from './choices.ts';
+	import { bothEnds } from './fields.ts';
 	import { together, watch } from './pages.svelte.ts';
 	import { pickOf } from './pick.ts';
 
@@ -28,7 +30,13 @@
 	);
 	const question = $derived(
 		chart(
-			{ kind: 'ranking', group_by: ['near.site'], limit: MOST, measure: measure() },
+			{
+				kind: 'ranking',
+				group_by: ['near.site'],
+				...bothEnds(['near.site']),
+				limit: MOST,
+				measure: measure()
+			},
 			'near.site'
 		)
 	);
@@ -118,5 +126,6 @@
 			bind:zoom
 			onpick={pickOf('near.site')}
 		/>
+		<Both of={traffic.data} />
 	{/snippet}
 </ChartPanel>

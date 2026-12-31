@@ -203,3 +203,30 @@ test('a panel says what it is narrowed to, its own period, and what is missing i
 	const info = { coverage: { status: 'incomplete', share: 0.9 } } as unknown as Answer['info'];
 	expect(panels.noteOf(panel({ selection: [internet] }), info)).toBe('internet, 90.0% covered');
 });
+
+test('a list of sites has all of the traffic of each, also in a panel of before, and parts of a whole never', () => {
+	const ask = (query: object, more: Partial<Panel> = {}) =>
+		panels.questionOf(panel(query, more), { time: { last: '1h' } });
+	expect(ask({})?.both_ends).toBe(true);
+	expect(ask({ group_by: ['near.host'] }, { visual: 'table' })?.both_ends).toBe(true);
+	expect(ask({ group_by: ['near.server'] })?.both_ends).toBe(true);
+	expect(ask({}, { visual: 'map' })?.both_ends).toBe(true);
+	const without: [object, Partial<Panel>][] = [
+		[{}, { visual: 'waffle' }],
+		// Somebody stored it with the option: the shares still add up.
+		[{ both_ends: true }, { visual: 'waffle' }],
+		[{ kind: 'series' }, { visual: 'area' }],
+		[{ kind: 'cross', group_by: ['near.site', 'app'] }, { visual: 'heatmap' }],
+		[{ order: 'change', compare: { with: 'previous' } }, { visual: 'table' }],
+		[{ group_by: ['near.host'], measure: 'hosts', limit: 1 }, { visual: 'number' }],
+		[{ group_by: ['near.site', 'app'] }, {}],
+		[{ group_by: ['far.site'] }, {}]
+	];
+	for (const [query, more] of without) {
+		const q = ask(query, more);
+		expect(q, JSON.stringify([query, more])).not.toBeNull();
+		expect(q, JSON.stringify([query, more])).not.toHaveProperty('both_ends');
+	}
+	// The sentence below the rows takes the place of one or two of them.
+	expect(ask({})!.limit).toBeLessThan(ask({ group_by: ['app'] })!.limit!);
+});

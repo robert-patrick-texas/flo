@@ -25,6 +25,9 @@ test('protocols and ports', () => {
 	expect(readPorts('443, 3478 - 3481, 80-80').values).toEqual(['443', '3478-3481', '80']);
 	for (const bad of ['70000', '20-10', '1-2-3', 'https'])
 		expect(readPorts(bad).mistake, bad).toBeDefined();
+	// A rule can test port 0: a router gives it for a part of a packet that has no ports.
+	expect(readPorts('0').values).toEqual(['0']);
+	expect(readPorts('443 0', 1).mistake).toContain('0 is not a port');
 	expect(readNames('ms-teams, Cisco Webex,,').values).toEqual(['ms-teams', 'Cisco Webex']);
 });
 

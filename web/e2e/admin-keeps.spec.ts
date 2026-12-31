@@ -64,23 +64,21 @@ test('a location at a disabled site can get another name', async ({ page }) => {
 	await expect.poll(() => bodies[0]?.body).toMatchObject({ name: 'Room 10', site_id: 7777 });
 });
 
-test('the times of a published server stay to the second, and in the hour that comes twice', async ({
+test('the times of a server stay to the second, and in the hour that comes twice', async ({
 	page
 }) => {
-	const bodies = sent(page, 'PUT', '/published-servers/5');
+	const bodies = sent(page, 'PUT', '/enterprise-servers/5');
 	const times = { from: '2026-12-01T10:20:35Z', to: '2026-11-01T06:30:00Z' };
-	await changes<Schema['PublishedServerList']>(page, '/published-servers?*', (list) => {
-		list.items = list.items.slice(0, 1).map((s) => ({ ...s, ...times, id: 5, site_id: 7777 }));
+	await changes<Schema['EnterpriseServerList']>(page, '/enterprise-servers?*', (list) => {
+		list.items = list.items.slice(0, 1).map((s) => ({ ...s, ...times, id: 5 }));
 		list.total = 1;
 	});
-	await open(page, '/published-servers');
+	await open(page, '/enterprise-servers?group=none');
 	await change(page);
 	const form = dialog(page);
-	await form.getByLabel('Application').fill('Another name');
+	await form.getByLabel('Name').fill('Another name');
 	await form.getByRole('button', { name: 'Check' }).click();
-	await expect
-		.poll(() => bodies[0]?.body)
-		.toMatchObject({ ...times, name: 'Another name', site_id: 7777 });
+	await expect.poll(() => bodies[0]?.body).toMatchObject({ ...times, name: 'Another name' });
 	await form.getByLabel('Until').fill('2026-12-24T00:00');
 	await form.getByRole('button', { name: 'Check' }).click();
 	await expect

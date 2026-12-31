@@ -53,7 +53,7 @@
 >
 	{#snippet children(data)}
 		{#if reach.since || reach.lines.length > 0}
-			<div class={['less', { quiet: slight(info) && !reach.since }]}>
+			<div class={['less', { calm: slight(info) && !reach.since }]}>
 				<p>
 					{#if reach.since}<b>{reach.since}.</b>{/if}
 					{reach.lines.slice(0, SHOWN).join(' ')}
@@ -81,7 +81,7 @@
 		font-size: 12.5px;
 		line-height: 18px;
 	}
-	.quiet {
+	.calm {
 		color: var(--ink-secondary);
 	}
 	p,

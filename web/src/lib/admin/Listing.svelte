@@ -12,6 +12,7 @@
 	import { notices } from '../state/notices.svelte.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import type { Listed } from './lists.ts';
+	import More from './More.svelte';
 
 	interface Props {
 		title: string;
@@ -47,7 +48,6 @@
 		note
 	}: Props = $props();
 	const plain = $derived(cols.map((c) => ({ ...c, sort: undefined })));
-	const waits = $derived(ask.isFetchingNextPage || ask.isPlaceholderData);
 
 	/** The newest order that the server gave for a list that it sorts, or '' for the usual one. */
 	let good: O | '' | undefined;
@@ -100,16 +100,7 @@
 				onorder={list.more ? () => undefined : undefined}
 			/>
 		</div>
-		{#if list.more}<p class="more">
-				Showing {count(rows.length)} of {count(list.total)}
-				<button
-					class="control"
-					aria-disabled={waits}
-					onclick={() => !waits && void ask.fetchNextPage()}
-				>
-					{waits ? 'Loading' : 'Show more'}
-				</button>
-			</p>{/if}
+		<More {ask} shown={rows.length} />
 	{/snippet}
 </Panel>
 
@@ -120,13 +111,5 @@
 		align-items: center;
 		gap: 8px 16px;
 		margin-bottom: 12px;
-	}
-	.more {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 12px;
-		margin: 12px 0 0;
-		color: var(--ink-secondary);
 	}
 </style>

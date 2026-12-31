@@ -249,3 +249,18 @@ test('a router that never sent has no clock and no rate', async ({ page }) => {
 	await expect(tile('Lost in the past hour')).toContainText('Not known');
 	await expect(tile('Lost in the past hour')).not.toContainText('▲');
 });
+
+test('each collector says up to when the servers are counted', async ({ page }) => {
+	await open(page, '/admin');
+	const figure = page
+		.getByRole('region', { name: /^Collector / })
+		.first()
+		.locator('dl > div')
+		.filter({ hasText: 'Servers counted' });
+	await expect(figure).toContainText('Traffic by server is complete up to then');
+	await changes<Schema['CollectorList']>(page, '/collectors', (list) => {
+		for (const c of list.items) c.servers_counted = null;
+	});
+	await open(page, '/admin');
+	await expect(figure).toContainText('Not yet');
+});

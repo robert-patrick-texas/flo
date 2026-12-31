@@ -8,7 +8,7 @@
 	import Title from '#lib/admin/Title.svelte';
 	import UsedBy from '#lib/admin/UsedBy.svelte';
 	import { ago, KINDS_OFF } from '#lib/admin/words.ts';
-	import { count } from '#lib/format.ts';
+	import { plural } from '#lib/format.ts';
 	import { linkTo } from '#lib/links.ts';
 	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
@@ -54,7 +54,7 @@
 		{
 			id: 'uses',
 			name: 'Wanted in 30 days',
-			text: (r) => `${count(r.uses_30_days)} times`,
+			text: (r) => plural(r.uses_30_days, 'time'),
 			sort: (r) => r.uses_30_days,
 			right: true
 		}

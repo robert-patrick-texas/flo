@@ -12,8 +12,8 @@
 	import type { Box } from './layout.ts';
 
 	let { box, look }: { box: Box; look: Look } = $props();
-	/** The title and the edges of a panel, and the key below the map. */
-	const AROUND = 92;
+	/** The title and the edges of a panel, the key below the map, and the sentence of Both.svelte. */
+	const AROUND = 116;
 	const LIST = 290;
 	const ROW = 27;
 	const places = useWallSites();

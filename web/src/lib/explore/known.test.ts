@@ -7,7 +7,8 @@ import type { Schema } from '../api/client.ts';
 import { distinct } from './distinct.ts';
 
 const { overlap } = await import('./compare.ts');
-const { FIELDS, STACKED } = await import('./fields.ts');
+const { FIELDS } = await import('./fields.ts');
+const { STACKED } = await import('../entity/byserver.ts');
 const { reachOf } = await import('./reach.ts');
 const { open } = await import('./records.ts');
 const { page } = await import('$app/state');

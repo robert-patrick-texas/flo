@@ -4,6 +4,7 @@
 	import Changed from '../charts/Changed.svelte';
 	import { ranked } from '../charts/series.ts';
 	import { covered, inAndOut, signed } from '../format.ts';
+	import { offered, WITH_SERVERS } from '../entity/byserver.ts';
 	import Panel from '../frame/Panel.svelte';
 	import { unsure } from '../frame/states.ts';
 	import { focus } from '../state/focus.svelte.ts';
@@ -25,11 +26,12 @@
 		WAYS,
 		writeStart
 	} from './compare.ts';
-	import { FIELDS, oneOf, worded } from './fields.ts';
+	import { oneOf, worded } from './fields.ts';
 	import OfRouters from './OfRouters.svelte';
 	import { pickOf } from './pick.ts';
 
-	const by = $derived(oneOf(FIELDS, focus.option('by'), 'app'));
+	const choices = $derived(offered(WITH_SERVERS, { selection: focus.terms }));
+	const by = $derived(oneOf(choices, focus.option('by'), 'app'));
 	const way = $derived(oneOf(WAYS, focus.option('with'), wayFor(focus.time)).id);
 	const least = $derived(oneOf(LEAST, focus.option('least'), '1000000').id);
 
@@ -82,7 +84,7 @@
 {#snippet fields()}
 	<Choice
 		label="By"
-		options={FIELDS}
+		options={choices}
 		value={by.id}
 		onchoose={(f) => focus.setOption('by', f === 'app' ? null : f)}
 	/>

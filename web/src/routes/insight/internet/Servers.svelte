@@ -1,13 +1,14 @@
 <script lang="ts">
 	/** Published servers: what came to the public address, beside what reached the server. */
 	import Badge from '#lib/admin/Badge.svelte';
+	import { isRange } from '#lib/admin/enterprise.ts';
 	import type { Tone } from '#lib/admin/words.ts';
 	import { api, type Schema } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
 	import { count, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
 	import { missing } from '#lib/frame/states.ts';
-	import { pageOf } from '#lib/entity/open.ts';
+	import { pageOf, toHost } from '#lib/entity/open.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import { forServers, ofServers, placeOf, STATES } from './internet.ts';
@@ -71,9 +72,11 @@
 	{placeOf(s.server.public_address, s.server.public_port)}
 	<small>
 		<span aria-hidden="true">→</span><span class="sr-only">leads to</span>
-		<a href={pageOf({ kind: 'server', id: s.server.server_address })}>
-			{placeOf(s.server.server_address, s.server.server_port)}
-		</a>
+		{#if isRange(s.server.server_address)}<a href={pageOf(s.server.server)}>
+				{placeOf(s.server.server_address, s.server.server_port)}
+			</a>{:else}<button class="quiet" onclick={() => toHost(s.server.server_address, '/servers')}>
+				{placeOf(s.server.server_address, s.server.server_port)}
+			</button>{/if}
 	</small>
 {/snippet}
 {#snippet state(s: Server)}
@@ -100,7 +103,7 @@
 			height={440}
 			nothing={chosen.terms.length > 0
 				? 'No published server has this site or address.'
-				: 'No server was published in this period. Operators and admins add them under Definitions, Published servers. An admin can import them.'}
+				: 'No server was published in this period. Operators and admins add them under Definitions, Servers. An admin can import them.'}
 		/>
 		{#if x.total > x.items.length}<p>
 				The {count(x.items.length)} busiest of {count(x.total)}.

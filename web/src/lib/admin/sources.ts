@@ -31,6 +31,17 @@ export const sourceName = (kind: string): string =>
 			}[kind] ??
 			kind);
 
+/** The system that a server or the name of a host comes from, as `source` says it. An unknown one keeps its own word. */
+const SYSTEMS: Record<string, string> = {
+	flo: 'flo',
+	csv: 'CSV',
+	'palo-alto': 'Palo Alto',
+	hirdir: 'hirdir',
+	infoblox: 'Infoblox',
+	dns: 'Name server'
+};
+export const systemName = (source: string): string => SYSTEMS[source] ?? source;
+
 /** The lists of the providers that flo can read. */
 export const LISTS: readonly Choice[] = [
 	{ value: '', name: 'Choose a list' },

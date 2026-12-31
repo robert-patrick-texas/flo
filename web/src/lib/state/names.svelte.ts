@@ -23,6 +23,7 @@ const FIELDS: Record<string, string> = {
 	group: 'Traffic',
 	as: 'AS',
 	host: 'Host',
+	server: 'Server',
 	address: 'Address',
 	port: 'Port',
 	app: 'Application',
@@ -58,6 +59,7 @@ const FIXED: Record<string, string> = {
 	'organization:0': 'none',
 	'group:0': 'not grouped',
 	'provider:0': 'none',
+	'server:0': 'none',
 	'role:wan': 'WAN',
 	'initiator:near': 'here',
 	'initiator:far': 'at the other end',
@@ -129,6 +131,7 @@ const GET: Record<string, Get> = {
 	// A flow holds the number of a provider's list, and not its ID.
 	provider: async (n) =>
 		(await answer(api.GET('/providers'))).items.find((p) => p.number === n)?.name,
+	server: async (id) => (await answer(api.GET('/enterprise-servers/{id}', params(id)))).name,
 	router: async (id) => (await answer(api.GET('/routers/{id}', params(id)))).name,
 	interface: async (id) => {
 		const i = await answer(api.GET('/interfaces/{id}', params(id)));

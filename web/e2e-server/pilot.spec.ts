@@ -55,6 +55,29 @@ test('from the headline to the conversation of the busiest host', async ({ page 
 	expect(wrong).toEqual([]);
 });
 
+test('a server has a page for all of its addresses, and a row among the busiest', async ({
+	page
+}) => {
+	const { wrong, quiet } = watch(page);
+	await signIn(page, `/enterprise-servers/${pilot.server}?${HOUR}`, 'reader');
+	await expect(page.getByRole('heading', { level: 1 })).toContainText(
+		/^Payroll:\s+(At least )?[\d,]+ hosts? /
+	);
+	await quiet();
+	await page.goto(`/explore/rankings?by=near.server&${HOUR}&m=bytes`);
+	await expect(
+		page
+			.locator('main')
+			.getByRole('button', { name: /^Payroll/ })
+			.first()
+	).toBeVisible();
+	await quiet();
+	await page.goto('/enterprise-servers');
+	await expect(page.getByRole('link', { name: 'Payroll', exact: true })).toBeVisible();
+	await quiet();
+	expect(wrong).toEqual([]);
+});
+
 test('Data quality says what is missing in the hour, and no more', async ({ page }) => {
 	const { wrong, quiet } = watch(page);
 	await signIn(page, `/quality?${HOUR}`);

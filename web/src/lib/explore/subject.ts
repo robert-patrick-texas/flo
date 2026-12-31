@@ -49,6 +49,7 @@ export function subjectOf(terms: readonly Term[]): Subject {
 const PLACES = [
 	'host',
 	'address',
+	'server',
 	'interface',
 	'circuit',
 	'router',
@@ -87,6 +88,7 @@ const SITES = ['site', 'region', 'site_kind'];
 const OTHERS = [
 	'host',
 	'address',
+	'server',
 	'label',
 	'organization',
 	'range',

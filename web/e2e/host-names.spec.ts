@@ -38,7 +38,7 @@ for (const { theme, width } of [
 		await open(page, '/host-names', { theme, width });
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Host names');
 		await expect(page).toHaveTitle('Host names · flo');
-		for (const [i, from] of ['Given here', 'CSV', 'Name server'].entries())
+		for (const [i, from] of ['flo, Example Admin', 'CSV', 'Name server'].entries())
 			await expect(rows(page).nth(i + 1)).toContainText(from);
 		await noSidewaysScroll(page);
 		await accessible(page);

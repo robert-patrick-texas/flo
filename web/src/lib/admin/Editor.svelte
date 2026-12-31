@@ -54,6 +54,16 @@
 	/** Counts what a person typed: an answer about an older form says nothing. */
 	let edits = 0;
 	let would = $state<HTMLElement>();
+	let form = $state<HTMLElement>();
+	/** To the first field with a mistake: in a long form it can stand far above the button. */
+	async function toMistake(): Promise<void> {
+		await tick();
+		const field = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
+		if (field) field.focus();
+		// The button lost the focus while it waited. What is wrong stands above it.
+		else if (!form?.contains(document.activeElement))
+			form?.querySelector<HTMLElement>('button.main')?.focus();
+	}
 	const ready = $derived(plain || effect !== null);
 
 	function touched(e: Event): void {
@@ -76,13 +86,17 @@
 			// held, or pressed twice, saves nothing, and the person who uses the keys reads it next.
 			await tick();
 			if (effect) would?.focus();
+			else await toMistake();
 			return;
 		}
 		let thing: unknown;
 		const done = await wrong.during(async () => {
 			thing = await answer(send(false));
 		});
-		if (!done) return void (effect = null);
+		if (!done) {
+			effect = null;
+			return toMistake();
+		}
 		// A site is a name on the pages of routers too, so everything on the page is asked again.
 		void client.invalidateQueries();
 		notices.say(said);
@@ -92,7 +106,7 @@
 </script>
 
 <Dialog {title} {onclose}>
-	<form onsubmit={submit} oninput={touched} onchange={touched} {...once}>
+	<form onsubmit={submit} oninput={touched} onchange={touched} bind:this={form} {...once}>
 		{@render children?.(wrong)}
 		<div class="would" role="status" tabindex="-1" bind:this={would}>
 			{#if effect}<EffectWords {effect} />{/if}

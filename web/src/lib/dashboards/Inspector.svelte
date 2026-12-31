@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** The form of one panel. The panel itself is the preview: it follows each change. */
+	import { offered } from '../entity/byserver.ts';
 	import Check from '../forms/Check.svelte';
 	import Field from '../forms/Field.svelte';
 	import Icon from '../frame/Icon.svelte';
@@ -67,12 +68,19 @@
 	/** A panel from a file can have a value that is not in the list. It stays one of the choices. */
 	const withOwn = (list: Option[], has: string | undefined, name: string): Option[] =>
 		!has || list.some((o) => o.value === has) ? list : [{ value: has, name }, ...list];
-	const offered = (l: Look, has: string | undefined): Option[] =>
-		withOwn(
-			fieldsFor(l).map(([value, name]) => ({ value, name })),
+	/** The field at one place can be any that goes with the others. */
+	const choicesFor = (l: Look, at: number): Option[] => {
+		const { group_by = [], ...asks } = q ?? {};
+		const has = group_by[at];
+		const all = fieldsFor(l).map(([id, name]) => ({ id, name }));
+		const others = { ...asks, group_by: group_by.filter((_, i) => i !== at) };
+		return withOwn(
+			offered(all, others).map(({ id, name }) => ({ value: id, name })),
 			has,
 			fieldName(has ?? '')
 		);
+	};
+	const measures = $derived(now && q ? measuresFor(now, q.group_by) : []);
 	const groups = $derived.by(() => {
 		if (!now?.kind || now.most === 0) return [];
 		const have = q?.group_by ?? [];
@@ -83,7 +91,7 @@
 				...(i < now.least
 					? []
 					: [{ value: '', name: i === 0 ? 'Nothing: all together' : 'Nothing more' }]),
-				...offered(now, have[i])
+				...choicesFor(now, i)
 			]
 		}));
 	});
@@ -113,10 +121,10 @@
 	{#each groups as g, i (i)}
 		<Field label={g.label} options={g.options} bind:value={() => g.value, (f) => group(i, f)} />
 	{/each}
-	{#if now && q && measuresFor(now).length > 0}
+	{#if q && measures.length > 0}
 		<Field
 			label="Measure"
-			options={measuresFor(now).map(([value, name]) => ({ value, name }))}
+			options={measures.map(([value, name]) => ({ value, name }))}
 			bind:value={
 				() => q.measure ?? 'bytes', (m) => ask({ measure: m as NonNullable<typeof q.measure> })
 			}

@@ -10,7 +10,9 @@
 	import Waffle from '../charts/Waffle.svelte';
 	import { covered, plural, words } from '../format.ts';
 	import Said from '../frame/Said.svelte';
+	import { slight } from '../frame/states.ts';
 	import { pageAt } from '../entity/open.ts';
+	import type { Reach } from '../explore/reach.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { learn } from '../state/names.svelte.ts';
 	import { notices } from '../state/notices.svelte.ts';
@@ -29,9 +31,18 @@
 		answer: Answer;
 		/** Its data is not as complete as that of the page. */
 		gap?: boolean;
+		/** What else it knows less than the page, in words. */
+		reach?: Reach;
 		zoom?: number;
 	}
-	let { panel, look, answer: a, gap = false, zoom = $bindable(1) }: Props = $props();
+	let { panel, look, answer: a, gap = false, reach, zoom = $bindable(1) }: Props = $props();
+	/** "Explain these numbers" has the others. */
+	const SHOWN = 2;
+	const less = $derived(
+		[reach?.since && `${reach.since}.`, ...(reach?.lines.slice(0, SHOWN) ?? [])]
+			.filter(Boolean)
+			.join(' ')
+	);
 	let width = $state(900);
 	let room = $state(0);
 	const small = $derived(width < NARROW);
@@ -80,6 +91,7 @@
 	}
 </script>
 
+{#if less}<p class={['less', { mild: !reach?.since && slight(a.info) }]}>{less}</p>{/if}
 {#if gap}
 	<!-- A small screen has no room for it beside the title. -->
 	<p class="covered">{covered(a.info.coverage)}</p>
@@ -162,11 +174,20 @@
 {/if}
 
 <style>
-	.covered {
-		display: none;
+	p {
 		margin: 0 0 8px;
 		color: var(--ink-warning);
 		font-size: 12.5px;
+	}
+	.mild {
+		color: var(--ink-secondary);
+	}
+	.covered {
+		display: none;
+	}
+	/* A low panel has room for its number first. */
+	.less:has(~ :global(.number)) {
+		order: 1;
 	}
 	@media (max-width: 760px) {
 		.covered {

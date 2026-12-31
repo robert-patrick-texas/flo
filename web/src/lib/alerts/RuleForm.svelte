@@ -36,7 +36,7 @@
 	const unit = $derived(UNITS.find((u) => u.value === f.unit)?.name ?? '');
 	const selects = $derived(['traffic', 'unusual', 'fan-out'].includes(f.kind));
 	const limits = $derived(f.kind === 'traffic' || f.kind === 'unusual');
-	const lasts = $derived(f.kind !== 'contact' && f.kind !== 'fan-out');
+	const lasts = $derived(!['contact', 'fan-out', 'reached'].includes(f.kind));
 
 	const id = $derived(rule?.id ?? 0);
 	const params = $derived({ path: { id }, query: { revision: rule?.revision ?? 0 } });
@@ -206,7 +206,7 @@
 				bind:chosen={f.ranges}
 				error={wrong.of('content.ranges')}
 			/>
-		{:else}
+		{:else if f.kind === 'fan-out'}
 			<div class="row">
 				<Field
 					label="Other hosts in an hour"

@@ -49,13 +49,15 @@ export const readProtocols = (text: string): Parsed<number> =>
 		'a protocol, such as TCP, UDP or a number from 0 to 255'
 	);
 
-export const readPorts = (text: string): Parsed<string> =>
+/** A rule can test port 0, and a server answers at none: then `least` is 1. */
+export const readPorts = (text: string, least = 0): Parsed<string> =>
 	readEach(
 		text.replace(/\s*-\s*/g, '-'),
 		(p) => {
 			const [from = '', to = from, more] = p.split('-');
 			const [a, b] = [whole(from, 65535), whole(to, 65535)];
-			if (more !== undefined || a === undefined || b === undefined || b < a) return undefined;
+			if (more !== undefined || a === undefined || b === undefined || a < least || b < a)
+				return undefined;
 			return a === b ? String(a) : `${a}-${b}`;
 		},
 		'a port, such as 443, or a range, such as 3478-3481'

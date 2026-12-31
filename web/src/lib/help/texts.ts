@@ -16,6 +16,12 @@ const help = (guide: string, title: string, what: string, ...tips: string[]): He
 	guide
 });
 
+const SERVER = help(
+	'explore',
+	'Server',
+	'Who uses a server, from which sites, what it needs, and what an outage would touch.'
+);
+
 /** By the route. A page without a text of its own takes that of the path above it. */
 export const HELP: Readonly<Record<string, Help>> = {
 	'/welcome': help(
@@ -139,12 +145,13 @@ export const HELP: Readonly<Record<string, Help>> = {
 		'A parent includes its children.',
 		'The share with no organization shows which ranges still need one.'
 	),
-	'/published-servers': help(
+	'/enterprise-servers': help(
 		'definitions',
-		'Published servers',
-		'Which server inside answers for a public address.',
+		'Servers',
+		'Your names for addresses and ports inside, and which of them the Internet reaches.',
 		'To end a server, give it a time in Until. Older flows keep it.'
 	),
+	'/enterprise-servers/[id]': SERVER,
 	'/host-names': help(
 		'definitions',
 		'Host names',
@@ -181,11 +188,7 @@ export const HELP: Readonly<Record<string, Help>> = {
 		'What one host is, who it talks to, and what changed.',
 		'Its site comes from your address ranges. Its name is the one under Definitions, Host names.'
 	),
-	'/servers': help(
-		'explore',
-		'Server',
-		'Who uses a server, from which sites, what it needs, and what an outage would touch.'
-	),
+	'/servers': SERVER,
 	'/apps': help('explore', 'Application', 'Who uses an application, where, and how much.'),
 	'/routers': help(
 		'quality',

@@ -17,6 +17,8 @@ const PAGES: readonly (readonly [name: string, path: string])[] = [
 	['Explore, a group', '/explore?is=group:{group}'],
 	['Explore, a label', '/explore?is=label:{label}'],
 	['Explore, an organization', '/explore?is=organization:{organization}'],
+	['Top talkers', '/explore/talkers'],
+	['Top talkers of a site', '/explore/talkers?is=site:{site}'],
 	['Conversations of a site', '/explore/conversations?is=site:{site}'],
 	['A site', '/sites/{site}'],
 	['A host', '/hosts/{host}'],

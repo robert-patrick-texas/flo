@@ -22,7 +22,8 @@ const MOST_SILENT = 200;
 const LAST_NO_PLACE = 3;
 export const isPlace = (site: string): boolean => Number(site) > LAST_NO_PLACE;
 /** Terms that say which sites the traffic is about, but for those with the word "far". */
-const PLACES = /^((near|src|dst)\.)?(site|region|site_kind|host|address|label|organization|range)$/;
+const PLACES =
+	/^((near|src|dst)\.)?(site|region|site_kind|host|address|server|label|organization|range)$/;
 
 /** An hour can be outside the period, or have no data. So it is 0 only when the period has it and is complete. */
 function clock(answer: Seen, fields: readonly string[]): (keys: readonly Key[]) => boolean {

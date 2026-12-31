@@ -58,6 +58,14 @@ export const PICKERS: readonly PickerOf[] = [
 		load: (find, signal) => sites(find, signal, ['data-center', 'gateway'])
 	},
 	{
+		name: 'Server',
+		field: 'server',
+		load: async (find, signal) =>
+			plain(
+				await answer(api.GET('/enterprise-servers', { params: { query: query(find) }, signal }))
+			)
+	},
+	{
 		name: 'Router',
 		field: 'router',
 		load: async (find, signal) => {

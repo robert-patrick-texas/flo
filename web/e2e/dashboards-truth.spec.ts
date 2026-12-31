@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { board, remember } from './boards.ts';
-import { answers, bodies, open, panel, problem } from './open.ts';
+import { answers, bodies, open, panel, problem, quiet } from './open.ts';
 
 type Schema = components['schemas'];
 type Panel = Schema['Panel'];
@@ -140,4 +140,35 @@ test('a stream chart on a small screen is about the site that is chosen', async 
 		.filter({ hasText: `${name}:` });
 	await expect(same).toHaveCount(1);
 	expect(await same.textContent()).not.toBe(all);
+});
+
+test('a panel that knows less than the page says from when on, and why', async ({ page }) => {
+	const servers = { group_by: ['near.server'] };
+	const since = 'Payroll is counted since December 20.';
+	await withPanels(
+		page,
+		asks('p1', 'bars', servers),
+		asks('p2', 'number', { kind: 'total', selection: [{ field: 'server', values: ['101'] }] }),
+		asks('p3', 'bars', { ...servers, time: { last: '7d' } }, { own_focus: true }),
+		asks('p4', 'bars', { group_by: ['app'] })
+	);
+	await answers(page, (a, q) => {
+		const [term] = q.selection ?? [];
+		if (a.columns[0] !== 'near.server' && term?.field !== 'server') return;
+		a.info.from = '2026-12-20T14:58:00Z';
+		a.info.coverage.notes = [since];
+	});
+	for (const width of [1440, 390]) {
+		await open(page, '/dashboards/200?t=30d', { width });
+		for (const id of ['p1', 'p2']) {
+			const said = panel(page, `Panel ${id}`).getByText(`Only from Dec 20, 09:58 on. ${since}`);
+			await expect(said).toBeVisible();
+			await expect(said).toBeInViewport();
+		}
+		// It has a period of its own, so it can begin later than the page.
+		await expect(panel(page, 'Panel p3').getByText(since)).toBeVisible();
+		await quiet(page);
+		await expect(panel(page, 'Panel p3')).not.toContainText('Only from');
+		await expect(panel(page, 'Panel p4')).not.toContainText(/Only from|counted since/);
+	}
 });

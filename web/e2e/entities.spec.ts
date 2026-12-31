@@ -265,3 +265,16 @@ test('a service with port 0 is chosen as the search box takes it', async ({ page
 		values: ['udp/0']
 	});
 });
+
+test('one more site is no "1 more sites"', async ({ page }) => {
+	await changes<Schema['EnterpriseServerPage']>(page, '/enterprise-servers/*/page', (a) => {
+		const site = (i: number) => ({ kind: 'site', id: String(101 + i), name: `S${11 + i}` });
+		const [[entry], [used]] = [a.server.entries, a.sites];
+		if (!entry || !used) return;
+		a.server.entries = Array.from({ length: 4 }, (_, i) => ({ ...entry, site: site(i) }));
+		a.sites = Array.from({ length: 15 }, (_, i) => ({ ...used, site: site(i) }));
+	});
+	await open(page, '/enterprise-servers/101');
+	await expect(page.getByText('1 more site', { exact: true })).toBeVisible();
+	await expect(panel(page, 'Who uses it, by site')).toContainText('1 more site. The table');
+});

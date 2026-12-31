@@ -5,11 +5,12 @@
 	import Sankey from '../charts/Sankey.svelte';
 	import { flowsOf } from '../charts/sankey.ts';
 	import { grid, idOf } from '../charts/series.ts';
+	import { WITH_SERVERS } from '../entity/byserver.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { ofGrid } from '../table/numbers.ts';
 	import ChartPanel from './ChartPanel.svelte';
 	import { measure } from './choices.ts';
-	import { FIELDS, type FieldOf } from './fields.ts';
+	import type { FieldOf } from './fields.ts';
 	import { byNetwork, cut, endOf, NETWORK, pickedEnds, SITE } from './networks.ts';
 	import { together, useNetworks } from './pages.svelte.ts';
 	import { narrow, termField } from './pick.ts';
@@ -73,7 +74,7 @@
 	const one = useAnswer(() => nearQuestion);
 	const halves = together(two, one);
 	/** The near end of the picture, which can be one level above that of the next one. */
-	const drawn = $derived(FIELDS.find((f) => f.id === one.data?.asked.group_by?.[0]));
+	const drawn = $derived(WITH_SERVERS.find((f) => f.id === one.data?.asked.group_by?.[0]));
 	const right = $derived(two.data ? grid(cut(cut(two.data, 1, most), 0, most)) : null);
 	const flows = $derived.by(() => {
 		if (!right) return null;

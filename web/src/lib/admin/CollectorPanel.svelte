@@ -10,6 +10,7 @@
 	import { focus } from '../state/focus.svelte.ts';
 	import Badge from './Badge.svelte';
 	import { diskTiles, limitLine } from './disk.ts';
+	import { countedUpTo } from './enterprise.ts';
 	import LineChart from './LineChart.svelte';
 	import Tiles, { type Tile } from './Tiles.svelte';
 	import { milliseconds, perSecond, size } from './words.ts';
@@ -62,6 +63,7 @@
 		},
 		{ name: 'To write to the database', value: milliseconds(c.write_ms) },
 		{ name: 'Arrival to searchable', value: milliseconds(c.searchable_ms) },
+		countedUpTo(c.servers_counted),
 		...diskTiles(c),
 		{
 			name: 'Buffer for packets',

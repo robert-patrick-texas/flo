@@ -30,6 +30,11 @@ export const KINDS: readonly { value: Kind; name: string; help: string }[] = [
 		value: 'fan-out',
 		name: 'Many contacts',
 		help: 'A host starts conversations with many others, as a scan does.'
+	},
+	{
+		value: 'reached',
+		name: 'Reached server',
+		help: 'The Internet reached a server that is not marked as public.'
 	}
 ];
 export const kindName = (kind: string): string => KINDS.find((k) => k.value === kind)?.name ?? kind;
@@ -191,7 +196,8 @@ const USES: Record<Kind, readonly (keyof Content)[]> = {
 	circuit: ['circuits', 'percent', 'for_minutes'],
 	router: ['routers', 'silent_minutes', 'percent', 'for_minutes'],
 	contact: ['ranges'],
-	'fan-out': ['focus', 'contacts', 'minimum']
+	'fan-out': ['focus', 'contacts', 'minimum'],
+	reached: []
 };
 
 /** Only what the kind uses is sent: a field that does nothing would mislead whoever reads the rule. */

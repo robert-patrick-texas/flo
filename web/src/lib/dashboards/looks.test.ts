@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import shipped from '../../../../contract/dashboards.json' with { type: 'json' };
 import {
 	fieldsFor,
+	kept,
 	look,
 	lookOf,
 	LOOKS,
@@ -178,4 +179,18 @@ test('what does not go with a change follows it, and comes back', () => {
 	expect(clock.query?.limit).toBe(24);
 	expect(withChange(clock, { group_by: ['near.site', 'app'] }).query?.limit).toBe(8);
 	expect(withChange(cells, { measure: 'bytes' }).query?.limit).toBe(10);
+});
+
+test('the number of hosts by server is not offered, because flo does not know it', () => {
+	const measures = measuresFor(look('bars'), ['near.server']).map(([m]) => m);
+	expect(measures).toContain('bytes');
+	expect(measures).not.toContain('hosts');
+	expect(fieldsFor(look('bars')).find(([f]) => f === 'near.server')?.[1]).toBe('Server');
+});
+
+test('a chart that goes on a dashboard leaves it to the look how its rows count', () => {
+	const query = { ...of({ group_by: ['near.site'] }).query!, both_ends: true };
+	for (const id of ['bars', 'waffle'] as const)
+		expect(kept(look(id), query)).not.toHaveProperty('both_ends');
+	expect(query.both_ends).toBe(true);
 });

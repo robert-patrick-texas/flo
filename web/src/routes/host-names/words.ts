@@ -1,12 +1,10 @@
 /** The words of the page Host names: where a name comes from, and what to do while there is none. */
+import { systemName } from '#lib/admin/sources.ts';
 import type { Schema } from '#lib/api/client.ts';
 
-const SOURCE: Record<Schema['HostName']['source'], string> = {
-	flo: 'Given here',
-	csv: 'CSV',
-	dns: 'Name server'
-};
-export const from = (r: Pick<Schema['HostName'], 'source'>): string => SOURCE[r.source];
+/** The system, and for a name that somebody gave in flo who that was. */
+export const from = (r: Pick<Schema['HostName'], 'source' | 'updated_by'>): string =>
+	r.source === 'flo' && r.updated_by ? `flo, ${r.updated_by}` : systemName(r.source);
 
 /** The option that lets flo ask name servers. */
 export const LOOKUPS = 'worker.reverse_dns';

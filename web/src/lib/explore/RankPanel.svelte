@@ -1,16 +1,18 @@
 <script lang="ts">
 	/** A ranking by any field. It keeps its rows after a click, and offers more of them. */
 	import { chart, useAnswer, type Answer, type Question } from '../ask/ask.ts';
+	import { shorter } from '../charts/graph/draw.ts';
 	import RankBars from '../charts/RankBars.svelte';
 	import { ranked, restWords, type Ranked } from '../charts/series.ts';
 	import { count, type Measure } from '../format.ts';
 	import { pageAt, toHost } from '../entity/open.ts';
+	import Both from '../frame/Both.svelte';
 	import { focus } from '../state/focus.svelte.ts';
 	import type { Term } from '../state/terms.ts';
 	import { ofRanking } from '../table/numbers.ts';
 	import ChartPanel from './ChartPanel.svelte';
 	import { measure } from './choices.ts';
-	import { worded } from './fields.ts';
+	import { bothEnds, worded } from './fields.ts';
 	import { pickOf } from './pick.ts';
 
 	interface Props {
@@ -58,6 +60,7 @@
 			{
 				kind: 'ranking',
 				group_by: [field],
+				...bothEnds([field]),
 				limit: rows,
 				measure: unit,
 				...(trend ? { trend } : {}),
@@ -72,14 +75,11 @@
 	);
 	const answer = useAnswer(() => question);
 	const isHost = $derived(field.endsWith('host'));
-	/** The first word of a host name says the machine, and its address follows. The table has the whole name. */
-	const shorter = (name: string): string =>
-		isHost && /[a-z]/i.test(name) && !name.includes(':') ? (name.split('.')[0] ?? name) : name;
 	/** A number of hosts has one bar: it takes the place of in, which way it was asked for. */
 	const rowsOf = (a: Answer): Ranked[] =>
 		ranked(worded(a)).map((r) => ({
 			...r,
-			name: shorter(r.name),
+			name: isHost ? shorter(r.name) : r.name,
 			...(a.measure === 'hosts' ? { in: r.in === undefined ? r.out : r.in, out: undefined } : {})
 		}));
 	const href = (id: string): string | undefined => (isHost ? undefined : pageAt(field, id));
@@ -113,5 +113,6 @@
 			{href}
 			onopen={isHost ? toHost : undefined}
 		/>
+		<Both of={a} />
 	{/snippet}
 </ChartPanel>

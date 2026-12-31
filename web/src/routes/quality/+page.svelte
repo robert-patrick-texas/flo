@@ -3,6 +3,7 @@
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { api } from '#lib/api/client.ts';
 	import { useGet, useStatus } from '#lib/ask/ask.ts';
+	import { countedUpTo } from '#lib/admin/enterprise.ts';
 	import { onChange } from '#lib/admin/follow.svelte.ts';
 	import { useNoRole } from '#lib/admin/lists.ts';
 	import { periodQuery } from '#lib/admin/period.ts';
@@ -153,7 +154,8 @@
 							note: `records, ${percent(s.spool_share)} of the spool`,
 							tone: s.spool_share >= 0.5 ? ('error' as const) : undefined
 						},
-						spaceFor(s.disk_days_left)
+						spaceFor(s.disk_days_left),
+						countedUpTo(s.servers_counted)
 					]
 				: [])
 		];

@@ -98,7 +98,8 @@ test('a click on a band narrows to it', async ({ page }) => {
 });
 
 test('a picker finds and chooses by keyboard, and several values widen', async ({ page }) => {
-	await open(page, '/parts');
+	// Wide enough that the open list covers no button of the row below in part.
+	await open(page, '/parts', { width: 1600 });
 	await expect(chart(page)).toBeVisible();
 	await page
 		.getByRole('region', { name: 'Selection' })

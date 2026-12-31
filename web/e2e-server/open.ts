@@ -23,6 +23,8 @@ export const pilot = read('pilot.json') as {
 	password: string;
 	/** The host that sent the most: the scenario planted it. */
 	busy: string;
+	/** The number of the server Payroll. The demo has another one. */
+	server?: string;
 };
 
 const stamp = (at: string): string => at.slice(0, 16).replace(/[-:]/g, '');

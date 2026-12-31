@@ -1,7 +1,7 @@
 /** All rows behind a chart, as a file that the server makes. The page looks how far it is, and offers the file. */
 import { answer, api, ApiProblem, type Schema } from '../api/client.ts';
 import { take } from '../api/file.ts';
-import { count } from '../format.ts';
+import { plural } from '../format.ts';
 import { notices } from '../state/notices.svelte.ts';
 
 const FIRST = 500;
@@ -45,7 +45,7 @@ export async function exportAll(
 			job = (await look(job.id)) ?? job;
 		}
 		if (job.state === 'failed') throw new Error(job.error ?? 'The file was not made. Try again.');
-		notices.say(`${job.file_name} is ready: ${count(job.rows)} rows.`, {
+		notices.say(`${job.file_name} is ready: ${plural(job.rows, 'row')}.`, {
 			link: { text: 'Download', run: () => fileOf(job) }
 		});
 	} catch (e) {

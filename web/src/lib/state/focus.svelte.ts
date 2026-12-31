@@ -17,6 +17,7 @@ import * as move from './window.ts';
 import {
 	exact,
 	isChosen,
+	plain,
 	MOST_TERMS,
 	read,
 	sameTerm,
@@ -113,6 +114,13 @@ class Focus {
 			notices.say(`A selection has ${MOST_TERMS} terms at most. Take one away first.`, {
 				bad: true
 			});
+			return false;
+		}
+		// A chart by server has a row for the traffic without one, and the API cannot select that.
+		if (
+			change.choices?.some((c) => plain(c.term.field) === 'server' && c.term.values.includes('0'))
+		) {
+			notices.say('Traffic without a server cannot be chosen.');
 			return false;
 		}
 		this.#go({ ...this.view, ...change }, this.options(), quiet);

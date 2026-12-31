@@ -36,6 +36,7 @@ test('a rule goes through its form and comes back the same', () => {
 
 test('each kind sends only what it uses', () => {
 	expect(inputOf({ ...fresh('contact'), percent: '9', search: 'site:S01' }).content).toEqual({});
+	expect(inputOf({ ...fresh('reached'), percent: '9', search: 'site:S01' }).content).toEqual({});
 	expect(Object.keys(inputOf(fresh('router')).content).sort()).toEqual([
 		'for_minutes',
 		'silent_minutes'
