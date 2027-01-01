@@ -75,14 +75,9 @@ func quick(t testing.TB, more ...string) func() *config.Config {
 	return options(t, "[time]\nzone = \"Etc/UTC\"\n[snmp]\ntimeout = \"1s\"\n"+strings.Join(more, "\n"))
 }
 
-// benches is how many tests with a database work at the same time: the server allows 100 connections to all projects.
-var benches = make(chan struct{}, 4)
-
 func newBench(t *testing.T) *bench {
 	t.Helper()
 	t.Parallel()
-	benches <- struct{}{}
-	t.Cleanup(func() { <-benches })
 	b := &bench{t: t, ctx: t.Context(), db: testdb.Postgres(t), sink: &fake.Sink{}, log: &logged{}, ports: map[netip.Addr]uint16{}}
 	sealer, opener := testdb.Keys(t)
 	b.store = settings.New(b.db, settings.Options{Directory: t.TempDir(), Sealer: sealer})

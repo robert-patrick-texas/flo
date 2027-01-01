@@ -22,6 +22,7 @@ import (
 // After a rebuild every table says what it would say if the collector had had the right settings from the start: the records, each summary,
 // the measures of the routers and the coverage.
 func TestARebuildIsAsIfTheRoleHadBeenRight(t *testing.T) {
+	t.Parallel()
 	for _, x := range []struct {
 		scenario string
 		spoil    func(*model.Settings) (changed []int64)

@@ -3,7 +3,6 @@ package chstore
 import (
 	"cmp"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -51,30 +50,9 @@ func long() Keep {
 	return Keep{Flows: 3000, Minutes: 3000, Hours: 3000, RangeHours: 3000, Health: 3000, Pairs: 3000, PairPercent: 100, DiskPercent: 100}
 }
 
-// everything gives the partitions of each table of the flow database.
-func everything(t *testing.T, db *chpool.Pool) map[string]string {
-	t.Helper()
-	out := map[string]string{}
-	for _, x := range append(slices.Clone(tables), table{name: "collector_1m"}, table{name: "coverage_1m"}, table{name: "router_1m"}) {
-		out[x.name] = partitionsOf(t, db, x.name)
-	}
-	return out
-}
-
-// gone names what one step took: "table partition".
-func gone(before, after map[string]string) (out []string) {
-	for _, table := range slices.Sorted(maps.Keys(before)) {
-		for _, p := range strings.Fields(before[table]) {
-			if !strings.Contains(after[table], p) {
-				out = append(out, table+" "+p)
-			}
-		}
-	}
-	return out
-}
-
 // Each limit alone removes the oldest day of the records, once, and nothing else. One of 0 GB removes nothing, and so does one that has space left.
 func TestEachLimitRemovesTheOldestDay(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		set  func(*Keep)
 		took bool
@@ -124,6 +102,7 @@ func TestEachLimitRemovesTheOldestDay(t *testing.T) {
 // The order of removal: the records, the oldest day first, but for the newest one. After each one its Host pairs, but for the newest 2 days. Then the
 // oldest part of the largest summary. One each ten minutes, and each is written down. In the end what always stays is there, and nothing else ever went.
 func TestTheOrderOfRemoval(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	keep, clock := long(), o.Clock.(*model.TestClock)
 	keep.MaxSize = 1
@@ -210,6 +189,7 @@ func untilTheEnd(t *testing.T, db *chpool.Pool, s *Store, clock *model.TestClock
 // What comes late for a part of a summary that is gone goes with the next clean-up. The part of now never does, whatever stands in the list: it can
 // only be there by a clock that was ahead. Nor does it go when it is over.
 func TestWhatComesLateForASummary(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	o.Keep = long
 	s := newStore(t, o)
@@ -235,6 +215,7 @@ func TestWhatComesLateForASummary(t *testing.T) {
 // The clock of the server is a year ahead or behind while the disk is too full. A summary goes only by a clock that is right, and the day of now
 // by neither clock.
 func TestALimitAndAClockThatIsWrong(t *testing.T) {
+	t.Parallel()
 	for _, years := range []int{1, -1} {
 		db, o := database(t)
 		keep, clock := long(), o.Clock.(*model.TestClock)
@@ -274,6 +255,7 @@ func TestALimitAndAClockThatIsWrong(t *testing.T) {
 // No router has sent for a week, and the disk is too full. The records go but for the newest day that there is. The summaries stay: nothing says
 // that the clock is right.
 func TestALimitAndNoFlowsForAWeek(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	keep := long()
 	keep.MaxSize = 1
@@ -295,6 +277,7 @@ func TestALimitAndNoFlowsForAWeek(t *testing.T) {
 // Nobody has shown the demo for a week, so it has no flows of the days before now. Its flows are made up: its summaries go all the same, before
 // anything real does. What always stays is still there in the end.
 func TestALimitAndADemoThatIsOff(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	keep := long()
 	keep.MaxSize, keep.Apart = 1, 2
@@ -316,6 +299,7 @@ func TestALimitAndADemoThatIsOff(t *testing.T) {
 
 // At midnight a day goes by its age, and the disk gets its space a moment later. Until the next look no limit takes another one.
 func TestADayThatIsTooOldMakesTheSpace(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	keep := long()
 	keep.Flows, keep.MaxSize = 3, 1
@@ -335,6 +319,7 @@ func TestADayThatIsTooOldMakesTheSpace(t *testing.T) {
 // ClickHouse fails between the two steps of a removal. The part is written down and still there. The next clean-up takes it, at once and also after
 // a start of flod, and no other one.
 func TestAStopBetweenWrittenAndGone(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	user := o.Database
 	for _, sql := range []string{
@@ -370,6 +355,7 @@ func TestAStopBetweenWrittenAndGone(t *testing.T) {
 
 // flod measures what is there, with the demo beside it. Only whole days count: not the day of now, and not one that is still to come by the clock.
 func TestWhatTidyMeasures(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	demo, other := database(t)
 	keep := long()

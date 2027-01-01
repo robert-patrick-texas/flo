@@ -15,6 +15,7 @@ import (
 // are made up, and also while nobody looks at it. Nothing of the real network does. Where there is no demo, none is made. After an update the demo is
 // of the version before, and lacks the newest tables.
 func TestTheDemoGivesWay(t *testing.T) {
+	t.Parallel()
 	p, real := place(t), testdb.ClickHouse(t)
 	small := oneDay(t)
 	small.Rate = 1
@@ -52,6 +53,7 @@ func TestTheDemoGivesWay(t *testing.T) {
 // TestARemovedDemoStaysAway: flo demo remove takes the demo away just after flo-worker saw it. Nothing makes its flow database again, for flo demo
 // refuses one that it did not make.
 func TestARemovedDemoStaysAway(t *testing.T) {
+	t.Parallel()
 	p, real := place(t), testdb.ClickHouse(t)
 	small := oneDay(t)
 	small.Rate = 1
@@ -75,6 +77,7 @@ func TestARemovedDemoStaysAway(t *testing.T) {
 
 // TestTheLimitsOfTheDemo come from the options of flod.
 func TestTheLimitsOfTheDemo(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	must(t, os.WriteFile(dir+"/config.toml", []byte("clickhouse.password_file = \"\"\nretention.disk_percent = 60\nretention.disk_free = \"100 GB\"\nretention.max_size = \"2 TB\"\n"), 0o600))
 	c, err := config.Load(dir)
@@ -89,6 +92,7 @@ func TestTheLimitsOfTheDemo(t *testing.T) {
 // TestAShownDemoGivesWay: the pages show the demo. An admin makes a limit smaller, or flo-worker stopped inside a batch and the disk is full since then.
 // The next look removes the oldest day all the same, and writes nothing.
 func TestAShownDemoGivesWay(t *testing.T) {
+	t.Parallel()
 	const days = "SELECT toString(arraySort(groupUniqArray(toYYYYMMDD(time)))) AS n FROM flow"
 	for name, stopped := range map[string]bool{"a new limit": false, "a batch that was stopped": true} {
 		t.Run(name, func(t *testing.T) {

@@ -11,6 +11,7 @@ import (
 // The clock is some days ahead over a midnight while a limit is exceeded, so a day goes that is still to come. Then the clock is right again. That
 // day is collected, and it stays. The pages hear that the records are whole from the next hour on: those of this morning went too.
 func TestADayThatWentWhileTheClockWasAheadComes(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	keep, clock := long(), o.Clock.(*model.TestClock)
 	keep.MaxSize = 1
@@ -54,6 +55,7 @@ func TestADayThatWentWhileTheClockWasAheadComes(t *testing.T) {
 
 // A limit took a day while the clock was ahead. With the clock right again it waits its ten minutes between two days, as always.
 func TestThePauseAfterAClockThatWasAhead(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	keep, clock := long(), o.Clock.(*model.TestClock)
 	keep.MaxSize = 1
@@ -83,6 +85,7 @@ func TestThePauseAfterAClockThatWasAhead(t *testing.T) {
 // The clock of the server is behind for a minute, until the time service sets it. What is gone stays gone: a record that comes late for such a day
 // goes at the next clean-up, and no correction takes it for the whole day.
 func TestTheRemovedDaysAfterAClockThatWasBehind(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	clock := o.Clock.(*model.TestClock)
 	s := newStore(t, o)

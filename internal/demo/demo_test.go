@@ -24,10 +24,6 @@ import (
 // now is a Wednesday, 23 minutes after 10 in New York.
 var now = time.Date(2026, 12, 16, 15, 23, 0, 0, time.UTC)
 
-func oneDay(t testing.TB) How {
-	return How{Days: 1, Rate: 24, Now: func() time.Time { return now }, Report: func(line string) { t.Log(line) }}
-}
-
 func filled(t *testing.T) (Place, *World) {
 	t.Helper()
 	p := place(t)
@@ -76,6 +72,7 @@ func total(t *testing.T, w *World, c func() *config.Config, from, to time.Time) 
 
 // TestADemoOfOneDay: every total is that of the flows that were made, each answer says that it is the demo, and a silent router leaves a gap.
 func TestADemoOfOneDay(t *testing.T) {
+	t.Parallel()
 	p, w := filled(t)
 	want := again(t, p, w, now)
 	if want.Bytes < 1<<38 {
@@ -146,6 +143,7 @@ func site(w *World, code string) uint32 {
 
 // TestTheDemoKnowsItsFlows: flo finds for each address and each flow what the plan of the network says.
 func TestTheDemoKnowsItsFlows(t *testing.T) {
+	t.Parallel()
 	_, w := filled(t)
 	for what, sql := range map[string]string{
 		"flows from a place that flo does not know": "SELECT toString(countIf(src_site = 2 AND src_addr < toIPv6('::ffff:172.31.255.0') AND src_addr >= toIPv6('::ffff:198.18.0.0'))) AS n FROM flow WHERE mark = 1",
@@ -181,6 +179,7 @@ func TestTheDemoKnowsItsFlows(t *testing.T) {
 
 // TestTheDemoGoesOn: each tick adds what has arrived since, once, also after a stop in the middle of a batch.
 func TestTheDemoGoesOn(t *testing.T) {
+	t.Parallel()
 	p, w := filled(t)
 	c, on, clock := settingsOf(t), false, now
 	k := NewKeeper(c, func(context.Context) (bool, error) { return on, nil })
@@ -225,6 +224,7 @@ func TestTheDemoGoesOn(t *testing.T) {
 
 // TestADemoNeverTouchesOtherFlows: a flow database that flo demo did not make stays as it is.
 func TestADemoNeverTouchesOtherFlows(t *testing.T) {
+	t.Parallel()
 	p := place(t)
 	pool, err := chdb.Open(t.Context(), p.Flows)
 	must(t, err)
@@ -250,6 +250,7 @@ func TestADemoNeverTouchesOtherFlows(t *testing.T) {
 }
 
 func TestTheStory(t *testing.T) {
+	t.Parallel()
 	zone, err := time.LoadLocation("America/New_York")
 	must(t, err)
 	s := &story{begin: now.Truncate(time.Hour), zone: zone, rate: busiest, plan: network}
@@ -280,6 +281,7 @@ func TestTheStory(t *testing.T) {
 // TestThePlacesOfTheStory: nobody asks the new server before the ninth day, and then only S05 does. Only the host at S08 calls the threat
 // range, and nothing comes back. Else the lists of new and of dangerous places would show the traffic that is made at random.
 func TestThePlacesOfTheStory(t *testing.T) {
+	t.Parallel()
 	p, w := filled(t)
 	wr, err := newWriter(w.DB, w.Flows, p, &w.State, &story{begin: w.State.Begin, zone: p.Zone, rate: busiest, plan: network})
 	must(t, err)

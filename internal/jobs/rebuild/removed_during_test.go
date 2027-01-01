@@ -69,6 +69,7 @@ func TestARebuildOfADayThatWentBeforeItCame(t *testing.T) {
 // made from what is left then. Each total of a day is the one from before, the right one, or between the two: the day before was corrected, and its
 // part of the first hour with it. That holds too for a day whose records stay.
 func TestRecordsThatGoDuringARebuild(t *testing.T) {
+	t.Parallel()
 	for _, before := range []time.Time{time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)} {
 		for _, at := range []int{1, 3, 12, 28, 30, 45} { // the questions about the hold. A day has 28
 			t.Run(fmt.Sprint(before.Format(time.DateOnly), " at ", at), func(t *testing.T) {

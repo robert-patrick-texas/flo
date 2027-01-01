@@ -179,6 +179,7 @@ func reallyBothWays(t *testing.T, p *chpool.Pool, s *model.Settings, list []prob
 
 // TestWhoMetByTheTableAndByTheRecords: the number of hosts that met is the same from Host pairs as from the flow records, to the host.
 func TestWhoMetByTheTableAndByTheRecords(t *testing.T) {
+	t.Parallel()
 	for _, busy := range []bool{false, true} {
 		t.Run(fmt.Sprintf("busy %v", busy), func(t *testing.T) {
 			p, s, _ := met(t, busy)
@@ -189,6 +190,7 @@ func TestWhoMetByTheTableAndByTheRecords(t *testing.T) {
 
 // TestPagesByTheTableAndByTheRecords is the same for each page that reads Host pairs in its own way.
 func TestPagesByTheTableAndByTheRecords(t *testing.T) {
+	t.Parallel()
 	for _, busy := range []bool{false, true} {
 		t.Run(fmt.Sprintf("busy %v", busy), func(t *testing.T) {
 			p, s, _ := met(t, busy)

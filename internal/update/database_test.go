@@ -66,6 +66,7 @@ func one[T any](t *testing.T, pool *pgxpool.Pool, sql string) (v T) {
 
 // What was added after the backup goes, with the tables of the newer release. Its numbers are never given out again.
 func TestTheSettingsDatabaseGoesBack(t *testing.T) {
+	t.Parallel()
 	d, pool := testDatabase(t)
 	const addSite = "INSERT INTO site (code, name) VALUES ($1, 'Example') RETURNING id"
 	add := func(code string) (id int) {
@@ -128,6 +129,7 @@ func TestTheSettingsDatabaseGoesBack(t *testing.T) {
 // The power goes after each step of a way back, and the server starts again: the settings database is a whole one then, and the way back that
 // begins again ends.
 func TestAWholeDatabaseIsAlwaysInPlace(t *testing.T) {
+	t.Parallel()
 	d, pool := testDatabase(t)
 	dump := filepath.Join(t.TempDir(), "dump")
 	must(t, d.dump(t.Context(), dump))
@@ -160,6 +162,7 @@ func TestAWholeDatabaseIsAlwaysInPlace(t *testing.T) {
 
 // A list that is not whole says so.
 func TestALongListOfChanges(t *testing.T) {
+	t.Parallel()
 	d, pool := testDatabase(t)
 	since := one[time.Time](t, pool, "SELECT now()")
 	add := func(n int) {
@@ -179,6 +182,7 @@ func TestALongListOfChanges(t *testing.T) {
 
 // TestTheListAfterAClearing: a clearing takes changes since the backup out of the audit. The list says so, and never that nobody changed anything.
 func TestTheListAfterAClearing(t *testing.T) {
+	t.Parallel()
 	d, pool := testDatabase(t)
 	_, err := pool.Exec(t.Context(), "INSERT INTO audit (at, actor, action, kind, name) VALUES (now() - interval '1 hour', 'Example Admin', 'created', 'label', 'Contractors')")
 	must(t, err)
@@ -202,6 +206,7 @@ func TestTheListAfterAClearing(t *testing.T) {
 }
 
 func TestADatabaseElsewhereIsRefused(t *testing.T) {
+	t.Parallel()
 	if _, err := openDatabase("host=db.example.com dbname=flo", nil); err == nil || !strings.Contains(err.Error(), "db.example.com") {
 		t.Errorf("got %v", err)
 	}
@@ -213,6 +218,7 @@ func TestADatabaseElsewhereIsRefused(t *testing.T) {
 
 // Who signed out is not signed in again by an older database, and a token that an admin ended does not work again.
 func TestWhatEndedStaysEndedInTheOlderDatabase(t *testing.T) {
+	t.Parallel()
 	d, pool := testDatabase(t)
 	do := func(sql string) {
 		t.Helper()

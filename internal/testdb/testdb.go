@@ -2,11 +2,12 @@
 // `make test-db`; in `make test` they are skipped.
 //
 //	FLO_TEST_DB=1                    the databases are there: a test that cannot reach one fails
-//	FLO_TEST_POSTGRES                a connection string. Without it: the socket of this host
+//	FLO_TEST_POSTGRES                a connection string. tools/pg-test.sh starts a server. Without it: the socket of this host
 //	FLO_TEST_CLICKHOUSE              host:port. tools/ch-test.sh starts a server
 package testdb
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -42,6 +43,7 @@ func need(t testing.TB) context.Context {
 	if os.Getenv("FLO_TEST_DB") == "" {
 		t.Skip("needs a database: run make test-db")
 	}
+	_ = os.Getenv("FLO_TEST_VERSIONS") // read, so that Go's cache keeps the results of each version of the databases apart
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), longest)
 	t.Cleanup(cancel)
 	return ctx
@@ -68,6 +70,15 @@ func Keys(t testing.TB) (*secret.Sealer, *secret.Opener) {
 	opener, err := secret.NewOpener(filepath.Join(dir, "key"))
 	Must(t, err)
 	return sealer, opener
+}
+
+func where() string {
+	return cmp.Or(os.Getenv("FLO_TEST_POSTGRES"), "host=/var/run/postgresql dbname=postgres")
+}
+
+// ReachPostgres says how a program reaches the settings database behind a pool.
+func ReachPostgres(pool *pgxpool.Pool) string {
+	return where() + " dbname=" + pool.Config().ConnConfig.Database
 }
 
 // place connects to the server when there is room for one more test, over all programs that test at this moment. The server allows so many
@@ -102,10 +113,7 @@ func place(where string) (*pgx.Conn, error) {
 func EmptyPostgres(t testing.TB) *pgxpool.Pool {
 	t.Helper()
 	need(t)
-	where := os.Getenv("FLO_TEST_POSTGRES")
-	if where == "" {
-		where = "host=/var/run/postgresql dbname=postgres"
-	}
+	where := where()
 	admin, err := place(where)
 	if err != nil {
 		t.Fatalf("PostgreSQL does not answer: %v", err)

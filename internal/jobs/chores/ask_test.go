@@ -71,6 +71,7 @@ func (n *nameServer) answer(question []byte) []byte {
 
 // One host is one question, whatever the server does: package net alone would ask each server twice, and wait for 5 seconds each time.
 func TestAHostIsOneQuestion(t *testing.T) {
+	t.Parallel()
 	host := netip.MustParseAddr("192.0.2.25")
 	for name, x := range map[string]struct {
 		server *nameServer
@@ -111,6 +112,7 @@ func TestAHostIsOneQuestion(t *testing.T) {
 
 // Nobody listens there: that is no answer, and not a server that cannot tell.
 func TestAServerThatIsNotThereIsSilent(t *testing.T) {
+	t.Parallel()
 	closed, err := net.ListenPacket("udp", "127.0.0.1:0")
 	must(t, err)
 	at := closed.LocalAddr().String()

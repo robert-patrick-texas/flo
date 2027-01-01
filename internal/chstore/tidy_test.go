@@ -21,6 +21,7 @@ func partitionsOf(t *testing.T, db *chpool.Pool, table string) string {
 }
 
 func TestTidy(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	keep := Keep{Flows: 2, Minutes: 3, Hours: 40, RangeHours: 10, Health: 60, DiskPercent: 100}
 	o.Keep = func() Keep { return keep }
@@ -70,6 +71,7 @@ func TestTidy(t *testing.T) {
 }
 
 func TestTheRightsOfFlod(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	user := o.Database // each test has a name of its own, and flo_test_ begins it
 	do := func(sql string) {
@@ -133,6 +135,7 @@ func fullOnce(full *bool) error {
 // The clock of the server is ahead. By it every flow is too old, and so is all history: nothing goes, and flo says why. Once
 // the clock is right again, what is too old goes.
 func TestAClockThatIsAheadRemovesNothing(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	clock := o.Clock.(*model.TestClock)
 	s := newStore(t, o)
@@ -166,6 +169,7 @@ func TestAClockThatIsAheadRemovesNothing(t *testing.T) {
 
 // The routers have moved away, and the clock is right. Old data stays, so flo must not blame the clock alone.
 func TestNoFlowsRemoveNothing(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	s := newStore(t, o)
 	for i := range 3 {
@@ -182,6 +186,7 @@ func TestNoFlowsRemoveNothing(t *testing.T) {
 
 // ClickHouse cannot even remove data while its disk is full. So flo keeps some space, gives it up then, and takes it again.
 func TestTheReserveGoesFirst(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	s := newStore(t, o)
 	rows := func() uint64 { return count(t, db, "SELECT count() AS n FROM reserve") }
@@ -225,6 +230,7 @@ func week(t *testing.T, o *Options, days int) *Store {
 
 // flod starts again and again while the disk is too full. That takes one day, and not one with each start.
 func TestAStartTakesNoOtherDay(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	week(t, &o, 4)
 	for range 5 {
@@ -241,6 +247,7 @@ func TestAStartTakesNoOtherDay(t *testing.T) {
 
 // Late flows of a day that went early would look like the whole day.
 func TestARemovedDayStaysAway(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	s := week(t, &o, 2)
 	if disk, err := s.Tidy(t.Context()); err != nil || len(disk.Notes) != 1 || !strings.Contains(disk.Notes[0], "2026-12-25") {
@@ -265,6 +272,7 @@ func TestARemovedDayStaysAway(t *testing.T) {
 
 // Other files fill the disk. To remove the flow records would take the history and give back nothing.
 func TestOthersFillTheDisk(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	s := week(t, &o, 3)
 	s.least = leastShare
@@ -287,6 +295,7 @@ func TestOthersFillTheDisk(t *testing.T) {
 // ClickHouse refuses to remove a partition above 50 GB, unless the statement says otherwise. And one that it refuses all
 // the same stops neither the others nor the look at the disk.
 func TestTidyGoesOn(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	user := o.Database
 	for _, sql := range []string{
@@ -327,6 +336,7 @@ func TestTidyGoesOn(t *testing.T) {
 
 // The clock of flod was a year ahead for a minute. What it said of a router then must not win over what comes later.
 func TestTheStateOfAClockThatWasAhead(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	s := newStore(t, o)
 	put := func(n uint64, at time.Time, active int64, name string) {

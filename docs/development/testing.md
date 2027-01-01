@@ -1,21 +1,24 @@
 # Testing
 
-`make help` lists every command. `make check` runs before each handover, and `make web-check` too when the web pages
-changed.
+`make help` lists every command. **`make ready` runs before each push:** it takes what your change needs, and nothing else. While you work, `make check` is enough, and
+`make web-check` when the web pages changed.
 
 | Command | Runs | Needs |
 |---|---|---|
+| `make ready` | [What a change needs](#what-runs-when), side by side. `LIST=1` only says what would run. `ALL=1` runs every part | all of the below |
+| `make night`, `make night-speed` | [Everything](#what-runs-when), and the speed of the pages | all of the below, the Internet |
 | `make lint` | `make check` without the tests | Go, shellcheck, the Internet |
 | `make check` | Format, vet, staticcheck, sizes, shell scripts, the contract, known faults, tests with the race detector | Go, shellcheck, the Internet for the list of known faults |
-| `make test-db` | The same tests with both databases. `PKG=./internal/spool` and `RUN=TestName` choose. For two runs at once, give each a name and a port: `LANE=store PORT=19110` | PostgreSQL 19 on this host, Docker |
+| `make test-db` | The same tests with both databases, which it starts for itself in memory. `PKG=./internal/spool` and `RUN=TestName` choose. For two runs at once, give each a name and a port: `LANE=store PORT=19110` | The programs of PostgreSQL 19, Docker |
 | `make web-check` | Types, lint, unit tests and the build of the web pages | Node.js |
 | `make web-e2e` | The pages in a browser against the mock API. `E2E=start` chooses a file | Docker |
-| `make e2e` | The whole of flo with generated flows. `FLO_TEST_SLOW=1` adds the case that needs 9 minutes of real time | PostgreSQL, Docker |
+| `make e2e` | The whole of flo with generated flows: 6 minutes. ClickHouse is away for one of them. `FLO_TEST_OUTAGE=10m` makes that longer. `FLO_TEST_SLOW=1` adds the case that needs 9 minutes of real time | the same |
 | `make outage` | The store while ClickHouse is killed 20 times and then stops for ten minutes. `FLO_TEST_OUTAGE=1m` makes it shorter. Then a rebuild, with a kill in each swap. Then the counts of `flo-worker`, with 20 kills. Then `TestASmallDisk`: a disk of 500 MB fills, and the oldest days go in time. It has a ClickHouse of its own, at the port after `PORT` | the same |
 | `make load` | [Load](#the-load-tests). Hours, alone on the host. `RUN=TestPT06Pages` chooses | the same |
 | `make load-small` | The same with a small load: 20 minutes for all of it, 3 to 9 for one test with `RUN=`. It tries the tests, and proves nothing | the same |
 | `make load-pages` | Writes `tests/load/pages.json` new: what each page asks | Node.js, Docker |
 | `make package-test` | Install, update and remove in clean containers, and the pilot as a whole | Docker |
+| `make published-test` | The update from the newest published release to this tree, and one that fails and goes back: 8 minutes | Docker, the Internet |
 | `make pilot-test` | The pilot as a whole: install it, import a network, take an hour of its flows, and look at its pages in a browser (`web/e2e-server`) | Docker |
 | `make demo-test` | The demo network on an installed flo: every page opens in three themes, each name opens its thing, and the demo goes away again (`web/e2e-demo`) | Docker |
 | `make release-test` | The release tool | uv |
@@ -23,6 +26,27 @@ changed.
 | `make docs-test` | The tool that makes the site | uv |
 
 A test without its database is skipped, and says so. With `FLO_TEST_DB=1` it fails instead.
+
+## What runs when
+
+| When | What runs |
+|---|---|
+| While you work | `make check`, or `go test` for one package. Go takes what is unchanged from its cache |
+| Before a push | `make ready`: what differs from `origin/main`, and what that reaches |
+| For each push | GitHub: every check, every test with databases, every browser test, every package test |
+| Each night | `make night`: everything, with the race detector and nothing from a cache. Also what GitHub does not run: end to end with ClickHouse away for ten minutes, the update from the published release, `make outage` and a small load. Then `make night-speed` alone |
+| For a release | What is above, and `make e2e`, `make published-test` and `make night-speed` on the release commit |
+
+- **No test is lost, only its hour changes.** `make ready` prints what it left out, and who runs it. What is red in the night is understood before the next release.
+- **The package tests install all of flo,** so almost any change can matter to them. `make ready` runs them for the folders that are about installing and updating. For a change elsewhere GitHub runs them, after the push.
+- **Go knows by itself what a change reaches.** Its cache knows each file that a test was built from or has read, such as a table in `contract/`, and the versions of the databases. It does not see
+  into a program that a test starts: such a test reads `FLO_TEST_NOW`, which `make` gives anew each time. With a plain `go test`, add `-count=1`.
+- **For the other parts, `tools/ready/ready.py` names the paths.** A path that stands in none of its lists, such as the `Makefile`, runs everything. Name the folder there when you add one that a browser test, a package test or
+  an end-to-end test needs.
+- **The databases of a test run are in memory,** and wait for no disk. So they prove nothing about a loss of power or a full disk. `make e2e`, `make outage`, `make load` and the package tests keep the
+  flow database on a disk.
+- **Two runs in two trees at once** need a name and ports each: `LANE=mine PORT=19900 make ready`. The night has its own.
+- **A test with a database says `t.Parallel()`.** One that does not makes all others of its package wait. Where two tests would meet, give each a database of its own.
 
 ## On GitHub
 
@@ -54,7 +78,7 @@ browser tests. `Package` has `make package-test`. `Pages` publishes the document
 | PT-11 Against nfdump | `tests/e2e/nfdump_test.go` | `make e2e` |
 | PT-12 The questions | `tests/e2e/questions_test.go` | `make e2e` |
 | PT-13 Alerts | `internal/alerts`, one planted cause for each kind of rule | `make test-db` |
-| PT-14 Self-update | `internal/update/pt14` in a clean container, and `internal/update` against a local server | `make package-test`, `make check` |
+| PT-14 Self-update | `internal/update/pt14` in a clean container, and `internal/update` against a local server. From the newest published release: `packaging/tests/published` | `make package-test`, `make check`, `make published-test` |
 
 ## Made-up networks that say how each packet counts
 
@@ -89,7 +113,7 @@ These make a run smaller. Without them, a run has the size of [PILOT.md](../PILO
 | `FLO_LOAD_SEARCHES` | 2 | Searches at once |
 | `FLO_LOAD_REPORT` | `bin/load.json` | The file for the results |
 | `FLO_LOAD_DISK` | what the disks say of themselves | The kind of disk, in your words. A virtual disk does not know it |
-| `FLO_TEST_KEEP=1` | not set | ClickHouse stays with the history, and the next run uses both. `tools/ch-test.sh stop <lane>-load` removes them |
+| `FLO_TEST_KEEP=1` | not set | The databases stay with the history, and the next run uses them. `tools/ch-test.sh stop <lane>-load` and `tools/pg-test.sh stop <lane>-load` remove both servers |
 
 - **`flogen` can be the limit too.** It says how late its packets were. When that is over a second, the test fails and
   says that the sender or the host was too slow, and not `flod`.
@@ -111,7 +135,7 @@ reads each flow record once for all three. A minute of full load, 6 million reco
 adds up with 8. `TestTheSpeedOfTheCount` measures it, on a host that does nothing else:
 
 ```bash
-FLO_LOAD_COUNT=1 make test-db RACE= PKG="-v ./internal/jobs/servercount" RUN=TestTheSpeedOfTheCount
+FLO_LOAD_COUNT=1 make test-db DISK=1 CH_CPUS=8 CH_MEMORY=8g RACE= PKG="-v ./internal/jobs/servercount" RUN=TestTheSpeedOfTheCount
 ```
 
 - It stores ten minutes of made-up records and counts the last one. There are 5,000 servers, 250 sites, 200,000 hosts inside and a million outside. It prints

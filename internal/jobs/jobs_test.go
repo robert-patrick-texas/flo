@@ -66,6 +66,7 @@ func start(t testing.TB, o Options) (stop func()) {
 }
 
 func TestHowJobsEnd(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	tries := atomic.Int32{}
 	start(t, Options{DB: db, Kinds: map[string]model.JobFunc{
@@ -118,6 +119,7 @@ func TestHowJobsEnd(t *testing.T) {
 
 // One of a kind runs at a time, and one that someone stops ends soon.
 func TestAJobIsStopped(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	running, most := atomic.Int32{}, atomic.Int32{}
 	start(t, Options{DB: db, Kinds: map[string]model.JobFunc{"long": func(ctx context.Context, _ []byte, _ func(float64)) (any, error) {
@@ -144,6 +146,7 @@ func TestAJobIsStopped(t *testing.T) {
 
 // A stop waits for a part that must be whole. A job that did all of its work by then is done, and one that did not says how far it came.
 func TestAStopThatComesLate(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	part := func(gives error, then func(context.Context) (any, error)) model.JobFunc {
 		return func(ctx context.Context, _ []byte, _ func(float64)) (any, error) {
@@ -174,6 +177,7 @@ func TestAStopThatComesLate(t *testing.T) {
 
 // A worker that ends gives its job back, and a worker that died loses it after a minute: three times at most.
 func TestAJobOutlivesItsWorker(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	block := Options{DB: db, Kinds: map[string]model.JobFunc{"long": func(ctx context.Context, _ []byte, _ func(float64)) (any, error) { <-ctx.Done(); return nil, ctx.Err() }}}
 	stop := start(t, block)
@@ -201,6 +205,7 @@ func TestAJobOutlivesItsWorker(t *testing.T) {
 }
 
 func TestAJobThatRepeats(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	runs, ticks := atomic.Int32{}, atomic.Int32{}
 	start(t, Options{DB: db, Kinds: map[string]model.JobFunc{"often": func(context.Context, []byte, func(float64)) (any, error) { runs.Add(1); return nil, nil }, "off": func(context.Context, []byte, func(float64)) (any, error) { return nil, nil }},
@@ -218,6 +223,7 @@ func TestAJobThatRepeats(t *testing.T) {
 
 // The clock was ahead for a moment, and what was made then has a time of the future. It holds nothing up until that date.
 func TestTheClockWasAhead(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	r := New(Options{DB: db, Log: slog.New(slog.DiscardHandler), Kinds: map[string]model.JobFunc{"daily": func(context.Context, []byte, func(float64)) (any, error) { return nil, nil }, "once": func(context.Context, []byte, func(float64)) (any, error) { return nil, nil }}})
 	_, err := db.Exec(t.Context(), `INSERT INTO job (kind, state, unique_key, created_at, ended_at) VALUES ('daily', 'done', 'repeat', now() + interval '30 days', now() + interval '30 days');
@@ -235,6 +241,7 @@ func TestTheClockWasAhead(t *testing.T) {
 
 // By a clock that is years ahead every row is too old. The first run at such a time removes nothing, and says why.
 func TestAWrongClockRemovesNothing(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	c := &Clean{DB: db, Audit: func() time.Duration { return 730 * 24 * time.Hour }}
 	_, err := db.Exec(t.Context(), "INSERT INTO audit (at, actor, action, kind) VALUES (now() - interval '3 years', 'flo', 'changed', 'site')")
@@ -253,6 +260,7 @@ func TestAWrongClockRemovesNothing(t *testing.T) {
 }
 
 func TestOldRowsGo(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	run := func(sql string, args ...any) {
 		t.Helper()
@@ -290,6 +298,7 @@ func TestOldRowsGo(t *testing.T) {
 
 // An error of a connection is one that may be gone soon, and an answer that says no is not.
 func TestWhatIsAway(t *testing.T) {
+	t.Parallel()
 	refused := &net.OpError{Op: "dial", Err: errors.New("connection refused")}
 	missing := &fs.PathError{Op: "open", Path: "as.csv", Err: syscall.ENOENT}
 	for err, want := range map[error]bool{missing: false, fmt.Errorf("the AS data: %w", missing): false, &fs.PathError{Op: "write", Err: syscall.ENOSPC}: false, &net.OpError{Op: "read", Err: syscall.ECONNRESET}: true, refused: true, fmt.Errorf("the flow database: %w", refused): true, io.ErrUnexpectedEOF: true, ch.ErrClosed: true, &pgconn.PgError{Code: "57P01"}: true, &pgconn.PgError{Code: "53300"}: true,
@@ -305,6 +314,7 @@ func TestWhatIsAway(t *testing.T) {
 
 // A job that waits for days says why once.
 func TestTheLogGetsAnErrorOnce(t *testing.T) {
+	t.Parallel()
 	r := New(Options{})
 	for i, x := range []struct {
 		state, text string
@@ -321,6 +331,7 @@ func TestTheLogGetsAnErrorOnce(t *testing.T) {
 
 // An error can hold a whole answer of another system. The job keeps its beginning, as a text that PostgreSQL takes.
 func TestALongErrorIsCut(t *testing.T) {
+	t.Parallel()
 	if got := words(errors.New("\x00" + strings.Repeat("é", maxError))); got != strings.Repeat("é", maxError/2) {
 		t.Errorf("%d bytes stay", len(got))
 	}
@@ -332,6 +343,7 @@ func TestALongErrorIsCut(t *testing.T) {
 // TestTheCorrectionThatRanLast says whether the totals are right. One that has to wait and tries again has the lower number, and still it can
 // run after the other one.
 func TestTheCorrectionThatRanLast(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	const hour = `{"from": "2026-12-14T10:00:00Z", "to": "2026-12-14T11:00:00Z"}`
 	for _, x := range []struct{ last, says string }{{"failed", "The correction of stored flows failed"}, {"done", ""}} {
@@ -366,6 +378,7 @@ func TestTheCorrectionThatRanLast(t *testing.T) {
 
 // TestTheIndexOfRuns: the last good run is found by it. Else each job of a list reads the whole table.
 func TestTheIndexOfRuns(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	must(t, pgx.BeginFunc(t.Context(), db, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(t.Context(), "SET LOCAL enable_seqscan = off"); err != nil {

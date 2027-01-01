@@ -48,6 +48,7 @@ func (b *bench) give(address string) int64 {
 
 // flo asks no name server about a host whose name somebody gave, and asks when that name is gone.
 func TestAGivenNameIsNotAskedFor(t *testing.T) {
+	t.Parallel()
 	b, run := asking(t, nil)
 	b.flow(ten.Add(-time.Minute), "198.18.0.1", "203.0.113.9", model.ScopePrivate, 1)
 	b.flow(ten.Add(-time.Minute), "198.18.0.2", "203.0.113.9", model.ScopePrivate, 1)
@@ -63,6 +64,7 @@ func TestAGivenNameIsNotAskedFor(t *testing.T) {
 
 // The names of 60 hosts are given while the job asks about the first 20 of them.
 func TestANameThatIsGivenWhileTheJobRuns(t *testing.T) {
+	t.Parallel()
 	var b *bench
 	var once sync.Once
 	b, run := asking(t, func(netip.Addr) {
@@ -79,6 +81,7 @@ func TestANameThatIsGivenWhileTheJobRuns(t *testing.T) {
 
 // An admin clears the names while the job looks them up. Both end, and what the job finds later is there.
 func TestClearingWhileTheJobRuns(t *testing.T) {
+	t.Parallel()
 	var b *bench
 	asked, cleared := 0, 0
 	b, run := asking(t, func(netip.Addr) {
@@ -100,6 +103,7 @@ func TestClearingWhileTheJobRuns(t *testing.T) {
 
 // worker.names_kept says when flo asks again. A host without a name waits for a day, or for that time when it is shorter.
 func TestHowLongANameIsGood(t *testing.T) {
+	t.Parallel()
 	const hour = time.Hour
 	for _, x := range []struct {
 		kept, after time.Duration
@@ -125,6 +129,7 @@ func TestHowLongANameIsGood(t *testing.T) {
 // More hosts are due than one run asks for. Each gets its turn, however little traffic it has: first those that flo never asked about, and then
 // those that wait the longest.
 func TestEachHostGetsItsTurn(t *testing.T) {
+	t.Parallel()
 	b, run := asking(t, nil)
 	b.o.Kept = func() time.Duration { return time.Hour }
 	at := ten.Add(-10 * time.Minute)
@@ -152,6 +157,7 @@ func TestEachHostGetsItsTurn(t *testing.T) {
 
 // The job writes the names of several hosts at once, in any order, while an admin clears all of them. Neither waits for a row of the other.
 func TestClearingWhileNamesAreWritten(t *testing.T) {
+	t.Parallel()
 	b := newBench(t)
 	found := map[netip.Addr]string{}
 	for a := netip.MustParseAddr("198.18.0.1"); len(found) < 200; a = a.Next() {

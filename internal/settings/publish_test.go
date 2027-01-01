@@ -17,6 +17,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/audit"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
 func TestEachChangeIsPublished(t *testing.T) {
@@ -272,7 +273,7 @@ func TestTheZoneOfTheConnectionDoesNotMatter(t *testing.T) {
 	if strings.Contains(string(raw), "+05:30") || strings.Contains(string(raw), "-05:00") {
 		t.Error("the published file has a time that is not UTC")
 	}
-	pool, err := Open(b.ctx, "host=/var/run/postgresql dbname="+config.ConnConfig.Database, "flo-test")
+	pool, err := Open(b.ctx, testdb.ReachPostgres(b.db), "flo-test")
 	must(t, err)
 	pool.Close()
 }

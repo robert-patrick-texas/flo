@@ -54,7 +54,7 @@ vakr, sunstone and karvi, and covers what those tools don't. The work now is the
 
 ## Code
 
-- `make check` and `make web-check` pass before a handover.
+- `make ready` passes before a push. It takes what the change needs, and says what it left out.
 - `make docs` passes after a change to a document. Every Markdown file is a page of the
   [website](https://robert-patrick-texas.github.io/flo/), so each link must work there too. Link to a
   folder by its address on GitHub.

@@ -111,6 +111,7 @@ func (p *proxy) setAway(away bool) {
 // The connection breaks at random moments, half of the time while the server works on without a client. Each batch is
 // stored once.
 func TestLostAnswers(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	p := newProxy(t, o.Address)
 	o.Address = p.Addr().String()
@@ -161,13 +162,13 @@ func health(minute int) model.Health {
 // PT-05, at the level of the store: one spool feeds two databases. One of them is away for a while, also over a restart
 // with an empty spool folder. At the end both hold the same rows in every table: flows, summaries, coverage and measures.
 func TestAnOutageLeavesNoTrace(t *testing.T) {
+	t.Parallel()
 	always, o1 := database(t)
 	broken, o2 := database(t)
 	p := newProxy(t, o2.Address)
 	o2.Address, o2.Name = p.Addr().String(), "second"
 	one, two := newStore(t, o1), newStore(t, o2)
-	var all []model.Flow
-	minute := 0
+	minute, all := 0, []model.Flow{}
 	pass := func(s *spool.Spool, minutes int) {
 		for range minutes {
 			flows := madeup.Flows(uint64(minute), 2_000, midnight.Add(time.Duration(minute)*time.Minute))

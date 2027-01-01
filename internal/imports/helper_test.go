@@ -29,14 +29,9 @@ type bench struct {
 	admin, operator audit.Actor
 }
 
-// benches is how many tests work at the same time: each has a few connections.
-var benches = make(chan struct{}, 6)
-
 func newBench(t *testing.T) *bench {
 	t.Helper()
 	t.Parallel()
-	benches <- struct{}{}
-	t.Cleanup(func() { <-benches })
 	db := testdb.Postgres(t)
 	sealer, opener := testdb.Keys(t)
 	b := &bench{t: t, ctx: t.Context(), db: db, folder: t.TempDir()}

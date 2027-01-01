@@ -14,6 +14,7 @@ import (
 const otherAddresses = "[collector]\nlisten = [\"192.0.2.10:2055\", \"[2001:db8::10]:4739\"]\nreceive_buffer = \"64 MB\"\n"
 
 func TestTheSocketsFollowTheOptions(t *testing.T) {
+	t.Parallel()
 	m, c := newMachine(t), options(t, otherAddresses)
 	if differ, err := m.SocketsDiffer(c); !differ || err != nil || m.Exists(dropIn) {
 		t.Errorf("to ask changed something, or found nothing: %v, %v", differ, err)
@@ -41,6 +42,7 @@ func TestTheSocketsFollowTheOptions(t *testing.T) {
 
 // Another program has the new port: flows go on to the old one.
 func TestTheOldSocketsComeBack(t *testing.T) {
+	t.Parallel()
 	for _, before := range []string{"", "a file of before"} {
 		m := newMachine(t)
 		if before != "" {
@@ -68,6 +70,7 @@ func TestTheOldSocketsComeBack(t *testing.T) {
 }
 
 func TestAServiceMayWriteInTheFoldersOfTheOptions(t *testing.T) {
+	t.Parallel()
 	const unit = "/etc/systemd/system/flod.service.d/flo.conf"
 	m := newMachine(t)
 	if err := m.Folders(t.Context(), options(t, "")); err != nil || len(m.ran) > 0 || m.Exists(unit) {
@@ -96,6 +99,7 @@ func TestAServiceMayWriteInTheFoldersOfTheOptions(t *testing.T) {
 }
 
 func TestSettingsThatAServiceCannotRead(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	m.put("/etc/flo/conf.d/70-x.toml", "")
 	m.answers["runuser"] = ""
@@ -110,6 +114,7 @@ func TestSettingsThatAServiceCannotRead(t *testing.T) {
 
 // An option that waits is remembered until each service has started again.
 func TestAnOptionThatWaits(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	started := func(unit string, at time.Time) {
 		m.answers["systemctl show -p ActiveEnterTimestamp --timestamp=unix --value "+unit] = fmt.Sprintf("@%d", at.Unix())
@@ -138,7 +143,7 @@ func TestAnOptionThatWaits(t *testing.T) {
 	}
 }
 
-func TestAptWaitsForAnotherApt(t *testing.T) {
+func TestAptWaitsForAnotherApt(t *testing.T) { // alone: it changes a variable of the package
 	oldWait, oldPause := lockWait, lockPause
 	lockWait, lockPause = time.Minute, time.Millisecond
 	defer func() { lockWait, lockPause = oldWait, oldPause }()
@@ -165,6 +170,7 @@ func TestAptWaitsForAnotherApt(t *testing.T) {
 }
 
 func TestTheProxyOfApt(t *testing.T) {
+	t.Parallel()
 	const path = "/etc/apt/apt.conf.d/52flo-proxy"
 	m := newMachine(t)
 	m.installs()
@@ -190,6 +196,7 @@ func TestTheProxyOfApt(t *testing.T) {
 
 // The timers get their time after the databases are installed: a timer that missed its time starts at once, and holds apt.
 func TestTheNightlyTimers(t *testing.T) {
+	t.Parallel()
 	m, c := newMachine(t), options(t, "[time]\nzone = \"Europe/Berlin\"\n")
 	m.installs()
 	if err := m.Prepare(t.Context(), "/etc/flo", c); err != nil || len(m.commands("timer")) > 0 {

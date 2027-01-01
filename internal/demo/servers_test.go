@@ -22,6 +22,7 @@ const clients = `SELECT dst_addr, dst_port, protocol, max(toInt64(from_ms)) AS a
 // TestTheServersOfTheDemo: about 40 servers at the data centers and at some field sites, each with traffic. Some are public by NAT, some at their own
 // address, and the Internet reaches one that is not marked as public, and no other.
 func TestTheServersOfTheDemo(t *testing.T) {
+	t.Parallel()
 	_, w := filled(t)
 	all, _, err := w.Store.EveryServer(t.Context())
 	must(t, err)

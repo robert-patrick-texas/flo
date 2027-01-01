@@ -12,6 +12,7 @@ import (
 // socket stays open, as systemd holds it. Every total equals the truth: nothing is lost and nothing counts twice.
 // TestRestartUnderLoad in cmd/flod counts what is lost with a smaller buffer.
 func TestPT04Restart(t *testing.T) {
+	t.Parallel()
 	p := restarted(t, "hour", 4*time.Second, 2)
 	p.equal(t)
 	p.complete(t)
@@ -20,6 +21,7 @@ func TestPT04Restart(t *testing.T) {
 // TestPT04RestartWithAJuniperRouter does the same with a router whose records do not say when they begin: flod cannot remember the ones before.
 // The last record of a flow can then begin some seconds too early or too late.
 func TestPT04RestartWithAJuniperRouter(t *testing.T) {
+	t.Parallel()
 	p := restarted(t, "case-juniper", 300*time.Millisecond, 1)
 	p.lacks(t)
 	p.minutes(t, 3)

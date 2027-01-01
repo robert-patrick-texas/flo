@@ -32,6 +32,7 @@ func (w *world) load(at time.Time, batch, records int) {
 // TestTheSpeedOfTheCount counts one minute of full load, 100,000 records a second, for 5,000 servers, Host pairs and three tunnels, and then the hour
 // around it again. It needs the host for itself, so it runs only with FLO_LOAD_COUNT=1. docs/development/testing.md has the command.
 func TestTheSpeedOfTheCount(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("FLO_LOAD_COUNT") == "" {
 		t.Skip("set FLO_LOAD_COUNT=1, on a quiet host")
 	}

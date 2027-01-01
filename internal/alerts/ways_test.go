@@ -45,6 +45,12 @@ func (l *listener) waitFor(n int64) int64 {
 	return l.got.Load()
 }
 
+// staysAt gives what came after a moment in which nothing more should come. A message leaves within milliseconds.
+func (l *listener) staysAt() int64 {
+	time.Sleep(time.Second)
+	return l.got.Load()
+}
+
 // newHanging is a webhook that takes a message and does not answer.
 func newHanging(t *testing.T) (address string, got *atomic.Int64) {
 	got = new(atomic.Int64)
@@ -88,7 +94,7 @@ func TestAWebhookThatHangs(t *testing.T) {
 		t.Errorf("a webhook that does not answer was asked %d times in one run", n)
 	}
 	b.deliverAt(minutes(1))
-	if n := l.waitFor(61); n != 60 {
+	if n := l.staysAt(); n != 60 {
 		t.Errorf("syslog got %d messages", n)
 	}
 }

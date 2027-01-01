@@ -19,6 +19,7 @@ import (
 // those of this tree.
 func flogen(t *testing.T) (program, scenarios string) {
 	t.Helper()
+	_ = os.Getenv("FLO_TEST_NOW") // never from Go's cache: see the Makefile
 	program, scenarios = os.Getenv("FLO_TEST_FLOGEN"), os.Getenv("FLO_TEST_SCENARIOS")
 	if program != "" && scenarios != "" {
 		return program, scenarios

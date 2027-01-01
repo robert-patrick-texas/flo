@@ -14,6 +14,7 @@ import (
 // The job runs over midnight, and flod removes the oldest day of flow records by its age, as each night. The job goes on with the other days. Those that
 // it made follow the servers of now, and what is older stays as it was counted.
 func TestTheJobRunsOverMidnight(t *testing.T) {
+	t.Parallel()
 	first := newYear.AddDate(0, 0, -11) // 10 whole days as shipped, and the one of now
 	for made, since := range map[int]time.Time{
 		1:  first.Add(25 * time.Hour), // the first hour of the next day has a part of the records that went

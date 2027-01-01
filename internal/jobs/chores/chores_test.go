@@ -102,6 +102,7 @@ func (b *bench) hosts(at time.Time, begin string, n int) {
 
 // Only enterprise hosts get a name: a question about any other address would tell its owner that somebody looks.
 func TestNamesOfHosts(t *testing.T) {
+	t.Parallel()
 	b := newBench(t)
 	_, _, err := b.store.Entries.Create(t.Context(), audit.System, apitypes.RangeEntryInput{Prefix: "198.18.0.0/16", Site: "S01", Scope: "private"}, false)
 	must(t, err)
@@ -158,6 +159,7 @@ func TestNamesOfHosts(t *testing.T) {
 
 // When no name server answers at all, flo asks no more than it must to know that.
 func TestSilentNameServers(t *testing.T) {
+	t.Parallel()
 	b := newBench(t)
 	_, _, err := b.store.Entries.Create(t.Context(), audit.System, apitypes.RangeEntryInput{Prefix: "198.18.0.0/16", Site: "S01", Scope: "private"}, false)
 	must(t, err)
@@ -171,6 +173,7 @@ func TestSilentNameServers(t *testing.T) {
 
 // A zone whose servers are broken holds nobody else up, and the next run asks others first.
 func TestABrokenZone(t *testing.T) {
+	t.Parallel()
 	b := newBench(t)
 	_, _, err := b.store.Entries.Create(t.Context(), audit.System, apitypes.RangeEntryInput{Prefix: "198.18.0.0/15", Site: "S01", Scope: "private"}, false)
 	must(t, err)
@@ -223,6 +226,7 @@ func TestABrokenZone(t *testing.T) {
 }
 
 func TestEarlierContact(t *testing.T) {
+	t.Parallel()
 	b := newBench(t)
 	add := func(prefix string) int64 {
 		w, _, err := b.store.Watched.Create(t.Context(), audit.System, apitypes.WatchRangeInput{Prefix: prefix, Class: "threat", Owner: "x", Reason: "x", Enabled: true}, false)
@@ -273,6 +277,7 @@ func TestEarlierContact(t *testing.T) {
 
 // What flows name gets a row at once, the router's own table gives it its name, and a restart with other numbers takes the role along.
 func TestInterfacesThatFlowsName(t *testing.T) {
+	t.Parallel()
 	b := newBench(t)
 	step := func() {
 		t.Helper()
@@ -320,6 +325,7 @@ func TestInterfacesThatFlowsName(t *testing.T) {
 
 // A module is taken out and put back: its interface gets another index, and then the first one again.
 func TestAnIndexThatComesBack(t *testing.T) {
+	t.Parallel()
 	b := newBench(t)
 	must(t, second(b.db.Exec(t.Context(), "UPDATE router SET created_at = now() - interval '2 days'")))
 	now := time.Now().UTC().Truncate(time.Second)
@@ -351,6 +357,7 @@ func TestAnIndexThatComesBack(t *testing.T) {
 
 // A router with more interfaces than flo keeps is left out, and the others get their names.
 func TestOneRouterTooMany(t *testing.T) {
+	t.Parallel()
 	b := newBench(t)
 	site := mustSite(b)
 	other, _, err := b.store.Routers.Create(t.Context(), audit.System, apitypes.RouterInput{Name: "s01-wan-r02", Address: "192.0.2.2", SiteId: site, InterfacesFrom: "router", Enabled: true}, false)

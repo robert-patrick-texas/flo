@@ -94,6 +94,7 @@ func startWith(t *testing.T, c *config.Config, flod *fake.Collector) (stop func(
 // The program as it runs on a server: it publishes the settings, checks a file that flo-api took in, and counts flows again after a role
 // came late. Then it stops cleanly.
 func TestTheWorkerAtWork(t *testing.T) {
+	t.Parallel()
 	folder := t.TempDir()
 	c, db := options(t, folder, os.Getenv("FLO_TEST_CLICKHOUSE"))
 	stop := start(t, c)
@@ -128,6 +129,7 @@ func TestTheWorkerAtWork(t *testing.T) {
 
 // TestThePageSaysWhatEachKindDoes: a kind of job without a phrase would stand on the page Jobs as a bare name.
 func TestThePageSaysWhatEachKindDoes(t *testing.T) {
+	t.Parallel()
 	c, db := options(t, t.TempDir(), os.Getenv("FLO_TEST_CLICKHOUSE"))
 	env := &service.Env{Config: func() *config.Config { return c }, Log: slog.New(slog.DiscardHandler)}
 	w := &worker{env: env, db: db, store: settings.New(db, settings.Options{Directory: t.TempDir()}), flows: &flows{env: env}}
@@ -149,6 +151,7 @@ func TestThePageSaysWhatEachKindDoes(t *testing.T) {
 // A flo-worker that was killed during a rebuild left its hold, and no flow is stored until it is gone. The next start ends it, also while
 // the settings database is away.
 func TestTheHoldOfAKilledWorkerEnds(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	c := optionsWith(t, dir, os.Getenv("FLO_TEST_CLICKHOUSE"), "host="+dir+" dbname=none")
 	flod := &fake.Collector{S: control.Status{Spool: control.SpoolStatus{Hold: &control.Hold{ID: "h1", Ends: time.Now().Add(time.Hour)}}}}
@@ -163,6 +166,7 @@ func TestTheHoldOfAKilledWorkerEnds(t *testing.T) {
 // A server can start without its flow database. A message about an alert needs only the settings database, so it leaves all the same. No rule
 // can be judged then, and each one says why.
 func TestAMessageLeavesWithoutTheFlowDatabase(t *testing.T) {
+	t.Parallel()
 	folder := t.TempDir()
 	c, db := options(t, folder, "127.0.0.1:1")
 	syslog, err := net.ListenPacket("udp", "127.0.0.1:0")

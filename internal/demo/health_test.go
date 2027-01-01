@@ -11,6 +11,7 @@ import (
 // TestTheCoverageOfTheDemo: it follows the rules of flod, also when somebody changes the definitions: a site that sends and has no counting
 // router shows that it lacks one, and the places that are no site have no rows.
 func TestTheCoverageOfTheDemo(t *testing.T) {
+	t.Parallel()
 	const center, own, bare = model.FirstNumber, model.FirstNumber + 1, model.FirstNumber + 2
 	c := newCrew(&model.Settings{
 		Sites:      []model.Site{{ID: model.SiteOutside, Kind: model.FieldSite}, {ID: center, Kind: model.DataCenter}, {ID: own, Kind: model.FieldSite}, {ID: bare, Kind: model.FieldSite}},

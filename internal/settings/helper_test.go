@@ -26,8 +26,6 @@ type bench struct {
 func newBench(t *testing.T) *bench {
 	t.Helper()
 	t.Parallel()
-	benches <- struct{}{}
-	t.Cleanup(func() { <-benches })
 	db := testdb.Postgres(t)
 	sealer, opener := testdb.Keys(t)
 	b := &bench{t: t, ctx: t.Context(), opener: opener,
@@ -43,9 +41,6 @@ func newBench(t *testing.T) *bench {
 	}
 	return b
 }
-
-// benches is how many tests work at the same time. Each has a few connections, and the server allows 100 to all projects.
-var benches = make(chan struct{}, 8)
 
 var must = testdb.Must
 

@@ -27,11 +27,15 @@ start)
     [ "$cpus" -le "$(nproc --all)" ] || cpus=$(nproc --all) # Docker refuses more than the host has
     docker container inspect "$name" >/dev/null 2>&1 && fail "$name exists: run \"$0 stop $run\" first"
     [ -z "$(ss -Hltn "sport = :$port")" ] || fail "port $port is in use on this host"
-    docker run -d --name "$name" --network host --memory "$memory" --cpus "$cpus" \
+    # In memory it waits for no disk. A stop of the container loses the data then.
+    keep=(); [ -z "${FLO_TEST_IN_MEMORY:-}" ] || keep=(--tmpfs /var/lib/clickhouse)
+    trap 'docker rm -f -v "$name" >/dev/null 2>&1 || true' EXIT # until it answers
+    docker run -d --name "$name" --network host --memory "$memory" --cpus "$cpus" "${keep[@]}" \
         --ulimit nofile=262144:262144 -e FLO_CH_PORT="$port" -e CLICKHOUSE_SKIP_USER_SETUP=1 \
         -v "$here/ch-test.xml:/etc/clickhouse-server/config.d/zz-flo-test.xml:ro" "$image" >/dev/null
     for _ in $(seq 150); do
         if docker exec "$name" clickhouse-client --port "$port" -q 'SELECT 1' >/dev/null 2>&1; then
+            trap - EXIT
             echo "$name listens on 127.0.0.1:$port"
             exit 0
         fi

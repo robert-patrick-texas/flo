@@ -19,6 +19,7 @@ import (
 )
 
 func TestEachSummaryHasAName(t *testing.T) {
+	t.Parallel()
 	seen := map[string]bool{}
 	for _, x := range tables {
 		name := SummaryName(x.name)
@@ -54,6 +55,7 @@ var removals = map[string]struct {
 // A person removes flow records: whole days that end by a moment, and never the day of now. The summaries stay unless they are asked for. No limit
 // is exceeded, no router sends any more, and the clock has nothing to go by: none of that holds it back.
 func TestRemove(t *testing.T) {
+	t.Parallel()
 	for name, c := range removals {
 		t.Run(name, func(t *testing.T) {
 			db, o := database(t)
@@ -107,6 +109,7 @@ func midnightOf(days int) time.Time { return time.Date(2026, 12, 26+days, 0, 0, 
 
 // A removal is stopped after two of its parts, and begins again. The two tries together take what one would, and the records go before any summary.
 func TestRemoveGoesOnAfterAStop(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	o.Keep = long
 	s := newStore(t, o)
@@ -144,6 +147,7 @@ func TestRemoveGoesOnAfterAStop(t *testing.T) {
 
 // A removal by a person neither waits for the pause of the limits nor begins one.
 func TestRemoveAndTheLimits(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	keep := long()
 	keep.MaxSize = 1
@@ -178,6 +182,7 @@ func TestRemoveAndTheLimits(t *testing.T) {
 
 // flo-worker removes what a full disk leaves no space for, and takes the reserve of flod for it. flod fills it again.
 func TestFlodFillsTheReserveAgain(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	s := newStore(t, o)
 	for range 2 {
@@ -208,6 +213,7 @@ func serve(t *testing.T, dir string, store *Store, work func(*spool.Spool)) []st
 // No router has sent since yesterday, and a person removed all records. The spool still holds the batches of yesterday. After a start flod must
 // not take them for lost, and send them again.
 func TestTheSpoolSendsNothingThatAPersonRemoved(t *testing.T) {
+	t.Parallel()
 	for _, summaries := range []bool{false, true} {
 		t.Run(fmt.Sprint("summaries ", summaries), func(t *testing.T) {
 			db, o := database(t)
@@ -248,6 +254,7 @@ func TestTheSpoolSendsNothingThatAPersonRemoved(t *testing.T) {
 // The flow records are lost and their summaries are not, and one file of the spool cannot be read. Nothing went early. So all the other batches come
 // back, also those before that one.
 func TestABatchThatCannotBeReadHidesNoLoss(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	o.Keep = long
 	dir, store := t.TempDir(), newStore(t, o)
@@ -269,6 +276,7 @@ func TestABatchThatCannotBeReadHidesNoLoss(t *testing.T) {
 
 // The words for what went: one entry for each summary, with the end of its last part.
 func TestShorten(t *testing.T) {
+	t.Parallel()
 	var r Removed
 	for _, x := range []struct {
 		name string

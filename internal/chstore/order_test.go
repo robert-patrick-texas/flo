@@ -13,6 +13,7 @@ import (
 // One table refuses its part of a batch. The measures of that batch wait too: they would call minutes complete whose flows
 // are not in the database.
 func TestMeasuresComeAfterTheirFlows(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	s := newStore(t, o)
 	for _, table := range []string{"flow", "outside_1h"} {
@@ -47,6 +48,7 @@ func TestMeasuresComeAfterTheirFlows(t *testing.T) {
 
 // A spool folder comes back after flod used another one: all that waited in it is stored, and once.
 func TestASpoolThatComesBack(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	var all []model.Flow
 	use := func(dir string, feed bool, at time.Time, batches ...int) *spool.Spool {
@@ -88,6 +90,7 @@ func TestASpoolThatComesBack(t *testing.T) {
 }
 
 func TestWhoseABatchIs(t *testing.T) {
+	t.Parallel()
 	_, o := database(t)
 	s := newStore(t, o)
 	b := batch(7, 100, ten)

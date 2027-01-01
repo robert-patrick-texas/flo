@@ -31,6 +31,7 @@ func tally(rows []row) map[uint64]int {
 // again. Then they count again by one role, by a site, and at last all. No rebuild makes a packet count in a way that is neither that of before nor that of
 // now, such as nowhere where both say once: its records at the routers of other sites come along. After the last one all is by the settings of now.
 func TestARandomPastOfSeveralWays(t *testing.T) {
+	t.Parallel()
 	networks := []uint64{273} // the cloud edge of one data center got a list of sites, the hub of another one lost its own, and no next hop ties the two
 	for seed := range seeds(10) {
 		networks = append(networks, seed)
@@ -140,6 +141,7 @@ func only(routers []string, role model.Role, codes ...string) func(*model.Settin
 // A person adds a gateway to a site or takes one away, or names the sites whose traffic enters at an interface, or takes them away, and counts the stored
 // flows again. Then every table says what it would say if that had been so from the start, the coverage too.
 func TestARebuildAfterAChangeOfTheWays(t *testing.T) {
+	t.Parallel()
 	for name, spoil := range waysOf {
 		for _, back := range []bool{false, true} {
 			if back && !slices.Contains([]string{"one gateway is missing", "a server network counts all", "the clouds count all"}, name) {

@@ -73,14 +73,9 @@ func network() *model.Settings {
 	return s
 }
 
-// places is how many of these tests run at once: each holds connections to the PostgreSQL server that all of the host shares.
-var places = make(chan struct{}, 8)
-
 func newBench(t *testing.T) *bench {
 	t.Helper()
 	t.Parallel()
-	places <- struct{}{}
-	t.Cleanup(func() { <-places })
 	b := &bench{t: t, pg: testdb.Postgres(t), clock: new(model.TestClock), settings: network(), pool: testdb.ClickHouse(t)}
 	b.clock.Set(noon.Add(late))
 	b.flows = chstore.New(chstore.Options{Name: "main", Clock: b.clock, Keep: func() chstore.Keep {

@@ -11,6 +11,7 @@ import (
 
 // The table flow repeats model.Record.Span and Sent in SQL. They must never differ.
 func TestSpanIsTheSameInGoAndSQL(t *testing.T) {
+	t.Parallel()
 	pool := testdb.ClickHouse(t)
 	const at = 1_798_279_200_000 // 2026-12-26 10:00:00 UTC
 	for i, r := range []model.Record{

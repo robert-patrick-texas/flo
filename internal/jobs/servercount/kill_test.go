@@ -86,6 +86,7 @@ func (w *world) stopBefore(nth int, first string) bool {
 // TestWorkerProcess is not a test. TestKills starts this program again with it: it counts new batches and all days, again and again, until it is
 // killed.
 func TestWorkerProcess(t *testing.T) {
+	t.Parallel()
 	where := os.Getenv("FLO_TEST_WORKER")
 	if where == "" {
 		t.Skip("only TestKills starts this")

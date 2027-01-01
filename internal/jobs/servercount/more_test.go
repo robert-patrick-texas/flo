@@ -239,6 +239,7 @@ func TestTheHighestNumberKnowsWhatIsCounted(t *testing.T) {
 // A person removes records of a day while it is counted. What is left would give totals that are too small. So the old totals of that day stay, and the
 // job goes on.
 func TestRecordsThatGoWhileADayIsCounted(t *testing.T) {
+	t.Parallel()
 	for table, before := range map[string]string{
 		"server_5m": "CREATE TABLE count_server_5m",                        // the day is still to be read
 		"server_1h": "INSERT INTO count_server_1h SELECT * FROM server_1h", // the day is read, but for the batch that comes now

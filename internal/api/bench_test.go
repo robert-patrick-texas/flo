@@ -58,16 +58,11 @@ type bench struct {
 	nobody, reader, operator, admin person
 }
 
-// benches is how many tests work at the same time: the server allows 100 connections to all projects.
-var benches = make(chan struct{}, 4)
-
 var must = testdb.Must
 
 func newBench(t *testing.T, options ...string) *bench {
 	t.Helper()
 	t.Parallel()
-	benches <- struct{}{}
-	t.Cleanup(func() { <-benches })
 	dir := t.TempDir()
 	for _, folder := range []string{"published", "export", "conf.d"} {
 		must(t, os.Mkdir(filepath.Join(dir, folder), 0o700))

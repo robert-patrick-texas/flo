@@ -37,6 +37,7 @@ func runPostgres(t *testing.T, pool *pgxpool.Pool, files fs.FS) []string {
 }
 
 func TestPostgresRunsEachFileOnce(t *testing.T) {
+	t.Parallel()
 	pool := testdb.EmptyPostgres(t)
 	if got, want := len(runPostgres(t, pool, contract.Postgres)), count(t, contract.Postgres, "postgres"); got != want {
 		t.Fatalf("%d files ran, want %d", got, want)
@@ -48,6 +49,7 @@ func TestPostgresRunsEachFileOnce(t *testing.T) {
 
 // Somebody adds number 20 after number 30 of another branch is in the database.
 func TestPostgresRunsALowerNumberLater(t *testing.T) {
+	t.Parallel()
 	pool := testdb.EmptyPostgres(t)
 	files := fstest.MapFS{"postgres/0030_b.sql": {Data: []byte("CREATE TABLE b (n int);")}}
 	runPostgres(t, pool, files)
@@ -58,6 +60,7 @@ func TestPostgresRunsALowerNumberLater(t *testing.T) {
 }
 
 func TestPostgresKeepsNothingOfAFileThatFails(t *testing.T) {
+	t.Parallel()
 	pool := testdb.EmptyPostgres(t)
 	conn, err := pool.Acquire(t.Context())
 	if err != nil {
@@ -75,6 +78,7 @@ func TestPostgresKeepsNothingOfAFileThatFails(t *testing.T) {
 }
 
 func TestClickHouseRunsEachFileOnce(t *testing.T) {
+	t.Parallel()
 	pool := testdb.EmptyClickHouse(t)
 	ran, err := migrate.ClickHouse(t.Context(), pool, contract.ClickHouse)
 	if want := count(t, contract.ClickHouse, "clickhouse"); err != nil || len(ran) != want {
@@ -88,6 +92,7 @@ func TestClickHouseRunsEachFileOnce(t *testing.T) {
 // A kill can come after the last statement of a file, and before ClickHouse knows that the file ran. So each statement runs again, over
 // what it made.
 func TestClickHouseRunsAFileAgain(t *testing.T) {
+	t.Parallel()
 	pool := testdb.ClickHouse(t)
 	if err := chdb.Exec(t.Context(), pool, "TRUNCATE TABLE migration"); err != nil {
 		t.Fatal(err)
@@ -100,6 +105,7 @@ func TestClickHouseRunsAFileAgain(t *testing.T) {
 
 // The question "is there a row with batch >= N?" needs the highest number to survive a merge.
 func TestASummaryKeepsTheHighestBatch(t *testing.T) {
+	t.Parallel()
 	pool := testdb.ClickHouse(t)
 	for _, batch := range []string{"7", "9", "8"} {
 		row := "INSERT INTO site_pair_1m (time, src_site, dst_site, category, initiator, collector, bytes, packets, flows, batch) SELECT '2026-12-26 10:00:00', 101, 102, 104, 1, 1, 100, 10, 1, " + batch

@@ -43,6 +43,7 @@ func worker(t *testing.T, db *pgxpool.Pool, rebuild model.JobFunc) {
 
 // A stop never leaves a day whose records are corrected and whose totals are not.
 func TestAStopLeavesNoDayHalf(t *testing.T) {
+	t.Parallel()
 	for name, x := range map[string]struct {
 		at      string // the question about the hold at which a person stops the job
 		nth     int
@@ -146,6 +147,7 @@ func TestTheAuditCountsEveryTry(t *testing.T) {
 // flo restore stops flo-worker between the records of a day and their totals, and brings a settings database from before the job. The job
 // goes on there: by the older role, or for the totals alone when the older database does not have the interface.
 func TestAnOlderDatabaseEndsTheRebuild(t *testing.T) {
+	t.Parallel()
 	for name, gone := range map[string]bool{"with the older role": false, "without the interface": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

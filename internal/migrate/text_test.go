@@ -12,6 +12,7 @@ import (
 
 // No order depends on the server's language: every text column in an index sorts by its bytes.
 func TestTextInAnIndexHasTheCollationC(t *testing.T) {
+	t.Parallel()
 	pool := testdb.Postgres(t)
 	rows, err := pool.Query(t.Context(), `
 		SELECT i.indexrelid::regclass::text FROM pg_index i
@@ -27,6 +28,7 @@ func TestTextInAnIndexHasTheCollationC(t *testing.T) {
 
 // The lists of words in PostgreSQL are those of the model.
 func TestPostgresHasTheSameWords(t *testing.T) {
+	t.Parallel()
 	pool := testdb.Postgres(t)
 	role := func(i uint8) ([]byte, error) { return model.Role(i).MarshalText() }
 	kind := func(i uint8) ([]byte, error) { return model.SiteKind(i).MarshalText() }

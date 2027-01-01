@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -131,16 +130,10 @@ func TestTheFirstMinute(t *testing.T) {
 func (b *bench) withDemo() (demo.Place, *demoSide) {
 	b.t.Helper()
 	db, flows := testdb.EmptyPostgres(b.t), testdb.EmptyClickHouse(b.t)
-	var name string
-	must(b.t, db.QueryRow(b.t.Context(), "SELECT current_database()").Scan(&name))
-	where := os.Getenv("FLO_TEST_POSTGRES")
-	if where == "" {
-		where = "host=/var/run/postgresql"
-	}
 	p, err := demo.PlaceOf(b.config, false)
 	must(b.t, err)
 	p.Limits.DiskPercent = 99 // the disk of this test may be fuller than that of a server
-	p.Postgres, p.Folder = where+" dbname="+name, b.t.TempDir()+"/demo"
+	p.Postgres, p.Folder = testdb.ReachPostgres(db), b.t.TempDir()+"/demo"
 	p.Flows = testdb.Reach(b.t, flows)
 	d := b.s.demoFirst(b.routes)
 	d.open = func(ctx context.Context) (*demo.World, error) { return demo.Open(ctx, p) }

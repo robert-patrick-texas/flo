@@ -6,6 +6,7 @@ import (
 )
 
 func TestSave(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	const dir, path = "/etc/flo", "/etc/flo/config.toml"
 	const first, second = "[time]\nzone = \"Europe/Berlin\"\n", "[time]\nzone = \"Europe/Paris\"\n"
@@ -33,6 +34,7 @@ func TestSave(t *testing.T) {
 }
 
 func TestUpgradeGivesNewNames(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	const text = "# ours\n[time]\n  timezone = \"Europe/Berlin\"   # Berlin\n\n[node]\ntimezone = 1\n"
 	m.put("/etc/flo/config.toml", "[time]\nzone = \"Europe/Paris\"\n")
@@ -58,6 +60,7 @@ func TestUpgradeGivesNewNames(t *testing.T) {
 
 // Each file is right only when the other one is changed too.
 func TestUpgradeOfTwoFilesAtOnce(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	renames := []Rename{{"retention.old_days", "retention.flow_days"}, {"spool.old_size", "spool.max_size"}}
 	m.put("/etc/flo/config.toml", "[retention]\nold_days = 11\n")
@@ -74,6 +77,7 @@ func TestUpgradeOfTwoFilesAtOnce(t *testing.T) {
 }
 
 func TestRelease(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]string{"1.2.3": "1.2.3", "v1.2.3": "1.2.3", "v0.2.0-rc.1": "0.2.0-rc.1", "0.0.0": "0.0.0", "1.2.3.4": "", "1.x": "", "1.2": "", "": "", "soon": ""} {
 		if got, ok := Release(text); got != want || ok != (want != "") {
 			t.Errorf("%q gives %q, %v", text, got, ok)
@@ -82,6 +86,7 @@ func TestRelease(t *testing.T) {
 }
 
 func TestNewer(t *testing.T) {
+	t.Parallel()
 	order := []string{"", "0.1.0", "0.2.0-rc.1", "0.2.0-rc.2", "0.2.0", "0.10.0", "1.0.0"}
 	for i, a := range order {
 		for j, b := range order {

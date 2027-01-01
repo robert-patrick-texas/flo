@@ -16,6 +16,7 @@ import (
 // Work makes the tables and the first admin, once. After an older copy came back, it raises the numbers and publishes the
 // settings with a version that the collector takes.
 func TestWork(t *testing.T) {
+	t.Parallel()
 	pg, flows := testdb.EmptyPostgres(t), testdb.ClickHouse(t)
 	dir := t.TempDir()
 	var settingsName string
@@ -68,6 +69,7 @@ func TestWork(t *testing.T) {
 
 // The numbers go up in the copy, before it takes the place of the settings database. Nothing is published yet.
 func TestTheNumbersOfTheCopy(t *testing.T) {
+	t.Parallel()
 	pg, flows := testdb.EmptyPostgres(t), testdb.ClickHouse(t)
 	dir := t.TempDir()
 	server := pg.Config().ConnConfig

@@ -7,6 +7,7 @@ import (
 
 // The limit that is reached first counts, whichever option it is. One that is 0 does not exist, and neither does one that no disk could keep.
 func TestTheNearestLimit(t *testing.T) {
+	t.Parallel()
 	const gb = 1 << 30
 	x := space{used: 600 * gb, all: 1000 * gb, records: 300 * gb, summaries: 50 * gb}
 	for name, c := range map[string]struct {
@@ -38,6 +39,7 @@ func TestTheNearestLimit(t *testing.T) {
 // What may go early, by the clock: 7 whole days of the summaries by minutes stay, and two months of those by the hour. Of the records the newest
 // day stays, and what is still to come by the clock.
 func TestWhatMayGo(t *testing.T) {
+	t.Parallel()
 	flow, minutes, hours, pairs := named("flow"), named("host_5m"), named("range_pair_1h"), named(HostPairs)
 	days := []uint32{20261201, 20261218, 20261219, 20261225, 20261226}
 	for name, c := range map[string]struct {

@@ -17,6 +17,7 @@ import (
 
 // One run looks at so many hosts, and asks for fewer. The others wait for the next one.
 func TestNamesOfTooManyHosts(t *testing.T) {
+	t.Parallel()
 	b := newBench(t)
 	_, _, err := b.store.Entries.Create(t.Context(), audit.System, apitypes.RangeEntryInput{Prefix: "2001:db8::/32", Site: "S01", Scope: "private"}, false)
 	must(t, err)

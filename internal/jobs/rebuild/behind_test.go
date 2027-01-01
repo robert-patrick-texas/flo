@@ -69,6 +69,7 @@ var mistakes = map[string]func(*model.Settings) []settings.RoleRebuild{
 // A person says late where a DMZ and a VPN lie, or corrects it, or gives an address range or a role late. After the rebuild every table says
 // what it would say if that had been right from the start.
 func TestARebuildIsAsIfTheSiteHadLainThere(t *testing.T) {
+	t.Parallel()
 	for name, spoil := range mistakes {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -131,6 +132,7 @@ func (b *bench) flow(router uint32, role model.Role, mark model.Mark) model.Flow
 // The router in the DMZ went, moved or changed its role after the records came, or the site got its gateway after them. Whatever is counted
 // again, the packet counts once. Where the site lies behind another gateway now, the packet did not arrive from there, so it does not count.
 func TestThePastOfADMZWithARouter(t *testing.T) {
+	t.Parallel()
 	jobs := map[string]settings.RoleRebuild{"site": {Rebuild: apitypes.Rebuild{Kind: "site", Id: 102}}, "range": {Rebuild: apitypes.Rebuild{Kind: "range", Id: 1001}},
 		"role of the gateway": {Interfaces: []int64{501}, Rebuild: apitypes.Rebuild{Kind: "role"}}, "role in the DMZ": {Interfaces: []int64{502}, Rebuild: apitypes.Rebuild{Kind: "role"}}}
 	live, untold := [2]model.Mark{model.Counted, model.Kept}, [2]model.Mark{model.Kept, model.Counted} // at the gateway, and in the DMZ
@@ -198,6 +200,7 @@ func (w *world) sent(site uint32) string {
 // The interface at the firewall had another role as the flows came, or its router stood at another site in flo. A person corrected that without
 // counting again. Counting the site again then goes by what the settings say now.
 func TestAMistakeAtTheGatewayBefore(t *testing.T) {
+	t.Parallel()
 	for name, spoil := range map[string]func(*model.Settings){
 		"the role router": func(s *model.Settings) { without("dc1-inside-r01", model.RoleRouter)(s) },
 		"no role":         func(s *model.Settings) { without("dc1-inside-r01", model.RoleNotSet)(s) },

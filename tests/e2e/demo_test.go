@@ -45,11 +45,7 @@ func showDemo(t *testing.T) *demoFlo {
 		t.Fatal(err)
 	}
 	f := &demoFlo{dir: t.TempDir(), zone: zone, now: time.Now(), ids: map[string]string{}}
-	where := os.Getenv("FLO_TEST_POSTGRES")
-	if where == "" {
-		where = "host=/var/run/postgresql"
-	}
-	place := demo.Place{Postgres: where + " dbname=" + db.Config().ConnConfig.Database, Folder: filepath.Join(f.dir, "demo"), Zone: zone, Limits: chstore.Keep{DiskPercent: 99},
+	place := demo.Place{Postgres: testdb.ReachPostgres(db), Folder: filepath.Join(f.dir, "demo"), Zone: zone, Limits: chstore.Keep{DiskPercent: 99},
 		Flows: testdb.Reach(t, flows)}
 	if err := demo.Fill(t.Context(), place, demo.Usual(func(line string) { t.Log(line) })); err != nil {
 		t.Fatal(err)

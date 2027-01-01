@@ -13,6 +13,7 @@ import (
 // An installation of before has the users that its own flo setup wrote. The update gives them what this release needs, with the same
 // passwords, and starts nothing.
 func TestTheRightsAfterAnUpdate(t *testing.T) {
+	t.Parallel()
 	m, c := newMachine(t), options(t, "")
 	m.answers["systemctl is-active"] = "inactive"
 	if err := m.FlowRights(t.Context(), c); err != nil || m.Exists(usersFile) || m.Exists("/etc/flo/clickhouse.password") {
@@ -36,6 +37,7 @@ func TestTheRightsAfterAnUpdate(t *testing.T) {
 }
 
 func TestLacksRights(t *testing.T) {
+	t.Parallel()
 	flows := testdb.EmptyClickHouse(t)
 	name := testdb.Reach(t, flows).Database
 	do := func(sql string) {

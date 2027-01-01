@@ -10,6 +10,7 @@ import (
 // Flows 1, 5 and 6 of contract/flows.md with 100, 1,000 and 10,000 bytes: host_5m has two rows for each, and the rule of
 // contract/query.md keeps the one of the near end. S01 is 101, S02 is 102 and DC1 is 201.
 func TestAHostRankingAddsUpToTheTotal(t *testing.T) {
+	t.Parallel()
 	flows := testdb.ClickHouse(t)
 	const insert = `INSERT INTO host_5m (time, site, far_site, host, direction, collector, bytes) VALUES
 		(now(), 101, 201, '198.18.0.10', 2, 1, 100), (now(), 201, 101, '198.18.200.10', 1, 1, 100),

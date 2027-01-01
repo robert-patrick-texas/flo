@@ -102,6 +102,7 @@ func (m *machine) installs() {
 }
 
 func TestASecondRunChangesNothing(t *testing.T) {
+	t.Parallel()
 	m, c := newMachine(t), options(t, "")
 	m.installs()
 	if err := m.Prepare(t.Context(), "/etc/flo", c); err != nil {
@@ -130,6 +131,7 @@ func TestASecondRunChangesNothing(t *testing.T) {
 }
 
 func TestOneKeyOfThePairIsGone(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	m.put("/etc/flo/worker.pub", "public")
 	if err := m.keys(options(t, "")); err == nil || m.Exists("/etc/flo/worker.key") {
@@ -138,6 +140,7 @@ func TestOneKeyOfThePairIsGone(t *testing.T) {
 }
 
 func TestTheRepositoryOfTheSite(t *testing.T) {
+	t.Parallel()
 	const line = "Types: deb\nURIs: https://mirror.example.com/pg\nSuites: resolute-pgdg\n"
 	for name, c := range map[string]struct {
 		path, text string
@@ -164,6 +167,7 @@ func TestTheRepositoryOfTheSite(t *testing.T) {
 }
 
 func TestTheSettingsOfClickHouse(t *testing.T) {
+	t.Parallel()
 	server := clickhouseServer(9100)
 	users := clickhouseUsers(options(t, ""), "secret-one", "secret-two")
 	for name, text := range map[string]string{"config.d": server, "users.d": users} {
@@ -197,6 +201,7 @@ func TestACommandHasNoVariablesOfThePerson(t *testing.T) {
 }
 
 func TestAnErrorSaysWhatTheCommandSaid(t *testing.T) {
+	t.Parallel()
 	h := &Host{Do: func(_ context.Context, c *exec.Cmd) error {
 		_, _ = io.WriteString(c.Stderr, strings.Repeat("a line\n", 50)+"E: no space left\n")
 		return errors.New("exit status 100")
@@ -208,6 +213,7 @@ func TestAnErrorSaysWhatTheCommandSaid(t *testing.T) {
 }
 
 func TestAnotherPortOfPostgres(t *testing.T) {
+	t.Parallel()
 	m := newMachine(t)
 	m.answers["pg_lsclusters"] = "18 main 5432 online\n19 main 5433 online postgres"
 	m.put("/etc/flo/config.toml", "[time]\nzone = \"Europe/Berlin\"\n")
@@ -229,6 +235,7 @@ func TestAnotherPortOfPostgres(t *testing.T) {
 }
 
 func TestTheProcessor(t *testing.T) {
+	t.Parallel()
 	const all = "processor\t: 0\nflags\t\t: fpu avx avx2 bmi1 bmi2 f16c fma movbe\nbugs\t\t: x\n"
 	if missing := LacksV3(all); len(missing) > 0 {
 		t.Errorf("lacks %q", missing)
@@ -242,6 +249,7 @@ func TestTheProcessor(t *testing.T) {
 }
 
 func TestAProxyAmongTheTrustedSources(t *testing.T) {
+	t.Parallel()
 	for text, bad := range map[string]bool{
 		"": false,
 		"trusted_sources = [\"192.0.2.0/24\", \"2001:db8:42::/48\"]": false,
@@ -256,6 +264,7 @@ func TestAProxyAmongTheTrustedSources(t *testing.T) {
 }
 
 func TestPagesThatOthersReachWithoutTLS(t *testing.T) {
+	t.Parallel()
 	for text, open := range map[string]bool{
 		"":                             false,
 		"listen = \"[::1]:8480\"":      false,
@@ -270,7 +279,7 @@ func TestPagesThatOthersReachWithoutTLS(t *testing.T) {
 	}
 }
 
-func TestSetupRepairsAServerWithALittleSpace(t *testing.T) {
+func TestSetupRepairsAServerWithALittleSpace(t *testing.T) { // alone: it changes a variable of the package
 	old := smallestDisk
 	smallestDisk = 1 << 62
 	defer func() { smallestDisk = old }()
@@ -291,6 +300,7 @@ func TestSetupRepairsAServerWithALittleSpace(t *testing.T) {
 }
 
 func TestTheBufferIsNeverLowered(t *testing.T) {
+	t.Parallel()
 	for have, want := range map[string]string{"4194304\n": "134217728", "134217728\n": "134217728", "268435456\n": "268435456"} {
 		m := newMachine(t)
 		m.put(rmemMax, have)
@@ -305,6 +315,7 @@ func TestTheBufferIsNeverLowered(t *testing.T) {
 
 // runuser starts a program of its own. A command that is stopped must take it along: else flo waits for the output of both.
 func TestAStopReachesTheProgramWithin(t *testing.T) {
+	t.Parallel()
 	ctx, stop := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer stop()
 	begin := time.Now()

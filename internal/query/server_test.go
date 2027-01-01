@@ -153,6 +153,7 @@ func ofServer(x *servers.Table, list []talk, id uint32, when model.TimeRange, ke
 // TestAServerByTheTableAndByTheRecords asks each question twice. The records know nothing of what is counted, so both must be the bytes that the
 // transfers hold.
 func TestAServerByTheTableAndByTheRecords(t *testing.T) {
+	t.Parallel()
 	for _, busy := range []bool{false, true} {
 		t.Run(fmt.Sprintf("busy %v", busy), func(t *testing.T) {
 			p, s, x := database(t), settings(), farm(t)

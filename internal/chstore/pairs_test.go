@@ -14,6 +14,7 @@ import (
 // Host pairs have a share of the disk of their own. Over it their oldest days go, also those that still have flow records, but never one of the
 // newest 2. Nothing else goes for it, and no other removal waits for it.
 func TestHostPairsKeepToTheirShare(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	keep, clock := long(), o.Clock.(*model.TestClock)
 	o.Keep = func() Keep { return keep }
@@ -49,6 +50,7 @@ func TestHostPairsKeepToTheirShare(t *testing.T) {
 // A person makes the share smaller because the disk is over a limit. The days of Host pairs that go for it can be enough, so no flow record goes with them:
 // flo measures again at its next look.
 func TestTheShareGoesBeforeALimit(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	keep := long()
 	o.Keep = func() Keep { return keep }
@@ -71,6 +73,7 @@ func TestTheShareGoesBeforeALimit(t *testing.T) {
 // Days of Host pairs go by their age, and later on more days are kept. What comes late for such a day is not all of it, so it goes too: nothing may take it
 // for the first day of the table.
 func TestALateDayOfHostPairsAfterMoreAreKept(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	keep := long()
 	o.Keep = func() Keep { return keep }
@@ -96,6 +99,7 @@ func TestALateDayOfHostPairsAfterMoreAreKept(t *testing.T) {
 
 // Turned off, no day of Host pairs stays, by any clock: also not the one of now, and what comes a little later.
 func TestHostPairsAreTurnedOff(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	keep := long()
 	o.Keep = func() Keep { return keep }
@@ -122,6 +126,7 @@ func TestHostPairsAreTurnedOff(t *testing.T) {
 
 // From when on a table is whole stands beside what went early. It moves on and never back, and a network without any earlier traffic has no such moment.
 func TestATableThatBeginsLater(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	o.Keep = long
 	s := newStore(t, o)

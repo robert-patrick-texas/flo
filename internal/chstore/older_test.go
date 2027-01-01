@@ -9,6 +9,7 @@ import (
 // TestTheDaysThatAnOlderVersionRemoved: they stand in the new list too, once each. An update can fail after the tables have changed, and then
 // the older version goes on for weeks and removes more. So each start of flod looks. The last day of a year ends with the next year.
 func TestTheDaysThatAnOlderVersionRemoved(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	start := func() {
 		t.Helper()

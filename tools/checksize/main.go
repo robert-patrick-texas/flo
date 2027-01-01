@@ -23,7 +23,7 @@ func main() {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() && (d.Name() == "node_modules" || (strings.HasPrefix(d.Name(), ".") && path != ".")) {
+		if d.IsDir() && (d.Name() == "node_modules" || path == "dist" || path == "web" || (strings.HasPrefix(d.Name(), ".") && path != ".")) {
 			return filepath.SkipDir
 		}
 		if d.IsDir() || !strings.HasSuffix(path, ".go") {

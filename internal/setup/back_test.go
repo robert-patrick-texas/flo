@@ -27,6 +27,8 @@ func unpacked(t *testing.T, files map[string]string) (dir string, names map[stri
 	return dir, names
 }
 
+// The tests that call Fit run alone: it takes the port of ClickHouse for a moment to see whether it is free, and two of them would meet.
+
 // The server of the backup had PostgreSQL on another port. flo setup wrote that in its settings, or a person did.
 func TestABackupGetsThePortOfThisServer(t *testing.T) {
 	const usual, other = "19 main 5432 online", "19 main 5433 online"

@@ -40,6 +40,7 @@ func longer(t *testing.T, faults ...flogen.Fault) *flogen.Run {
 // People say late where the interfaces of S06 and S16 are measured, or take it back. A rebuild gives each minute the coverage that flod would have
 // given it with the settings of now, also where the routers have no monitor for what leaves for a time, or at all.
 func TestTheCoverageLiveAndRebuilt(t *testing.T) {
+	t.Parallel()
 	none := func(x *model.Interface) { x.Measured = "" }
 	all := func(x *model.Interface) { x.Measured = model.MeasuredLeaving }
 	silent := func(router string, from, to int64) flogen.Fault {
@@ -120,6 +121,7 @@ func TestAnAnswerWithoutWhatTheInternetSends(t *testing.T) {
 // traffic leaves, and people took that back later. A rebuild of a range that only one of the two records of a packet has counts the packet once all
 // the same, whatever the settings say of the interface that has the index now.
 func TestAnIndexOfTwoInterfaces(t *testing.T) {
+	t.Parallel()
 	for name, since := range map[string]string{"which is measured as traffic arrives": "", "which is measured where it leaves": model.MeasuredLeaving} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

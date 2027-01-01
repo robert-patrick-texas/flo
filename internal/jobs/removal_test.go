@@ -23,6 +23,7 @@ func oneDay(back int, summaries ...apitypes.SummaryGone) chstore.Removed {
 
 // The result says what went, of all tries together that came to their own end, and one that a person stops says how far it came.
 func TestARemovalOfFlowRecords(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	hours := apitypes.SummaryGone{Table: "Ranges by the hour", Before: midnight.AddDate(0, 0, -19)}
 	for name, x := range map[string]struct {

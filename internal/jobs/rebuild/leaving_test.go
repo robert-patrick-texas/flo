@@ -21,6 +21,7 @@ import (
 // it. After one rebuild of any kind, also of one range that only one of the two records of a packet has, every record has the mark that a new one
 // would get. So each packet counts once where the router made the record that the settings of now ask for, and else not at all.
 func TestAnyRebuildSettlesTheMeasuring(t *testing.T) {
+	t.Parallel()
 	for seed := range seeds(12) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
@@ -81,6 +82,7 @@ func (h *history) countsAsMeasured(now *model.Settings) {
 // What the routers of a site measured, and what the settings say of it, by the coverage: both ends of the LANs, and then the settings say so; or
 // the other way round. A rebuild gives each minute what flod would have said with the settings of now.
 func TestTheCoverageOfAMeasuringThatWasSaidLate(t *testing.T) {
+	t.Parallel()
 	for name, x := range map[string]struct {
 		leaving, says bool // the records that the line has, and what the settings say now
 		want          uint64
@@ -163,6 +165,7 @@ func remeasured(right, wrong *model.Settings, code string, kind apitypes.Rebuild
 // A person says late, or wrongly, where an interface is measured. After a rebuild of the role of one interface of each site, or of a range that
 // only one of the two records of a packet has, every table says what it would say if that had been right from the start.
 func TestARebuildIsAsIfTheMeasuringHadBeenRight(t *testing.T) {
+	t.Parallel()
 	const line, lan = "To the Internet", "Users"
 	for name, x := range map[string]struct {
 		spoil func(*model.Interface)

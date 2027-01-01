@@ -100,6 +100,7 @@ func (h *history) rebuilt(s *model.Settings, kind apitypes.RebuildKind, id int64
 // role gives each record that it touches what a new record would get, and leaves the others. After one of all routers each packet counts once
 // at most, and one of a site behind a firewall as often as it arrived from there.
 func TestARandomPastIsCountedOnce(t *testing.T) {
+	t.Parallel()
 	for seed := range seeds(12) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()

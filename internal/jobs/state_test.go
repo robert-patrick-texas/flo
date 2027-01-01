@@ -13,6 +13,7 @@ import (
 // TestWhatMendsACorrection: a good correction takes the warning about a failed one away only when it did all that the failed one would have
 // done. The interfaces 101 and 102 are of one router, 201 of another one at the same site, and nobody knows 999.
 func TestWhatMendsACorrection(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	_, err := db.Exec(t.Context(), `INSERT INTO site (id, code, name) OVERRIDING SYSTEM VALUE VALUES (1, 'S01', 'S01');
 		INSERT INTO router (id, name, address, site_id, state) OVERRIDING SYSTEM VALUE VALUES (1, 's01-wan-r01', '192.0.2.1', 1, 'accepted'), (2, 's01-wan-r02', '192.0.2.2', 1, 'accepted');
@@ -67,6 +68,7 @@ func TestWhatMendsACorrection(t *testing.T) {
 
 // TestTheStatusLooksInterfacesUp by their key: a person waits for this, and each failed correction would read all of them.
 func TestTheStatusLooksInterfacesUp(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	_, err := db.Exec(t.Context(), `INSERT INTO site (id, code, name) OVERRIDING SYSTEM VALUE VALUES (1, 'S01', 'S01');
 		INSERT INTO router (id, name, address, site_id, state) OVERRIDING SYSTEM VALUE SELECT r, 'r' || r, '198.18.0.0'::inet + r, 1, 'accepted' FROM generate_series(1, 2000) r;
@@ -86,6 +88,7 @@ func TestTheStatusLooksInterfacesUp(t *testing.T) {
 // TestTheWarningSaysWhichCorrection has to run again: the end is never before that of the job, or the new one would mend nothing. Everybody
 // reads this, and what a person typed as the reason is for the audit alone.
 func TestTheWarningSaysWhichCorrection(t *testing.T) {
+	t.Parallel()
 	db := testdb.Postgres(t)
 	for _, x := range []struct{ input, says string }{
 		{`{"kind": "role", "interfaces": [101, 201], "from": "2026-12-14T10:00:00Z", "to": "2026-12-14T11:00:37.25Z", "reason": "New interface numbers on s01-wan-r01"}`,

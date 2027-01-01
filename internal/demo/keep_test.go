@@ -31,6 +31,7 @@ func shownIs(is bool) func(context.Context) (bool, error) {
 // TestABatchEndsAsItBegan: flo-worker stops with the records of a batch stored and a summary not, and somebody changes a definition before it
 // is back. The summaries still say what the records say.
 func TestABatchEndsAsItBegan(t *testing.T) {
+	t.Parallel()
 	p := place(t)
 	small := oneDay(t)
 	small.Rate = 4
@@ -66,6 +67,7 @@ func TestABatchEndsAsItBegan(t *testing.T) {
 
 // TestTheDemoComesBackAfterAMonth: the demo makes only as many days as it began with, up to now. The hours before them would be thrown away at once.
 func TestTheDemoComesBackAfterAMonth(t *testing.T) {
+	t.Parallel()
 	p := place(t)
 	small := oneDay(t)
 	small.Rate = 1
@@ -85,6 +87,7 @@ func TestTheDemoComesBackAfterAMonth(t *testing.T) {
 // TestNoJobOfTheDemoWaits: the searches for earlier contacts have ended when people see the demo, and what a change asks for is done with the
 // traffic of the next minute.
 func TestNoJobOfTheDemoWaits(t *testing.T) {
+	t.Parallel()
 	p := place(t)
 	small := oneDay(t)
 	small.Rate = 1
@@ -148,6 +151,7 @@ func noSpace(t *testing.T, err error) {
 
 // TestTheDemoLeavesTheDiskToRealFlows: it begins only where there is space, and a demo that could not be made leaves nothing.
 func TestTheDemoLeavesTheDiskToRealFlows(t *testing.T) {
+	t.Parallel()
 	p := place(t)
 	full, small := p, oneDay(t)
 	full.Limits.DiskPercent, small.Rate = 1, 1

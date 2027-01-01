@@ -102,6 +102,7 @@ var questions = []question{
 // TestPT12Questions is PT-12. Each question of docs/design/requirements.md has an answer on the demo network, and flo prints the same numbers as
 // the page has.
 func TestPT12Questions(t *testing.T) {
+	t.Parallel()
 	page, err := os.ReadFile("../../docs/design/requirements.md")
 	if err != nil {
 		t.Fatal(err)

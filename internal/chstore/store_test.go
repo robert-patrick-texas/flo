@@ -31,6 +31,7 @@ func batch(number uint64, n int, at time.Time) *spool.Batch {
 }
 
 func TestSummariesEqualTheRecords(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	s := newStore(t, o)
 	var all []model.Flow
@@ -52,6 +53,7 @@ func TestSummariesEqualTheRecords(t *testing.T) {
 
 // The writer is killed after each number of inserts, and another one goes on with the same batch.
 func TestAKillAfterEachInsert(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	var all []model.Flow
 	steps := 1
@@ -95,6 +97,7 @@ func TestAKillAfterEachInsert(t *testing.T) {
 // An insert makes one part, also with the largest batch that the options allow, where each flow has hosts of its own. So
 // it is stored whole or not at all. A block of the server has 1,048,449 rows: host_5m gets more in one insert.
 func TestAnInsertIsOnePart(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	s := newStore(t, o)
 	flows := madeup.Flows(1, 250_000, ten)
@@ -132,6 +135,7 @@ func TestAnInsertIsOnePart(t *testing.T) {
 
 // The spool counts a batch as stored when the server answers. So the server must have it on disk by then.
 func TestEveryTableOfABatchIsFlushed(t *testing.T) {
+	t.Parallel()
 	db, _ := database(t)
 	names := []string{"router_1m", "coverage_1m", "collector_1m", "sender_1m", "router_state", "router_event", "router_interface"}
 	for _, t := range tables {
@@ -146,6 +150,7 @@ func TestEveryTableOfABatchIsFlushed(t *testing.T) {
 }
 
 func TestHighestAndHas(t *testing.T) {
+	t.Parallel()
 	_, o := database(t)
 	s := newStore(t, o)
 	ctx := t.Context()
@@ -175,6 +180,7 @@ func TestHighestAndHas(t *testing.T) {
 
 // Two collectors number their batches each for itself, and write to one database.
 func TestTwoCollectors(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	s := newStore(t, o)
 	var all []model.Flow
@@ -194,6 +200,7 @@ func TestTwoCollectors(t *testing.T) {
 
 // R-11: four times, and every other field, arrive as they were.
 func TestARecordKeepsItsFields(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	b := batch(1, 1, ten)
 	f := &b.Flows[0]
@@ -218,6 +225,7 @@ func TestARecordKeepsItsFields(t *testing.T) {
 
 // A minute that is sent again replaces itself, and of two rows in one batch the later one stays.
 func TestAMeasureReplacesItself(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	s := newStore(t, o)
 	minute := func(reporting bool, share float32) model.Health {
@@ -249,6 +257,7 @@ func TestAMeasureReplacesItself(t *testing.T) {
 }
 
 func TestCounters(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	seven := uint64(7)
 	c := []model.InterfaceCounters{{Time: ten.Unix(), Router: 100, Index: 3, Seconds: 300, InBytes: &seven, Source: "snmp"}}
@@ -268,6 +277,7 @@ func TestCounters(t *testing.T) {
 
 // The measures of a batch have a name too, so that Begin finds an insert whose answer was lost.
 func TestEveryInsertHasAName(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	b := batch(1, 1_000, ten)
 	b.Health = []model.Health{health(0)}
@@ -286,6 +296,7 @@ func TestEveryInsertHasAName(t *testing.T) {
 
 // flo-worker wrote the coverage of a minute again. A replay must not put the old one back.
 func TestAReplayLeavesCorrectedCoverage(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	so := spoolOptions(t.TempDir(), newStore(t, o))
 	s, err := spool.Open(t.Context(), so)
@@ -331,6 +342,7 @@ func TestAReplayLeavesCorrectedCoverage(t *testing.T) {
 
 // The settings change between two tries. The lists of providers are in the batch, so every table gets the same ones.
 func TestAProviderThatGoes(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	settings := providers()
 	db2 := &dies{Store: newStore(t, o), after: "outside_5m"}

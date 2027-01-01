@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -217,6 +218,7 @@ func putPieces(t testing.TB, s *Store, lists ...[]Piece) {
 // flod never sent anything to the tables that flo-worker fills. It must not wait for a batch there, and not send one again for it. But a new number is above what
 // is counted.
 func TestFlodDoesNotWaitForTheCounts(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	s := newStore(t, o)
 	b := batch(7, 1_000, ten)
@@ -244,4 +246,26 @@ func TestFlodDoesNotWaitForTheCounts(t *testing.T) {
 	if n, err := s.Highest(t.Context(), 1, 1); n != 11 || err != nil {
 		t.Errorf("the highest number is %d, want 11 (%v)", n, err)
 	}
+}
+
+// everything gives the partitions of each table of the flow database.
+func everything(t *testing.T, db *chpool.Pool) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for _, x := range append(slices.Clone(tables), table{name: "collector_1m"}, table{name: "coverage_1m"}, table{name: "router_1m"}) {
+		out[x.name] = partitionsOf(t, db, x.name)
+	}
+	return out
+}
+
+// gone names what one step took: "table partition".
+func gone(before, after map[string]string) (out []string) {
+	for _, table := range slices.Sorted(maps.Keys(before)) {
+		for _, p := range strings.Fields(before[table]) {
+			if !strings.Contains(after[table], p) {
+				out = append(out, table+" "+p)
+			}
+		}
+	}
+	return out
 }

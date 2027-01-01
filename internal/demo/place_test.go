@@ -26,6 +26,7 @@ func placeWith(t *testing.T, connection string) (Place, error) {
 
 // TestTheDemoHasASettingsDatabaseOfItsOwn: in whatever form the options name the real one, the demo never gets it.
 func TestTheDemoHasASettingsDatabaseOfItsOwn(t *testing.T) {
+	t.Parallel()
 	for _, connection := range []string{
 		"host=/var/run/postgresql dbname=flo",
 		"host=/var/run/postgresql database=flo",
@@ -59,6 +60,7 @@ func refused(err error, about string) bool {
 
 // TestFillLeavesOtherSettingsAlone: only an empty database becomes a demo.
 func TestFillLeavesOtherSettingsAlone(t *testing.T) {
+	t.Parallel()
 	p, db := place(t), testdb.Postgres(t)
 	p.Postgres = settings.InDatabase(p.Postgres, nameOf(db))
 	if err := Fill(t.Context(), p, oneDay(t)); err == nil || !strings.Contains(err.Error(), "not empty") {
@@ -77,6 +79,7 @@ func numberOf(t *testing.T, db *pgxpool.Pool, sql string) (n int64) {
 
 // TestTheDemoKnowsThePeople: the copy has everybody as they are now, also when a sign-in name went from one person to another.
 func TestTheDemoKnowsThePeople(t *testing.T) {
+	t.Parallel()
 	real, copied := testdb.Postgres(t), testdb.Postgres(t)
 	w := &World{DB: copied, State: State{Full: true, Begin: now}}
 	must(t, w.State.write(t.Context(), copied))

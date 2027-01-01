@@ -19,6 +19,7 @@ const clockAhead = "case-clock-ahead"
 // TestPT02HardCases is PT-02. Each hard case and each usual flow has the right total. Where the scenario takes something
 // away on purpose, the total is lower by exactly that, and the answer says that it is not complete.
 func TestPT02HardCases(t *testing.T) {
+	t.Parallel()
 	for _, pattern := range []string{"case-*", "flow-*"} {
 		files, err := filepath.Glob(filepath.Join(scenarios, pattern+".toml"))
 		if err != nil || len(files) == 0 {

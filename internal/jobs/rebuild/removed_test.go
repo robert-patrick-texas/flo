@@ -21,6 +21,7 @@ func (w *world) kept() string {
 // A person removed December, records and summaries. A correction of the time around the end of the year then fills nothing of December again. And the
 // first hour of January keeps what the records of December gave it: they are gone, and so are the hours that would say so.
 func TestARebuildAfterARemoval(t *testing.T) {
+	t.Parallel()
 	for _, when := range []string{"before", "during", "too old"} { // too old: the records had gone by their age before
 		during, days := when == "during", map[bool]int{true: 0, false: 1}[when == "too old"]
 		t.Run(when, func(t *testing.T) {

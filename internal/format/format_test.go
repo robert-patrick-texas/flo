@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
@@ -63,6 +64,7 @@ func TestTheNumbersOfThePage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_ = os.Getenv("FLO_TEST_NOW") // never from Go's cache: see the Makefile
 	c := exec.CommandContext(t.Context(), node, "--input-type=module", "-e", `import { percent, words } from './format.ts';
 		let text = ''; for await (const part of process.stdin) text += part;
 		const { values, shares } = JSON.parse(text);

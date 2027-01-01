@@ -17,6 +17,7 @@ import (
 
 func build(t *testing.T) (bin string) {
 	t.Helper()
+	_ = os.Getenv("FLO_TEST_NOW") // never from Go's cache: see the Makefile
 	bin = t.TempDir()
 	if out, err := exec.CommandContext(t.Context(), "go", "build", "-o", bin, "../cmd/...").CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)

@@ -22,6 +22,7 @@ const eachPut = 500
 // TestWriterProcess is not a test. TestKills starts this program again with it: it puts flows into a spool and stores
 // them until it is killed. The file "puts" says which Put began and which one ended.
 func TestWriterProcess(t *testing.T) {
+	t.Parallel()
 	dir := os.Getenv("FLO_TEST_WRITER")
 	if dir == "" {
 		t.Skip("only TestKills starts this")
@@ -78,6 +79,7 @@ func began(t *testing.T, file string) map[uint32]bool {
 // one that was cut off is stored whole or not at all, and every row of every summary equals the records.
 // FLO_TEST_KILLS sets how many kills: 10 without it.
 func TestKills(t *testing.T) {
+	t.Parallel()
 	db, o := database(t)
 	kills, dir := 10, t.TempDir()
 	if n, err := strconv.Atoi(os.Getenv("FLO_TEST_KILLS")); err == nil {

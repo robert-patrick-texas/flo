@@ -61,6 +61,7 @@ func (h *history) passed(s *model.Settings, bytes uint64, from, to byte, steps .
 // Somebody changed the settings of one data center or branch and counted nothing again. A packet passed two sites, over the WAN, so no next hop ties them together. A
 // rebuild at another router then takes both along, or none. With one of them the packet counts nowhere, or twice.
 func TestACorrectionThatNobodyCounted(t *testing.T) {
+	t.Parallel()
 	for name, x := range map[string]struct {
 		from, to byte
 		steps    []step

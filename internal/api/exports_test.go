@@ -148,11 +148,13 @@ func TestTheLimitsOfExports(t *testing.T) {
 func TestAnExportOnAFullDisk(t *testing.T) {
 	b := newBench(t)
 	b.s.exports.busy.Store(exportsAtOnce) // so it does not begin
+	b.s.exports.wake <- struct{}{}        // waits until the look is over that began before that line
 	x := made[apitypes.Export](b, b.reader, "POST", "/exports", flowsOfADay)
 	job := int64(b.count("SELECT id FROM job WHERE kind = 'export'"))
 	b.s.exports.mu.Lock()
 	b.s.exports.mine[job] = true // else the look of flo, which the new export woke, takes it for one that nobody works on
 	b.s.exports.mu.Unlock()
+	b.s.exports.wake <- struct{}{} // and here too
 	b.count("UPDATE job SET state = 'running' WHERE id = $1 RETURNING id", job)
 	must(t, b.s.exports.end(t.Context(), &exportJob{id: x.Id, job: job, name: x.FileName}, 0, 0, &fs.PathError{Op: "write", Path: "export-1.csv", Err: syscall.ENOSPC}))
 	if x = made[apitypes.Export](b, b.reader, "GET", "/exports/"+text(x.Id), nil); x.State != "failed" || !strings.Contains(x.Error, "The disk for exports has no space left.") {

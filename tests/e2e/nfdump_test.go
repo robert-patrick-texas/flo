@@ -28,6 +28,7 @@ type amount struct {
 // and bytes. FLO_CAPTURE names another file, such as one of a real router: it is only read, and nothing of it is printed
 // but the sums.
 func TestPT11Nfdump(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	file, sent := os.Getenv("FLO_CAPTURE"), amount{}
 	if file == "" {

@@ -16,6 +16,7 @@ import (
 // A record from before the column leaving says what its mark and its amounts say: each one with the mark extra left the router, but one that
 // no router can have seen. That holds when it is read, and when its part is joined with a newer one.
 func TestTheRecordsOfBeforeSayWhetherTheyLeft(t *testing.T) {
+	t.Parallel()
 	const file = "clickhouse/0502_leaving.sql"
 	pool, before := testdb.EmptyClickHouse(t), fstest.MapFS{}
 	testdb.Must(t, fs.WalkDir(contract.ClickHouse, "clickhouse", func(path string, d fs.DirEntry, err error) error {

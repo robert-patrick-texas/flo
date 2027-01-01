@@ -5,6 +5,7 @@
 #
 #   KEEP=1   leaves the containers, to look into them. "docker rm -f" removes one by its name
 #   FLO_SKIP_WEB=1   builds the packages without building the web pages again
+#   FLO_TEST_PACKAGES=DIR   takes the two packages that packages.sh made there, and builds none
 #   FLO_TEST_IMAGE=NAME   takes this image of the test server, and builds none. GitHub makes one each night
 set -euo pipefail
 
@@ -28,11 +29,7 @@ clean() {
 trap clean EXIT
 mkdir -p "$work"
 
-# The release of now, and a later one that is the same but for its number.
-"$root/packaging/build-deb.sh" "$work" >/dev/null
-mv "$work"/flo_*_amd64.deb "$work/flo.deb"
-FLO_SKIP_WEB=1 VERSION_OVERRIDE=99.0.0 "$root/packaging/build-deb.sh" "$work" >/dev/null
-mv "$work/flo_99.0.0_amd64.deb" "$work/flo-later.deb"
+if [ -n "${FLO_TEST_PACKAGES:-}" ]; then cp "$FLO_TEST_PACKAGES"/*.deb "$work/"; else "$here/packages.sh" "$work"; fi
 # The shared tag is the cache of the next build. This run uses a tag of its own, which no other run moves.
 if [ -n "${FLO_TEST_IMAGE:-}" ]; then
     docker tag "$FLO_TEST_IMAGE" "$image:run-$run"

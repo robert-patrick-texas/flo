@@ -15,6 +15,7 @@ import (
 // TestTheTunnelsOfTheDemo: outside, each packet of VPN East is larger by its headers, and nothing else is there. The page shows no more than what the story
 // has wrong: VPN West misses a gateway, and people of the zero trust service also come in where flo does not count them.
 func TestTheTunnelsOfTheDemo(t *testing.T) {
+	t.Parallel()
 	_, w := filled(t)
 	must(t, w.Flows.Do(t.Context(), ch.Query{Body: fmt.Sprintf("INSERT INTO counted SELECT * REPLACE (toDateTime(%d, 'UTC') AS until, version + 1 AS version) FROM counted FINAL WHERE what = 'tunnels'", now.Unix())}))
 	page := tunnels.Page{Questions: w.Questions(settingsOf(t)), Settings: w.Store}

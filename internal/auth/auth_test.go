@@ -27,9 +27,6 @@ var (
 	root  = audit.Actor{Viewer: Root}
 )
 
-// benches is how many tests work at the same time: the server allows 100 connections to all projects.
-var benches = make(chan struct{}, 4)
-
 type bench struct {
 	*Auth
 	t     *testing.T
@@ -41,8 +38,6 @@ type bench struct {
 func newBench(t *testing.T) *bench {
 	t.Helper()
 	t.Parallel()
-	benches <- struct{}{}
-	t.Cleanup(func() { <-benches })
 	db := testdb.Postgres(t)
 	b := &bench{t: t, clock: new(model.TestClock), store: settings.New(db, settings.Options{Directory: t.TempDir()})}
 	b.clock.Set(time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC))
