@@ -35,7 +35,8 @@ type measured struct {
 	Extra, Unmetered        bool
 	Leaves                  bool  // the settings ask for records of what leaves it, by one of its interfaces
 	Undirected              bool  // and its records do not say which direction they are of
-	Quiet, QuietFrom        int64 // the minutes in which it sent nothing, and the first of them
+	Quiet                   int64 // the minutes in which it sent nothing
+	QuietFrom, QuietTo      int64 // the first of them, and the last one
 	BadTime, Copies         float64
 	// When each fault was seen first in the period. 0: not at all.
 	LostFrom, SampledFrom, ExtraFrom, UnmeteredFrom, ClockFrom, BadFrom, CopiesFrom int64
@@ -53,7 +54,7 @@ func (s *Server) measures(ctx context.Context, v model.Viewer, routers []uint32,
 	rows, err := query.Rows[measured](ctx, s.Questions, v, `SELECT router AS Router, toUnixTimestamp(maxIf(time, packets > 0)) AS Last, toBool(argMax(reporting, time)) AS Reporting, toUnixTimestamp(max(time)) AS Seen,
 		coalesce(avgIf(records, time >= `+five+`), 0) / 60 AS Now, coalesce(avg(records), 0) / 60 AS Average, min(records) / 60 AS Low, max(peak) / 10 AS Peak, toUnixTimestamp(argMax(time, peak)) AS PeakTime,
 		coalesce(sumIf(lost, time >= `+hour+`) / nullIf(sumIf(records + lost, time >= `+hour+`), 0), 0) AS Lost, coalesce(sum(lost) / nullIf(sum(records + lost), 0), 0) AS LostAll,
-		argMax(clock, time) AS ClockMs, argMax(sampling, time) AS Sampling, toBool(max(extra) > 0) AS Extra, toBool(max(unmetered)) AS Unmetered, sum(bad_time) AS BadTime, sum(copies) AS Copies, countIf(NOT reporting) AS Quiet, toUnixTimestamp(minIf(time, NOT reporting)) AS QuietFrom,
+		argMax(clock, time) AS ClockMs, argMax(sampling, time) AS Sampling, toBool(max(extra) > 0) AS Extra, toBool(max(unmetered)) AS Unmetered, sum(bad_time) AS BadTime, sum(copies) AS Copies, countIf(NOT reporting) AS Quiet, toUnixTimestamp(minIf(time, NOT reporting)) AS QuietFrom, toUnixTimestamp(maxIf(time, NOT reporting)) AS QuietTo,
 		toUnixTimestamp(minIf(time, lost > 0)) AS LostFrom, toUnixTimestamp(minIf(time, sampling > 1)) AS SampledFrom, toUnixTimestamp(minIf(time, extra > 0)) AS ExtraFrom, toUnixTimestamp(minIf(time, unmetered)) AS UnmeteredFrom,
 		toUnixTimestamp(minIf(time, abs(clock) > `+a.Number(clockOff.Milliseconds())+`)) AS ClockFrom, toUnixTimestamp(minIf(time, bad_time > 0)) AS BadFrom, toUnixTimestamp(minIf(time, copies > 0)) AS CopiesFrom
 		FROM (SELECT router, time, max(reporting) AS reporting, sum(packets) AS packets, sum(records) AS records, sum(`+lost+`) AS lost, sum(peak_10s) AS peak, argMax(clock_ms, abs(clock_ms)) AS clock,
@@ -80,7 +81,7 @@ func (s *Server) directions(ctx context.Context, v model.Viewer, of map[uint32]*
 	if len(asked) == 0 {
 		return nil
 	}
-	rows, err := query.Rows[struct{ Router uint32 }](ctx, s.Questions, v, "SELECT DISTINCT router AS Router FROM router_state FINAL WHERE JSONExtractBool(state, 'undirected') AND router IN "+a.Numbers(asked), a)
+	rows, err := query.Rows[struct{ Router uint32 }](ctx, s.Questions, v, "SELECT DISTINCT router AS Router FROM "+query.RouterStates+" WHERE live AND JSONExtractBool(state, 'undirected') AND router IN "+a.Numbers(asked), a)
 	for _, x := range rows {
 		of[x.Router].Undirected = true
 	}

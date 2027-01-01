@@ -115,6 +115,7 @@
 {/snippet}
 
 <Title title="Routers" lead="flo keeps flows only from the routers in this list.">
+	<a class="control" href={rooted('/admin/first-week')}>First week</a>
 	<button class="control" onclick={() => (adding = true)}>Add a router</button>
 </Title>
 <div class="senders"><Senders /></div>

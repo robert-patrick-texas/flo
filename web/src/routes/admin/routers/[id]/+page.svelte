@@ -6,6 +6,7 @@
 	import { useGet } from '#lib/ask/ask.ts';
 	import Badge from '#lib/admin/Badge.svelte';
 	import { Change } from '#lib/admin/change.svelte.ts';
+	import InterfaceAsked from '#lib/admin/InterfaceAsked.svelte';
 	import InterfaceList from '#lib/admin/InterfaceList.svelte';
 	import { numbered } from '#lib/admin/lists.ts';
 	import Remove from '#lib/admin/Remove.svelte';
@@ -78,6 +79,7 @@
 		{#if r.discover_error}<span class="bad">▲ {r.discover_error}</span>{/if}
 		{#if change.rest}<span class="bad" role="alert">▲ {change.rest}</span>{/if}
 		<a href={rooted(`/routers/${r.id}`)}>Its traffic</a>
+		<a href={rooted(`/admin/first-week?show=all&router=${r.id}`)}>Its checks</a>
 	</p>
 	<Tiles {tiles} />
 	<div class="grid">
@@ -95,6 +97,7 @@
 				/>{/snippet}
 		</Panel>
 	</div>
+	<InterfaceAsked router={id} />
 	<InterfaceList router={id} />
 	{#if open === 'change'}<RouterForm router={r} onclose={() => (open = null)} />{/if}
 	{#if open === 'delete'}<Remove

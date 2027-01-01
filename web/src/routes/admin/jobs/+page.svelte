@@ -14,6 +14,7 @@
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import type { Col } from '#lib/table/DataTable.svelte';
 	import { at } from '#lib/time.ts';
+	import { DOES } from './kinds.ts';
 
 	type Row = Schema['Job'];
 	type Kind = Schema['JobKind'];
@@ -57,12 +58,7 @@
 		{ id: 'do', name: 'Do', cell: act }
 	];
 	const kindCols: Col<Kind>[] = [
-		{
-			id: 'kind',
-			name: 'Kind',
-			text: (k) => k.kind,
-			href: (k) => focus.href('/admin/jobs', { ...focus.options(), kind: k.kind })
-		},
+		{ id: 'kind', name: 'Kind', cell: does },
 		{ id: 'runs', name: 'Runs', text: (k) => count(k.runs), right: true },
 		{ id: 'failed', name: 'Failed', text: (k) => count(k.failed), right: true },
 		{
@@ -85,6 +81,10 @@
 			</span>{:else}{part}{/if}{/each}
 	<small class="second">{r.kind}{r.by ? `, by ${r.by}` : ''}</small>
 	{#if r.error}<small class="second bad">▲ {r.error}</small>{/if}
+{/snippet}
+{#snippet does(k: Kind)}
+	<a href={focus.href('/admin/jobs', { ...focus.options(), kind: k.kind })}>{k.kind}</a>
+	<small class="second">{DOES[k.kind]}</small>
 {/snippet}
 {#snippet state(r: Row)}
 	<Badge tone={STATE[r.state].tone} text={STATE[r.state].name} />

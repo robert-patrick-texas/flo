@@ -194,8 +194,11 @@ func roleNumber(word string) uint8 {
 
 // otherwise says how many stored records a rebuild until a time would count in another way after a change of roles.
 func (s *Server) otherwise(c *call, e *apitypes.Effect, in apitypes.RoleChange, to time.Time) {
-	a, parts := &query.Args{}, []string{}
-	for _, x := range s.Settings.Current().Interfaces {
+	a, now := &query.Args{}, *s.Settings.Current()
+	now.Interfaces = slices.Clone(now.Interfaces)
+	var list []*model.Interface
+	for i := range now.Interfaces {
+		x := &now.Interfaces[i]
 		if !slices.Contains(in.Interfaces, int64(x.ID)) || len(x.Indexes) == 0 {
 			continue
 		}
@@ -205,12 +208,18 @@ func (s *Server) otherwise(c *call, e *apitypes.Effect, in apitypes.RoleChange, 
 		if in.Measured != "" {
 			x.Measured = string(in.Measured)
 		}
-		parts = append(parts, counting.Otherwise(&x))
+		if in.OnlySites != nil {
+			x.Only = nil
+			for _, id := range in.OnlySites {
+				x.Only = append(x.Only, uint32(id))
+			}
+		}
+		list = append(list, x)
 	}
-	if len(parts) == 0 {
+	if len(list) == 0 {
 		return
 	}
-	rows, err := query.Rows[struct{ N int64 }](c.ctx(), s.Questions, c.who.Viewer, "SELECT count() AS N FROM flow WHERE time >= "+a.Moment(in.RebuildFrom)+" AND time < "+a.Moment(to)+" AND ("+strings.Join(parts, " OR ")+")", a)
+	rows, err := query.Rows[struct{ N int64 }](c.ctx(), s.Questions, c.who.Viewer, "SELECT count() AS N FROM flow WHERE time >= "+a.Moment(in.RebuildFrom)+" AND time < "+a.Moment(to)+" AND "+counting.New(&now).Otherwise(list...), a)
 	if err != nil || len(rows) != 1 {
 		s.figures.failed(err)
 		e.Warnings = append(e.Warnings, "How many stored records change is not known now.")

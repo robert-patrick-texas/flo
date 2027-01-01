@@ -21,7 +21,7 @@ func newRouters(a *App) *cobra.Command {
 		Short: "Routers that send flows, and how well they do",
 		Long:  "List the routers, see what each one sends, and accept a new one. To add many, use flo import routers.",
 	}
-	c.AddCommand(routersList(a), routersHealth(a), routersFaults(a), routersReport(a), routersEvents(a), routersInterfaces(a), routersBalance(a), routersAccept(a), routersIgnore(a), routersDiscover(a))
+	c.AddCommand(routersList(a), routersHealth(a), routersCheck(a), routersFaults(a), routersReport(a), routersEvents(a), routersInterfaces(a), routersBalance(a), routersAccept(a), routersIgnore(a), routersDiscover(a))
 	return c
 }
 
