@@ -60,6 +60,8 @@
 		return { whole: all, newest: Math.max(...at) - SETTLED };
 	});
 	const now = $derived(focus.view.part ?? all);
+	/** The period that can get longer or shorter. null: nobody knows yet how far. */
+	const set = $derived(windows && now);
 	const later = $derived(now !== null && windows !== null && canLater(now, windows));
 	const started = $derived(focus.picked('initiator')[0] ?? '');
 	const move = (by: 'earlier' | 'later' | 'in' | 'out') => (): void => {
@@ -116,23 +118,22 @@
 		</div>
 		<div class="when"><PeriodPicker {now} /></div>
 		<div class="seg move" role="group" aria-label="Move in time">
-			<button aria-disabled={!windows} onclick={move('earlier')}>
+			<button aria-disabled={!windows} onclick={move('earlier')} data-tip="Earlier">
 				<Icon name="left" size={15} /><span class="sr-only">Earlier</span>
 			</button>
-			<button aria-disabled={!windows || !now || !canOut(now)} onclick={move('out')}>
+			<button aria-disabled={!set || !canOut(set)} onclick={move('out')} data-tip="Zoom out">
 				<span aria-hidden="true">−</span><span class="sr-only">Zoom out</span>
 			</button>
-			<button aria-disabled={!windows || !now || !canIn(now)} onclick={move('in')}>
+			<button aria-disabled={!set || !canIn(set)} onclick={move('in')} data-tip="Zoom in">
 				<span aria-hidden="true">+</span><span class="sr-only">Zoom in</span>
 			</button>
-			<button aria-disabled={!later} onclick={later ? move('later') : undefined}>
+			<button aria-disabled={!later} onclick={later ? move('later') : undefined} data-tip="Later">
 				<Icon name="right" size={15} /><span class="sr-only">Later</span>
 			</button>
 		</div>
 		<span class="time">
 			{now ? period(now.from, now.to) : ''}{#if focus.view.part}&nbsp;<button
 					class="icon-button"
-					title="Whole period"
 					onclick={() => focus.zoom(null)}
 				>
 					<span aria-hidden="true">×</span><span class="sr-only">Whole period</span>

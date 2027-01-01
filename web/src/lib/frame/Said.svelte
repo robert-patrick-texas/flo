@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** Instead of a chart: that nothing matches, that it failed, or that the role is not enough. */
+	import type { Snippet } from 'svelte';
 	import type { Trouble } from './states.ts';
 	interface Props {
 		trouble?: Trouble | undefined;
@@ -7,8 +8,10 @@
 		nothing?: string;
 		height?: number | undefined;
 		again?: () => void;
+		/** Below `nothing`, such as a link. */
+		children?: Snippet;
 	}
-	let { trouble, nothing, height, again }: Props = $props();
+	let { trouble, nothing, height, again, children }: Props = $props();
 </script>
 
 <div
@@ -24,7 +27,10 @@
 			<span class="next">{trouble.next}</span>
 		</p>
 		{#if again && !trouble.refused}<button class="control" onclick={again}>Try again</button>{/if}
-	{:else}<p>{nothing}</p>{/if}
+	{:else}
+		<p>{nothing}</p>
+		{@render children?.()}
+	{/if}
 </div>
 
 <style>

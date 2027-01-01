@@ -16,12 +16,14 @@ you selected. The charts below say more about the same traffic.
 
 ## See who talks the most
 
-Open **Top talkers** in Explore. It has eight short lists for what you selected: who has the most traffic, received the most, sent the most, has the most packets, connections,
-clients and destinations, and what grew most. **Rows** takes hosts, sites or applications. Click a row to see only that one, and **All** for up to 50 rows.
+Open **Top talkers** in Explore. It has eight short lists for what you selected.
 
-- **A connection** is one pair of addresses and ports with its protocol, however long it lasts. **Clients** are hosts that began one, and **destinations** are
-  hosts to which one was begun.
-- These three come from the flow records, so they go back only as far as those. With very many records the numbers are estimates, and the page says so.
+- **With a host selected, it still shows other hosts,** so that you can choose another one. The same holds for a site in a list of sites. To see whom that host
+  talked to, open **Conversations**.
+- **A connection** is one pair of addresses and ports with its protocol, however long it lasts.
+- **Most clients** says to whom the most hosts began a connection, such as a busy server. **Most destinations** says who began one to the most hosts, such as a
+  scan.
+- The lists of connections, clients and destinations come from the flow records, so they go back only as far as those. With very many records the numbers are estimates, and the page says so.
 - In a terminal: `sudo flo top talkers`.
 
 ## Why the rows add up to more than the total
@@ -36,9 +38,8 @@ in and went out by its interfaces.
 
 ## See what crosses a data center
 
-Open **Sankey** in Explore, and choose **Data center on the way** as the middle. Each stream goes from a site
-through its data center. Below stands **The data center on the way**, for each site. What crosses two of them
-stands in both, so never add these up. In a terminal: `sudo flo top data-centers`.
+Open **Sankey** in Explore, and choose **Data center on the way** as the middle. Each band goes from a site
+to the data center that saw it pass. What crosses two of them is in both, so never add these up. In a terminal: `sudo flo top data-centers`.
 
 ## Search
 
@@ -77,16 +78,15 @@ An hour is the average over all days of the period. **Rows** takes applications 
 ## Read the charts
 
 - **Inbound is above the line, and outbound below.** A solid bar is in, and a striped one is out.
-- **A gray hatch is missing data.** It is never zero. The note above the charts says which router was
+- **Gray lines are missing data,** and never zero. The note above the charts says which router was
   silent.
 - **A color belongs to an application** on every page.
 - **Each chart has a menu.** It gives the numbers, a file and a picture, and mostly a place on a dashboard.
 
 ## Compare two periods
 
-**Compare** puts two periods side by side: the one before, the same hours yesterday or last week, or
-any other. A change is not sure when less than 99% of one of the two periods is covered. The page then
-says so.
+**Compare** puts two periods side by side: the same hours of the day or the week before, the time just before, or
+one of your choice. flo says "Not sure" when less than 99% of one of the two is covered.
 
 ![What changed since the day before](pictures/compare.png)
 

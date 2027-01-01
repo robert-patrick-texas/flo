@@ -24,6 +24,7 @@
 <script lang="ts" generics="R">
 	/** A table for every list of flo: its head stays in place, a click on a head sorts, and numbers stand at the right. */
 	import { count } from '../format.ts';
+	import { tipOfHead } from '../help/terms.ts';
 	import { sorted } from './sort.ts';
 
 	interface Props {
@@ -100,8 +101,16 @@
 		<thead>
 			<tr>
 				{#each cols as c (c.id)}
-					<th scope="col" class={{ right: c.right, minor: c.minor }} aria-sort={sorting(c)}>
-						{#if c.sort}<button onclick={() => sort(c)}>
+					{const tip = $derived(tipOfHead(c.name))}
+					<!-- Without a button, the head itself takes the focus: a tip is for the keyboard too. -->
+					<th
+						scope="col"
+						class={{ right: c.right, minor: c.minor }}
+						aria-sort={sorting(c)}
+						data-tip={c.sort ? undefined : tip}
+						tabindex={tip && !c.sort ? 0 : undefined}
+					>
+						{#if c.sort}<button data-tip={tip} onclick={() => sort(c)}>
 								{c.name}<span aria-hidden="true">
 									{by?.id === c.id ? (down ? ' ↓' : ' ↑') : ''}
 								</span>

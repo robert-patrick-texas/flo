@@ -9,7 +9,7 @@
 	interface Props {
 		/** The words of the button. */
 		text?: string;
-		/** Or its picture, with `label` for the screen reader. */
+		/** Or its picture, with `label` for the screen reader. That is its tip too (help/Tip.svelte). */
 		icon?: Snippet;
 		label?: string;
 		/** The class of the button: control, "control bare", icon-button. */
@@ -56,7 +56,7 @@
 		placed = true;
 		await tick();
 		panel
-			.querySelector<HTMLElement>('[autofocus], input, a[href], button:not(:disabled), select')
+			.querySelector<HTMLElement>('[data-first], input, a[href], button:not(:disabled), select')
 			?.focus({ preventScroll: true });
 	}
 	function close(): void {
@@ -69,6 +69,7 @@
 		if (!open) return;
 		if (e.key === 'Escape') {
 			e.stopPropagation();
+			e.preventDefault(); // else the form around it would close too, with all that somebody typed
 			close();
 			return;
 		}
@@ -98,7 +99,6 @@
 		aria-expanded={open}
 		aria-controls={open ? id : undefined}
 		aria-haspopup={kind === 'dialog' ? 'dialog' : undefined}
-		title={text ? undefined : label}
 		onclick={toggle}
 	>
 		{@render icon?.()}{text ?? ''}{#if label && !text}<span class="sr-only">

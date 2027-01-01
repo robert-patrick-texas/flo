@@ -7,9 +7,12 @@
 	 *         {#snippet children(answer)}<RankBars rows={ranked(answer)} />{/snippet}
 	 *     </Panel>
 	 */
+	import { page } from '$app/state';
 	import type { Snippet } from 'svelte';
 	import type { Schema } from '../api/client.ts';
 	import type { Asked } from '../ask/ask.ts';
+	import About from '../help/About.svelte';
+	import { hasAbout } from '../help/about.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import type { Numbers } from '../table/numbers.ts';
 	import NumbersTable from '../table/NumbersTable.svelte';
@@ -90,6 +93,7 @@
 >
 	<header>
 		<h2 class={{ long: /\S{25}/.test(title) }}>{title}</h2>
+		{#if hasAbout(page.route.id, title)}<span data-not-in-picture><About {title} /></span>{/if}
 		{#if note}<span class="note">{note}</span>{/if}
 		{#if hint}<span class="note" data-not-in-picture>{hint}</span>{/if}
 		<div class="tools" data-not-in-picture>
@@ -104,12 +108,7 @@
 				{/each}
 			{/if}
 			{#if table}
-				<button
-					class="icon-button"
-					aria-pressed={asTable}
-					title="Table"
-					onclick={() => (asTable = !asTable)}
-				>
+				<button class="icon-button" aria-pressed={asTable} onclick={() => (asTable = !asTable)}>
 					<Icon name="table" size={16} /><span class="sr-only">Table: {title}</span>
 				</button>
 			{/if}

@@ -23,6 +23,7 @@ export const PAGES: readonly (PageLink | PageGroup)[] = [
 			{ name: 'Security', href: '/insight/security' },
 			{ name: 'Capacity', href: '/insight/capacity' },
 			{ name: 'Path', href: '/insight/path' },
+			{ name: 'VPN and partners', href: '/insight/tunnels' },
 			{ name: 'Server', href: '/servers' }
 		]
 	},

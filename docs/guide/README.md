@@ -16,5 +16,6 @@ All pictures show the demo network. It is made up: `sudo flo demo` puts it on ev
 | [Data quality](quality.md) | Know whether you can trust a number |
 | [Admin](admin.md) | Add routers, places, addresses and people |
 | [Command line](command-line.md) | Ask the same questions in a terminal |
+| [Help inside flo](help.md) | Read about the page that you have open |
 
-**Every page has short help:** the question mark in the header.
+**Every page has help of its own:** press **Help** at the top right, or the key `?`. It says what each section shows. This guide says what goes further.

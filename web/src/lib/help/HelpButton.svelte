@@ -1,67 +1,53 @@
 <script lang="ts">
-	/** The short help of the page, behind one button in the header. */
-	import { page } from '$app/state';
-	import Pop from '../frame/Pop.svelte';
-	import { guideHref, helpFor } from './texts.ts';
+	/** Opens and closes the help of the page. The key ? does the same, but not while somebody types. */
+	import QuestionMark from './QuestionMark.svelte';
 
-	const help = $derived(helpFor(page.route.id));
+	let { open, ontoggle }: { open: boolean; ontoggle: () => void } = $props();
+	let button: HTMLButtonElement;
+	export const focus = (): void => button.focus();
+
+	function key(e: KeyboardEvent): void {
+		if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) return;
+		const typing = (e.target as Element).closest?.('input, textarea, select, [contenteditable]');
+		// A form over the page has to be closed first.
+		if (typing || (!open && document.querySelector('dialog:modal'))) return;
+		e.preventDefault();
+		ontoggle();
+	}
 </script>
 
-{#if help}
-	<Pop label="Help" look="icon" caret={false}>
-		{#snippet icon()}<span class="mark" aria-hidden="true">?</span>{/snippet}
-		{#snippet children(close)}
-			<div class="help">
-				<h2>{help.title}</h2>
-				<p>{help.what}</p>
-				{#if help.tips.length > 0}
-					<ul>
-						{#each help.tips as tip (tip)}<li>{tip}</li>{/each}
-					</ul>
-				{/if}
-				<a href={guideHref(help.guide)} target="_blank" rel="noreferrer" onclick={close}>
-					More in the guide
-				</a>
-			</div>
-		{/snippet}
-	</Pop>
-{/if}
+<svelte:window onkeydown={key} />
+<button
+	type="button"
+	class="icon"
+	aria-haspopup="dialog"
+	aria-expanded={open}
+	bind:this={button}
+	onclick={ontoggle}
+>
+	<QuestionMark /><span class="word">Help</span>
+</button>
 
 <style>
-	.mark {
-		display: grid;
-		place-items: center;
-		width: 19px;
-		height: 19px;
-		border: 1.7px solid currentColor;
-		border-radius: 50%;
-		font-size: 12.5px;
-		line-height: 1;
-		font-weight: 700;
-	}
-	.help {
-		width: min(340px, calc(100vw - 60px));
-		padding: 8px 10px 10px;
-	}
-	h2 {
-		margin: 0;
-		font-size: 15px;
-		line-height: 20px;
-		font-weight: 600;
-	}
-	p {
-		margin: 4px 0 0;
-		color: var(--ink-secondary);
-	}
-	ul {
-		display: grid;
+	button {
+		grid-auto-flow: column;
 		gap: 6px;
-		margin: 10px 0 12px;
-		padding-left: 18px;
+		font-size: 13.5px;
 	}
-	a {
-		display: inline-block;
-		margin-top: 8px;
-		min-height: var(--touch);
+	/* Where there is no room it is there for a screen reader only. */
+	@media (max-width: 1279px) {
+		.word {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+	}
+	@media (min-width: 1280px) {
+		button {
+			width: auto !important;
+			padding-inline: 8px !important;
+		}
 	}
 </style>

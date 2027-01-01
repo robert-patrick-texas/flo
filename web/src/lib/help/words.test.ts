@@ -25,8 +25,7 @@ const CODE =
 	/^(class|style|d|href|id|points|sizes|srcset|transform|viewBox|aria-(controls|describedby|labelledby))$/;
 /** Texts that are no sentence: the file, and why. */
 const EXCEPT: Record<string, string> = {
-	'lib/picture.ts': 'a list of the properties of CSS',
-	'lib/help/texts.ts': 'its texts are on the way to lib/help/pages'
+	'lib/picture.ts': 'a list of the properties of CSS'
 };
 
 interface Node {

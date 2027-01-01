@@ -4,28 +4,34 @@
 
 | Page | Answers |
 |---|---|
-| Internet and cloud | Which providers and networks outside do we use, from where, and over which circuit? |
-| Relationships | Which sites, groups and organizations talk to each other? |
-| Security | Who had contact with a threat address, did the block work, and who does something unusual? |
-| Capacity | Which circuit is too small, and when will the next one be? |
-| Path | Which routers carried this conversation, each way? |
+| Internet and cloud | Which providers and networks outside do we use, from which site, and over which circuit? |
+| Relationships | Which sites, regions, groups, organizations and hosts talk to each other? |
+| Security | Which hosts do something unusual? Who had contact with a threat, and did the firewall stop it? |
+| Capacity | How full is each circuit, and when will it be too small? |
+| Path | Which routers carried the traffic between two ends, each way? |
+| VPN and partners | Does the encrypted traffic of each VPN and partner carry what comes out of it? |
 | Server | Who uses this server, what does it need to work, and what would an outage stop? |
 
-Four things to know:
+What to know:
 
 - **Traffic outside the firewall is the same traffic again.** flo shows it beside the view inside, and
   never adds the two.
 - **Internet and cloud shows both sides of your public servers:** what came to the public address outside, and what reached the server inside. Say under
   [Definitions, Servers](definitions.md#servers) which address is public. One without NAT needs no second address.
-- **Only operators and admins see threat and watched ranges.** For everybody else, such an address looks
-  like any other.
+- **Only operators and admins see threat and watched ranges.** The firewall has to block a threat. A watched range is allowed, and you
+  want to know who has contact with it. For everybody else, such an address looks like any other.
+- **Who talked to whom reaches back further than single connections.** Under **Relationships, Hosts**, choose a host. The list Host pairs has each
+  host that it talked to, for 30 days as shipped. Click one to see what the two did, hour by hour. `flo pairs HOST` prints the same.
+- **By which gateway does a site reach the Internet?** The panels Ways and Site by gateway on **Internet and cloud** say so. For more than two days,
+  press **Show the ways** there first. The page of a host outside has both panels too. The answers can come back by another gateway. That is no fault, but
+  a firewall can drop them.
+- **VPN and partners never adds its two sides:** they are the same traffic, encrypted outside and plain inside. An admin says there which gateway
+  belongs to which people. When the two do not fit, flo says what to look at.
 - **A forecast says what it assumes.** It needs ten working days of
   flows, so two weeks at least, and more flows make it better.
 
 **For one server,** open **Server** and type its address in the search box. Or click its name under **Definitions, Servers**: then the page is about all of its
-addresses together. The headline says how many hosts
-at how many sites used it. Below stands how much traffic an outage would stop: what others did with the
-server, and what it began itself.
+addresses together.
 
 A name on any page opens the page of that thing: a site, a router, an interface, an application, a
 server or a host.

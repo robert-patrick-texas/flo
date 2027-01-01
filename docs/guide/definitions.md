@@ -75,6 +75,8 @@ address to a server while you have its form open, flo refuses the old form and s
 
 - **A given name wins,** also in a search. flo then asks no name server about that host. So you can name an outside address too, and
   its owner learns nothing.
+- **A host with several addresses,** such as IPv4 and IPv6: give each of them the same name. The search box then finds all of them, and the page of one
+  address names the others.
 - **Give a name** with **Add a name**, or with **Give a name** in the row of a host that has a looked-up one. Operators and admins can.
 - **Only an admin can delete a given name.** When a name server said another one, that one shows again.
 - **Many names at once:** an admin imports a CSV with the columns `address` and `name`, up to 200,000 rows, under **Admin,

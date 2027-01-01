@@ -1,7 +1,7 @@
 /** The words of the states of a page: what is wrong, and what to do next. */
 import { ApiProblem, type Schema } from '../api/client.ts';
 import { covered, percent } from '../format.ts';
-import { clock, day, DAY, full, length, period } from '../time.ts';
+import { clock, day, full, length, ofToday, period } from '../time.ts';
 import { chipText } from '../state/names.svelte.ts';
 import type { Term } from '../state/terms.ts';
 import { session, WHO } from '../state/session.svelte.ts';
@@ -42,10 +42,10 @@ export const BETWEEN =
 type Silence = Schema['Silence'];
 const time = (at: number, long: boolean): string => (long ? `${day(at)}, ${clock(at)}` : clock(at));
 
-/** "s14-wan-r01 at S14 was silent from 10:10 to 10:20." It can begin long before the period: then it has its day. */
+/** "s14-wan-r01 at S14 was silent from 10:10 to 10:20." It has its day when a person could take it for another one. */
 function silence(s: Silence, span: { from: number; to: number }): string {
 	const start = Date.parse(s.from);
-	const from = time(start, span.to - span.from > DAY || day(start) !== day(span.to));
+	const from = time(start, !ofToday(start, span.to - span.from));
 	const where = s.site.name ? ` at ${s.site.name}` : '';
 	return s.to
 		? `${s.router.name}${where} was silent from ${from} to ${time(Date.parse(s.to), day(start) !== day(Date.parse(s.to)))}.`

@@ -10,10 +10,16 @@ flo top hosts --site S03 --last 24h             # who, at one site
 flo top talkers --last 1h                       # who talks the most, in eight short lists
 flo servers show Payroll                        # what flo knows of a server
 flo conversations --host 198.18.3.16 --last 1h  # with whom
+flo pairs 198.18.3.16                           # to which hosts it talked, the past 7 days
+flo top sites,gateways --last 24h               # by which gateway each site reaches outside
+flo connections                                 # does each VPN carry what comes out of it
 flo explain 198.18.3.16                         # what flo knows of an address
 ```
 
 `-o csv`, `-o json` and `-o jsonl` give the answer to another program.
+
+**For a new router:** `sudo flo routers check` says whether each one is measured right, and what to type. Its exit status is 1 while something is to fix, so a script can wait
+for it. `flo limits list` shows the numbers by which flo judges, and `sudo flo limits set NAME VALUE` changes one.
 
 **The demo:** `sudo flo demo` shows the made-up network, on the command line too. Each answer then says
 that it is the demo. `sudo flo demo off` ends it.

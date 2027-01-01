@@ -15,7 +15,7 @@
 - **Keep open:** flo signs you out after 30 minutes without a touch. Turn on this switch at the top of a dashboard, and you stay
   signed in while it is open, until the time beside the switch. Your other pages of flo stay signed in too, so use it only where
   nobody else can reach your computer.
-- **Go back:** every save keeps the version before. **Versions** brings it back.
+- **Go back:** every save keeps the version before. **Earlier versions** in the menu of the dashboard brings it back.
 
 ## Put one on a wall
 

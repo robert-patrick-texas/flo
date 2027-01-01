@@ -26,7 +26,7 @@ Things to find in it:
 | A person at S03 who sends far too much to a cloud every third day | Explore, with `S03` over 7 days |
 | Backups that run at night, one site after the other | Explore, with `app:backup` |
 | A router that was silent, and the gap that it left | Data quality |
-| A host at S12 that tries hundreds of others | Insight, Security, Unusual traffic. Then Explore, with `198.18.12.18` |
+| A scan: `pc-s12-009` at S12 tries over 200 hosts in an hour, and almost none answers | Insight, Security, Unusual traffic, in the column Answered. It does so every third hour, so the number of hosts is usual for it. Then Explore, with `198.18.12.18` |
 | A copy to S27 that never ends, and nearly fills its circuit | The wall Network today, and Alerts |
 | A site, S20, that gets more traffic each working day | Explore, with `S20` over 7 days |
 | Two computers at S17 and S31 that talk by a port that nobody else uses | Insight, Security, on a working day |

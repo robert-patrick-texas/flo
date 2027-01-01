@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiProblem, type Schema } from '../api/client.ts';
 import { session } from '../state/session.svelte.ts';
 import {
@@ -30,6 +30,9 @@ const silent = [
 	}
 ];
 
+beforeEach(() => void vi.useFakeTimers({ now: Date.parse('2026-12-26T12:00:00Z') }));
+afterEach(() => void vi.useRealTimers());
+
 test('partial names the router and the time', () => {
 	expect(missing(info('incomplete', { silent, lost: 0.02, notes: ['A note.'] }))).toEqual([
 		's14-wan-r01 at S14 was silent from 10:10 to 10:20.',
@@ -41,6 +44,11 @@ test('partial names the router and the time', () => {
 	expect(missing(info('incomplete', { silent: [long, { ...long, to: undefined }] }))).toEqual([
 		's14-wan-r01 at S14 was silent from Dec 24, 09:00 to Dec 26, 10:20.',
 		's14-wan-r01 at S14 has been silent since Dec 24, 09:00.'
+	]);
+	// The same period a day later: a time alone would be one of today.
+	vi.setSystemTime('2026-12-27T12:00:00Z');
+	expect(missing(info('incomplete', { silent }))).toEqual([
+		's14-wan-r01 at S14 was silent from Dec 26, 10:10 to 10:20.'
 	]);
 	expect(missing(info('incomplete', { lost: 0.304 }))).toEqual([
 		'Lost on the way: 30% of the records.'

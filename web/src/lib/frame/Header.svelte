@@ -2,10 +2,13 @@
 	/** The one row above every page: the pages, open alerts, the theme, and who is signed in. */
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { tick } from 'svelte';
 	import { NONE_HERE, UNCHECKED, unchecked } from '../alerts/alerts.ts';
 	import { useStatus } from '../ask/ask.ts';
 	import { plural } from '../format.ts';
 	import HelpButton from '../help/HelpButton.svelte';
+	import type HelpPanel from '../help/HelpPanel.svelte';
+	import Tip from '../help/Tip.svelte';
 	import { pathIn, rooted } from '../root.ts';
 	import { focus } from '../state/focus.svelte.ts';
 	import { notices } from '../state/notices.svelte.ts';
@@ -25,6 +28,23 @@
 		isAt(pathIn(page.url.pathname), href) ? 'page' : undefined
 	);
 
+	/** The help of the page, while it is open. Its texts load with it. */
+	let Help = $state.raw<typeof HelpPanel | null>(null);
+	let helpButton: HelpButton;
+	async function toggleHelp(): Promise<void> {
+		if (!Help) {
+			try {
+				Help = (await import('../help/HelpPanel.svelte')).default;
+			} catch {
+				notices.say('The help did not load. Load the page again.', { bad: true });
+			}
+			return;
+		}
+		Help = null;
+		await tick();
+		// The focus is back where it was. When that is gone, it goes to the button.
+		if (document.activeElement === document.body) helpButton.focus();
+	}
 	async function signOut(): Promise<void> {
 		try {
 			await session.signOut();
@@ -98,7 +118,7 @@
 					: NONE_HERE}{/if}
 		</span>
 	</a>
-	<HelpButton />
+	<HelpButton bind:this={helpButton} open={Help !== null} ontoggle={toggleHelp} />
 	<theme-menu></theme-menu>
 	<Pop kind="menu" label="Account" look="icon" caret={false}>
 		{#snippet icon()}<Icon name="person" />{/snippet}
@@ -122,6 +142,9 @@
 		{/snippet}
 	</Pop>
 </header>
+<!-- Not in the header: a filter of its theme would hold them inside it. -->
+{#if Help}<Help onclose={toggleHelp} />{/if}
+<Tip />
 
 <style>
 	header {
@@ -241,6 +264,16 @@
 		}
 		.brand {
 			margin-right: auto;
+		}
+	}
+	/* Rows for a finger are high. So the pages of a group stand side by side. */
+	@media (max-width: 1080px) and (pointer: coarse) {
+		.narrow nav {
+			display: grid;
+			grid-template-columns: repeat(2, auto);
+		}
+		.narrow nav > :not(.in) {
+			grid-column: 1 / -1;
 		}
 	}
 </style>
