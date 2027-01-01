@@ -2,6 +2,79 @@
 
 What changed for the people who run and use flo. The newest version comes first.
 
+## 0.5.0 - 2027-01-01
+
+This release checks each new router for you, keeps who talked to whom for 30 days, sets the encrypted traffic of a VPN beside what comes out of it, and counts each packet once however many ways in there are. Every page has help of its own. **No total changes by the update, and `behind_id` of a site is now `behind_ids`, which breaks a script that writes sites:** see Additional Notes.
+
+### New
+
+- **First week, a page under Admin.** flo checks each new router for 7 days and says Good, Fix or Not known: whether it sends, its fields, timeouts, clock and losses, the roles of its interfaces, whether each conversation counts once, and its bytes against the counters. For a Fix it shows what to type, for Cisco IOS XE and for Junos. `flo routers check [ROUTER]` says the same in a terminal. Its exit status is 1 while something is to fix.
+- **flo proposes where the traffic of an interface is measured,** as it arrives or where it leaves. It sees that in the flow records of the past hour. An admin confirms a proposal or turns it down, on First week, on the page of the router or under Interfaces. flo changes nothing by itself.
+- **Host pairs: who talked to whom by the hour, for 30 days as shipped.** Relationships, Hosts lists each host that a host talked to, with the application, the bytes each way, the hours, and the first and last time. For two hosts a chart shows what they sent each other. `flo pairs HOST [HOST]` and `POST /relations/pairs` give the same list.
+- **VPN and partners, a page under Insight.** For each VPN, zero trust service and partner it shows the encrypted traffic outside the firewall beside what comes out of it inside, and whether the two fit. It also says when a backup tunnel carries the traffic, when a tunnel is silent for a day, when traffic comes in by one tunnel and goes out by another, and when people come in at a gateway where flo does not count them. Admins add connections there, by the API, or with `flo import connections FILE`. `flo connections` and `flo connections show NAME` print the page.
+- **A site can lie behind several firewalls,** 8 at most, such as a pool whose people come in at the nearest gateway. What it sends counts once, at the firewall where it comes in.
+- **An interface with the role hosts or cloud can count only sources at sites that you name.** Use it where traffic crosses the server network of another data center, or a cloud, after it has counted. It stands in the form of the interface as "Traffic enters here from", and in `interfaces.csv` as the column `only_sites`.
+- **Counted once, a panel on Data quality.** Each hour flo checks a sample, and says where a conversation counted twice or nowhere. An admin confirms there what mends it.
+- **flo shows by which gateway traffic with outside leaves and comes back.** The panel Ways has each gateway with its traffic, its sites and hosts, and the addresses that the outside sees. A site with its own Internet line is a gateway too. Site by gateway shows which site goes by which one, where answers come in by another, and when a site changed. They stand on Internet and cloud, on the page of a host outside, and in Explore. `flo top gateways` and `flo top sites,gateways` print them.
+- **Path shows each gateway as a way of its own,** with its share. What no router at a firewall saw is there as "Not seen".
+- **Every page has help.** Press Help at the top right, or the key `?`. It says what each section shows, what you can do there with your role, and what the words mean. A ? beside the title of a chart that is hard to read says how to read it, and buttons with only an icon have a tip.
+- **An admin can change the numbers by which flo judges new routers and tunnels:** Admin, Settings, Limits, or `flo limits list` and `flo limits set`. A change works at once and is in the audit.
+- **Two options for Host pairs:** `retention.pair_days` says how long they stay, 30 as shipped. `retention.pair_percent` is the most that they take of the disk, 10 as shipped. Both work without a restart.
+- **Collector health, `flo status` and Prometheus say up to when Host pairs and tunnels are counted.** The figures are `flo_pairs_counted_timestamp_seconds` and `flo_tunnels_counted_timestamp_seconds`.
+- **A page about one address names the other addresses of the same host,** such as its IPv6 one. One click shows all of them in Explore. `flo explain` names them too.
+- **Jobs says what each kind of job does.**
+- **The guide has a page on the help inside flo,** and the guide for routers has the lines to type for each check.
+
+### Changed
+
+- **Plain words on every page, in every message and on the command line.** Sentences are shorter, and each thing has one name. A script that looks for the text of a message can need a change.
+- **Rankings by the hosts that somebody met, the graph of hosts, and the clients and destinations of Top talkers reach back as far as Host pairs,** and not only as far as the flow records. Connections still need the flow records.
+- **New destinations compares with all days of Host pairs.** A network is new when no host pair of those days has it, so the list can be shorter than before. The page says since when flo compares.
+- **Hosts that contact many others has its usual values from Host pairs too,** for days whose flow records are gone.
+- **In `sites.csv` the column `behind` takes several codes** with a space between them.
+- **An interface that gets another role than hosts or cloud loses its list of sites.**
+- **Welcome leads to First week while a router is new.** Before, the step Flows always led to Data quality.
+- **When a limit of the disk is exceeded, days of Host pairs without flow records go first,** and then flow records as before. `flo flows remove --summaries` takes Host pairs and the tables of VPN and partners too.
+- **Unknown traffic shows first what needs work, and counts only that.** What a firewall turned back after it had counted stands below, under "No fault". It no longer lists what the only gateway of a site turns back and counts. `GET /quality/unknown` has `no_fault` for each row and for the list.
+- **A router that was silent and sends again says "Was silent",** with both times. `GET /quality/routers` has `until` for it.
+- **Top talkers names two lists by what a row has:** Most clients and Most destinations. The API and `flo top talkers` keep their names.
+- **A time has its day when it is not today,** or when the period is longer than a day.
+- **Organizations names who is not in the chart "Who uses the network", and why.**
+- **The note about conversations with one direction says why:** maybe nobody answered, or no router reported the other direction.
+- **The preview of a new role says that its number is that of the interfaces you chose.** Counting the past again can correct other routers too.
+- **The page of an interface names routers that count without framing** when the flows explain more than all. Junos does so by default.
+- **`flo server` and `flo explain` read an address in any form,** such as `2001:DB8::10`, as the same host.
+- **The menu of a phone shows the pages of a group side by side,** so it is shorter.
+- **The top of a page about one outside address says whose in and out it has:** those of that address. "Started here" is now "Started by this address".
+- **A list of hosts or sites says so when it shows more than your choice,** so that you can choose another one. The note is "Not only your choice".
+- **The demo network has two VPNs, a zero trust service and a partner with two tunnels.** Make the demo again to see them.
+
+### Fixed
+
+- **Counting stored flows again could leave out the newest flows from before the change,** when they belong together with others that changed.
+- **The traffic by server could lack the first minutes of a new collector.**
+- **Data quality, the notes about gaps and Path kept a fault of a router that somebody had set up anew,** when it sends from another source ID since. Such a fault now goes within an hour.
+- **An open list inside a form closed the whole form with Escape,** and what somebody had typed was gone.
+- **Path said "Only this way" of a router that the other direction passed too, with little traffic.** It says "Mostly this way" now. The list of sites whose two directions differ names such routers too.
+- **`flo conversations` could print a conversation twice** when new flows changed the order while it read a long list. It now says that one can be missing.
+- **The guide used old names for four faults on Data quality.**
+
+### Additional Notes
+
+- **No total changes by the update.** The two new settings for several ways in are off until an admin turns them on. flo proposes them on Data quality, under Counted once, where it sees the need.
+- **`behind_id` of a site is `behind_ids` now, a list. This breaks a script that writes sites by the API,** and one that reads this field. The CSV files work as before.
+- **After the update flo counts the stored days once for Host pairs.** Admin, Jobs shows it as count-pairs. It can take hours for a large network, and never holds up a flow. Until it is done, each page works from the flow records as before. A day needs as much free space as its flow records take, and 256 MB. The count ends at the first day for which the disk has no room, and Host pairs then begin with the day after it.
+- **Host pairs take up to 10 percent of the disk of the flow database.** When they take more, their oldest day goes, but never one of the newest 2 days. Change `retention.pair_percent` with `sudo flo config edit`.
+- **On a server that is at a limit of its disk, Host pairs take the place of some days of flow records,** such as 2 of 10 in one test. To keep those days, set `retention.pair_days` to 0 right after the update.
+- **Host pairs name people's computers, and keep for 30 days who talked to whom.** To turn them off, set `retention.pair_days` to 0. flo then removes what is there, and each page works from the flow records.
+- **`flo status` has two more lines, HOST PAIRS COUNTED and TUNNELS COUNTED.** Its CSV has the new columns `pairs_counted` and `tunnels_counted` before `alerts_open`. `flo path` has a new column, `gateway`, after the first one. When traffic passed several gateways, a router can have a row for each. `flo path` without two ends has two new columns at the end, `out_little` and `in_little`. A script that reads the columns by their place must follow.
+- **A site or a provider list that a connection of VPN and partners names cannot be deleted.** The answer names the connection.
+- **Path from a site to all of the outside takes longer than before,** because it now shows each gateway: about 1.2 times as long with 8 processors, and nearly twice with 3. With 20 million flow records that was 0.9 and 1.7 seconds. To one outside address it is as fast as before.
+- **For people who read the flow database themselves:** `why` in the table `removed_part` has three new values, `share`, `age` and `count`. With `count` nothing went: flo had not counted the time before. Choose by `why` when you ask what flo removed.
+- **The ranges by which flo judges a tunnel, and 90 to 102 percent of the counter, are estimates.** Change them under Limits when your gateways or routers show other numbers.
+- **To go back to 0.4.0:** `sudo flo self-update --rollback` works. All settings are then those from before the update, so your connections, limits and lists of sites are gone. Everybody must sign in again.
+- TypeScript stays at version 6 for now, because the tools of Svelte do not take version 7 yet.
+
 ## 0.4.0 - 2026-12-31
 
 This release lets you name your servers, shows who talks the most, and ranks hosts and sites by all of their own traffic. **After the update flo counts the stored days once, and the order in lists of hosts and sites changes:** see Additional Notes.
