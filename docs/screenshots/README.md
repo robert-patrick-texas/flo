@@ -1,6 +1,6 @@
 # Screenshots
 
-**These pictures show flo 0.4.0 with its demo network.** The network is made up: `sudo flo demo` puts such a network on your
+**These pictures show flo 0.5.0 with its demo network.** The network is made up: `sudo flo demo` puts such a network on your
 own server. Click a picture to see it in full size.
 
 flo has nine themes. Most pictures here use Dark, and some use Energy or Federal. [One dashboard in three themes](#themes)
@@ -66,6 +66,25 @@ See which sites talk to each other, and how much.
 
 [![The table of traffic from site to site in the theme Dark](relationships.png)](relationships.png)
 
+### Host pairs
+
+Choose a host, and see each host that it talked to, by the hour. flo keeps this for 30 days, unless you choose another time.
+
+[![The list of host pairs of one PC in the theme Dark](host-pairs.png)](host-pairs.png)
+
+### Ways to an outside address
+
+See by which gateway each site reaches an address on the Internet, and by which one the answers come back. This picture uses the theme Energy.
+
+[![The gateways to one outside address, and the sites that use them, in the theme Energy](ways.png)](ways.png)
+
+### VPN and partners
+
+See whether a tunnel carries what comes out of it. Here one VPN misses a part outside, people come in at a gateway that nobody named, and a backup carries the
+traffic.
+
+[![Two VPNs, a zero trust service and a partner in the theme Dark](vpn-and-partners.png)](vpn-and-partners.png)
+
 ### Security
 
 See which hosts had contact with a threat, and whether the firewall stopped it.
@@ -77,6 +96,19 @@ See which hosts had contact with a threat, and whether the firewall stopped it.
 See how full each circuit is. This picture uses the theme Energy.
 
 [![The circuits against their rate in the theme Energy](capacity.png)](capacity.png)
+
+## Help on every page
+
+Press Help, or the key `?`. It says what each section of the page shows, and what you can do there. Read more in [Help](../guide/help.md).
+
+[![The help beside the page Capacity in the theme Dark](help.png)](help.png)
+
+## First week
+
+flo checks each new router for 7 days. It says Good, Fix or Not known, and for a Fix it shows what to type on the router. Read more in
+[Routers](../operations/routers.md).
+
+[![The checks of new routers in the theme Dark](first-week.png)](first-week.png)
 
 ## Servers
 
