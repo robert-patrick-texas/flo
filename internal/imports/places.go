@@ -21,8 +21,8 @@ type site struct {
 	Kind           string
 	Region         string
 	RegionID       *int64
-	Behind         string
-	BehindID       *int64
+	Behind         string // the codes, with a space between them
+	BehindIDs      []int64
 	Latitude       *float64
 	Longitude      *float64
 	HirdirID       string
@@ -31,9 +31,11 @@ type site struct {
 }
 
 func (c *change) allSites(ctx context.Context, key func(*site) string) (map[string]*site, error) {
-	return all(ctx, c.tx, key, `SELECT s.id, s.code, s.name, s.kind, coalesce(r.name, ''), s.region_id, coalesce(b.code, ''), s.behind_id, s.latitude, s.longitude, coalesce(s.hirdir_id, ''), s.source, s.disabled_at IS NULL,
+	return all(ctx, c.tx, key, `SELECT s.id, s.code, s.name, s.kind, coalesce(r.name, ''), s.region_id, coalesce(g.codes, ''), g.ids, s.latitude, s.longitude, coalesce(s.hirdir_id, ''), s.source, s.disabled_at IS NULL,
 		EXISTS (SELECT FROM router o WHERE o.site_id = s.id AND o.state = 'accepted' AND o.deleted_at IS NULL)
-		FROM site s LEFT JOIN region r ON r.id = s.region_id LEFT JOIN site b ON b.id = s.behind_id WHERE s.deleted_at IS NULL`)
+		FROM site s LEFT JOIN region r ON r.id = s.region_id
+			CROSS JOIN LATERAL (SELECT string_agg(b.code, ' ' ORDER BY w.place) AS codes, array_agg(b.id::bigint ORDER BY w.place) AS ids FROM site_gateway w JOIN site b ON b.id = w.gateway_id WHERE w.site_id = s.id) g
+		WHERE s.deleted_at IS NULL`)
 }
 
 func byCode(s *site) string { return strings.ToUpper(s.Code) }
@@ -45,12 +47,12 @@ func degrees(v *float64) string {
 	return strconv.FormatFloat(*v, 'f', -1, 64)
 }
 
-// placed is a site of a file that lies behind the firewall of another one. That one can have a later line, so all are set at the end.
+// placed is a site of a file that lies behind the firewalls of others. Those can have a later line, so all are set at the end.
 type placed struct {
 	line   int
 	id     int64
 	owner  string
-	behind string // its code
+	behind string // their codes
 	in     apitypes.SiteInput
 }
 
@@ -106,7 +108,7 @@ func (c *change) sites(ctx context.Context, list []model.ImportedSite) error {
 	return c.leftOut(ctx, len(codes), "sites", func(yield func(gone) bool) {
 		for _, first := range []bool{true, false} { // a site is in use while another one lies behind it
 			for _, s := range codes {
-				if (s.BehindID != nil) == first && s.Source == c.from.kind && !named[s.ID] && !yield(gone{"site", s.Code, s.ID, c.store.Sites.DeleteIn}) {
+				if (len(s.BehindIDs) > 0) == first && s.Source == c.from.kind && !named[s.ID] && !yield(gone{"site", s.Code, s.ID, c.store.Sites.DeleteIn}) {
 					return
 				}
 			}
@@ -115,16 +117,18 @@ func (c *change) sites(ctx context.Context, list []model.ImportedSite) error {
 }
 
 func (c *change) putBehind(ctx context.Context, x placed) error {
-	var id int64
-	err := c.tx.QueryRow(ctx, `SELECT id FROM site WHERE upper(code) = upper($1 COLLATE "C") AND deleted_at IS NULL`, x.behind).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		c.mistake(x.line, "behind", "%q is not the code of a site", x.behind)
-		return nil
+	for _, code := range strings.Fields(x.behind) {
+		var id int64
+		err := c.tx.QueryRow(ctx, `SELECT id FROM site WHERE upper(code) = upper($1 COLLATE "C") AND deleted_at IS NULL`, code).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			c.mistake(x.line, "behind", "%q is not the code of a site", code)
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		x.in.BehindIds = append(x.in.BehindIds, id)
 	}
-	if err != nil {
-		return err
-	}
-	x.in.BehindId = &id
 	return c.try(ctx, x.line, x.in.Code, func() error {
 		return c.as(c.owner(x.owner), func() error {
 			_, err := c.store.Sites.UpdateIn(ctx, c.tx, x.id, settings.Newest, x.in)
@@ -135,7 +139,7 @@ func (c *change) putBehind(ctx context.Context, x placed) error {
 
 // siteValues gives the fields of a site before and after a row of a source.
 func siteValues(s model.ImportedSite, was site) (before, after values) {
-	if strings.EqualFold(s.Behind, was.Behind) {
+	if s.Behind = strings.Join(strings.Fields(s.Behind), " "); strings.EqualFold(s.Behind, was.Behind) {
 		s.Behind = ""
 	}
 	before = values{"code": was.Code, "name": was.Name, "kind": was.Kind, "region": was.Region, "behind": was.Behind, "latitude": degrees(was.Latitude), "longitude": degrees(was.Longitude)}
@@ -167,10 +171,10 @@ func (c *change) site(ctx context.Context, s model.ImportedSite, old *site, regi
 	}
 	c.row(s.Line, text(s.Code, was.Code), old != nil, before, after)
 	in := apitypes.SiteInput{Code: text(after["code"], was.Code), Name: text(after["name"], was.Name), Kind: apitypes.SiteInputKind(text(after["kind"], was.Kind)),
-		RegionId: was.RegionID, BehindId: was.BehindID, Latitude: was.Latitude, Longitude: was.Longitude, Enabled: was.Enabled}
+		RegionId: was.RegionID, BehindIds: was.BehindIDs, Latitude: was.Latitude, Longitude: was.Longitude, Enabled: was.Enabled}
 	gateway, moves := after["behind"]
 	if moves {
-		in.BehindId = nil
+		in.BehindIds = nil
 	}
 	if after["latitude"] != "" || after["longitude"] != "" {
 		in.Latitude, in.Longitude = s.Latitude, s.Longitude
@@ -213,7 +217,7 @@ func (c *change) endSite(ctx context.Context, s model.ImportedSite, old *site) e
 	}
 	c.row(s.Line, old.Code, true, values{"state": "in use"}, values{"state": "retired"})
 	return c.try(ctx, s.Line, old.Code, func() error {
-		_, err := c.store.Sites.UpdateIn(ctx, c.tx, old.ID, settings.Newest, apitypes.SiteInput{Code: old.Code, Name: old.Name, Kind: apitypes.SiteInputKind(old.Kind), RegionId: old.RegionID, BehindId: old.BehindID, Latitude: old.Latitude, Longitude: old.Longitude})
+		_, err := c.store.Sites.UpdateIn(ctx, c.tx, old.ID, settings.Newest, apitypes.SiteInput{Code: old.Code, Name: old.Name, Kind: apitypes.SiteInputKind(old.Kind), RegionId: old.RegionID, BehindIds: old.BehindIDs, Latitude: old.Latitude, Longitude: old.Longitude})
 		return err
 	})
 }

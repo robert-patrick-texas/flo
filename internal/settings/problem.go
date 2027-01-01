@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 
@@ -103,6 +104,16 @@ func (m *mistakes) add(field, format string, args ...any) {
 }
 
 func (m *mistakes) problem() error { return apitypes.Mistakes(*m) }
+
+// once takes the doubles out of a list. Each text stays where it is first. A cell of a file can have a million of them before anything counts them.
+func once(list []string) []string {
+	seen := make(map[string]bool, len(list))
+	return slices.DeleteFunc(list, func(text string) bool {
+		double := seen[text]
+		seen[text] = true
+		return double
+	})
+}
 
 // text brings a name or a note into its normal form: é is one character, and not an e with an accent. How long it may be is in the contract: see within.
 func (m *mistakes) text(field string, s *string, least int) {

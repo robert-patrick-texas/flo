@@ -27,6 +27,7 @@ var rights = []struct {
 	{"organization", model.ReadOnly, model.Admin, model.Admin, model.Admin},
 	{"router", model.ReadOnly, model.Admin, model.Admin, model.Admin},
 	{"circuit", model.ReadOnly, model.Admin, model.Admin, model.Admin},
+	{"connection", model.ReadOnly, model.Admin, model.Admin, model.Admin},
 	{"snmp_credential", model.Admin, model.Admin, model.Admin, model.Admin},
 	{"label", model.ReadOnly, model.Operator, model.Operator, model.Admin},
 	{"group", model.ReadOnly, model.Operator, model.Operator, model.Admin},
@@ -170,6 +171,11 @@ func networked() []subject {
 				return apitypes.CircuitInput{Name: name(n), RateIn: 1e9, RateOut: 1e8, Enabled: true}
 			},
 			func(in apitypes.CircuitInput) apitypes.CircuitInput { in.Backup = true; return in }),
+		life("connection", func(b *bench) *Set[apitypes.ConnectionInput, apitypes.Connection] { return b.Connections },
+			func(_ *bench, n int) apitypes.ConnectionInput {
+				return apitypes.ConnectionInput{Name: name(n), Kind: "zero-trust", Ranges: []string{fmt.Sprintf("198.18.%d.0/24", n)}, Tunnels: []apitypes.TunnelInput{aTunnel(fmt.Sprintf("203.0.113.%d", n))}}
+			},
+			func(in apitypes.ConnectionInput) apitypes.ConnectionInput { in.Hides = true; return in }),
 		life("snmp_credential", func(b *bench) *Set[apitypes.SnmpCredentialInput, apitypes.SnmpCredential] { return b.Credentials },
 			func(_ *bench, n int) apitypes.SnmpCredentialInput {
 				return apitypes.SnmpCredentialInput{Name: name(n), Version: "v2c", Community: "made-up", Enabled: true}
@@ -320,10 +326,6 @@ func TestRolesOfTheOtherActions(t *testing.T) {
 		"ignoreSender": func(who audit.Actor) error {
 			return b.IgnoreSender(ctx, who, apitypes.SenderAddress{Address: "192.0.2.77", Ignored: true})
 		},
-		"setRoles": func(who audit.Actor) error {
-			_, err := b.SetRoles(ctx, who, apitypes.RoleChange{Role: "wan"}, true)
-			return err
-		},
 		"setRanking": func(who audit.Actor) error {
 			_, err := b.SetRanking(ctx, who, apitypes.Ranking{Addresses: usualOrder}, true)
 			return err
@@ -349,6 +351,7 @@ func TestRolesOfTheOtherActions(t *testing.T) {
 		},
 	}
 	maps.Copy(admin, auditActions(b))
+	maps.Copy(admin, interfaceActions(b))
 	for least, actions := range map[apitypes.AccountRole]map[string]func(audit.Actor) error{model.Admin: admin, model.Operator: operatorActions(b)} {
 		for name, do := range actions {
 			for _, who := range []audit.Actor{b.readOnly, b.operator, b.admin} {

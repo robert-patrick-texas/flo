@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,7 +37,10 @@ func (i *Imports) measure(ctx context.Context, p *settings.Preview, e *apitypes.
 		e.Warnings = fewer(append(e.Warnings, "flo cannot say how much traffic it touches: the import has too many new ranges or roles."))
 		return
 	}
-	roles := strings.Join(ports, " OR ")
+	roles := ""
+	if len(ports) > 0 {
+		roles = counting.New(p.After).Otherwise(ports...)
+	}
 	touched, counted, err := i.sums(ctx, touching(p, roles), "["+strings.Trim(strings.ReplaceAll(fmt.Sprint(p.Own), " ", ","), "[]")+"]")
 	if err == nil && counted > 0 {
 		if e.BytesDay = new(float64(touched)); roles == "" { // a role also decides about traffic that is not counted now
@@ -84,20 +88,21 @@ func touching(p *settings.Preview, roles string) string {
 // wide writes an address as the flow database holds it: IPv4 as ::ffff:a.b.c.d.
 func wide(a netip.Addr) string { return netip.AddrFrom16(a.As16()).String() }
 
-// newRoles gives a condition for each interface that gets another role, or that is measured in another way: its records that count otherwise then.
-func newRoles(p *settings.Preview) (out []string) {
+// newRoles gives the interfaces that get another role or other sites that enter, or that are measured in another way: their records can count otherwise
+// then.
+func newRoles(p *settings.Preview) (list []*model.Interface) {
 	was := map[uint32]model.Interface{}
 	for _, x := range p.Before.Interfaces {
 		was[x.ID] = x
 	}
 	for _, x := range p.After.Interfaces {
 		old := was[x.ID]
-		if sameRole := x.Role == old.Role || old.Role == 0 && x.Role == model.RoleNotSet; sameRole && x.Leaving() == old.Leaving() || len(x.Indexes) == 0 {
+		if sameRole := x.Role == old.Role || old.Role == 0 && x.Role == model.RoleNotSet; sameRole && x.Leaving() == old.Leaving() && slices.Equal(x.Only, old.Only) || len(x.Indexes) == 0 {
 			continue
 		}
-		out = append(out, counting.Otherwise(&x))
+		list = append(list, &x)
 	}
-	return out
+	return list
 }
 
 // sums asks for two numbers, a and b. The collector goes first: the question has a limit, and gives way to everything else.
@@ -109,7 +114,8 @@ func (i *Imports) sums(ctx context.Context, sql, own string) (one, two uint64, e
 	ctx, stop := context.WithTimeout(ctx, measureFor)
 	defer stop()
 	var a, b proto.ColUInt64
-	err = db.Do(ctx, ch.Query{Body: sql, Parameters: ch.Parameters(map[string]any{"own": own}), Settings: []ch.Setting{ch.SettingInt("priority", 10), ch.SettingInt("max_threads", 4)},
+	err = db.Do(ctx, ch.Query{Body: sql, Parameters: ch.Parameters(map[string]any{"own": own}), Settings: []ch.Setting{ch.SettingInt("priority", 10), ch.SettingInt("max_threads", 4),
+		ch.SettingInt("max_query_size", 1<<20), ch.SettingInt("max_ast_elements", 200_000)}, // a file can give hundreds of interfaces another role
 		Result: proto.Results{{Name: "a", Data: &a}, {Name: "b", Data: &b}}, OnResult: func(context.Context, proto.Block) error {
 			for j := range a {
 				one, two = a[j], b[j]

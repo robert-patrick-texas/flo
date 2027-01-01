@@ -37,6 +37,8 @@ var columns = []column{
 	{"rule", "number", []string{"SELECT toUInt64(max(rule)) AS n FROM flow"}},
 	{"range_number", "number", []string{"SELECT toUInt64(greatest(max(src_range), max(dst_range))) AS n FROM range_pair_1h", "SELECT toUInt64(greatest(max(src_range), max(dst_range))) AS n FROM flow"}},
 	{"server", "id", []string{"SELECT toUInt64(greatest(max(server), max(far_server))) AS n FROM server_1h", "SELECT toUInt64(greatest(max(server), max(far_server))) AS n FROM server_5m"}},
+	{"connection", "id", nil},
+	{"tunnel", "id", []string{"SELECT toUInt64(max(tunnel)) AS n FROM tunnel_1h", "SELECT toUInt64(max(tunnel)) AS n FROM tunnel_5m"}},
 	{"settings_version", "version", []string{"SELECT toUInt64(max(settings)) AS n FROM flow", "SELECT toUInt64(max(settings)) AS n FROM collector_1m"}},
 }
 
@@ -91,6 +93,10 @@ func highest(s *model.Settings) map[string]uint64 {
 	top(used, "tag", s.Tags, func(x model.Tag) uint32 { return x.ID })
 	top(used, "range_number", s.Ranges, func(x model.Range) uint32 { return x.Number })
 	top(used, "range_number", s.Providers, func(x model.Provider) uint32 { return x.Number })
+	top(used, "connection", s.Connections, func(x model.Connection) uint32 { return x.ID })
+	for _, c := range s.Connections {
+		top(used, "tunnel", c.Tunnels, func(x model.Tunnel) uint32 { return x.ID })
+	}
 	rule := func(r model.Rule) uint32 { return r.Number }
 	for _, c := range s.Categories {
 		top(used, "rule", c.Rules, rule)

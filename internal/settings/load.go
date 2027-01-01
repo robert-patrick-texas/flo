@@ -31,9 +31,9 @@ func (tx *Tx) plain(ctx context.Context, n *model.Settings, since time.Time) err
 		sql  string
 	}{
 		{&n.Regions, "SELECT id, name FROM region WHERE deleted_at IS NULL"},
-		{&n.Sites, "SELECT id, " + gone("code") + " AS code, name, coalesce(region_id, 0) AS region, kind, coalesce(behind_id, 0) AS behind, deleted_at IS NOT NULL AS deleted FROM site WHERE " + recent},
+		{&n.Sites, "SELECT id, " + gone("code") + " AS code, name, coalesce(region_id, 0) AS region, kind, (SELECT jsonb_agg(g.gateway_id ORDER BY g.place) FROM site_gateway g WHERE g.site_id = site.id) AS gateways, deleted_at IS NOT NULL AS deleted FROM site WHERE " + recent},
 		{&n.Routers, "SELECT id, " + gone("name") + " AS name, address, site_id AS site, position, state = 'retired' OR deleted_at IS NOT NULL AS retired FROM router WHERE state <> 'ignored' AND " + recent},
-		{&n.Interfaces, `SELECT id, router_id AS router, name, source, description, coalesce(speed, 0) AS speed, role, nullif(measured, 'arriving') AS measured, class, addresses,
+		{&n.Interfaces, `SELECT id, router_id AS router, name, source, description, coalesce(speed, 0) AS speed, role, nullif(measured, 'arriving') AS measured, class, addresses, nullif(only_sites, '{}') AS only,
 			coalesce((SELECT jsonb_agg(jsonb_build_object('index', p.index, 'from', lower(p.valid), 'to', upper(p.valid)) ORDER BY lower(p.valid)) FROM interface_index p WHERE p.interface_id = interface.id), '[]') AS indexes
 			FROM interface WHERE ` + recent + " AND router_id IN (SELECT id FROM router WHERE state <> 'ignored' AND " + recent + ")"},
 		{&n.Circuits, "SELECT id, name, carrier, coalesce(interface_id, 0) AS interface, rate_in, rate_out, backup, internet FROM circuit WHERE deleted_at IS NULL AND disabled_at IS NULL"},

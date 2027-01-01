@@ -16,7 +16,8 @@ import (
 
 func (s *Store) interfaces() *Set[apitypes.InterfaceInput, apitypes.Interface] {
 	return &Set[apitypes.InterfaceInput, apitypes.Interface]{s: s, kind: "interface", op: "Interface", table: "interface", publishes: true,
-		fields: storedFields + `, x.name, x.description, x.speed, x.role, x.measured, x.class, to_jsonb(x.addresses) AS addresses, x.source,
+		fields: storedFields + `, x.name, x.description, x.speed, x.role, x.measured, x.class, to_jsonb(x.addresses) AS addresses, to_jsonb(x.only_sites) AS only_sites, x.source,
+			(SELECT jsonb_agg(` + ref("site", "g.id", "g.code", "g.name") + ` ORDER BY u.n) FROM unnest(x.only_sites) WITH ORDINALITY u (id, n) JOIN site g ON g.id = u.id) AS only,
 			(SELECT p.index FROM interface_index p WHERE p.interface_id = x.id AND upper_inf(p.valid) ORDER BY lower(p.valid) DESC LIMIT 1) AS index,
 			coalesce((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('index', p.index, 'from', lower(p.valid), 'to', upper(p.valid))) ORDER BY lower(p.valid) DESC) FROM interface_index p WHERE p.interface_id = x.id), '[]') AS indexes,
 			(SELECT ` + ref("circuit", "c.id", "c.name", "NULL") + ` FROM circuit c WHERE c.interface_id = x.id AND c.deleted_at IS NULL ORDER BY c.backup, c.id LIMIT 1) AS circuit,
@@ -29,7 +30,7 @@ func (s *Store) interfaces() *Set[apitypes.InterfaceInput, apitypes.Interface] {
 		uses:    used("circuit", "circuit", "name", "o.interface_id = {id}"),
 		check:   checkInterface,
 		columns: func(in *apitypes.InterfaceInput) map[string]any {
-			return map[string]any{"role": string(in.Role), "measured": string(in.Measured), "class": in.Class, "description": in.Description, "addresses": addresses(in.Addresses)}
+			return map[string]any{"role": string(in.Role), "measured": string(in.Measured), "class": in.Class, "description": in.Description, "addresses": addresses(in.Addresses), "only_sites": in.OnlySites}
 		},
 		fix: func(_ model.Viewer, out *apitypes.Interface) {
 			if out.Role == "not-set" {
@@ -76,6 +77,9 @@ func checkInterface(ctx context.Context, tx *Tx, old *apitypes.Interface, in *ap
 	for i := range in.Addresses {
 		m.address(fmt.Sprintf("addresses.%d", i), &in.Addresses[i])
 	}
+	if err := m.checkOnly(ctx, tx, old, in); err != nil {
+		return err
+	}
 	if in.Description == "" {
 		in.Description = old.Description
 	} else if m.text("description", &in.Description, 0); in.Description != old.Description && tx.Source == "" {
@@ -110,11 +114,11 @@ func (tx *Tx) warnLeaving(old *apitypes.Interface, role apitypes.InterfaceRole) 
 func (tx *Tx) warnRole(ctx context.Context, old *apitypes.Interface, role model.Role) error {
 	var position string
 	var peers int
-	var gateway *string
+	var gateways []string
 	err := tx.QueryRow(ctx, `SELECT r.position, (SELECT count(DISTINCT o.id) FROM router o JOIN interface i ON i.router_id = o.id
 		WHERE o.site_id = r.site_id AND o.id <> r.id AND o.state = 'accepted' AND o.deleted_at IS NULL AND i.deleted_at IS NULL AND i.role IN ('hosts', 'cloud')),
-		(SELECT b.code FROM site s JOIN site b ON b.id = s.behind_id WHERE s.id = r.site_id)
-		FROM router r WHERE r.id = $1`, refID(old.Router)).Scan(&position, &peers, &gateway)
+		ARRAY(SELECT b.code FROM site_gateway g JOIN site b ON b.id = g.gateway_id WHERE g.site_id = r.site_id ORDER BY g.place)
+		FROM router r WHERE r.id = $1`, refID(old.Router)).Scan(&position, &peers, &gateways)
 	if err != nil {
 		return err
 	}
@@ -124,8 +128,8 @@ func (tx *Tx) warnRole(ctx context.Context, old *apitypes.Interface, role model.
 	if (role == model.RoleHosts || role == model.RoleCloud) && peers > 0 && len(old.Addresses) == 0 {
 		tx.Warn("%s of %s has no addresses, and another router of the site counts too. Give the addresses, or traffic between the two counts twice.", old.Name, old.Router.Name)
 	}
-	if (role == model.RoleHosts || role == model.RoleCloud) && gateway != nil {
-		tx.Warn("%s", counting.OnlyFrom(old.Site.Name, *gateway))
+	if (role == model.RoleHosts || role == model.RoleCloud) && len(gateways) > 0 {
+		tx.Warn("%s", counting.OnlyFrom(old.Site.Name, gateways...))
 	}
 	return nil
 }
@@ -149,13 +153,16 @@ func (s *Store) SetRoles(ctx context.Context, who audit.Actor, in apitypes.RoleC
 		if in.Measured != "" {
 			what, reason = append(what, many(len(in.Interfaces), "interface is", "interfaces are")+" measured as traffic is "+string(in.Measured)), append(reason, "measured as traffic is "+string(in.Measured))
 		}
+		if in.OnlySites != nil {
+			what, reason = append(what, many(len(in.Interfaces), "interface counts", "interfaces count")+" "+fromWhere(in.OnlySites)), append(reason, "new sites whose traffic enters there")
+		}
 		if len(what) == 0 {
-			return apitypes.Mistakes([]apitypes.FieldProblem{{Field: "role", Message: "is not there, and measured is not either: give one of them"}})
+			return apitypes.Mistakes([]apitypes.FieldProblem{{Field: "role", Message: "is not there, and measured and only_sites are not either: give one of them"}})
 		}
 		tx.Say("%s.", strings.Join(what, ". "))
 		why := strings.Join(reason, ", ")
 		for _, id := range in.Interfaces {
-			if _, err := s.Interfaces.UpdateIn(ctx, tx, id, Newest, apitypes.InterfaceInput{Role: in.Role, Measured: in.Measured}); err != nil {
+			if _, err := s.Interfaces.UpdateIn(ctx, tx, id, Newest, apitypes.InterfaceInput{Role: in.Role, Measured: in.Measured, OnlySites: in.OnlySites}); err != nil {
 				return err
 			}
 		}
@@ -165,6 +172,13 @@ func (s *Store) SetRoles(ctx context.Context, who audit.Actor, in apitypes.RoleC
 		tx.countAgain(RoleRebuild{Interfaces: in.Interfaces, Rebuild: apitypes.Rebuild{Kind: apitypes.RebuildKindRole, From: in.RebuildFrom, Reason: strings.ToUpper(why[:1]) + why[1:]}})
 		return nil
 	})
+}
+
+func fromWhere(only []int64) string {
+	if len(only) == 0 {
+		return "what comes from any source"
+	}
+	return "only what comes from " + many(len(only), "site", "sites")
 }
 
 // hints lead from a word of a description to a role. The first match wins.

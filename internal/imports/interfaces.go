@@ -29,12 +29,14 @@ type port struct {
 	Measured    string
 	Class       string
 	Addresses   []netip.Addr
+	OnlySites   []string
 }
 
 func portKey(router, name string) string { return strings.ToLower(router) + "\x00" + nameKey(name) }
 
 func (c *change) allPorts(ctx context.Context) (map[string]*port, error) {
-	return all(ctx, c.tx, func(p *port) string { return portKey(p.Router, p.Name) }, `SELECT i.id, r.name, i.name, coalesce(p.index, 0), i.description, coalesce(i.speed, 0), i.role, i.measured, i.class, i.addresses
+	return all(ctx, c.tx, func(p *port) string { return portKey(p.Router, p.Name) }, `SELECT i.id, r.name, i.name, coalesce(p.index, 0), i.description, coalesce(i.speed, 0), i.role, i.measured, i.class, i.addresses,
+		ARRAY(SELECT s.code FROM unnest(i.only_sites) WITH ORDINALITY u (id, n) JOIN site s ON s.id = u.id ORDER BY u.n)
 		FROM interface i JOIN router r ON r.id = i.router_id AND r.deleted_at IS NULL LEFT JOIN interface_index p ON p.interface_id = i.id AND upper_inf(p.valid) WHERE i.deleted_at IS NULL ORDER BY i.id`)
 }
 
@@ -59,7 +61,7 @@ func (p *port) values() values {
 	if role == model.RoleNotSet.String() {
 		role = ""
 	}
-	return values{"index": number(p.Index), "description": p.Description, "speed": number(p.Speed), "role": role, "measured": p.Measured, "class": p.Class, "addresses": joined(p.Addresses)}
+	return values{"index": number(p.Index), "description": p.Description, "speed": number(p.Speed), "role": role, "measured": p.Measured, "class": p.Class, "addresses": joined(p.Addresses), "only_sites": strings.Join(p.OnlySites, " ")}
 }
 
 // saidOf gives what a source says of an interface. What it does not say is not in it.
@@ -72,6 +74,9 @@ func saidOf(i *model.ImportedInterface) values {
 	}
 	if i.Role != 0 && i.Role != model.RoleNotSet {
 		out["role"] = i.Role.String()
+	}
+	if i.OnlySites != nil {
+		out["only_sites"] = strings.Join(i.OnlySites, " ")
 	}
 	return out
 }
@@ -89,6 +94,9 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 	if err != nil {
 		return err
 	}
+	if err := c.siteCodes(ctx, list); err != nil {
+		return err
+	}
 	looks := map[int64]*look{}
 	var order []*look
 	for _, i := range list {
@@ -102,8 +110,9 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 			i.Name = old.Name // Gi0/0/1 and GigabitEthernet0/0/1 are one interface, and the router's own word stays
 			before, after = differ(old.values(), after)
 		}
-		if old != nil && after["role"]+after["measured"] != "" && after["index"] == "" {
-			c.note("A new role, or another way of measuring, is for the flows from now on. To count the stored ones again, start a rebuild of the role: %s.", r.Name+" "+i.Name)
+		_, sites := after["only_sites"]
+		if old != nil && (sites || after["role"]+after["measured"] != "") && after["index"] == "" {
+			c.note("A new role, other sites that enter, or another way of measuring is for the flows from now on. To count the stored ones again, start a rebuild of the role: %s.", r.Name+" "+i.Name)
 		}
 		row := func() { c.row(i.Line, r.Name+" "+i.Name, old != nil, before, after) }
 		if old != nil && len(after) == 0 {
@@ -121,6 +130,11 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 		}
 		l.list, l.rows = append(l.list, i), append(l.rows, row)
 	}
+	return c.observeAll(ctx, order)
+}
+
+// observeAll takes in the looks, one router after the other, and starts one rebuild for all late indexes.
+func (c *change) observeAll(ctx context.Context, order []*look) error {
 	var routersLate []int64
 	var since time.Time
 	for _, l := range order {
@@ -135,6 +149,28 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 		}
 	}
 	return Late(ctx, c.tx, routersLate, since)
+}
+
+// siteCodes writes the codes of the sites that an interface names as the sites have them.
+func (c *change) siteCodes(ctx context.Context, list []model.ImportedInterface) error {
+	if !slices.ContainsFunc(list, func(i model.ImportedInterface) bool { return len(i.OnlySites) > 0 }) {
+		return nil
+	}
+	type site struct{ Code string }
+	codes, err := all(ctx, c.tx, func(s *site) string { return strings.ToLower(s.Code) }, "SELECT code FROM site WHERE deleted_at IS NULL")
+	if err != nil {
+		return err
+	}
+	for _, i := range list {
+		for n, code := range i.OnlySites {
+			if own := codes[strings.ToLower(code)]; own != nil {
+				i.OnlySites[n] = own.Code
+			} else {
+				c.mistake(i.Line, "only_sites", "%q is not the code of a site", code)
+			}
+		}
+	}
+	return nil
 }
 
 // look is what a source says of the interfaces of one router.
@@ -164,7 +200,9 @@ func (c *change) observe(ctx context.Context, l *look) error {
 		return nil
 	}
 	l.late = model.Earlier(l.late, seen.RebuildFrom)
-	if seen.Added+seen.Changed == 0 && !slices.ContainsFunc(l.list, func(i model.ImportedInterface) bool { return i.Role != 0 || i.Class != 0 || i.Measured != "" }) {
+	if seen.Added+seen.Changed == 0 && !slices.ContainsFunc(l.list, func(i model.ImportedInterface) bool {
+		return i.Role != 0 || i.Class != 0 || i.Measured != "" || i.OnlySites != nil
+	}) {
 		c.plan.Same += int64(len(l.list)) // flo keeps the text in another form, such as without a space at its end
 		return nil
 	}

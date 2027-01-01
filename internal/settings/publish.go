@@ -38,6 +38,12 @@ func (tx *Tx) build(ctx context.Context) (*model.Settings, []model.RangeConflict
 	if err := tx.defined(ctx, n, numbers, since); err != nil {
 		return nil, nil, err
 	}
+	if n.CheckLimits, _, err = checkLimits(ctx, tx); err != nil {
+		return nil, nil, err
+	}
+	if err := tx.connected(ctx, n); err != nil {
+		return nil, nil, err
+	}
 	conflicts, err := tx.mergeAll(ctx, n, since)
 	return n, conflicts, err
 }

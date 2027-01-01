@@ -126,8 +126,8 @@ func (m *mistakes) link(field, text string, file bool) {
 	}
 }
 
-// usesOfProvider gives the groups, categories and tags that name a provider list.
-var usesOfProvider = union(inGroups("providers"), inRules("providers"))
+// usesOfProvider gives the groups, categories, tags and connections that name a provider list.
+var usesOfProvider = union(inGroups("providers"), inRules("providers"), usedByConnections("t.provider_id = {id}"))
 
 // PutProvider writes a published address list as it came. Changes that people made to it stay beside it.
 func (tx *Tx) PutProvider(ctx context.Context, source int64, name string, list []string) (id int64, err error) {

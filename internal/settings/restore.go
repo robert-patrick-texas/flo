@@ -27,7 +27,7 @@ type part struct {
 
 var parts = []part{
 	{"region", "name, code, hirdir_id", true},
-	{"site", "code, name, region_id, kind, latitude, longitude, behind_id, hirdir_id, source", true},
+	{"site", "code, name, region_id, kind, latitude, longitude, hirdir_id, source", true},
 	{"location", "name, site_id", false},
 	{"organization", "code, name, parent_id", true},
 	{"router", "state, name, address, site_id, location_id, position, interfaces_from, snmp_address, snmp_credential_id, hirdir_id, vakr_id, source, note", true},
@@ -41,7 +41,7 @@ var parts = []part{
 }
 
 // interfaceFields are what a version keeps of an interface. Its name and its index are what the router said.
-const interfaceFields = "role, measured, class, description, speed, addresses"
+const interfaceFields = "role, measured, class, description, speed, addresses, only_sites"
 
 const entryFields = "site, scope, class, organization, function, tags, overrule, expires, owner, reason, origin"
 
@@ -49,6 +49,7 @@ const entryFields = "site, scope, class, organization, function, tags, overrule,
 func (tx *Tx) snapshot(ctx context.Context) ([]byte, error) {
 	queries := map[string]string{
 		"label_range": "SELECT * FROM label_range",
+		gatewayRows:   "SELECT g.* FROM site_gateway g JOIN site s ON s.id = g.site_id AND s.deleted_at IS NULL",
 		"interface":   "SELECT id, " + interfaceFields + " FROM interface WHERE deleted_at IS NULL",
 		"range_entry": "SELECT source_id, prefix, " + entryFields + " FROM range_entry",
 		"rule":        "SELECT number, place FROM rule WHERE ended_at IS NULL",
@@ -70,7 +71,7 @@ func (tx *Tx) snapshot(ctx context.Context) ([]byte, error) {
 
 // Restore goes back to a version: it makes a new one with the old address data, routers, roles of interfaces and
 // definitions. What flo learned from routers since then stays, such as the name and the index of an interface. Accounts,
-// dashboards, alerts, servers and names of hosts stay.
+// dashboards, alerts, servers, names of hosts and the limits of checks stay.
 func (s *Store) Restore(ctx context.Context, who audit.Actor, version uint32, dry bool) (*Preview, error) {
 	if err := Check(who.Viewer, "restoreSettings"); err != nil {
 		return nil, err
@@ -148,7 +149,7 @@ func (tx *Tx) goBack(ctx context.Context, old map[string]json.RawMessage) error 
 	if err := tx.warnGone(ctx, old); err != nil {
 		return err
 	}
-	if err := tx.warnGateways(ctx, old["site"]); err != nil {
+	if err := tx.warnGateways(ctx, old); err != nil {
 		return err
 	}
 	returned, err := tx.returning(ctx, old["router"])
@@ -168,6 +169,9 @@ func (tx *Tx) goBack(ctx context.Context, old map[string]json.RawMessage) error 
 		if err := tx.bringBack(ctx, p, old[p.table]); err != nil {
 			return err
 		}
+	}
+	if err := tx.gatewaysBack(ctx, old[gatewayRows]); err != nil {
+		return err
 	}
 	for _, x := range []struct{ table, sql string }{
 		{"rule", `UPDATE rule r SET ended_at = CASE WHEN o.number IS NULL THEN now() END, place = coalesce(o.place, r.place)
@@ -323,9 +327,9 @@ func (tx *Tx) settleInterfaces(ctx context.Context, returned []int64, old json.R
 	if err := tx.warnRoles(ctx, old); err != nil {
 		return err
 	}
-	// The role, the way of measuring and the class are what a person says. A version from before the second one has none. The rest is a person's only where no router and no other tool says it.
+	// The role, the way of measuring and the class are what a person says. So are the sites whose traffic enters there. A version from before the second one, or from before those, has none. The rest is a person's only where no router and no other tool says it.
 	_, err := tx.Exec(ctx, `UPDATE interface i SET (`+interfaceFields+`) = ROW(`+prefixed("n", interfaceFields)+`), revision = i.revision + 1, updated_at = now(), updated_by = $2 FROM (
-			SELECT x.id AS known, o.role, coalesce(o.measured, 'arriving') AS measured, o.class, CASE WHEN c.csv THEN o.description ELSE x.description END AS description, CASE WHEN c.csv THEN o.speed ELSE x.speed END AS speed,
+			SELECT x.id AS known, o.role, coalesce(o.measured, 'arriving') AS measured, o.class, coalesce(o.only_sites, '{}') AS only_sites, CASE WHEN c.csv THEN o.description ELSE x.description END AS description, CASE WHEN c.csv THEN o.speed ELSE x.speed END AS speed,
 				CASE WHEN c.csv OR r.interfaces_from = 'router' THEN o.addresses ELSE x.addresses END AS addresses
 			FROM jsonb_populate_recordset(NULL::interface, $1) o JOIN interface x ON x.id = o.id JOIN router r ON r.id = x.router_id CROSS JOIN LATERAL (SELECT r.interfaces_from = 'csv') c (csv)) n
 		WHERE i.id = n.known AND (`+prefixed("i", interfaceFields)+`) IS DISTINCT FROM (`+prefixed("n", interfaceFields)+`)`, old, tx.Who.ID())

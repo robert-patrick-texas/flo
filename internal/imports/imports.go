@@ -117,6 +117,7 @@ func (c *change) write(ctx context.Context, d *data, folder string) error {
 		func() error { return c.labels(ctx, d.Labels) },
 		func() error { return c.servers(ctx, d.Servers) },
 		func() error { return c.namedServers(ctx, d.named) },
+		func() error { return c.connections(ctx, d.connections) },
 		func() error { return c.hosts(ctx, d.hosts) },
 		func() error { return c.providers(ctx, d.Providers) },
 		func() error { return c.asData(ctx, d.AS, folder) },

@@ -119,7 +119,7 @@ func TestOrdersOfTheContract(t *testing.T) {
 const alike = `
 INSERT INTO region (name, code) SELECT (ARRAY['West', 'west 2', 'West 10', 'Ost'])[1 + i % 4] || repeat(' ', i) || i, CASE WHEN i % 3 > 0 THEN (ARRAY['r2', 'R10', 'r02'])[1 + i % 3] END FROM generate_series(1, 23) i;
 INSERT INTO site (code, name, kind, region_id, source) SELECT 'S' || i, 'Example', (ARRAY['field', 'data-center', 'gateway'])[1 + i % 3], CASE WHEN i % 4 > 0 THEN (SELECT min(id) FROM region) + i % 5 END, (ARRAY['flo', 'hirdir'])[1 + i % 2] FROM generate_series(1, 23) i;
-UPDATE site SET behind_id = (SELECT min(id) FROM site) + id % 2 WHERE id % 3 = 0 AND id > (SELECT min(id) + 1 FROM site);
+INSERT INTO site_gateway SELECT id, (SELECT min(id) FROM site) + id % 2, 1 FROM site WHERE id % 3 = 0 AND id > (SELECT min(id) + 1 FROM site);
 INSERT INTO location (name, site_id, updated_at) SELECT 'Room ' || i % 4, (SELECT min(id) FROM site) + i % 3, now() - i % 5 * interval '1 day' FROM generate_series(1, 23) i;
 INSERT INTO snmp_credential (name, version, secrets, updated_at) SELECT 'credential ' || i, (ARRAY['v2c', 'v3'])[1 + i % 2], '', now() - i % 5 * interval '1 day' FROM generate_series(1, 23) i;
 INSERT INTO router (name, address, site_id, interfaces_from, snmp_credential_id, discovered_at) SELECT 's' || i % 3 || '-R' || i, '192.0.2.0'::inet + i, (SELECT min(id) FROM site) + i % 3, (ARRAY['vakr', 'snmp', 'csv'])[1 + i % 3],

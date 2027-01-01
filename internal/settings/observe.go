@@ -175,7 +175,7 @@ func (o *observer) one(ctx context.Context, i model.ImportedInterface) error {
 	if (changed || moved) && !added {
 		o.found.Changed++
 	}
-	if i.Role == 0 && i.Class == 0 && i.Measured == "" {
+	if i.Role == 0 && i.Class == 0 && i.Measured == "" && i.OnlySites == nil {
 		return nil
 	}
 	in := apitypes.InterfaceInput{Measured: apitypes.Measured(i.Measured)}
@@ -184,6 +184,11 @@ func (o *observer) one(ctx context.Context, i model.ImportedInterface) error {
 	}
 	if i.Class != 0 {
 		in.Class = i.Class.String()
+	}
+	if i.OnlySites != nil {
+		if err := o.QueryRow(ctx, `SELECT coalesce(array_agg(s.id ORDER BY u.n), '{}') FROM unnest($1::text[]) WITH ORDINALITY u (code, n) JOIN site s ON upper(s.code) = upper(u.code COLLATE "C") AND s.deleted_at IS NULL`, i.OnlySites).Scan(&in.OnlySites); err != nil {
+			return err
+		}
 	}
 	_, err = o.s.Interfaces.UpdateIn(ctx, o.Tx, have.id, Newest, in)
 	return err
@@ -265,7 +270,7 @@ func (o *observer) index(ctx context.Context, have *known, i model.ImportedInter
 		return false, err
 	}
 	// Flows since then had another role only when the index was that of another interface, or when this one has a role or gets one.
-	if marks := used > 0 || i.Role != 0 || i.Class != 0 || i.Measured != "" || have.counts; marks && from.Before(o.now) && (o.found.RebuildFrom.IsZero() || from.Before(o.found.RebuildFrom)) {
+	if marks := used > 0 || i.Role != 0 || i.Class != 0 || i.Measured != "" || i.OnlySites != nil || have.counts; marks && from.Before(o.now) && (o.found.RebuildFrom.IsZero() || from.Before(o.found.RebuildFrom)) {
 		o.found.RebuildFrom = from
 	}
 	return true, nil

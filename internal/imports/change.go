@@ -219,6 +219,8 @@ func (o origin) column(field string) string {
 	case !o.file:
 	case field == "ranges":
 		return "range"
+	case field == "behind_ids":
+		return "behind"
 	case field == "name" && (o.csv == "labels" || o.csv == "published-servers"):
 		return model.CSVColumns[o.csv][0]
 	default:

@@ -53,6 +53,13 @@ func interfaceRow(d *data, r *row) {
 		r.bad("measured", "%q is not arriving or leaving", x.Measured)
 		x.Measured = ""
 	}
+	switch codes := r.text("only_sites"); {
+	case codes == "":
+	case strings.EqualFold(codes, none):
+		x.OnlySites = []string{}
+	default:
+		x.OnlySites = strings.Fields(codes)
+	}
 	switch class := r.text("class"); class {
 	case "":
 	case "extranet":

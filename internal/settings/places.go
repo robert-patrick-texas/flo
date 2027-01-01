@@ -132,24 +132,29 @@ func (tx *Tx) suppliedElsewhere(source, word string) error {
 const (
 	siteRouters = "(SELECT count(*) FROM router o WHERE o.site_id = x.id AND o.deleted_at IS NULL AND o.state = 'accepted')"
 	siteRanges  = "(SELECT count(DISTINCT e.prefix) FROM range_entry e WHERE upper(e.site) = upper(x.code))"
+
+	firstGateway = "(SELECT b.code FROM site_gateway g JOIN site b ON b.id = g.gateway_id WHERE g.site_id = x.id AND g.place = 1)"
 )
 
 func (s *Store) sites() *Set[apitypes.SiteInput, apitypes.Site] {
 	return &Set[apitypes.SiteInput, apitypes.Site]{s: s, kind: "site", op: "Site", table: "site", publishes: true, sourced: true,
-		fields: storedFields + `, x.code, x.name, x.kind, x.latitude, x.longitude, x.region_id, x.behind_id, x.source, ` + ref("region", "r.id", "r.name", "NULL") + ` AS region, ` + ref("site", "b.id", "b.code", "b.name") + ` AS behind,
+		fields: storedFields + `, x.code, x.name, x.kind, x.latitude, x.longitude, x.region_id, x.source, ` + ref("region", "r.id", "r.name", "NULL") + ` AS region,
+			(SELECT jsonb_agg(g.gateway_id ORDER BY g.place) FROM site_gateway g WHERE g.site_id = x.id) AS behind_ids,
+			(SELECT jsonb_agg(` + ref("site", "b.id", "b.code", "b.name") + ` ORDER BY g.place) FROM site_gateway g JOIN site b ON b.id = g.gateway_id WHERE g.site_id = x.id) AS behind,
 			` + siteRouters + ` AS routers, ` + siteRanges + ` AS ranges`,
-		from: "LEFT JOIN region r ON r.id = x.region_id LEFT JOIN site b ON b.id = x.behind_id", order: "x.code", find: "concat_ws(' ', x.code, x.name)",
-		sorts: map[string]string{"code": natural("x.code"), "kind": inTurn("x.kind", "data-center", "gateway", "field"), "region": natural("r.name"), "behind": natural("b.code"),
+		from: "LEFT JOIN region r ON r.id = x.region_id", order: "x.code", find: "concat_ws(' ', x.code, x.name)",
+		sorts: map[string]string{"code": natural("x.code"), "kind": inTurn("x.kind", "data-center", "gateway", "field"), "region": natural("r.name"), "behind": natural(firstGateway),
 			"routers": siteRouters, "ranges": siteRanges, "source": natural("x.source")},
 		filters: map[string]string{"region": "x.region_id = @region", "kind": "x.kind = @kind"},
 		uses: union(used("router", "router", "name", "o.site_id = {id}"), used("location", "location", "name", "o.site_id = {id}"),
-			used("site", "site", "code", "o.behind_id = {id}"), inGroups("sites"), inRules("sites"),
+			used("site", "site", "code", "EXISTS (SELECT FROM site_gateway g WHERE g.site_id = o.id AND g.gateway_id = {id})"), used("interface", "interface", "name", "{id} = ANY(o.only_sites)"),
+			inGroups("sites"), inRules("sites"), usedByConnections("o.site_id = {id} OR t.ends_at_id = {id}"),
 			"SELECT "+ref("range", "e.id", "e.prefix::text", "NULL")+" FROM range_entry e JOIN site o ON upper(o.code) = upper(e.site) WHERE o.id = {id}"),
 		taken: map[string]string{"site_code_key": "code"},
 		check: func(ctx context.Context, tx *Tx, old *apitypes.Site, in *apitypes.SiteInput) error {
 			if old != nil {
 				others := *in
-				others.BehindId = old.BehindId // no other tool knows it, so it is said here for every site
+				others.BehindIds = old.BehindIds // no other tool knows them, so they are said here for every site
 				if same, err := s.Sites.same(old, &others); err != nil {
 					return err
 				} else if !same {
@@ -176,21 +181,23 @@ func (s *Store) sites() *Set[apitypes.SiteInput, apitypes.Site] {
 			return m.problem()
 		},
 		columns: func(in *apitypes.SiteInput) map[string]any {
-			return map[string]any{"code": in.Code, "name": in.Name, "kind": string(in.Kind), "latitude": in.Latitude, "longitude": in.Longitude, "region_id": in.RegionId, "behind_id": in.BehindId}
+			return map[string]any{"code": in.Code, "name": in.Name, "kind": string(in.Kind), "latitude": in.Latitude, "longitude": in.Longitude, "region_id": in.RegionId}
 		},
 		// Only an import says the site of a public address, and nobody could take it away before the site goes.
 		removes: func(ctx context.Context, tx *Tx, id int64, _ *apitypes.Site) error {
 			_, err := tx.Exec(ctx, "UPDATE published_server SET site_id = NULL WHERE site_id = $1", id)
 			return err
 		},
-		// The entries name a site by its code, so they follow it.
-		after: func(ctx context.Context, tx *Tx, _ int64, old *apitypes.Site, in *apitypes.SiteInput) error {
-			if old == nil || old.Code == in.Code {
-				return nil
-			}
-			_, err := tx.Exec(ctx, "UPDATE range_entry SET site = $2, revision = revision + 1 WHERE upper(site) = upper($1 COLLATE \"C\")", old.Code, in.Code)
-			return err
-		}}
+		after: afterSite}
+}
+
+// afterSite writes the gateways of a site. The range entries name a site by its code, so they follow it.
+func afterSite(ctx context.Context, tx *Tx, id int64, old *apitypes.Site, in *apitypes.SiteInput) error {
+	if err := tx.writeGateways(ctx, id, in.BehindIds); err != nil || old == nil || old.Code == in.Code {
+		return err
+	}
+	_, err := tx.Exec(ctx, "UPDATE range_entry SET site = $2, revision = revision + 1 WHERE upper(site) = upper($1 COLLATE \"C\")", old.Code, in.Code)
+	return err
 }
 
 func (s *Store) organizations() *Set[apitypes.OrganizationInput, apitypes.Organization] {

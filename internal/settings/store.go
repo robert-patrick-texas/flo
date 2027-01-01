@@ -67,6 +67,7 @@ type Store struct {
 	AlertRules        *Set[apitypes.AlertRuleInput, apitypes.AlertRule]
 	Accounts          *Set[apitypes.AccountInput, apitypes.Account]
 	Investigations    *Set[apitypes.InvestigationInput, apitypes.Investigation]
+	Connections       *Set[apitypes.ConnectionInput, apitypes.Connection]
 }
 
 // New makes a store. Call Refresh or Run before Current.
@@ -87,6 +88,7 @@ func New(db *pgxpool.Pool, o Options) *Store {
 	s.names()
 	s.boards()
 	s.people()
+	s.Connections = s.connections()
 	return s
 }
 

@@ -89,3 +89,14 @@ func (b *bench) afterARemoval(flows *chpool.Pool) {
 		}
 	}
 }
+
+// TestALongQuestionAboutTheTraffic: a file with a new role for hundreds of interfaces makes one of more than 256 KB, where ClickHouse stops as a rule.
+func TestALongQuestionAboutTheTraffic(t *testing.T) {
+	b := newBench(t)
+	flows := testdb.ClickHouse(t)
+	b.o.Flows = func(context.Context) (*chpool.Pool, error) { return flows, nil }
+	where := "router = 0 OR in_if IN (" + strings.Repeat("4294967295, ", 30_000) + "4294967295)"
+	if n, _, err := b.sums(b.ctx, "SELECT toUInt64(count()) AS a, toUInt64(0) AS b FROM flow WHERE "+where, "[]"); err != nil || n != 0 {
+		t.Errorf("%d, %v", n, err)
+	}
+}
