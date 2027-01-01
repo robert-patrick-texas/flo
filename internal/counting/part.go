@@ -3,6 +3,7 @@ package counting
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 )
@@ -23,6 +24,9 @@ func (c *Rules) Part(id, at uint32, m int64) model.RouterPart {
 
 // part takes the interfaces that were there. The routers of a site behind a firewall count nothing of what it sends, and it is no data center
 // that others send to, whatever its kind. The sites behind a firewall are those of the site that the router has now: Mark goes by that.
+//
+// What a site sends is complete only when every router reports where it can enter: those of all its gateways, and each one with an interface
+// that names it (D-85, D-86). So such a router is one of theirs too.
 func (c *Rules) part(id, at uint32, there func(*model.Interface) bool) model.RouterPart {
 	own, place := c.routers[id], c.sites[at]
 	if own == nil {
@@ -31,20 +35,38 @@ func (c *Rules) part(id, at uint32, there func(*model.Interface) bool) model.Rou
 	if place == nil {
 		place = new(site)
 	}
-	counts, firewall := false, false
+	counts, firewall, any := false, false, false // any: it counts what every source sends, and so what its own site does
+	var named []uint32
 	for _, x := range own.entries {
-		if there(x) {
-			counts, firewall = true, firewall || x.Role == model.RoleFirewall
+		if !there(x) {
+			continue
+		}
+		counts, firewall = true, firewall || x.Role == model.RoleFirewall
+		if Meets(x.Role) && len(x.Only) > 0 {
+			named = append(named, x.Only...)
+		} else {
+			any = true
 		}
 	}
 	kind := place.kind
-	if place.behind != 0 {
+	if place.walled() {
 		kind = model.FieldSite
 	}
 	p := model.PartOf(at, kind, counts, firewall)
-	p.Out = p.Out && place.behind == 0
+	p.Out = p.Out && !place.walled() && (any || slices.Contains(named, at))
 	if now := c.sites[own.site]; firewall && now != nil {
 		p.Behind = now.others
+	}
+	return c.withNamed(p, named)
+}
+
+// withNamed adds the sites that the interfaces of a router name. One behind a firewall counts only as it comes from there.
+func (c *Rules) withNamed(p model.RouterPart, named []uint32) model.RouterPart {
+	slices.Sort(named)
+	for _, id := range slices.Compact(named) {
+		if x := c.sites[id]; x != nil && !x.walled() && id != p.Site {
+			p.Behind = append(slices.Clip(p.Behind), id)
+		}
 	}
 	return p
 }
@@ -68,7 +90,7 @@ func Counters(s *model.Settings) map[uint32][]uint32 {
 	return out
 }
 
-// OnlyFrom says what the rule of a site behind a firewall means for it. site is its code, or "It".
-func OnlyFrom(site, gateway string) string {
-	return site + " lies behind the firewall of " + gateway + ", so it counts only as it arrives from there. If it reaches your routers another way, take the firewall away from the site."
+// OnlyFrom says what the rule of a site behind a firewall means for it. site is its code, or "It", and gateways are the codes of those sites.
+func OnlyFrom(site string, gateways ...string) string {
+	return site + " lies behind the firewall of " + strings.Join(gateways, " or ") + ", so it counts only as it arrives from there. If it reaches your routers another way, take the firewall away from the site."
 }

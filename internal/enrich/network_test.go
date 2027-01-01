@@ -85,7 +85,7 @@ func network(t testing.TB) *model.Settings {
 	for _, code := range sites[3:] {
 		x := model.Site{ID: siteID(code), Code: code, Kind: model.FieldSite}
 		if code == "DMZ1" || code == "VPN1" {
-			x.Behind = siteID("DC1")
+			x.Gateways = []uint32{siteID("DC1")}
 		}
 		s.Sites = append(s.Sites, x)
 	}

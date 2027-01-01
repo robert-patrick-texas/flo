@@ -112,7 +112,7 @@ func (w *walk) outerByInternet(s, center *Site, up bool) {
 }
 
 func (w *walk) outer(in, out *Interface, src, dst *End, mark model.Mark) {
-	w.hops = append(w.hops, Hop{In: in, Out: out, Src: src, Dst: dst, Mark: mark, Outer: true, Next: unspecified[w.f]})
+	w.hops = append(w.hops, Hop{In: in, Out: out, Src: src, Dst: dst, Mark: mark, Outer: true, header: wanHeader, Next: unspecified[w.f]})
 }
 
 // linkEnd is the address of a router's own interface as an end of a flow.

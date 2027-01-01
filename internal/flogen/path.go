@@ -2,6 +2,7 @@ package flogen
 
 import (
 	"net/netip"
+	"slices"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/truth"
@@ -16,31 +17,34 @@ type Hop struct {
 	Src, Dst *End // as this router sees them: the firewall translates
 	Before   *End // the destination in a record of the arrival, where this router itself translates it before the packet leaves. nil: the same
 	Mark     model.Mark
-	Outer    bool // the outer packet of a tunnel
+	Outer    bool        // the outer packet of a tunnel
+	header   outerHeader // of that packet
 }
 
 // Via chooses between the ways that a flow can take.
 type Via struct {
-	Second bool // by the second router of the field site at either end
-	OverIt bool // to the second router first, which passes it over the user LAN to the first one
-	Backup bool // through the backup tunnel over the Internet
-	Inet2  bool // by the second Internet edge router
-	Across bool // in by one Internet edge router and out by the other
-	Direct bool // from a site with a line of its own to the Internet by that line
-	Public *End // the public address of a published server
-	Server *End // the server behind it
-	NAT    int  // which address of the firewall's pool a flow to the Internet gets
+	Second bool     // by the second router of the field site at either end
+	OverIt bool     // to the second router first, which passes it over the user LAN to the first one
+	Backup bool     // through the backup tunnel over the Internet
+	Inet2  bool     // by the second Internet edge router
+	Across bool     // in by one Internet edge router and out by the other
+	Direct bool     // from a site with a line of its own to the Internet by that line
+	Public *End     // the public address of a published server
+	Server *End     // the server behind it
+	NAT    int      // which address of the firewall's pool a flow to the Internet gets
+	Route  []string // over these data centers, with the network between each two: across.go. Empty: the usual way
 }
 
-const tunnelBytes = 56 // what the encryption adds to each packet
+const tunnelBytes = 56 // what the encryption adds to each packet: ESP over IPv4
 
 type walk struct {
-	n    *Network
-	hops []Hop
-	via  Via
-	f    int  // 0: IPv4, 1: IPv6
-	src  *End // both as seen now
-	dst  *End
+	n     *Network
+	hops  []Hop
+	via   Via
+	f     int  // 0: IPv4, 1: IPv6
+	later bool // the packet counts when a firewall has turned it back
+	src   *End // both as seen now
+	dst   *End
 }
 
 // unspecified is the next hop that a router sends when there is none.
@@ -57,7 +61,7 @@ func (w *walk) leave(f, next *Interface) {
 	switch {
 	case next == nil: // the destination is on the network itself
 		h.Next = unspecified[w.f]
-	case w.f == 1 && next.r.Site == f.r.Site:
+	case w.f == 1 && (next.r.Site == f.r.Site || len(f.Only) > 0 && len(next.Only) > 0): // on one link
 		h.Next = next.local
 	default:
 		h.Next = next.addr[w.f]
@@ -71,6 +75,9 @@ func (n *Network) path(src, dst *End, via Via) []Hop {
 		w.f = 1
 	}
 	from, to := src.at, dst.at
+	if len(via.Route) > 0 {
+		return w.across(from, to)
+	}
 	switch {
 	case from == nil && via.Direct: // the router of the site translates, and meters before that
 		public := n.end(to.zones["public"][w.f], 0)
@@ -91,7 +98,7 @@ func (n *Network) path(src, dst *End, via Via) []Hop {
 		if via.Public != nil && to.home == from.home { // its own firewall translates
 			w.dst = via.Server
 		}
-		w.enter(from.home.inside.ifs["firewall"], model.Counted)
+		w.enter(from.home.inside.ifs["firewall"], from.arrives())
 		if to == nil { // the gateway of the VPN gives it to the inside router, which sends it on to the Internet
 			w.toInternet(from.home)
 			return w.hops
@@ -113,6 +120,14 @@ func (n *Network) path(src, dst *End, via Via) []Hop {
 	}
 	w.onward(from, to)
 	return w.hops
+}
+
+// arrives is the mark of what a site behind a firewall sends, at the gateway by which it comes in. Where the settings do not name that gateway, it does not count.
+func (s *Site) arrives() model.Mark {
+	if slices.Contains(s.Gateways, s.home.ID) {
+		return model.Counted
+	}
+	return model.Kept
 }
 
 // onward goes on from the hub of a center, whose hop is open, or from the edge of a field site.
@@ -164,7 +179,7 @@ func (w *walk) finish(at, to *Site) {
 		w.enter(at.inside.ifs["hub"], model.Kept)
 		w.leave(at.inside.ifs["firewall"], nil)
 		w.dst = w.via.Server
-		w.enter(at.inside.ifs["firewall"], model.Kept)
+		w.enter(at.inside.ifs["firewall"], map[bool]model.Mark{false: model.Kept, true: model.Counted}[w.later])
 		w.leave(at.inside.ifs["hub"], hub.ifs["inside"])
 		w.enter(hub.ifs["inside"], model.Kept)
 		w.leave(hub.ifs["hosts"], nil)

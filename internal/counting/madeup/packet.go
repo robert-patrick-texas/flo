@@ -15,6 +15,7 @@ type Packet struct {
 	Told  bool // it comes from a site behind a firewall, and the first settings say so
 	Seen  bool // a router that faces hosts, or the firewall with a source outside, saw it enter. Many leaves several times
 	Many  bool // it is multicast
+	Often int  // how often it counts by the settings of Several, for one of Trip
 	hops  []hop
 	addr  netip.Addr
 	to    netip.Addr
@@ -29,7 +30,8 @@ type hop struct {
 	in, out model.Role
 	next    netip.Addr
 	made    meter
-	again   bool // the same packet leaves by one more interface
+	again   bool       // the same packet leaves by one more interface
+	dst     netip.Addr // the destination that it has here. Not valid: that of the packet, or public at a firewall
 }
 
 // public is the address of a site on the Internet: what arrives on its line has it, before the router puts that of the person in its place.
@@ -40,13 +42,16 @@ func (p *Packet) Records(number int, at int64) (out []model.Record) {
 	for _, h := range p.hops {
 		r := model.Record{Router: h.router, InIf: p.in.index(h.router, h.in, at+1000), OutIf: p.in.index(h.router, h.out, at+1000), NextHop: h.next, Start: at, End: at + 1000, Exported: at + 1000, Received: at + 1000,
 			Src: p.addr, Dst: p.to, Protocol: 6, SrcPort: 50000, DstPort: 443, Bytes: uint64(1000 + number), Packets: 1}
+		if h.dst.IsValid() {
+			r.Dst = h.dst
+		}
 		if h.made.leaving {
 			left := r
 			left.Leaving = true
 			out = append(out, left)
 		}
 		if h.made.arriving && !h.again {
-			if h.in == model.RoleFirewall && !p.Many {
+			if h.in == model.RoleFirewall && !p.Many && !h.dst.IsValid() {
 				r.Dst = public
 			}
 			out = append(out, r)
@@ -192,7 +197,7 @@ func (w *World) fromBehind(p *place) (x Packet) {
 // turnBack sends a packet to the firewalls of some gateways, which send it back.
 func (w *World) turnBack(x *Packet) {
 	for _, p := range w.centers {
-		if w.r.IntN(3) > 0 || x.Src.Scope.Outside() || x.from != nil && x.from.gateway == p {
+		if w.r.IntN(3) > 0 || x.Src.Scope.Outside() || x.from != nil && (x.from.gateway == p || slices.Contains(x.from.gateways, p)) {
 			continue // it came in there already. Only a loop of the routes sends it there again, and then it counts again: contract/flows.md
 		}
 		x.About += fmt.Sprintf(", turned back at %d", p.id)
@@ -201,16 +206,25 @@ func (w *World) turnBack(x *Packet) {
 	}
 }
 
-// Arrived says how often a packet came from the firewall of the gateway that some settings name for a site, with a record as they ask for it. lies
+// goesBack says that a packet at a gateway is on its way to a public address of another one of these gateways: that one turns it back.
+func (p *Packet) goesBack(h *hop, gateways []uint32, at uint32) bool {
+	to := p.in.Facts(h.dst)
+	return to.Scope == model.ScopeFirewallNAT && to.Site != at && slices.Contains(gateways, to.Site)
+}
+
+// To says what the settings say of the destination of one of its records.
+func (p *Packet) To(r *model.Record) model.Facts { return p.in.Facts(r.Dst) }
+
+// Arrived says how often a packet came from the firewall of a gateway that some settings name for a site, with a record as they ask for it. lies
 // is false when they name none.
 func (p *Packet) Arrived(s *model.Settings, site uint32) (n int, lies bool) {
 	i := slices.IndexFunc(s.Sites, func(x model.Site) bool { return x.ID == site })
-	if i < 0 || s.Sites[i].Behind == 0 {
+	if i < 0 || !s.Sites[i].Walled() {
 		return 0, false
 	}
 	for _, h := range p.hops {
 		at := slices.IndexFunc(s.Routers, func(x model.Router) bool { return x.ID == h.router })
-		if s.Routers[at].Site == s.Sites[i].Behind && s.Interfaces[h.is(s)].Role == model.RoleFirewall && h.measured(s, p.Many) {
+		if slices.Contains(s.Sites[i].Gateways, s.Routers[at].Site) && s.Interfaces[h.is(s)].Role == model.RoleFirewall && h.measured(s, p.Many) && !p.goesBack(&h, s.Sites[i].Gateways, s.Routers[at].Site) {
 			n++
 		}
 	}

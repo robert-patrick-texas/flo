@@ -24,9 +24,11 @@ type Network struct {
 	unknown            [2]*Zone
 	multicast          [2]*Zone
 	links              [2]*Zone
+	lines              *lines // the encrypted tunnels of VPNs and partners. nil: there are none
 
 	gateways int
 	extras   bool
+	ways     bool
 	sites    map[string]*Site
 	routers  map[string]*Router
 	ends     map[netip.Addr]*End
@@ -42,9 +44,10 @@ type Site struct {
 	number int
 	home   *Site // the gateway that its Internet traffic uses
 
-	edge, second, core        *Router // of a field site
-	hub, inside, inet1, inet2 *Router // of a center: the last three only at a gateway
-	cloudEdge                 *Router // of a cloud
+	edge, second, core        *Router             // of a field site
+	hub, inside, inet1, inet2 *Router             // of a center: the last three only at a gateway
+	cloudEdge                 *Router             // of a cloud
+	edges                     map[*Site]cloudEdge // of a cloud with several: by data center
 
 	zones  map[string]*[2]*Zone // by name, then IPv4 and IPv6
 	tunnel bool
@@ -85,7 +88,7 @@ var published = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // NewNetwork builds the network of a plan. The same plan gives the same network.
 func NewNetwork(p Plan) *Network {
-	n := &Network{gateways: p.Gateways, extras: p.Extras, sites: map[string]*Site{}, routers: map[string]*Router{}, ends: map[netip.Addr]*End{},
+	n := &Network{gateways: p.Gateways, extras: p.Extras, ways: p.Ways, sites: map[string]*Site{}, routers: map[string]*Router{}, ends: map[netip.Addr]*End{},
 		kinds: map[uint32]model.SiteKind{}, codes: map[uint32]string{model.SiteOutside: truth.Outside, model.SiteUnknown: truth.Unknown, model.SiteNone: truth.None}}
 	n.next.site, n.next.router, n.next.iface, n.next.circuit, n.next.zone = 100, 300, 1000, 5000, 10000
 	n.Settings = definitions(p.Extras)
@@ -110,7 +113,11 @@ func NewNetwork(p Plan) *Network {
 			n.addBehind(g, "VPN", "People on the VPN", model.FieldSite)
 		}
 	}
+	if p.Ways {
+		n.addWays()
+	}
 	n.addOutside(p.Extras)
+	n.addTunnels(p.Tunnels)
 	n.finishRanges()
 	return n
 }
@@ -246,8 +253,11 @@ func (n *Network) addCenter(i int, gateway bool) {
 	link := func(faces, name, about string, role model.Role) port {
 		return port{faces, name, about, role, 100 * gigabit}
 	}
-	s.hub = n.addRouter(s, name+"-hub-r01", "hub", wanPort, hostsPort, link("inside", "Te0/0/2", "To the inside router", model.RoleRouter),
-		link("cloud", "Te0/0/3", "To the cloud edge router", model.RoleRouter), tunnelPort, backupPort)
+	hub := []port{wanPort, hostsPort, link("inside", "Te0/0/2", "To the inside router", model.RoleRouter), link("cloud", "Te0/0/3", "To the cloud edge router", model.RoleRouter), tunnelPort, backupPort}
+	if n.ways && i == 2 {
+		hub = append(hub, link("cloud1", "Te0/0/4", "To the edge router of CLOUD1", model.RoleRouter))
+	}
+	s.hub = n.addRouter(s, name+"-hub-r01", "hub", hub...)
 	s.inside = n.addRouter(s, name+"-inside-r01", "inside", link("hub", "Te0/0/0", "To the hub", model.RoleRouter), link("firewall", "Te0/0/1", "To the Internet firewall", model.RoleFirewall))
 	for j, r := range []**Router{&s.inet1, &s.inet2} {
 		*r = n.addRouter(s, fmt.Sprintf("%s-inet-r%02d", name, j+1), "internet-edge", link("firewall", "Te0/0/0", "To the Internet firewall", model.RoleOutside),
@@ -267,13 +277,13 @@ func (n *Network) addCenter(i int, gateway bool) {
 // addBehind adds a site that lies behind the firewall of a gateway. It has no router.
 func (n *Network) addBehind(g *Site, code, name string, kind model.SiteKind) {
 	s := n.addSite(fmt.Sprintf("%s%d", code, g.number), fmt.Sprintf("%s of data center %d", name, g.number), g.number, kind)
-	s.home, s.Behind = g, g.ID
-	n.Settings.Sites[len(n.Settings.Sites)-1].Behind = g.ID
+	s.home, s.Gateways = g, []uint32{g.ID}
+	n.Settings.Sites[len(n.Settings.Sites)-1].Gateways = s.Gateways
 	n.behindZones(s)
 }
 
 // walled says that a site lies behind the firewall of its gateway. nil is the Internet.
-func (s *Site) walled() bool { return s != nil && s.Behind != 0 }
+func (s *Site) walled() bool { return s != nil && s.Walled() }
 
 func (n *Network) addCircuit(name string, f *Interface, rate uint64, backup, internet bool) {
 	n.next.circuit++

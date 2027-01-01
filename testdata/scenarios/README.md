@@ -30,7 +30,7 @@ as CSV files for `flo import`, and at the end `truth.json`.
 |---|---|
 | `hour`, `day` | The whole network: 5 data centers, 100 sites, 128 routers |
 | `import` | The hour without what no CSV file brings: address lists of providers, and a group and a rule that use them |
-| `flow-01` to `flow-27` | The flows of [`contract/flows.md`](../../contract/flows.md), each in IPv4 and in IPv6 |
+| `flow-01` to `flow-38` | The flows of [`contract/flows.md`](../../contract/flows.md), each in IPv4 and in IPv6 |
 | `flow-in-time` | Its last example: one transfer in two records and three minutes |
 | `case-*` | The hard cases of [the requirements](../../docs/design/requirements.md#test-flows-with-a-known-answer) |
 | `case-lans`, `case-lans-mute` | Sites whose routers measure both directions on their LANs. In the second one nobody turned on what leaves by them, so the answers of the Internet are missing |
@@ -69,6 +69,8 @@ The last digit of a site's number says what it has. Every site has users, phones
 | DC3 to DC5 | A hub |
 | S06, or each site in `lans` under `[network]` | Two LANs that its router measures in both directions, and a tunnel and a line to the Internet that it does not measure. Its servers are on the second LAN. Without `lans`, S06 is like S03 |
 | DMZ1, VPN1, DMZ2, VPN2 | Only with `behind = true` under `[network]`. No router: they lie behind the firewall of DC1 or DC2 |
+| POOL1 | Only with `ways = true` under `[network]`. The people of a service, behind the firewalls of DC1 and DC2. Then the servers of all data centers are on one network too, and CLOUD1 has a second edge router at DC2 |
+| VPN1, VPN2, ACCESS | Only with `tunnels` under `[network]`: people on two VPNs, and those of a zero trust service. Outside, the Internet routers see their encrypted packets, and those of the partner, too. `"right"` has all of it in the settings as it is, and `"wrong"` with two mistakes that the page VPN and partners finds: `internal/flogen/outer.go`. The people of ACCESS come in at DC1, and those of `ACCESS-WEST` at DC2 |
 | CLOUD1, CLOUD2 | A cloud network behind DC1 or DC2. The cloud edge router belongs to this site |
 
 ## Write one
@@ -88,6 +90,9 @@ reply_bytes = 90000         # without them, the server says nothing. Without byt
 reply_packets = 90
 via = ["second"]            # second, over-lan, backup, inet2, across, line, published
 ```
+
+With `ways = true`, `via` can name the data centers that the flow crosses, and the network between each two: `via = ["DC1", "servers", "DC2"]`. That network is
+`servers`, `wan` or `cloud`. `reply_via` does the same for the answer.
 
 A way that the two ends do not have is refused, and so is a flow that no router sees. A flow with `count` has so many
 conversations, each one a second after the one before it.

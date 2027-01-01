@@ -22,9 +22,14 @@ func (r *Run) expect() []model.Expect {
 		}
 		// Where another fault of the site begins or ends inside it, the share is another one: so each part has its own.
 		for _, part := range r.parts(x.Site, from, to) {
-			e := model.Expect{Kind: kind, Router: f.Router, Site: r.Network.codes[x.Site], From: time.Unix(part[0], 0).UTC(), To: time.Unix(part[1], 0).UTC(), Share: r.share(x, part[0], part[1])}
+			e := model.Expect{Kind: kind, Router: f.Router, Site: r.Network.codes[x.Site], From: time.Unix(part[0], 0).UTC(), To: time.Unix(part[1], 0).UTC(), Share: r.share(x.Site, part[0], part[1])}
 			if kind != "" || e.Share != nil {
 				out = append(out, e)
+			}
+			for _, other := range r.Network.Settings.Sites { // what it counts of other sites is missing there
+				if share := r.share(other.ID, part[0], part[1]); r.Network.ways && other.ID != x.Site && r.Network.counts(x, other.ID) && share != nil {
+					out = append(out, model.Expect{Site: other.Code, From: e.From, To: e.To, Share: share})
+				}
 			}
 		}
 	}
@@ -46,7 +51,7 @@ func (r *Run) parts(site uint32, from, to int64) (out [][2]int64) {
 	edges := []int64{from, to}
 	for _, f := range r.Scenario.Faults {
 		for _, edge := range []int64{f.From, f.end(r.Scenario)} {
-			if at := r.Scenario.From.Unix() + edge; r.Network.routers[f.Router].Site == site && at > from && at < to {
+			if at := r.Scenario.From.Unix() + edge; r.Network.counts(r.Network.routers[f.Router], site) && at > from && at < to {
 				edges = append(edges, at)
 			}
 		}
@@ -59,12 +64,12 @@ func (r *Run) parts(site uint32, from, to int64) (out [][2]int64) {
 	return out
 }
 
-// share is the coverage of the router's site for what it sends, as a mean over a time and over the routers that count. All
+// share is the coverage of a site for what it sends, as a mean over a time and over the routers that count. All
 // faults of all of them are in it. nil: the total lacks nothing.
-func (r *Run) share(x *Router, from, to int64) *float64 {
+func (r *Run) share(site uint32, from, to int64) *float64 {
 	var counting []*exporter
 	for _, y := range r.Network.Routers {
-		if y.Site == x.Site && slices.ContainsFunc(y.list, func(i *Interface) bool { return i.Role.Entry() }) && has(r.Scenario.Faults, "unregistered", y.Name) == nil {
+		if r.Network.counts(y, site) && has(r.Scenario.Faults, "unregistered", y.Name) == nil {
 			counting = append(counting, y.exp)
 		}
 	}

@@ -207,7 +207,7 @@ func TestMistakesInRolesAndRanges(t *testing.T) {
 		},
 		"nobody says where the DMZ and the VPN lie": func(s *model.Settings) {
 			for i := range s.Sites {
-				s.Sites[i].Behind = 0
+				s.Sites[i].Gateways = nil
 			}
 		},
 	} {

@@ -72,5 +72,5 @@ func (p *plan) asks(r *model.Record) bool {
 // unplaced says whether a record is an answer of the Internet that nobody can count: the settings ask for it as it leaves, and it does not say
 // where it came in. Its source shows that. What came out of the tunnel, or from the router itself, counts nowhere anyway.
 func (p *plan) unplaced(f *model.Flow) bool {
-	return f.Leaving && f.InIf == 0 && p.lines[f.Router] && !f.Dst.IsMulticast() && p.rules.Enters(f.Router, f.SrcFacts)
+	return f.Leaving && f.InIf == 0 && p.lines[f.Router] && !f.Dst.IsMulticast() && p.rules.Enters(f.Router, f.SrcFacts, f.DstFacts)
 }

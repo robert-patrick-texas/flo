@@ -21,6 +21,8 @@ type Run struct {
 	OnPacket func(Packet) error
 	// OnFlow takes what flo must store for each record, by the plan of the network: no fault is in it. Nil: not wanted.
 	OnFlow func(*model.Flow) error
+	// Leave says which records OnFlow does not get. Where a tunnel wraps a packet, it sees the packet inside. So both sides of the tunnel stay, or both go.
+	Leave func(*model.Flow) bool
 
 	Records uint64 // flow records sent so far, each one once and without the ones dropped on purpose
 	book    *truth.Book
@@ -156,13 +158,15 @@ func (r *Run) record(sec int64, p pending) error {
 	a := model.Amount{Flows: 1, Packets: truth.Part(l.Packets, p.from-start, p.to-start, end-start)}
 	a.Bytes = truth.Part(l.Bytes, p.from-start, p.to-start, end-start)
 	if h.Outer {
-		a.Bytes += tunnelBytes * a.Packets
+		a.Bytes += h.header.adds * a.Packets
 	}
 	if r.OnFlow != nil {
 		f := l.stored(h, a, p.from, p.to, sec*1000)
 		f.Domain = h.In.r.exp.stream(h).domain
-		if err := r.OnFlow(f); err != nil {
-			return err
+		if r.Leave == nil || !r.Leave(l.inside(h, f)) {
+			if err := r.OnFlow(f); err != nil {
+				return err
+			}
 		}
 	}
 	if err := h.In.r.exp.add(sec, l, h, a, p.from, p.to, p.to < end && !slices.Contains(c.Restarts, p.to)); err != nil {

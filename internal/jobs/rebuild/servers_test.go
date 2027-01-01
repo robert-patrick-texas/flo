@@ -31,7 +31,7 @@ func TestTheTotalsByServerFollowACorrection(t *testing.T) {
 	r := a.rebuilder(testdb.Postgres(t), right, f)
 	const half = "SELECT count() AS n FROM half_day"
 	calls, fails := 0, true
-	r.o.Servers = func(_ context.Context, begin, end time.Time) error {
+	r.o.Counts = func(_ context.Context, begin, end time.Time) error {
 		calls++
 		if f.holding || a.count(half) == 0 {
 			t.Errorf("flod is held: %v. Half corrected: %d", f.holding, a.count(half))
@@ -44,7 +44,7 @@ func TestTheTotalsByServerFollowACorrection(t *testing.T) {
 		}
 		return nil
 	}
-	if _, err := r.run(t.Context(), raw, func(float64) {}); err == nil || !strings.Contains(err.Error(), "Its totals by server are not") {
+	if _, err := r.run(t.Context(), raw, func(float64) {}); err == nil || !strings.Contains(err.Error(), "Its servers, Host pairs and tunnels are not") {
 		t.Errorf("the job says %v", err)
 	}
 	if a.count(half) == 0 {

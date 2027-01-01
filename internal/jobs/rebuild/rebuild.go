@@ -43,9 +43,9 @@ type Options struct {
 	Folder    string // settings.directory, where the AS data is
 	Collector control.Collector
 	Search    model.Querier // reads the text of tag-add
-	// Servers makes the totals by server of some whole hours again, from the records as they are now (internal/jobs/servercount). nil: nobody
-	// counts by server
-	Servers func(ctx context.Context, begin, end time.Time) error
+	// Counts makes what flo-worker counts of some whole hours again, from the records as they are now: the totals by server, Host pairs and the
+	// tunnels (internal/jobs/servercount). nil: nobody counts them
+	Counts func(ctx context.Context, begin, end time.Time) error
 
 	poll   time.Duration // between two looks at flod. 0: a second
 	copies uint64        // see usualCopies. A test asks for more than any disk has
@@ -116,6 +116,9 @@ func (r *Rebuilder) do(ctx context.Context, input []byte, progress func(float64)
 	if err := r.untilNow(ctx, w, in.To); err != nil {
 		return nil, err
 	}
+	if err := w.together(ctx); err != nil {
+		return nil, err
+	}
 	defer func() { _ = clear(context.WithoutCancel(ctx), w.flows, beside...) }() // the next rebuild clears them too
 	if err := clear(ctx, w.flows, beside...); err != nil {
 		return nil, err
@@ -179,7 +182,9 @@ type work struct {
 	flows    *chpool.Pool
 	settings *model.Settings
 	from, to time.Time
-	where    string // which records may change. It holds numbers only
+	where    string   // which records may change. It holds numbers only
+	sources  []uint32 // and all that some sites sent, whichever router has it
+	routers  []uint32 // and all those of some routers: together.go adds what hangs together with them
 	change   func(*block) (changed int)
 	sums     bool                                   // the summaries depend on what changes
 	coverage bool                                   // and the coverage
@@ -233,10 +238,7 @@ func (r *Rebuilder) work(ctx context.Context, in settings.RoleRebuild) (*work, e
 	if w.flows, err = r.o.Flows(ctx); err != nil {
 		return nil, jobs.Away(err, time.Minute)
 	}
-	if err := w.behind(ctx); err != nil {
-		return nil, err
-	}
-	return w, w.ends(ctx)
+	return w, nil
 }
 
 func (w *work) partitions(ctx context.Context, table string) ([]uint32, error) {
@@ -297,23 +299,23 @@ func (w *work) day(ctx context.Context, o Options, d span) (read uint64, err err
 		if err := w.totals(ctx, h, begin, end); err != nil {
 			return fmt.Errorf("the records of this day are corrected. A part of its totals is not, until this job has run to its end: %w", err)
 		}
-		if err := w.byServer(ctx, o, h, begin, end); err != nil {
+		if err := w.counts(ctx, o, h, begin, end); err != nil {
 			return err
 		}
 		return chdb.Exec(ctx, w.flows, fmt.Sprintf("ALTER TABLE half_day DROP PARTITION %d", d.partition))
 	})
 }
 
-// byServer makes the totals by server follow. flod does not write their tables, so its flows need not wait for them.
-func (w *work) byServer(ctx context.Context, o Options, h *held, begin, end time.Time) error {
-	if !w.sums || o.Servers == nil {
+// counts makes what flo-worker counts follow. flod does not write those tables, so its flows need not wait for them.
+func (w *work) counts(ctx context.Context, o Options, h *held, begin, end time.Time) error {
+	if !w.sums || o.Counts == nil {
 		return nil
 	}
 	if err := h.release(ctx, w.flows); err != nil {
 		return err
 	}
-	if err := o.Servers(ctx, begin, end); err != nil {
-		return fmt.Errorf("the records of this day are corrected. Its totals by server are not, until this job has run to its end: %w", err)
+	if err := o.Counts(ctx, begin, end); err != nil {
+		return fmt.Errorf("the records of this day are corrected. Its servers, Host pairs and tunnels are not, until this job has run to its end: %w", err)
 	}
 	return nil
 }

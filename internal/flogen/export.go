@@ -132,7 +132,7 @@ func (x *exporter) add(sec int64, l *Leg, h *Hop, a model.Amount, start, end int
 	r := record{src: h.Src.Address, dst: h.Dst.Address, next: h.Next, srcPort: srcPort, dstPort: dstPort, protocol: l.Protocol, tos: l.DSCP << 2,
 		flags: uint8(l.Flags), in: h.In.index + x.renumber, bytes: a.Bytes, packets: a.Packets, start: start - x.behind, end: end - x.behind, srcAS: h.Src.AS, dstAS: h.Dst.AS}
 	if h.Outer {
-		r.protocol, r.flags = esp, 0
+		r.protocol, r.flags = h.header.protocol, 0
 	}
 	if r.reason = 1; more { // it waited for the inactive timeout, or the active one is over
 		r.reason = 2

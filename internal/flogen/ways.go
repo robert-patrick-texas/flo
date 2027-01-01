@@ -47,6 +47,10 @@ func (e *End) byGateway() bool {
 }
 
 func (v *Via) take(word string, src, dst *End) error {
+	if isCenter(word) || word == overServers || word == overWAN || word == overCloud {
+		v.Route = append(v.Route, word) // routes has checked them
+		return nil
+	}
 	w, ok := ways[word]
 	switch {
 	case !ok:
@@ -65,6 +69,14 @@ func (s *Site) translated(zone string) bool {
 
 // possible refuses two ends between which no router of the network sees such a flow.
 func (n *Network) possible(client, server *End, s *Spec) error {
+	for _, x := range []struct {
+		from, to *End
+		via      []string
+	}{{client, server, s.Via}, {server, client, s.ReplyVia}} {
+		if err := n.routes(x.from, x.to, x.via); err != nil {
+			return err
+		}
+	}
 	bare := func(e *End) bool {
 		return e.at != nil && e.at.Kind == model.FieldSite && e.at.edge == nil && !e.at.walled()
 	}

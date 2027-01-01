@@ -17,7 +17,7 @@ func onLANs() *model.Settings {
 		return model.Interface{ID: 500 + index, Router: 301, Role: role, Measured: measured, Indexes: always(index)}
 	}
 	return &model.Settings{
-		Sites:   []model.Site{{ID: s01, Kind: model.FieldSite}, {ID: vpn, Kind: model.FieldSite, Behind: s01}},
+		Sites:   []model.Site{{ID: s01, Kind: model.FieldSite}, {ID: vpn, Kind: model.FieldSite, Gateways: []uint32{s01}}},
 		Routers: []model.Router{{ID: 301, Site: s01}, {ID: 302, Site: s01}},
 		Interfaces: []model.Interface{port(1, model.RoleHosts, ""), port(2, model.RoleHosts, ""), port(3, model.RoleTunnel, "leaving"), port(4, model.RoleFirewall, "leaving"), port(5, model.RoleOutside, "leaving"),
 			port(6, model.RoleNotSet, "leaving"), port(7, model.RoleFirewall, ""), {ID: 521, Router: 302, Role: model.RoleHosts, Indexes: always(1), Addresses: addresses("198.18.1.2")}},
@@ -59,8 +59,8 @@ func TestWhatIsMeasuredWhereItLeaves(t *testing.T) {
 		if x.change != nil {
 			x.change(r)
 		}
-		if in, role := c.Input(r); c.Mark(r, in, role, x.src) != x.want {
-			t.Errorf("%s: %s, want %s", x.what, c.Mark(r, in, role, x.src), x.want)
+		if in, role := c.Input(r); c.Mark(r, in, role, x.src, model.Facts{}) != x.want {
+			t.Errorf("%s: %s, want %s", x.what, c.Mark(r, in, role, x.src, model.Facts{}), x.want)
 		}
 	}
 	if p := c.Part(301, s01, at/minute); !p.Out || !p.Line {

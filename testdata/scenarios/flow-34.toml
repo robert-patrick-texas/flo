@@ -1,0 +1,19 @@
+about = "A server of DC1, whose way out is the hub of DC2, to S01"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 2
+
+[network]
+centers = 3
+gateways = 3
+site_list = [1, 2, 3, 5, 10, 99]
+ways = true
+
+[[flow]]
+from = "S01 users 3"
+to = "DC1 servers 1"
+start = 5
+length = 8
+reply_bytes = 9000
+reply_packets = 10
+reply_via = ["DC2"]

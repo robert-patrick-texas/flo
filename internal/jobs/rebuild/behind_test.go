@@ -22,8 +22,8 @@ func numbered(s *model.Settings, code string) uint32 {
 // lies says of each site behind a firewall another one, and gives the rebuilds that put it right.
 func lies(s *model.Settings, behind func(model.Site) uint32) (out []settings.RoleRebuild) {
 	for i := range s.Sites {
-		if s.Sites[i].Behind != 0 {
-			s.Sites[i].Behind = behind(s.Sites[i])
+		if s.Sites[i].Walled() {
+			s.Sites[i].Gateways = []uint32{behind(s.Sites[i])}
 			out = append(out, settings.RoleRebuild{Rebuild: apitypes.Rebuild{Kind: "site", Id: int64(s.Sites[i].ID)}})
 		}
 	}
@@ -36,7 +36,7 @@ var mistakes = map[string]func(*model.Settings) []settings.RoleRebuild{
 		return lies(s, func(model.Site) uint32 { return 0 })
 	},
 	"behind the wrong firewall": func(s *model.Settings) []settings.RoleRebuild {
-		return lies(s, func(x model.Site) uint32 { return numbered(s, "DC1") + numbered(s, "DC2") - x.Behind })
+		return lies(s, func(x model.Site) uint32 { return numbered(s, "DC1") + numbered(s, "DC2") - x.Gateways[0] })
 	},
 	"the firewall had no role": func(s *model.Settings) []settings.RoleRebuild {
 		return []settings.RoleRebuild{{Interfaces: without("dc1-inside-r01", model.RoleNotSet)(s), Rebuild: apitypes.Rebuild{Kind: "role"}}}
@@ -53,7 +53,7 @@ var mistakes = map[string]func(*model.Settings) []settings.RoleRebuild{
 	},
 	"its addresses had another site, and nobody had said where it lies": func(s *model.Settings) []settings.RoleRebuild {
 		for i := range s.Ranges {
-			if slices.ContainsFunc(s.Sites, func(x model.Site) bool { return x.ID == s.Ranges[i].Site && x.Behind != 0 }) {
+			if slices.ContainsFunc(s.Sites, func(x model.Site) bool { return x.ID == s.Ranges[i].Site && x.Walled() }) {
 				s.Ranges[i].Site = numbered(s, "S01")
 			}
 		}
@@ -114,7 +114,7 @@ func newBench() *bench {
 		return model.Interface{ID: id, Router: router, Name: "Te0/0/1", Role: role, Indexes: []model.IndexPeriod{{Index: 1}}}
 	}
 	return &bench{at: time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC), settings: &model.Settings{Format: model.SettingsFormat, Version: 3,
-		Sites: []model.Site{{ID: 101, Code: "DC1", Kind: model.Gateway}, {ID: 102, Code: "DMZ-EAST", Kind: model.DataCenter, Behind: 101}, {ID: 103, Code: "S09", Kind: model.FieldSite},
+		Sites: []model.Site{{ID: 101, Code: "DC1", Kind: model.Gateway}, {ID: 102, Code: "DMZ-EAST", Kind: model.DataCenter, Gateways: []uint32{101}}, {ID: 103, Code: "S09", Kind: model.FieldSite},
 			{ID: 104, Code: "DC2", Kind: model.Gateway}},
 		Routers:    []model.Router{{ID: 301, Name: "dc1", Site: 101}, {ID: 302, Name: "dmz", Site: 102}},
 		Interfaces: []model.Interface{port(501, 301, model.RoleFirewall), port(502, 302, model.RoleHosts)},
@@ -146,10 +146,10 @@ func TestThePastOfADMZWithARouter(t *testing.T) {
 		"the router lost its role":      {func(s *model.Settings) { s.Interfaces[1].Role = model.RoleRouter }, live, "1000"},
 		"nobody had said it":            {func(*model.Settings) {}, untold, "1000"},
 		"nobody had, and it moved":      {func(s *model.Settings) { s.Routers[1].Site = 103 }, untold, "1000"},
-		"it lies behind none any more":  {func(s *model.Settings) { s.Sites[1].Behind = 0 }, live, "1000"},
-		"it lies behind another one":    {func(s *model.Settings) { s.Sites[1].Behind = 104 }, live, "0"},
+		"it lies behind none any more":  {func(s *model.Settings) { s.Sites[1].Gateways = nil }, live, "1000"},
+		"it lies behind another one":    {func(s *model.Settings) { s.Sites[1].Gateways = []uint32{104} }, live, "0"},
 		"the firewall lost its role":    {func(s *model.Settings) { s.Interfaces[0].Role = model.RoleRouter }, live, "0"},
-		"none, and the router retired":  {func(s *model.Settings) { s.Sites[1].Behind, s.Routers[1].Retired = 0, true }, live, "1000"},
+		"none, and the router retired":  {func(s *model.Settings) { s.Sites[1].Gateways, s.Routers[1].Retired = nil, true }, live, "1000"},
 		"nobody had, the router stayed": {func(s *model.Settings) { s.Routers[1].Site = 101 }, untold, "1000"},
 	} {
 		for kind, job := range jobs {

@@ -20,13 +20,6 @@ func OtherWay(leaves string) string {
 	return fmt.Sprintf("(((leaving = 1) != (mark = %[1]d)) != (%[2]s) AND NOT (leaving = 1 AND mark = %[1]d AND %[3]s) AND NOT %[4]s)", model.Extra, leaves, Multicast, model.ImpossibleSQL)
 }
 
-// Otherwise is the condition of a record that came in by an interface and counts in another way than one of now: with another role, or by the other
-// way of measuring.
-func Otherwise(x *model.Interface) string {
-	leaves := map[bool]string{false: "false", true: "true"}[x.Leaving()]
-	return fmt.Sprintf("(%s AND (in_role != %d OR %s))", At("in_if", x), x.Role, OtherWay(leaves))
-}
-
 // At is the condition of a record that had one of some interfaces in a column, in_if or out_if. A router can give the index of an interface to
 // another one later, so it goes by the time when the router sent the record, as Interface does.
 func At(column string, list ...*model.Interface) string {

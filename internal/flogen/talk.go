@@ -92,7 +92,7 @@ func (n *Network) legs(t *Talk, last int64) []*Leg {
 	var legs []*Leg
 	if t.Up.Packets > 0 {
 		legs = append(legs, up)
-		up.Hops = n.path(up.Src, up.Dst, t.There)
+		up.Hops = n.crossed(up.Src, up.Dst, t.There, up.Start)
 	}
 	if t.Split {
 		half := *up
@@ -100,7 +100,7 @@ func (n *Network) legs(t *Talk, last int64) []*Leg {
 		up.Bytes, up.Packets = up.Bytes-half.Bytes, up.Packets-half.Packets
 		via := t.There
 		via.Second = !via.Second
-		half.Hops = n.path(half.Src, half.Dst, via)
+		half.Hops = n.crossed(half.Src, half.Dst, via, up.Start)
 		legs = append(legs, &half)
 	}
 	if t.Down.Packets == 0 {
@@ -109,7 +109,7 @@ func (n *Network) legs(t *Talk, last int64) []*Leg {
 	down := &Leg{Src: t.Server, Dst: t.Client, SrcPort: back[0], DstPort: back[1], Protocol: t.Protocol, DSCP: t.DSCP, App: t.App,
 		Start: min(t.Start+answerDelay, last), volume: t.Down, Flags: t.downFlags, category: up.category, answer: true}
 	down.End = max(down.Start, min(t.Start+t.Length+10, last))
-	down.Hops = n.path(down.Src, down.Dst, t.Back)
+	down.Hops = n.crossed(down.Src, down.Dst, t.Back, up.Start)
 	return append(legs, down)
 }
 
@@ -123,7 +123,7 @@ func (l *Leg) flow() *truth.Flow {
 			s.Out = h.Out.name
 		}
 		if h.Outer {
-			s.Extra = tunnelBytes
+			s.Extra = h.header.adds
 		}
 		if s.Counts {
 			f.Src, f.Dst = &h.Src.End, &h.Dst.End
@@ -145,7 +145,7 @@ func (l *Leg) records() (n int) {
 func (l *Leg) ports(h *Hop) (src, dst uint16) {
 	src, dst = l.SrcPort, l.DstPort
 	if h.Outer {
-		return 0, 0
+		return h.header.src, h.header.dst
 	}
 	if l.Protocol == icmp4 || l.Protocol == icmp6 {
 		return src, dst

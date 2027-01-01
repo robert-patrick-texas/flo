@@ -1,0 +1,112 @@
+about = "People on two VPNs, a zero trust service with connectors at two sites, and a partner with a main and a backup tunnel. Outside, the Internet routers see the encrypted packets too"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 10
+
+[network]
+centers = 2
+gateways = 2
+site_list = [1, 2, 5]
+tunnels = "right"
+
+[[flow]]
+from = "VPN1 users 1"
+to = "DC1 servers 1"
+start = 5
+length = 400
+bytes = 6000010
+packets = 6010
+count = 20
+reply_bytes = 9900000
+reply_packets = 9000
+
+# A call: small packets, and as many each way.
+[[flow]]
+from = "VPN1 users 30"
+to = "S01 voice 1"
+app = "voice"
+start = 6
+length = 300
+bytes = 3000000
+packets = 15000
+count = 5
+reply_bytes = 3000000
+reply_packets = 15000
+
+[[flow]]
+from = "VPN2 users 1"
+to = "DC2 servers 1"
+start = 7
+length = 400
+bytes = 6000020
+packets = 6010
+count = 20
+reply_bytes = 9900010
+reply_packets = 9000
+
+[[flow]]
+from = "VPN2 users 40"
+to = "internet 1"
+start = 8
+length = 200
+bytes = 600030
+packets = 610
+count = 10
+reply_bytes = 990020
+reply_packets = 900
+
+# People inside whose traffic leaves by the address that is the gateway of the VPN too.
+[[flow]]
+from = "DC2 servers 9"
+to = "internet 3"
+start = 9
+length = 200
+bytes = 600040
+packets = 610
+count = 20
+reply_bytes = 990030
+reply_packets = 900
+
+[[flow]]
+from = "ACCESS users 1"
+to = "DC1 servers 5"
+start = 10
+length = 400
+bytes = 3000050
+packets = 3010
+count = 20
+reply_bytes = 4900040
+reply_packets = 4500
+
+[[flow]]
+from = "ACCESS-WEST users 1"
+to = "DC2 servers 5"
+start = 11
+length = 400
+bytes = 1000060
+packets = 1010
+count = 10
+reply_bytes = 1900050
+reply_packets = 1500
+
+[[flow]]
+from = "partner 1"
+to = "DC1 servers 7"
+start = 12
+length = 400
+bytes = 2000070
+packets = 2010
+count = 10
+reply_bytes = 2900060
+reply_packets = 2500
+
+[[flow]]
+from = "DC2 servers 7"
+to = "partner 1"
+start = 13
+length = 400
+bytes = 1000080
+packets = 1010
+count = 5
+reply_bytes = 900070
+reply_packets = 900

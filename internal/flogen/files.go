@@ -76,11 +76,7 @@ func (n *Network) tables() map[string][][]string {
 	add := func(kind string, row ...string) { t[kind] = append(t[kind], row) }
 	router := map[uint32]string{}
 	for i, x := range s.Sites {
-		gateway := ""
-		if x.Behind != 0 {
-			gateway = n.codes[x.Behind]
-		}
-		add("sites", append(append([]string{x.Code, x.Name, s.Regions[x.Region-s.Regions[0].ID].Name, x.Kind.String()}, place(i)...), gateway)...)
+		add("sites", append(append([]string{x.Code, x.Name, s.Regions[x.Region-s.Regions[0].ID].Name, x.Kind.String()}, place(i)...), n.codesOf(x.Gateways))...)
 	}
 	for _, r := range s.Routers {
 		router[r.ID] = r.Name
@@ -93,7 +89,7 @@ func (n *Network) tables() map[string][][]string {
 		if f.Role != model.RoleNotSet {
 			role = f.Role.String()
 		}
-		add("interfaces", router[f.Router], f.Name, strconv.Itoa(int(f.Indexes[0].Index)), f.Description, amount(f.Speed), role, f.Class.String(), join(f.Addresses), f.Measured)
+		add("interfaces", router[f.Router], f.Name, strconv.Itoa(int(f.Indexes[0].Index)), f.Description, amount(f.Speed), role, f.Class.String(), join(f.Addresses), f.Measured, n.codesOf(f.Only))
 	}
 	for _, c := range s.Circuits {
 		f := port[c.Interface]
@@ -120,6 +116,7 @@ func (n *Network) tables() map[string][][]string {
 	for _, z := range slices.Concat(n.outside, n.providers, n.threat[:], n.watched[:]) {
 		add("as-data", z.prefix.String(), strconv.Itoa(int(z.AS)), fmt.Sprintf("Example network %d", z.AS))
 	}
+	n.connectionRows(add)
 	for i, g := range n.Centers[:n.gateways] {
 		if i > 0 && g.zones["published"] == n.Centers[0].zones["published"] {
 			continue // this gateway shares the servers of the first one
@@ -130,6 +127,48 @@ func (n *Network) tables() map[string][][]string {
 		}
 	}
 	return t
+}
+
+// connectionRows gives a row for each tunnel.
+func (n *Network) connectionRows(add func(kind string, row ...string)) {
+	for _, c := range n.Settings.Connections {
+		site := ""
+		if c.Site != 0 {
+			site = n.codes[c.Site]
+		}
+		for _, x := range c.Tunnels {
+			add("connections", c.Name, c.Kind, spaced(x.Outside), n.otherEnd(&x), n.codes[x.EndsAt], x.Use, site, spaced(c.Ranges), yes(c.Hides), spaced(x.Ports))
+		}
+	}
+}
+
+// spaced writes several values with a space between them.
+func spaced[T fmt.Stringer](list []T) string {
+	var out []string
+	for _, x := range list {
+		out = append(out, x.String())
+	}
+	return strings.Join(out, " ")
+}
+
+// otherEnd writes the other end of a tunnel as a file has it.
+func (n *Network) otherEnd(x *model.Tunnel) string {
+	text := spaced(x.Other)
+	for _, p := range n.Settings.Providers {
+		if p.Number == x.Provider {
+			text = strings.TrimSpace(text + " provider:" + p.Slug)
+		}
+	}
+	return text
+}
+
+// codesOf gives several sites in one field of a file.
+func (n *Network) codesOf(sites []uint32) string {
+	var list []string
+	for _, id := range sites {
+		list = append(list, n.codes[id])
+	}
+	return strings.Join(list, " ")
 }
 
 // rangeRow is the row of a range. A watched one has its class only: with another fact everybody would see it.

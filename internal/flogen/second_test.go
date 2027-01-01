@@ -19,8 +19,8 @@ type second struct {
 	facts  map[netip.Addr]*found
 	ports  map[uint32][]*model.Interface // by router
 	minute map[int64]*model.Amount
-	peers  map[netip.Addr]uint32 // router that has the address on an entry interface for hosts or a cloud
-	marks  map[string]int        // "router mark"
+	peers  map[netip.Addr]*model.Interface // the one for hosts or a cloud that has the address
+	marks  map[string]int                  // "router mark"
 	names  map[uint32]string
 }
 
@@ -33,7 +33,7 @@ type found struct {
 }
 
 func newSecond(s *model.Settings) *second {
-	c := &second{s: s, facts: map[netip.Addr]*found{}, ports: map[uint32][]*model.Interface{}, minute: map[int64]*model.Amount{}, peers: map[netip.Addr]uint32{}, marks: map[string]int{}, names: map[uint32]string{1: "outside", 2: "unknown", 3: "none"}}
+	c := &second{s: s, facts: map[netip.Addr]*found{}, ports: map[uint32][]*model.Interface{}, minute: map[int64]*model.Amount{}, peers: map[netip.Addr]*model.Interface{}, marks: map[string]int{}, names: map[uint32]string{1: "outside", 2: "unknown", 3: "none"}}
 	c.got = model.Truth{Sites: map[string]model.InOut{}, SitePairs: map[string]model.Amount{}, Applications: map[string]model.Amount{}, Interfaces: map[string]model.InOut{},
 		Organizations: map[string]model.InOut{}, Groups: map[string]model.InOut{}, Providers: map[string]model.InOut{}, Hosts: map[string]model.InOut{}}
 	for i := range s.Interfaces {
@@ -41,7 +41,7 @@ func newSecond(s *model.Settings) *second {
 		c.ports[f.Router] = append(c.ports[f.Router], f)
 		if f.Role == model.RoleHosts || f.Role == model.RoleCloud {
 			for _, a := range f.Addresses {
-				c.peers[a] = f.Router
+				c.peers[a] = f
 			}
 		}
 	}
@@ -129,12 +129,16 @@ func (c *second) flow(r *model.Router, at int64, rec map[uint16][]byte) {
 	mark := model.Kept
 	switch in.Role {
 	case model.RoleHosts, model.RoleCloud:
-		mark = model.Counted
-		if peer, ok := c.peers[next]; ok && peer != r.ID && slices.ContainsFunc(c.s.Routers, func(x model.Router) bool { return x.ID == peer && x.Site == r.Site }) {
-			mark = model.Kept
+		counts := func(x *model.Interface) bool { return len(x.Only) == 0 || slices.Contains(x.Only, s.site) }
+		if mark = model.Counted; !counts(in) {
+			mark = model.Kept // it has counted where it entered
+		} else if peer := c.peers[next]; peer != nil && peer.Router != r.ID && counts(peer) && (len(peer.Only) > 0 || slices.ContainsFunc(c.s.Routers, func(x model.Router) bool { return x.ID == peer.Router && x.Site == r.Site })) {
+			mark = model.Kept // the next router counts it
 		}
 	case model.RoleFirewall:
-		behind := slices.ContainsFunc(c.s.Sites, func(x model.Site) bool { return x.ID == s.site && x.Behind == r.Site }) // no site of these networks has a router behind a firewall
+		behind := slices.ContainsFunc(c.s.Sites, func(x model.Site) bool { // but for what the firewall of another gateway turns back
+			return x.ID == s.site && slices.Contains(x.Gateways, r.Site) && !(d.scope == model.ScopeFirewallNAT && d.site != r.Site && slices.Contains(x.Gateways, d.site))
+		}) // no site of these networks has a router behind a firewall
 		if s.scope == model.ScopeInternet || behind {
 			mark = model.Counted
 		}

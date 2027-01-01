@@ -21,6 +21,7 @@
 	import { partOf } from '#lib/state/terms.ts';
 	import { clock, period } from '#lib/time.ts';
 	import Balance from './Balance.svelte';
+	import CountedOnce from './CountedOnce.svelte';
 	import Coverage from './Coverage.svelte';
 	import { gapsOf } from './coverage.ts';
 	import Faults from './Faults.svelte';
@@ -56,6 +57,10 @@
 	const balance = useGet(
 		() => ['quality', 'balance', focus.time],
 		(signal) => api.GET('/quality/balance', { params: { query: query() }, signal })
+	);
+	const once = useGet(
+		() => ['quality', 'counted-once'],
+		(signal) => api.GET('/quality/counted-once', { signal })
 	);
 	const imports = useGet(
 		() => ['quality', 'imports'],
@@ -243,14 +248,17 @@
 		</Panel>
 		<Panel
 			title="Unknown traffic"
-			note={unknown.data ? count(unknown.data.total) : undefined}
+			note={unknown.data ? count(unknown.data.total - unknown.data.no_fault) : undefined}
 			span={7}
 			ask={unknown}
 		>
-			{#snippet children(list)}<Unknown rows={list.items} total={list.total} {nothing} />{/snippet}
+			{#snippet children(list)}<Unknown {list} {nothing} />{/snippet}
 		</Panel>
 		<Panel title="In against out" span={5} ask={balance}>
 			{#snippet children(b)}<Balance balance={b} />{/snippet}
+		</Panel>
+		<Panel title="Counted once" ask={once}>
+			{#snippet children(look)}<CountedOnce {look} />{/snippet}
 		</Panel>
 		<Panel title="Four times of a flow" span={7} ask={quality}>
 			{#snippet children(q)}

@@ -1,6 +1,10 @@
 package counting
 
-import "github.com/robert-patrick-texas/flo/internal/model"
+import (
+	"slices"
+
+	"github.com/robert-patrick-texas/flo/internal/model"
+)
 
 // AnswerTime is how many minutes without an answer say that nothing measures them. enoughSent is how many records must have gone out in them.
 const (
@@ -56,9 +60,15 @@ func (c *Rules) GoesOut(r *model.Record) bool {
 
 // Enters says whether what a source sends counts where it arrives from the firewall at a router: it is outside, or at a site that lies behind the
 // firewall of the site of that router (D-64).
-func (c *Rules) Enters(router uint32, src model.Facts) bool {
-	if from := c.sites[src.Site]; from != nil && from.behind != 0 {
-		return c.siteOf(router) == from.behind
+func (c *Rules) Enters(router uint32, src, dst model.Facts) bool {
+	if from := c.sites[src.Site]; from.walled() {
+		return slices.Contains(from.gateways, c.siteOf(router)) && !TurnsBack(from.gateways, c.siteOf(router), dst)
 	}
 	return src.Scope.Outside()
+}
+
+// TurnsBack says that what came in at a site goes to a public address that another firewall translates, one of the gateways of its source. That one
+// turns it back to the inside, and there it counts (D-85, number 29 of contract/flows.md).
+func TurnsBack(gateways []uint32, at uint32, dst model.Facts) bool {
+	return dst.Scope == model.ScopeFirewallNAT && dst.Site != at && slices.Contains(gateways, dst.Site)
 }

@@ -199,6 +199,7 @@ func TestMistakesInAFlow(t *testing.T) {
 		"no site":       {From: "S77 users 1", To: "internet 1", Bytes: 100, Packets: 1},
 		"no app":        {From: "S01 users 1", To: "internet 1", App: "chess", Bytes: 100, Packets: 1},
 		"no way":        {From: "S01 users 1", To: "internet 1", Via: []string{"boat"}, Bytes: 100, Packets: 1},
+		"ways = true":   {From: "S01 users 1", To: "internet 1", Via: []string{"DC1"}, Bytes: 100, Packets: 1},
 		"a packet for":  {From: "S01 users 1", To: "internet 1", Length: 9, Bytes: 100, Packets: 1},
 		"past the end":  {From: "S01 users 1", To: "internet 1", Start: 599, Length: 9, Bytes: 1000, Packets: 10},
 		"family must":   {From: "S01 users 1", To: "internet 1", Family: 5, Bytes: 100, Packets: 1},
@@ -222,6 +223,27 @@ func TestMistakesInAFlow(t *testing.T) {
 		}
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v", want, err)
+		}
+	}
+}
+
+// TestAWayOverDataCenters: a way that nobody can take is refused in words.
+func TestAWayOverDataCenters(t *testing.T) {
+	n := NewNetwork(load(t, "flow-28").Network)
+	for name, s := range map[string]Spec{
+		"two networks":         {From: "S01 users 1", To: "internet 1", Via: []string{"DC1", "wan", "servers"}},
+		"no such center":       {From: "S01 users 1", To: "internet 1", Via: []string{"DC1", "wan", "DC9"}},
+		"it ends on the way":   {From: "S01 users 1", To: "internet 1", Via: []string{"DC1", "wan"}},
+		"no cloud there":       {From: "S01 users 1", To: "internet 1", Via: []string{"DC1", "cloud", "DC3"}},
+		"no such firewall":     {From: "POOL1 users 1", To: "DC1 servers 1", Via: []string{"DC3", "wan", "DC1"}},
+		"the cloud is not it":  {From: "S01 users 1", To: "CLOUD2 servers 1", Via: []string{"DC1"}},
+		"a site with a core":   {From: "S10 users 1", To: "internet 1", Via: []string{"DC1"}},
+		"no router at all":     {From: "S99 users 1", To: "internet 1", Via: []string{"DC1"}},
+		"the answer goes back": {From: "POOL1 users 1", To: "DC1 servers 1", ReplyVia: []string{"DC1", "wan", "DC3"}, ReplyBytes: 100, ReplyPackets: 1},
+	} {
+		s.Bytes, s.Packets = 100, 1
+		if _, err := n.talks(&s, 0, 60_000); err == nil {
+			t.Errorf("%s: it is not refused", name)
 		}
 	}
 }

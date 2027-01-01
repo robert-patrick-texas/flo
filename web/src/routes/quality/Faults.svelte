@@ -6,7 +6,7 @@
 	import { FAULTS } from '#lib/admin/words.ts';
 	import { pageOf } from '#lib/entity/open.ts';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
-	import { at } from '#lib/time.ts';
+	import { at, period } from '#lib/time.ts';
 
 	interface Props {
 		rows: readonly Schema['RouterFault'][];
@@ -14,8 +14,11 @@
 	}
 	let { rows, nothing = 'Every router sent what flo needs in this period.' }: Props = $props();
 	type Row = Schema['RouterFault'] & { n: number };
+	/** A silence that ended is another thing than a router that is silent now. */
+	const signOf = (r: Row): (typeof FAULTS)[Row['fault']] =>
+		r.until ? { name: 'Was silent', tone: 'attention' } : FAULTS[r.fault];
 	const cols: Col<Row>[] = [
-		{ id: 'fault', name: 'Fault', cell: fault, sort: (r) => FAULTS[r.fault].name },
+		{ id: 'fault', name: 'Fault', cell: fault, sort: (r) => signOf(r).name },
 		{
 			id: 'router',
 			name: 'Router',
@@ -33,9 +36,10 @@
 		},
 		{
 			id: 'since',
-			name: 'Since',
+			name: 'When',
 			whole: true,
-			text: (r) => at(r.since),
+			text: (r) =>
+				r.until ? period(Date.parse(r.since), Date.parse(r.until)) : `Since ${at(r.since)}`,
 			sort: (r) => r.since,
 			minor: true
 		},
@@ -43,7 +47,7 @@
 	];
 </script>
 
-{#snippet fault(r: Row)}<Badge tone={FAULTS[r.fault].tone} text={FAULTS[r.fault].name} />{/snippet}
+{#snippet fault(r: Row)}<Badge tone={signOf(r).tone} text={signOf(r).name} />{/snippet}
 {#snippet detail(r: Row)}{r.detail} <b>{r.next}</b>{/snippet}
 
 <DataTable

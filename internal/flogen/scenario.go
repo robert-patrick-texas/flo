@@ -35,13 +35,15 @@ type Scenario struct {
 
 // Plan is the size of the network. The number of a field site decides what it has: see shapeOf.
 type Plan struct {
-	Centers  int   `toml:"centers"`  // DC1 and up
-	Gateways int   `toml:"gateways"` // the first of them that lead to the Internet and to a cloud
-	Sites    int   `toml:"sites"`    // S01 and up
-	SiteList []int `toml:"site_list"`
-	LANs     []int `toml:"lans"`   // of these field sites, the ones whose router measures both directions on its two LANs, and nothing on its tunnel and on its line to the Internet
-	Behind   bool  `toml:"behind"` // a DMZ and a VPN behind the firewall of each gateway: DMZ1 and VPN1 behind DC1
-	Extras   bool  `toml:"extras"` // what no CSV file brings: address lists of providers, and a group and a rule that use them
+	Centers  int    `toml:"centers"`  // DC1 and up
+	Gateways int    `toml:"gateways"` // the first of them that lead to the Internet and to a cloud
+	Sites    int    `toml:"sites"`    // S01 and up
+	SiteList []int  `toml:"site_list"`
+	LANs     []int  `toml:"lans"`    // of these field sites, the ones whose router measures both directions on its two LANs, and nothing on its tunnel and on its line to the Internet
+	Behind   bool   `toml:"behind"`  // a DMZ and a VPN behind the firewall of each gateway: DMZ1 and VPN1 behind DC1
+	Ways     bool   `toml:"ways"`    // several ways in: the data centers have one network of servers, CLOUD1 has an edge router at DC2 too, and POOL1 lies behind the firewalls of DC1 and DC2
+	Tunnels  string `toml:"tunnels"` // VPNs, a zero trust service and a partner with encrypted tunnels: "right" or "wrong" (outer.go). "": none
+	Extras   bool   `toml:"extras"`  // what no CSV file brings: address lists of providers, and a group and a rule that use them
 }
 
 // Traffic is made at random. Without a rate there are only the flows that the file names.
@@ -120,6 +122,10 @@ func (s *Scenario) check() error {
 		return fmt.Errorf("hosts must be 1 to %d", maxHosts)
 	case p.Centers < 1 || p.Centers > maxCenters || p.Gateways < 1 || p.Gateways > p.Centers:
 		return fmt.Errorf("the network needs 1 to %d centers, and 1 or more gateways among them", maxCenters)
+	case p.Ways && (p.Centers < 2 || p.Centers > 3 || p.Gateways != p.Centers):
+		return fmt.Errorf("ways needs 2 or 3 centers, and all of them gateways")
+	case p.Tunnels != "" && p.Tunnels != tunnelsRight && p.Tunnels != tunnelsWrong:
+		return fmt.Errorf("tunnels must be %s or %s, and not %q", tunnelsRight, tunnelsWrong, p.Tunnels)
 	case p.Sites < 0 || p.Sites > maxSites:
 		return fmt.Errorf("the network can have %d sites at most", maxSites)
 	case s.Traffic.RecordsPerSecond < 0 || s.Traffic.RecordsPerSecond > maxRate:

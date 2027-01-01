@@ -38,7 +38,7 @@ func TestAnyRebuildSettlesTheMeasuring(t *testing.T) {
 			now := &w.Settings
 			site := now.Sites[len(now.Sites)-1].ID
 			for _, x := range now.Sites {
-				if x.Kind == model.FieldSite && x.Behind == 0 {
+				if x.Kind == model.FieldSite && !x.Walled() {
 					site = x.ID // of the people that the lines lead to
 				}
 			}

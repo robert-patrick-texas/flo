@@ -1,0 +1,228 @@
+about = "As case-ways, and the inside router of DC2 is silent for a while: what POOL1 sends is not complete then, though the one of DC1 reports"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 18
+
+[network]
+centers = 3
+gateways = 3
+site_list = [1, 2, 3, 5, 10, 99]
+ways = true
+
+[[flow]]
+from = "POOL1 users 1"
+to = "DC2 servers 1"
+start = 5
+length = 70
+count = 5
+bytes = 600001
+packets = 601
+reply_bytes = 990000
+reply_packets = 900
+via = ["DC2"]
+reply_via = ["DC1"]
+
+[[flow]]
+from = "POOL1 users 20"
+to = "S01 users 4"
+start = 6
+length = 70
+count = 5
+bytes = 600002
+packets = 601
+reply_bytes = 990001
+reply_packets = 900
+via = ["DC1"]
+reply_via = ["DC2"]
+
+[[flow]]
+from = "POOL1 users 40"
+to = "DC1 servers 2"
+start = 7
+length = 70
+count = 5
+bytes = 600003
+packets = 601
+reply_bytes = 990002
+reply_packets = 900
+via = ["DC2", "servers", "DC1"]
+reply_via = ["DC1", "wan", "DC2"]
+
+[[flow]]
+from = "POOL1 users 60"
+to = "internet 3"
+start = 8
+length = 70
+count = 5
+bytes = 600004
+packets = 601
+reply_bytes = 990003
+reply_packets = 900
+via = ["DC2"]
+reply_via = ["DC2"]
+
+[[flow]]
+from = "S01 users 5"
+to = "CLOUD1 servers 1"
+start = 9
+length = 70
+count = 5
+bytes = 600005
+packets = 601
+reply_bytes = 990004
+reply_packets = 900
+via = ["DC1"]
+reply_via = ["DC2"]
+
+[[flow]]
+from = "S03 users 5"
+to = "CLOUD1 servers 5"
+start = 10
+length = 70
+count = 5
+bytes = 600006
+packets = 601
+reply_bytes = 990005
+reply_packets = 900
+via = ["DC1", "servers", "DC2"]
+reply_via = ["DC2", "servers", "DC1"]
+
+[[flow]]
+from = "S03 users 30"
+to = "DC2 servers 3"
+start = 11
+length = 70
+count = 5
+bytes = 600007
+packets = 601
+reply_bytes = 990006
+reply_packets = 900
+via = ["DC1", "cloud", "DC2"]
+reply_via = ["DC2", "cloud", "DC1"]
+
+[[flow]]
+from = "S01 users 30"
+to = "DC1 servers 4"
+start = 12
+length = 70
+count = 5
+bytes = 600008
+packets = 601
+reply_bytes = 990007
+reply_packets = 900
+via = ["DC2", "servers", "DC1"]
+reply_via = ["DC1", "servers", "DC2"]
+
+[[flow]]
+from = "S03 users 60"
+to = "DC3 servers 1"
+start = 13
+length = 70
+count = 5
+bytes = 600009
+packets = 601
+reply_bytes = 990008
+reply_packets = 900
+reply_via = ["DC3", "servers", "DC1", "servers", "DC2"]
+
+[[flow]]
+from = "S05 users 5"
+to = "internet 5"
+start = 14
+length = 70
+count = 5
+bytes = 600010
+packets = 601
+reply_bytes = 990009
+reply_packets = 900
+via = ["DC1"]
+reply_via = ["DC2", "servers", "DC1"]
+
+[[flow]]
+from = "DC1 servers 8"
+to = "DC2 servers 9"
+start = 15
+length = 70
+count = 5
+bytes = 600011
+packets = 601
+reply_bytes = 990010
+reply_packets = 900
+via = ["DC1", "servers", "DC2"]
+reply_via = ["DC2", "servers", "DC1"]
+
+[[flow]]
+from = "DC3 servers 8"
+to = "CLOUD2 servers 9"
+start = 16
+length = 70
+count = 5
+bytes = 600012
+packets = 601
+reply_bytes = 990011
+reply_packets = 900
+via = ["DC3", "servers", "DC2"]
+reply_via = ["DC2", "wan", "DC3"]
+
+[[flow]]
+from = "CLOUD1 servers 40"
+to = "internet 9"
+start = 17
+length = 70
+count = 5
+bytes = 600013
+packets = 601
+reply_bytes = 990012
+reply_packets = 900
+via = ["DC2", "servers", "DC3"]
+reply_via = ["DC3", "wan", "DC1"]
+
+[[flow]]
+from = "POOL1 users 80"
+to = "DC1 servers 1"
+start = 20
+length = 70
+count = 5
+bytes = 610001
+packets = 601
+via = ["DC2", "wan", "DC1", "published"]
+
+[[flow]]
+from = "POOL1 users 90"
+to = "DC3 servers 1"
+start = 21
+length = 70
+count = 5
+bytes = 610002
+packets = 601
+via = ["DC2", "servers", "DC3", "published"]
+
+[[flow]]
+from = "POOL1 users 100"
+to = "DC2 servers 1"
+start = 22
+length = 70
+count = 5
+bytes = 610003
+packets = 601
+via = ["DC2", "published"]
+
+# Something each second until the fault begins. Else the router is silent from its last packet on, and that is a minute earlier.
+[[flow]]
+from = "POOL1 users 120"
+to = "DC2 servers 1"
+start = 4
+length = 1
+count = 294
+bytes = 6001
+packets = 7
+reply_bytes = 9001
+reply_packets = 9
+via = ["DC2"]
+reply_via = ["DC2"]
+
+[[fault]]
+kind = "silent"
+router = "dc2-inside-r01"
+from = 300
+to = 600

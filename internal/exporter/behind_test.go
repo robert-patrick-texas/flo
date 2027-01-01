@@ -17,7 +17,7 @@ func TestTheCoverageOfASiteBehindAFirewall(t *testing.T) {
 	s.Version = 2
 	for i := range s.Sites {
 		if s.Sites[i].ID == s99 {
-			s.Sites[i].Behind = dc1
+			s.Sites[i].Gateways = []uint32{dc1}
 		}
 	}
 	for i := range s.Interfaces {

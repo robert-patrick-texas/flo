@@ -48,16 +48,16 @@ func TestRoles(t *testing.T) {
 			if scope == model.ScopeInternet {
 				mark = want.outer
 			}
-			if got := c.Mark(r, in, role, model.Facts{Scope: scope}); got != mark {
+			if got := c.Mark(r, in, role, model.Facts{Scope: scope}, model.Facts{}); got != mark {
 				t.Errorf("%s from an address with the scope %s: %s, want %s", role, scope, got, mark)
 			}
 		}
 		leaving := *r
 		leaving.Leaving = true
-		if got := c.Mark(&leaving, in, role, outside); got != model.Extra {
+		if got := c.Mark(&leaving, in, role, outside, model.Facts{}); got != model.Extra {
 			t.Errorf("%s, metered on leaving: %s", role, got)
 		}
-		if got := c.Mark(&model.Record{Bytes: 1<<64 - 1500, Packets: 3}, in, role, outside); got != model.Extra {
+		if got := c.Mark(&model.Record{Bytes: 1<<64 - 1500, Packets: 3}, in, role, outside, model.Facts{}); got != model.Extra {
 			t.Errorf("%s, with more bytes than its packets can have: %s", role, got)
 		}
 	}
@@ -91,7 +91,7 @@ func TestInputWithoutARole(t *testing.T) {
 		if role != x.role || (in == nil) != (x.id == 0) || in != nil && in.ID != x.id {
 			t.Errorf("%s: %v with the role %s, want %d with %s", x.name, in, role, x.id, x.role)
 		}
-		if x.id == 0 && c.Mark(&x.r, in, role, outside) != model.Kept {
+		if x.id == 0 && c.Mark(&x.r, in, role, outside, model.Facts{}) != model.Kept {
 			t.Errorf("%s: it counts", x.name)
 		}
 	}
@@ -141,7 +141,7 @@ func TestPeerRouter(t *testing.T) {
 		if x.next != "" {
 			r.NextHop = netip.MustParseAddr(x.next)
 		}
-		if got := c.Mark(r, nil, x.role, outside); got != x.want {
+		if got := c.Mark(r, nil, x.role, outside, model.Facts{}); got != x.want {
 			t.Errorf("%s: %s, want %s", x.name, got, x.want)
 		}
 	}
@@ -170,8 +170,8 @@ func TestASiteWithSeveralWaysToTheInternet(t *testing.T) {
 		{"the same without that range counts twice", 4, model.ScopeInternet, model.Counted},
 	} {
 		r := &model.Record{Router: 301, InIf: x.in, OutIf: 1, Exported: at}
-		if in, role := c.Input(r); c.Mark(r, in, role, model.Facts{Scope: x.src}) != x.want {
-			t.Errorf("%s: %s, want %s", x.what, c.Mark(r, in, role, model.Facts{Scope: x.src}), x.want)
+		if in, role := c.Input(r); c.Mark(r, in, role, model.Facts{Scope: x.src}, model.Facts{}) != x.want {
+			t.Errorf("%s: %s, want %s", x.what, c.Mark(r, in, role, model.Facts{Scope: x.src}, model.Facts{}), x.want)
 		}
 	}
 }

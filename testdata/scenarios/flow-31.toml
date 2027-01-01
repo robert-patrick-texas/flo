@@ -1,0 +1,22 @@
+about = "S01 to CLOUD1, out by DC1. The answer comes in at DC2"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 2
+
+[network]
+centers = 3
+gateways = 3
+site_list = [1, 2, 3, 5, 10, 99]
+ways = true
+
+[[flow]]
+from = "S01 users 3"
+to = "CLOUD1 servers 1"
+start = 5
+length = 8
+bytes = 6000
+packets = 10
+reply_bytes = 9000
+reply_packets = 10
+via = ["DC1"]
+reply_via = ["DC2"]

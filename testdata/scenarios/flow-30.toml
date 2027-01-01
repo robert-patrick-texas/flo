@@ -1,0 +1,19 @@
+about = "A person of POOL1 to the public address of a server in DC3, in at DC2. DC3 is none of the gateways of POOL1, so it counts at DC2"
+seed = 1
+from = 2026-12-14T10:00:00Z
+minutes = 2
+
+[network]
+centers = 3
+gateways = 3
+site_list = [1, 2, 3, 5, 10, 99]
+ways = true
+
+[[flow]]
+from = "POOL1 users 1"
+to = "DC3 servers 1"
+start = 5
+length = 8
+bytes = 6000
+packets = 10
+via = ["DC2", "wan", "DC3", "published"]

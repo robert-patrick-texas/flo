@@ -41,23 +41,39 @@ type history struct {
 }
 
 func newHistory(t *testing.T, w *madeup.World, change func()) *history {
+	return newHistoryOf(t, w, w.Packet, change)
+}
+
+func newHistoryOf(t *testing.T, w *madeup.World, packet func() madeup.Packet, change func()) *history {
 	h := &history{world: empty(t, model.SystemClock{}), jobs: testdb.Postgres(t), at: time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)}
 	for range 6 {
-		rules, table := counting.New(&w.Settings), ranges.TableOf(&w.Settings)
+		arrives := storedBy(&w.Settings)
 		for range 40 {
-			x, when := w.Packet(), h.at.Add(time.Duration(len(h.packets)*7919%3600)*time.Second)
+			x, when := packet(), h.at.Add(time.Duration(len(h.packets)*7919%3600)*time.Second)
 			for _, r := range x.Records(len(h.packets), when.UnixMilli()) {
-				src, dst := table.Find(r.Src), table.Find(r.Dst)
-				in, role := rules.Input(&r)
-				h.records = append(h.records, model.Flow{Record: r, SrcFacts: src.Facts, DstFacts: dst.Facts, InRole: role, Mark: rules.Mark(&r, in, role, src.Facts), Category: 1, Rule: 1, Initiator: model.BySource, Settings: 1})
+				h.records = append(h.records, arrives(r))
 			}
 			h.packets = append(h.packets, x)
 		}
 		change()
 	}
+	h.store()
+	return h
+}
+
+func (h *history) store() {
 	h.waiting, h.number = []*spool.Batch{{Number: 1, Collector: 1, Flows: h.records}}, 1
 	h.deliver(0)
-	return h
+}
+
+// storedBy says how a record is stored that comes with these settings.
+func storedBy(s *model.Settings) func(model.Record) model.Flow {
+	rules, table := counting.New(s), ranges.TableOf(s)
+	return func(r model.Record) model.Flow {
+		src, dst := table.Find(r.Src), table.Find(r.Dst)
+		in, role := rules.Input(&r)
+		return model.Flow{Record: r, SrcFacts: src.Facts, DstFacts: dst.Facts, InRole: role, Mark: rules.Mark(&r, in, role, src.Facts, dst.Facts), Category: 1, Rule: 1, Initiator: model.BySource, Settings: 1}
+	}
 }
 
 // row is what a rebuild may change of a record.
@@ -124,7 +140,7 @@ func (h *history) follows(now *model.Settings, what string, before []row, here f
 	rules := counting.New(now)
 	behind := map[uint32]bool{} // all that such a site sent is looked at each time
 	for _, x := range now.Sites {
-		behind[x.ID] = x.Behind != 0
+		behind[x.ID] = x.Walled()
 	}
 	sent := slices.Clone(h.records)
 	left := map[bool]int{true: 1}
@@ -149,7 +165,7 @@ func (h *history) packet(rules *counting.Rules, what string, sent model.Flow, r 
 	if r.Site == model.SiteOutside {
 		scope = model.ScopeInternet
 	}
-	if mark := rules.Mark(&sent.Record, in, role, model.Facts{Site: r.Site, Scope: scope}); uint8(mark) != r.Mark || uint8(role) != r.Role {
+	if mark := rules.Mark(&sent.Record, in, role, model.Facts{Site: r.Site, Scope: scope}, model.Facts{}); uint8(mark) != r.Mark || uint8(role) != r.Role {
 		h.t.Errorf("after a rebuild by %s, a record of %s at router %d has the role %s and is %s. A new one gets %s, and is %s", what, h.packets[r.Bytes-1000].About, r.Router, model.Role(r.Role), model.Mark(r.Mark), role, mark)
 	}
 }

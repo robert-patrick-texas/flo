@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ClickHouse/ch-go/chpool"
+
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/counting"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -67,11 +69,11 @@ func TestTheConditionsSayWhatMarkSays(t *testing.T) {
 	for n := range uint32(4000) {
 		x := anyRecord(r, n)
 		in, role := before.Input(&x)
-		mark := before.Mark(&x, in, role, outer)
+		mark := before.Mark(&x, in, role, outer, model.Facts{})
 		port, _ := after.Input(&x)
 		wide := netip.AddrFrom16(x.Dst.As16()).String()
 		rows = append(rows, fmt.Sprintf("(%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, '%s')", n, x.Received, x.Router, x.InIf, x.OutIf, map[bool]int{true: 1}[x.Leaving], mark, role, x.Bytes, x.Packets, wide))
-		want["turned"][n] = (mark == model.Extra) != (after.Mark(&x, port, role, outer) == model.Extra)
+		want["turned"][n] = (mark == model.Extra) != (after.Mark(&x, port, role, outer, model.Facts{}) == model.Extra)
 		want["leaves"][n] = port.Leaving()
 		out := after.Interface(x.Router, x.OutIf, x.Sent())
 		want["out"][n] = out.Leaving()
@@ -101,5 +103,105 @@ func TestTheConditionsSayWhatMarkSays(t *testing.T) {
 	}
 	if got := testdb.Text(t, db, "SELECT toString(count()) AS n FROM flow WHERE "+counting.At("in_if")); got != "0" {
 		t.Errorf("of no interface: %s records", got)
+	}
+}
+
+// severalWays are two data centers with one server network, a third one, a DMZ behind the first one and a pool behind the first two, by some settings:
+// roles, sites of an interface and gateways are drawn. Addresses can be on two kinds of interface, and at two sites.
+func severalWays(r *rand.Rand) *model.Settings {
+	gateways := func(some ...uint32) (out []uint32) {
+		for _, id := range some {
+			if r.IntN(3) > 0 {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	s := &model.Settings{Sites: []model.Site{{ID: 101, Kind: model.Gateway}, {ID: 102, Kind: model.Gateway}, {ID: 103, Kind: model.Gateway}, {ID: 104, Kind: model.DataCenter, Gateways: gateways(101)},
+		{ID: 105, Kind: model.FieldSite, Gateways: gateways(101, 102)}, {ID: 106, Kind: model.FieldSite}}}
+	for i := range uint32(6) {
+		router := 301 + i
+		s.Routers = append(s.Routers, model.Router{ID: router, Site: 101 + i/2, Retired: r.IntN(8) == 0})
+		for index := uint32(1); index <= 4; index++ {
+			x := model.Interface{ID: router*10 + index, Router: router, Role: []model.Role{model.RoleHosts, model.RoleHosts, model.RoleCloud, model.RoleFirewall, model.RoleRouter}[r.IntN(5)], Indexes: []model.IndexPeriod{{Index: index}}}
+			if r.IntN(3) == 0 {
+				x.Only = gateways(101, 102, 103, 106, 105)
+			}
+			for range r.IntN(3) {
+				x.Addresses = append(x.Addresses, netip.MustParseAddr(some(r, hops...)))
+			}
+			s.Interfaces = append(s.Interfaces, x)
+		}
+	}
+	return s
+}
+
+var hops = []string{"198.19.0.1", "198.19.0.2", "198.19.0.3", "198.19.0.4", "2001:db8::1", "2001:db8::2", "fe80::1", "fe80::2", "fe80::3"}
+
+// same holds a condition in SQL against what Go says of each record, by its number. It gives how many records it finds.
+func same(t *testing.T, db *chpool.Pool, what, sql string, want map[int]bool) (found int) {
+	t.Helper()
+	for n, c := range testdb.Text(t, db, "SELECT arrayStringConcat(arrayMap(x -> toString(x.2), arraySort(groupArray((batch, toUInt8("+sql+"))))), '') AS n FROM flow") {
+		if is := c == '1'; is != want[n] {
+			t.Fatalf("%s: record %d is %t in SQL, and %t in Go", what, n, is, want[n])
+		} else if is {
+			found++
+		}
+	}
+	return found
+}
+
+// TestTheMarkInSQL: for random settings of the ways in, the condition finds the records whose role or mark would be another one by other settings,
+// among those that came in by some interfaces. And TurnedBack finds what TurnsBack says.
+func TestTheMarkInSQL(t *testing.T) {
+	db, turned := testdb.ClickHouse(t), 0
+	for seed := range uint64(6) {
+		r := rand.New(rand.NewPCG(seed, 86))
+		was, now := severalWays(r), severalWays(r)
+		before, after := counting.New(was), counting.New(now)
+		var list []*model.Interface
+		for i := range now.Interfaces {
+			if seed == 0 || r.IntN(2) == 0 {
+				list = append(list, &now.Interfaces[i])
+			}
+		}
+		want, back, rows := map[int]bool{}, map[int]bool{}, []string{}
+		for n := range 4000 {
+			x := model.Record{Router: 301 + uint32(r.IntN(6)), InIf: 1 + uint32(r.IntN(4)), OutIf: 1 + uint32(r.IntN(5)), Exported: noon.UnixMilli(), Received: noon.UnixMilli(), Bytes: 1000, Packets: 2, Dst: netip.MustParseAddr("198.18.1.9")}
+			hop := "::"
+			if r.IntN(4) > 0 {
+				x.NextHop = netip.MustParseAddr(some(r, hops...))
+				hop = netip.AddrFrom16(x.NextHop.As16()).String()
+			}
+			facts := func() model.Facts {
+				if r.IntN(5) == 0 {
+					return model.Facts{Site: model.SiteOutside, Scope: model.ScopeInternet}
+				}
+				return model.Facts{Site: 101 + uint32(r.IntN(6)), Scope: []model.Scope{model.ScopePrivate, model.ScopeFirewallNAT}[r.IntN(2)]}
+			}
+			src, dst := facts(), facts()
+			in, role := before.Input(&x)
+			mark := before.Mark(&x, in, role, src, dst)
+			port, is := after.Input(&x)
+			want[n] = slices.Contains(list, port) && (role != is || mark != after.Mark(&x, port, is, src, dst))
+			back[n] = src.Site > model.SiteOutside && counting.TurnsBack(now.Sites[src.Site-101].Gateways, 101+(x.Router-301)/2, dst)
+			rows = append(rows, fmt.Sprintf("(%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, '%s')", n, x.Router, x.InIf, x.OutIf, mark, role, src.Site, src.Scope, dst.Site, dst.Scope, hop))
+		}
+		testdb.Must(t, chdb.Exec(t.Context(), db, "TRUNCATE TABLE flow"))
+		for some := range slices.Chunk(rows, 1000) {
+			testdb.Must(t, chdb.Exec(t.Context(), db, fmt.Sprintf(`INSERT INTO flow (batch, time, received, exported, router, in_if, out_if, mark, in_role, src_site, src_scope, dst_site, dst_scope, bytes, packets, dst_addr, next_hop)
+				SELECT n, toDateTime(%[1]d), fromUnixTimestamp64Milli(%[1]d000), fromUnixTimestamp64Milli(%[1]d000), r, i, o, m, x, a, b, c, d, 1000, 2, toIPv6('::ffff:198.18.1.9'), toIPv6(h)
+				FROM VALUES('n UInt32, r UInt32, i UInt32, o UInt32, m UInt8, x UInt8, a UInt32, b UInt8, c UInt32, d UInt8, h String', `, noon.Unix())+strings.Join(some, ", ")+")"))
+		}
+		if found := same(t, db, "changed", after.Otherwise(list...), want); found < 200 || found > 3800 || len(want) != 4000 {
+			t.Errorf("network %d: %d of %d records change", seed, found, len(want))
+		}
+		turned += same(t, db, "turned back", after.TurnedBack("(101 + intDiv(router - 301, 2))"), back)
+		if got := testdb.Text(t, db, "SELECT toString(count()) AS n FROM flow WHERE "+after.Otherwise()); got != "0" {
+			t.Errorf("of no interface: %s records", got)
+		}
+	}
+	if turned < 200 {
+		t.Errorf("only %d records are turned back", turned)
 	}
 }

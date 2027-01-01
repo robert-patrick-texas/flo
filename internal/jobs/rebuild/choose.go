@@ -82,30 +82,20 @@ func (b *block) setFacts(end string, i int, f model.Facts) {
 }
 
 // roles gives the marks again. A role of one router changes what the other routers of its site count (the peer router rule), so all
-// records of those sites are held against the roles of now. Without an interface it is every router.
+// records of those sites are held against the roles of now. Without an interface it is every router. The sites that an interface names change what
+// routers of other sites count: together.go adds those.
 func (w *work) roles(interfaces []int64) error {
-	named, router, site := map[int64]bool{}, map[uint32]bool{}, map[uint32]bool{} // an import names thousands
+	named := map[int64]bool{} // an import names thousands
 	for _, id := range interfaces {
 		named[id] = true
 	}
 	for _, x := range w.settings.Interfaces {
 		if named[int64(x.ID)] {
-			router[x.Router] = true
+			w.routers = append(w.routers, x.Router)
 		}
 	}
-	for _, x := range w.settings.Routers {
-		if router[x.ID] {
-			site[x.Site] = true
-		}
-	}
-	if len(site) > 0 {
-		var list []uint32
-		for _, x := range w.settings.Routers {
-			if site[x.Site] {
-				list = append(list, x.ID)
-			}
-		}
-		w.where = "router IN (" + listed(list) + ")"
+	if len(w.routers) > 0 {
+		w.routers, w.where = w.reached(w.routers, nil), "false"
 	} else if slices.ContainsFunc(interfaces, func(id int64) bool { return id != 0 }) {
 		return apitypes.NotFound("interface")
 	}
@@ -141,7 +131,7 @@ func (b *block) arrives(i int, r *model.Record, rules *counting.Rules, src *rang
 	if !src.ClassGiven {
 		f.Class = classBehind(in, f.Class, src.Class, f.Scope)
 	}
-	counts := rules.Mark(r, in, now, f)
+	counts := rules.Mark(r, in, now, f, b.facts("dst", i))
 	differs := f != was || uint8(now) != *role || uint8(counts) != *mark
 	b.setFacts("src", i, f)
 	*role, *mark = uint8(now), uint8(counts)

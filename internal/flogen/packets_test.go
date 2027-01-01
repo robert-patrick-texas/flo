@@ -81,6 +81,7 @@ func TestEachFaultIsInThePackets(t *testing.T) {
 		"case-template-late":   {s03: "early", inside: "early"},
 		"case-timeouts":        {hub: "over 60 s", inside: "over 60 s"},
 		"case-unregistered":    {s03: "unregistered"},
+		"case-ways-silent":     {"dc2-inside-r01": "gaps"},
 		"case-vendor-fields":   {inside: "vendor", "dc1-cloud-r01": "vendor"},
 	}
 	files, err := filepath.Glob("../../testdata/scenarios/case-*.toml")

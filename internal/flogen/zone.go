@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"strings"
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/truth"
@@ -19,6 +20,7 @@ import (
 //	198.19.(64+4C).0/24  2001:db8:d10C::/48   the cloud behind gateway C
 //	198.19.(32+C).0/24   2001:db8:d20C::/48   the DMZ behind the firewall of gateway C
 //	198.19.(40+C).0/24   2001:db8:d30C::/48   the people on the VPN of gateway C
+//	198.19.49.0/24       2001:db8:d401::/48   the people of a service who come in at DC1 or DC2
 //	198.19.100.0/24      2001:db8:e000::/48   a partner behind a VPN to the firewall
 //	198.19.96.0/22                            the addresses that routers send from
 //	198.19.128.0/17      2001:db8:c000::/48   links between routers
@@ -192,6 +194,9 @@ func (n *Network) centerZones(s *Site, gateway bool) {
 	if i <= 2 { // the plan has IPv4 addresses for the firewalls of two gateways. The others share those of the first
 		n.pair(s, Zone{name: "nat", Facts: nat, function: "outbound user pool", hosts: 20}, netip.PrefixFrom(v4(192, 0, 2, 32*(i-1)), 27), own(1))
 		n.pair(s, Zone{name: "published", Facts: nat, function: "published servers", hosts: 8}, netip.PrefixFrom(v4(192, 0, 2, 48+16*i), 28), own(2))
+	} else if n.ways { // the last free ones of the plan
+		n.pair(s, Zone{name: "nat", Facts: nat, function: "outbound user pool", hosts: 12}, netip.PrefixFrom(v4(192, 0, 2, 112), 28), own(1))
+		n.pair(s, Zone{name: "published", Facts: nat, function: "published servers", hosts: 8}, netip.PrefixFrom(v4(192, 0, 2, 96), 28), own(2))
 	} else {
 		s.zones["nat"], s.zones["published"] = n.Centers[0].zones["nat"], n.Centers[0].zones["published"]
 	}
@@ -207,6 +212,8 @@ func (n *Network) behindZones(s *Site) {
 	z, four, six := Zone{name: "users", Facts: model.Facts{Scope: model.ScopePrivate}, org: orgField, function: "users", hosts: 110}, 40, 0xd300
 	if s.Kind != model.FieldSite {
 		z.name, z.function, z.org, four, six = "servers", "servers", orgOps, 32, 0xd200
+	} else if strings.HasPrefix(s.Code, "POOL") {
+		four, six = 48, 0xd400
 	}
 	n.pair(s, z, netip.PrefixFrom(v4(198, 19, four+s.number, 0), 24), netip.PrefixFrom(v6(0x2001, 0xdb8, uint16(six+s.number)), 48))
 }

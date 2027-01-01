@@ -31,21 +31,25 @@ func clear(ctx context.Context, flows *chpool.Pool, tables ...string) error {
 }
 
 // Room refuses work whose copies would not leave space for the flows that arrive: they go first. The job waits then. It may have corrected the
-// records of a day already and not their totals, so it must go on by itself when there is space. parts says in SQL what is copied. The work needs that
-// size some times over, and more bytes beside it. work and options are for the words.
+// records of a day already and not their totals, so it must go on by itself when there is space. For parts, copies and more see Space. work and
+// options are for the words.
 func Room(ctx context.Context, flows *chpool.Pool, parts string, copies, more uint64, work, options string) error {
+	need, free, err := Space(ctx, flows, parts, copies, more)
+	if err != nil || free >= need {
+		return err
+	}
+	return jobs.Away(errInput(fmt.Sprintf("The flow database needs %d MB of free space %s, and has %d MB.", need>>20, work, free>>20), "Make space on its disk, or keep fewer days ("+options+"). The job then goes on by itself."), 10*time.Minute)
+}
+
+// Space gives how many bytes some work needs, and how many are free. parts says in SQL what is copied. The work needs that size some times over, and
+// more bytes beside it.
+func Space(ctx context.Context, flows *chpool.Pool, parts string, copies, more uint64) (need, free uint64, err error) {
 	size, err := chdb.Number(ctx, flows, "SELECT sum(bytes_on_disk) AS n FROM system.parts WHERE database = currentDatabase() AND active AND ("+parts+")")
 	if err != nil {
-		return err
+		return 0, 0, err
 	}
-	free, err := chdb.Number(ctx, flows, "SELECT free_space AS n FROM system.disks WHERE name = 'default'")
-	if err != nil {
-		return err
-	}
-	if need := copies*size + more; free < need {
-		return jobs.Away(errInput(fmt.Sprintf("The flow database needs %d MB of free space %s, and has %d MB.", need>>20, work, free>>20), "Make space on its disk, or keep fewer days ("+options+"). The job then goes on by itself."), 10*time.Minute)
-	}
-	return nil
+	free, err = chdb.Number(ctx, flows, "SELECT free_space AS n FROM system.disks WHERE name = 'default'")
+	return copies*size + more, free, err
 }
 
 // usualCopies is how much space a day needs, in times of its records: the copy, the summaries beside it, and as much again for new flows.

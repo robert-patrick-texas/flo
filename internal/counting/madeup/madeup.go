@@ -22,6 +22,9 @@ type World struct {
 	fields  []*place
 	behind  []*place
 	inside  map[*place]uint32 // the router at the firewall
+	joined  []*place          // the centers whose server networks are one: Several
+	cloud   *place            // which the centers reach by an edge router of its own, at some of them
+	edges   map[*place]uint32
 	meters  map[uint32]*meter // by the ID of the interface
 	turn    int64             // ms: when the routers gave the indexes of their interfaces to others. 0: never
 	later   map[uint32]uint32 // the index since then, by the ID of the interface
@@ -31,13 +34,14 @@ type World struct {
 type meter struct{ arriving, leaving bool }
 
 type place struct {
-	id      uint32
-	routers []uint32 // the first is the hub, the edge or the own router. A field site can have a second one on the user LAN
-	line    bool     // a field site with a line of its own
-	lans    bool     // its router measures both directions on its LANs, and nothing on its other interfaces (D-66)
-	gateway *place   // whose firewall it lies behind
-	told    bool     // and its site says so
-	beside  bool     // the gateway has an interface to it that does not cross the firewall
+	id       uint32
+	routers  []uint32 // the first is the hub, the edge or the own router. A field site can have a second one on the user LAN
+	line     bool     // a field site with a line of its own
+	lans     bool     // its router measures both directions on its LANs, and nothing on its other interfaces (D-66)
+	gateway  *place   // whose firewall it lies behind
+	gateways []*place // the others, for one with several
+	told     bool     // and its site says so
+	beside   bool     // the gateway has an interface to it that does not cross the firewall
 }
 
 const (
@@ -92,7 +96,11 @@ func New(r *rand.Rand) *World {
 
 func (w *World) place(kind model.SiteKind, behind uint32) *place {
 	p := &place{id: firstSite + uint32(len(w.Settings.Sites))}
-	w.Settings.Sites = append(w.Settings.Sites, model.Site{ID: p.id, Code: fmt.Sprintf("S%d", p.id), Kind: kind, Behind: behind})
+	x := model.Site{ID: p.id, Code: fmt.Sprintf("S%d", p.id), Kind: kind}
+	if behind != 0 {
+		x.Gateways = []uint32{behind}
+	}
+	w.Settings.Sites = append(w.Settings.Sites, x)
 	w.Settings.Ranges = append(w.Settings.Ranges, model.Range{Number: 1000 + p.id, Prefix: netip.PrefixFrom(host(p.id), 24).Masked(), Parent: model.RangeUnassigned, Site: p.id, Scope: model.ScopePrivate, Class: model.ClassInternal})
 	return p
 }
@@ -218,9 +226,9 @@ func (w *World) Change() {
 		p := w.behind[r.IntN(len(w.behind))]
 		switch i := p.id - firstSite; r.IntN(6) {
 		case 0:
-			w.Settings.Sites[i].Behind = 0
+			w.Settings.Sites[i].Gateways = nil
 		case 1:
-			w.Settings.Sites[i].Behind = w.centers[r.IntN(len(w.centers))].id
+			w.Settings.Sites[i].Gateways = []uint32{w.centers[r.IntN(len(w.centers))].id}
 		case 2, 3:
 			if len(p.routers) > 0 {
 				own := &w.Settings.Routers[p.routers[0]-1]
