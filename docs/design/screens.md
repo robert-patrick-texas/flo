@@ -20,7 +20,7 @@ from the prototype.
 
 | Part | Holds |
 |---|---|
-| Header, one row | Name, pages, a bell with the number of open alerts, theme menu, account menu |
+| Header, one row | Name, pages, a bell with the number of open alerts, [Help](help.md), theme menu, account menu |
 | Selection | Search; pickers for traffic group, site, data center, router, interface, label, organization, server; chips for what is chosen; Back one step; Clear all |
 | Direction and time | In and out, inbound, outbound, total; who started it; period; time slider; Share |
 | Note | Resolution, age of the newest data, and coverage. Always there |
@@ -39,14 +39,15 @@ quality, Admin.** Insight and Definitions open a menu.
 | **Welcome** | After the first sign-in: what is set up, what is missing, and the next step. A switch to the demo network | Admins |
 | **Explore** | The headline; who started what; traffic over time; what changed; map; busiest sites and hosts; who talks to what (Sankey); where the other end is; networks by application | Everyone |
 | Explore, other views | Conversations with both directions and the routers that saw each one; and each chart above at full size | Everyone |
-| Explore, top talkers | Eight short lists side by side for whatever is selected: volume, received, sent, packets, connections, clients, destinations, and what grew most. The rows are hosts, sites or applications | Everyone |
+| Explore, top talkers | Eight short lists side by side for whatever is selected: volume, received, sent, packets, connections, most clients, most destinations, and what grew most. The rows are hosts, sites or applications | Everyone |
 | Explore, compare | Any two periods side by side, ranked by amount and by percent | Everyone |
 | **Dashboards** | Built-in ones and templates. Make, copy, change, arrange, share, go back to an earlier version, import and export. Wall displays that turn pages by themselves | Everyone sees; operators and admins make |
-| **Insight: Internet and cloud** | Providers and AS numbers, each cloud's share by site, circuits to the Internet, and the outside view beside the inside one | Everyone |
-| **Insight: Relationships** | Site matrix, group to group, a graph that opens one host at a time | Everyone |
+| **Insight: Internet and cloud** | Providers and AS numbers, each cloud's share by site, circuits to the Internet, [by which gateway](ways.md#by-which-gateway-the-field-gateway) each site goes, and the outside view beside the inside one | Everyone |
+| **Insight: Relationships** | Site matrix, group to group, a graph that opens one host at a time, and the list of [Host pairs](host-pairs.md) with the hours in which two hosts talked | Everyone |
 | **Insight: Security** | Contacts with threat and watched ranges and whether the block worked; the list of those ranges, to add, change and disable, each with an owner, a reason and an end date; hosts that contact many others; new destinations; rare ports; hour by weekday | Everyone; threat and watched ranges only admins and operators |
 | **Insight: Capacity** | Each circuit against its rate: 95th percentile, business hours, time spent full, growth, and when it will be full, with the assumptions | Everyone |
-| **Insight: Path** | The routers that carried a conversation or a site pair, each way, with the traffic seen at each | Everyone |
+| **Insight: Path** | The routers that carried a conversation or a site pair, each way, with the traffic seen at each. Each gateway to outside is a way of its own | Everyone |
+| **Insight: VPN and partners** | Each VPN, zero trust service and partner: the encrypted traffic outside beside what comes out inside, whether the two fit, and what each tunnel carries ([design](vpn.md)) | Everyone sees; **only admins change** |
 | **Host, server, application, router, interface, site** | One page for each kind, opened from any name: what it is, who it talks to, what depends on it, what changed | Everyone |
 | **Investigations** | Pinned charts with notes and a ticket number, that reopen just as they were | Everyone sees; operators and admins make |
 | **Alerts**, from the bell | What is wrong now, what was, and the rules | Everyone sees; operators and admins change rules. **Alerts about threat and watched ranges: only admins and operators,** in the web, the command line and the API |
@@ -61,6 +62,8 @@ quality, Admin.** Insight and Definitions open a menu.
 | **Data quality** (new) | Can I trust these numbers? See below | Everyone |
 | **Admin: Collector health** | Flows a second, processor, memory, disk and its limit, spool, up to when servers are counted, and each router | Admins |
 | **Admin: Routers** | Waiting senders, accept, discover, interfaces and their roles | Admins |
+| **Admin: First week** | Each new router with eight checks: Good, Fix or Not known, what to type, and proposals where to measure ([design](first-week.md)) | Admins |
+| **Help**, from the header | What the page answers, each section, what this person can do, and the words. `/help` lists all pages ([design](help.md)) | Everyone |
 | **Admin: Jobs** | What waits or runs, what people asked for, and what failed and has not worked since. Under it one row for each kind of routine work, with its runs, its failures and the last good run | Admins |
 | **Admin: Places, Address data, Sources, SNMP credentials, Users, Tokens, Settings, Disabled objects, Dashboards, Audit** | Lists, imports with a preview, conflicts between sources, and forms | Admins |
 
@@ -72,7 +75,8 @@ quality, Admin.** Insight and Definitions open a menu.
 | Coverage | One row for each site, one cell for each hour: complete, part, none |
 | Routers | Silent, losing records, wrong clock, sampled, missing a needed field, not metered where it counts, a monitor too many or a LAN without one; a site with two routers whose interfaces have no addresses |
 | Interfaces with no role | Each one with its traffic, largest first, and a link to set the role |
-| Unknown traffic | Enterprise addresses in no known range; share with no category; share with no organization; what enterprise addresses send from a firewall that their site does not lie behind, which does not count there; traffic at another site than its range says |
+| [Counted once](ways.md#counted-once-flo-checks-itself) | Where a conversation of the last hour counted twice or nowhere, and what mends it. An admin confirms it there |
+| Unknown traffic | Enterprise addresses in no known range; share with no category; share with no organization; what enterprise addresses send from a firewall that their site does not lie behind, which does not count there; traffic at another site than its range says. What a firewall turned back after it had counted is no fault: it stands below, and the number on top leaves it out |
 | In against out | Bytes that entered the network against bytes that left it |
 | Imports | Last good run of each source |
 

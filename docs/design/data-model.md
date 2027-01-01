@@ -118,6 +118,11 @@ Narrow summaries, written with the same batch as the records:
 One more has the traffic of the [enterprise servers](servers.md): `server_5m`, with steps of 5 minutes and an hour. It has one row for each server, direction, its site,
 the other server and site, category, and who started it. `flo-worker` writes it from the stored records, a minute or two later, and `flod` knows nothing of it.
 
+The same pass over the records fills two more:
+
+- **[Host pairs](host-pairs.md),** `host_pair_1h`: one row for each hour, client, server and application, without ports.
+- **The outside of [VPNs and partners](vpn.md),** `tunnel_5m` and `tunnel_1h`: one row for each tunnel, direction, way of wrapping, and IP version.
+
 Each holds bytes, packets and flows, the collector, and the highest batch number in the row.
 Each has its own table for each step, such as `site_pair_1h`, written from the same batch.
 
@@ -126,6 +131,7 @@ Each has its own table for each step, such as `site_pair_1h`, written from the s
 | Flow records | 10 |
 | Steps of 1 and 5 minutes | 30 |
 | Steps of an hour | 400, and 90 for `range_pair` |
+| Host pairs | 30, and 10 percent of the disk at most |
 
 **Old data goes only while flows come in.** By a clock that is far ahead, all data would be too old. So
 flo removes nothing by its age unless the table `flow` has records of both days before today, or had them
@@ -140,8 +146,9 @@ Three options limit the space, and the strictest one counts (D-70): `retention.d
 all that is on the disk, and `retention.max_size` is about the flow records and the summaries alone. `flod` looks each minute.
 While a limit is exceeded, one part goes each ten minutes, in this order:
 
-1. The oldest day of flow records.
-2. When only the newest day is left: the oldest part of the largest summary. That is a day of a summary by minutes, and a month of
+1. The oldest day of Host pairs that has no flow records any more.
+2. The oldest day of flow records.
+3. When only the newest day is left: the oldest part of the largest summary. That is a day of a summary by minutes, and a month of
    one by the hour.
 
 | Never goes early | Why |
@@ -154,8 +161,8 @@ While a limit is exceeded, one part goes each ten minutes, in this order:
   history would go for nothing. `flo spool status` says so.
 - **The demo network goes first.** It stays 2 percent below each limit.
 - **A summary goes only while the flow records confirm the clock,** as for its age.
-- **Each part is written down before it goes,** in the table `removed_part`: which one, up to when, and whether a limit or a person
-  was the reason. So a stop in the middle does no harm. What comes late for such a part goes at the next clean-up, and a correction
+- **Each part is written down before it goes,** in the table `removed_part`: which one, up to when, and why.
+  So a stop in the middle does no harm. What comes late for such a part goes at the next clean-up, and a correction
   of stored flows does not fill it again. Pages read each table only from the end of its last removed part on. They say what is
   not kept, and never show it as zero.
 
@@ -355,10 +362,10 @@ this, so a page can show a gap as a gap.
 | Entity | Main fields |
 |---|---|
 | Region | name, code, hirdir key |
-| Site | code, name, region, kind (field site, data center, Internet gateway), latitude, longitude, the site whose firewall it lies behind, hirdir key |
+| Site | code, name, region, kind (field site, data center, Internet gateway), latitude, longitude, the sites whose firewalls it lies behind, hirdir key |
 | Location | site, name. Information only |
 | Router | name, sending address, site, location, position, hirdir key, vakr ID, where its interface names come from, state (accepted, ignored, retired). A waiting sender is not here: the flow database lists it |
-| Interface | router, name, description, speed, role, where it is measured, default class. Its index has rows of its own, **each with valid from and valid to**: the interface stays the same when the router renumbers |
+| Interface | router, name, description, speed, role, where it is measured, the sites whose traffic enters there, default class. Its index has rows of its own, **each with valid from and valid to**: the interface stays the same when the router renumbers |
 | Circuit | name, carrier, rate in, rate out, main or backup, interface |
 | Address range | prefix, source, site, scope, class, organization, function, `overrule`, expires |
 | Organization | code, name, parent |
@@ -375,6 +382,9 @@ this, so a page can show a gap as a gap.
 | Investigation | title, ticket number, author, pinned queries with their time, notes |
 | Alert rule and alert | kind, selection, limit, minimum; opened, closed, cause, seen by |
 | Enterprise server | name, note, since, until, source, counted since; for each entry: range, protocol, ports, whether it is public at its own address ([servers](servers.md)) |
+| Connection | name, kind, what comes out inside, whether it hides addresses; for each tunnel: the addresses of the gateway, the other end, where it ends, its use, its ports ([VPN and partners](vpn.md)) |
+| Check limit | which one, and its number. Only those that an admin changed ([limits](first-week.md#limits-of-the-checks)) |
+| Proposal turned down | the interface, and the role that it had ([First week](first-week.md#proposals-where-the-traffic-is-measured)) |
 | Published server | the server it belongs to, name, public address and port, server address and port, site, valid from, valid to |
 | Source and conflict | kind, address, last good run; range, field, both values |
 | SNMP credential | name, version, user, level; the secrets sealed for `flo-worker`, never shown again |

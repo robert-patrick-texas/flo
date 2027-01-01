@@ -16,9 +16,9 @@ but do not trust its totals until this page is done.
 | 4 | Maintainer | Opens UDP 2055 and 4739 from those routers to the server | `sudo flo doctor` sees packets. They may be of routers that nobody has accepted yet |
 | 5 | Router team | Sets two routers, one Cisco and one Juniper, to the [settings below](#router-settings) | Both show in `sudo flo routers list --waiting` |
 | 6 | Maintainer | Accepts both. Takes a five-minute capture of each, and keeps it out of the repository | `flod` and nfdump agree on both captures: `FLO_CAPTURE=FILE go test -tags e2e -run TestPT11 ./tests/e2e/`. `/opt/flo/bin/flod read FILE` also names the flows that came before their template. The comparison leaves those out |
-| 7 | Builder and maintainer | Look at what these two send: fields, interface table, timeouts, clock | O-08 has a first answer. Faults are fixed |
-| 8 | Router team | Adds the other routers, a few each day | Each one passes step 7 |
-| 9 | Everyone | Leaves it running for one business week or longer | The peak is known |
+| 7 | Builder and maintainer | Open [First week](design/first-week.md) under Admin, or type `sudo flo routers check`. It says of each router whether fields, timeouts, clock, loss, roles and bytes are right, and what to type | Each check is Good, or Not known for a reason that you know. O-08 has a first answer |
+| 8 | Router team | Adds the other routers, a few each day | `flo routers check` says "Nothing to fix" |
+| 9 | Everyone | Leaves it running for one business week or longer. First week keeps each router with a Fix until it is mended | The peak is known |
 
 Ask before step 5. A change on a router belongs to the people who run it.
 
@@ -67,7 +67,7 @@ model before wide use. Two checks are on the router, because the collector canno
   times the average life of a flow plus the inactive timeout. At 10,000 new flows a
   second, a 10-second life and a 15-second timeout, that is 250,000 entries. Some default
   tables are far smaller.
-- **Read the counters for flows that found no room,** before and during the week.
+- **Look at how full the flow table is,** before and during the week, and whether the router names flows that it did not add.
 
 ## Rules
 

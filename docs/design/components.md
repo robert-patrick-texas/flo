@@ -275,6 +275,8 @@ Every page works inside one time range, shown in one time zone that an admin set
 
 ## Collector health
 
+A new router has a page of its own for its first days: [First week](first-week.md) says whether it is measured right, and what to type when it is not.
+
 The Admin page answers one question first: is every router still sending? Silent routers are always listed on top.
 
 | Shown | Detail |
@@ -407,7 +409,7 @@ A dashboard is a saved set of panels. A panel is one API query plus a visual, so
 | Refresh ASN and cloud address data | Daily | 2 |
 | Mark coverage gaps and add substituted traffic | Every minute | 1 |
 | Rebuild summaries after a role change | On demand | 1 |
-| Count the traffic of the enterprise servers ([servers](servers.md#who-counts-and-when)) | Every minute, and the stored days again after a change | Built |
+| Count the traffic of the enterprise servers ([servers](servers.md#who-counts-and-when)), [Host pairs](host-pairs.md) and the outside of [VPNs and partners](vpn.md), in one pass over the new records | Every minute, and the stored days again after a change | Built |
 | Run scheduled reports and evaluate alerts | On schedule | 4 |
 | Archive closed days | Daily | 5 |
 

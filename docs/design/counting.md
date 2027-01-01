@@ -106,7 +106,7 @@ firewall and who goes on to the Internet from there. It is in the outside totals
 ## Sites behind a firewall
 
 **A DMZ and the people on a VPN are sites of their own,** such as "DMZ East" and "VPN East". Each says whose firewall it lies behind
-(D-64). What its addresses send counts where it arrives from that firewall: on an interface with the role `firewall` of a router of
+(D-64), or whose firewalls. What its addresses send counts where it arrives from one of them: on an interface with the role `firewall` of a router of
 that gateway, once.
 
 An example, with the address of a person on the VPN, 198.51.100.10 (VPN East, behind DC1), and a server in DC1, 192.0.2.20:
@@ -121,8 +121,8 @@ An example, with the address of a person on the VPN, 198.51.100.10 (VPN East, be
 | 6. It comes back from the firewall of DC2 | The inside router of DC2, on `firewall`, source 198.51.100.10 | No: VPN East does not lie behind DC2 |
 
 - **The gateway is a name, and not a yes or no.** Else step 6 would count the packet of step 5 again.
-- **A site behind a firewall has no site behind it,** and lies behind one firewall only. People who can come in at several places need a pool of
-  addresses for each place, and so a site for each.
+- **A site behind a firewall has no site behind it.** It can lie behind several firewalls, 8 at most (D-85), such as a pool whose people come in at the nearest gateway. Then what it
+  sends counts where it arrives from any of them.
 - **Nowhere else.** On `hosts` and `cloud` such traffic is kept, also at a router inside the DMZ: the same packet arrives from the firewall too. So the
   mark hangs on the record and the settings alone, and not on which router stood where at the time. Counting the past again never doubles it.
 - **The price:** what never crosses the firewall does not count, such as traffic between two networks of one DMZ. Where a router or an interface sees all
@@ -132,6 +132,20 @@ An example, with the address of a person on the VPN, 198.51.100.10 (VPN East, be
 - **Data quality lists the rest:** what comes from a firewall with an enterprise address and does not count, and what a site behind a firewall sends around it.
 
 [flows.md](../../contract/flows.md) has the cases 21 to 23, and 11 for what a firewall turns back.
+
+## Several ways in: the rule in three parts
+
+An enterprise can have one pool behind several gateways, and data centers whose server networks are joined. Then a role alone does not say whether a packet has counted. Two settings
+do, and **nothing changes until an admin sets one of them:**
+
+1. **A site can lie behind several firewalls** (D-85). One exception: a packet for a public address that another firewall of the same list translates counts there, after that firewall turned
+   it back.
+2. **An interface with the role `hosts` or `cloud` can count only sources at sites that an admin names** (D-86). Every other source is kept there: it must count where it entered.
+3. **The next router counts it,** when the record goes on to an address of such an interface of another router, at any site, that takes this source, and when it leaves by an interface with the
+   same role.
+
+The rule needs the record and the settings alone, so counting the past again gives the same marks. Each hour flo checks on a sample whether each conversation counted once (D-87).
+[Ways](ways.md) has the reasons, what was tried, and what is left. [flows.md](../../contract/flows.md) has the cases 28 to 38.
 
 ## Measured where it leaves
 

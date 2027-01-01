@@ -16,7 +16,7 @@ answer none of these questions, leave it out.
 
 | Reader | Questions |
 |---|---|
-| Operations | Who and what uses the capacity of this site? What changed when this circuit filled up? Which sites talk to each other most? What crosses each data center? Which traffic uses the main circuit, and which the backup? Where do the two directions take different routes? |
+| Operations | Who and what uses the capacity of this site? What changed when this circuit filled up? Which sites talk to each other most? What crosses each data center? Which traffic uses the main circuit, and which the backup? Where do the two directions take different routes? By which gateway does each site reach the Internet? Does each VPN carry what comes out of it? |
 | Architecture | How much traffic goes from site to site? How much crosses a data center with no need to? Which applications drive the size of circuits? Which sites would gain from their own Internet exit? What would a routing change affect? Which organization uses the network, and to reach what? |
 | Security | Which hosts contact unusually many others? Which contact a network for the first time? Which send unusually much? Which applications use unexpected ports? |
 | Leadership | Where does traffic grow? Which sites need a larger circuit? How much depends on each cloud provider? |

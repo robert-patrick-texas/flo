@@ -53,7 +53,8 @@ prefix,site,scope,organization,function,tags
 ### A DMZ and a VPN
 
 A DMZ, and the people on a VPN, are sites of their own. The column `behind` names the site whose firewall they lie behind. Then what they send counts
-[where it arrives from that firewall](routers.md#a-dmz-or-a-vpn-behind-the-firewall).
+[where it arrives from that firewall](routers.md#a-dmz-or-a-vpn-behind-the-firewall). Where people come in at the nearest of several gateways, name each of those sites, with a
+space between them: `DC1 DC2`. A site takes 8 at most. What comes in at a gateway that you leave out counts nowhere.
 
 `sites.csv`:
 
