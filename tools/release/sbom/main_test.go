@@ -18,6 +18,7 @@ func TestTheListOfAPackage(t *testing.T) {
 			t.Skip("needs " + tool)
 		}
 	}
+	_ = os.Getenv("FLO_TEST_NOW") // never from Go's cache: see the Makefile
 	dir := t.TempDir()
 	run := func(args ...string) {
 		t.Helper()

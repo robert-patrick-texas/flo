@@ -22,6 +22,56 @@ def test_only_what_is_not_held_stops_a_release() -> None:
     assert waiting("", {"typescript"}) == []
 
 
+GO = {
+    "github.com/jackc/pgx/v5": {"v5.14.0": "2026-11-01T00:00:00Z", "v5.15.0": "2027-01-02T10:00:00Z", "v5.16.0-rc.1": "2026-12-01T00:00:00Z"},
+    "golang.org/x/net": {"v0.59.0": "2026-12-01T00:00:00Z", "v0.60.0": "2027-01-01T17:59:59Z"},
+    "example.com/late": {"v1.0.0": "2026-11-01T00:00:00Z", "v1.1.0": "2026-12-01T00:00:00Z", "v1.10.0": "2027-01-02T00:00:00Z"},
+}
+NPM = {
+    "created": "2020-01-01T00:00:00.000Z",
+    "8.4.5": "2026-12-10T00:00:00.000Z",
+    "8.4.6": "2026-12-20T00:00:00.000Z",
+    "9.0.0-beta.1": "2026-12-21T00:00:00.000Z",
+    "8.4.7": "2027-01-01T18:00:01.000Z",
+}
+
+
+@pytest.mark.parametrize(
+    ("outdated_lines", "code", "words"),
+    [
+        ("github.com/jackc/pgx/v5 v5.14.0 -> v5.15.0", 0, "everything was at its newest version; for the next release: github.com/jackc/pgx/v5; passed"),
+        ("vite        8.4.6    8.4.6   8.4.7   node_modules/vite        web", 0, "for the next release: vite"),
+        # Old already before the commit. That a still newer one came out after it changes nothing.
+        ("vite        8.4.5    8.4.5   8.4.7   node_modules/vite        web", 1, "1 have a newer version; passed"),
+        ("example.com/late v1.0.0 -> v1.10.0", 1, "1 have a newer version; passed"),
+        ("golang.org/x/net v0.59.0 -> v0.60.0", 1, "1 have a newer version; passed"),
+        ("golang.org/x/net v0.59.0 -> v0.60.0\ngithub.com/jackc/pgx/v5 v5.14.0 -> v5.15.0", 1, "1 have a newer version; for the next release: github.com/jackc/pgx/v5"),
+        ("markdown-it-py v4.0.0 -> v4.1.0", 1, "1 have a newer version"),  # nobody says when it came out
+        ("example.com/gone v1.0.0 -> v1.1.0", 1, "1 have a newer version"),
+    ],
+)
+def test_a_version_from_after_the_commit_waits_for_the_next_release(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], outdated_lines: str, code: int, words: str
+) -> None:
+    """One from before the commit stops the release, and so does one whose time is not known."""
+
+    def said(*command: str) -> str:
+        if command[:2] == ("git", "log"):
+            return "2027-01-01T13:00:00-05:00"
+        if command[0] == "npm":
+            return json.dumps(NPM)
+        path, _, version = command[-1].partition("@")
+        if path not in GO:
+            raise subprocess.CalledProcessError(1, "go")
+        return json.dumps({"Time": GO[path][version]}) if version else " ".join([path, *GO[path]])
+
+    monkeypatch.setattr(outdated, "said", said)
+    monkeypatch.setattr(outdated, "tested", lambda: (True, "passed"))
+    monkeypatch.setattr(subprocess, "run", lambda *_, **__: subprocess.CompletedProcess((), 0, stdout=outdated_lines, stderr=""))
+    assert outdated.main() == code
+    assert words in capsys.readouterr().out.splitlines()[-1]
+
+
 @pytest.mark.parametrize(
     ("pushed", "runs", "good", "words"),
     [

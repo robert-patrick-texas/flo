@@ -10,7 +10,7 @@ each key and step. The names in its comments, such as QG-011, are those of vakr.
 1. Write the section of the version in `CHANGELOG.md`, with each paragraph and each item on one line: GitHub shows a
    line break for each newline. It begins with a summary of one to three sentences. Then come New, Changed, Fixed and
    Additional Notes, without the empty ones.
-2. Set `VERSION`, and commit.
+2. Set `VERSION`, and commit. Then run `make e2e`, `make published-test` and `make night-speed` on that commit: GitHub has none of the three.
 3. Rehearse. This builds and checks everything, and changes nothing outside `dist/`:
 
    ```sh
@@ -60,7 +60,8 @@ To change the key, add the new line and sign that release with the old key. Take
 
 ## Older dependencies
 
-A release stops while a dependency has a newer version. When the newer version fails the tests, write the reason in
+A release stops while a dependency has a newer version that was out before the release commit. One that came out later waits for the next release, and the
+check names it. So commit first, and then run the long tests on that commit. When the newer version fails the tests, write the reason in
 [`held.toml`](held.toml), and name the dependency under Additional Notes.
 
 ## Tests
