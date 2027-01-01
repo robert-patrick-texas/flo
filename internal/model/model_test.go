@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/tunnels"
 )
 
 const at = 1_798_279_200_000 // 2026-12-26 10:00:00 UTC
@@ -137,7 +138,7 @@ func TestCoverageOfTheSites(t *testing.T) {
 	const center, own, bare, quiet, dmz = FirstNumber, FirstNumber + 1, FirstNumber + 2, FirstNumber + 3, FirstNumber + 4
 	good, silent := []RouterMinute{{Reporting: true, Records: 10}, {Reporting: true}}, []RouterMinute{{}}
 	nearly := []RouterMinute{{Reporting: true, Records: 100_000_000, LostRecords: 1}}
-	got := SiteCoverage(600, []Site{{ID: SiteOutside}, {ID: center}, {ID: own}, {ID: bare}, {ID: quiet}, {ID: dmz, Behind: center}}, []RouterRows{
+	got := SiteCoverage(600, []Site{{ID: SiteOutside}, {ID: center}, {ID: own}, {ID: bare}, {ID: quiet}, {ID: dmz, Gateways: []uint32{center}}}, []RouterRows{
 		{RouterPart{Site: center, Out: true, In: true, Behind: []uint32{dmz}}, nearly}, {PartOf(center, DataCenter, false, false), silent}, {PartOf(own, FieldSite, true, true), good}, {PartOf(own, FieldSite, true, false), silent}, {PartOf(bare, FieldSite, false, true), good},
 	}, map[uint32]bool{SiteOutside: true, bare: true})
 	most := math.Nextafter32(1, 0)
@@ -363,6 +364,9 @@ func TestTheAPIHasTheSameWords(t *testing.T) {
 		{"mark", markWords, func(w string) bool { return apitypes.FlowRecordMark(w).Valid() }},
 		{"initiator", initiatorWords, func(w string) bool { return apitypes.FlowRecordInitiator(w).Valid() }},
 		{"kind of site", siteKindWords, func(w string) bool { return apitypes.SiteKind(w).Valid() }},
+		{"kind of connection", []string{"", ConnectionVPN, ConnectionZeroTrust, ConnectionPartner}, func(w string) bool { return apitypes.ConnectionKind(w).Valid() }},
+		{"use of a tunnel", []string{"", TunnelAny, TunnelMain, TunnelBackup}, func(w string) bool { return apitypes.TunnelInputUse(w).Valid() }},
+		{"wrap of a tunnel", []string{"", tunnels.ESP.String(), tunnels.ESPInUDP.String(), tunnels.UDP.String(), tunnels.TLS.String(), tunnels.Control.String()}, func(w string) bool { return apitypes.TunnelWrapWrap(w).Valid() }},
 	} {
 		for _, w := range c.words[1:] {
 			if !c.valid(w) {

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -247,6 +248,55 @@ func TestTheServersOfTheMock(t *testing.T) {
 	_, one := get(t, h, "POST", "/top-talkers", "", strings.Replace(talkers, "%s", `,"search":"S01"`, 1))
 	if len(all["volume"].(map[string]any)["rows"].([]any)) != 3 || all["both_ends"] != true || one["both_ends"] != false {
 		t.Errorf("top talkers: %v at both ends (%v), and %v with a site", all["volume"], all["both_ends"], one["both_ends"])
+	}
+}
+
+// The new routers, the connections and the pairs of a host show each state that a page must draw.
+func TestTheRoutersAndConnectionsOfTheMock(t *testing.T) {
+	h, _ := handler(t)
+	list := func(from map[string]any, name string) []any { return from[name].([]any) }
+	field := func(x any, name string) any { return x.(map[string]any)[name] }
+	_, checks := get(t, h, "GET", "/routers/checks", "", "")
+	_, all := get(t, h, "GET", "/routers/checks?all=true", "", "")
+	_, one := get(t, h, "GET", "/routers/checks?router=302", "", "")
+	if checks["total"] != 5.0 || checks["fix"] != 2.0 || all["total"] != 6.0 || one["total"] != 1.0 || len(list(checks, "limits")) != 3 {
+		t.Errorf("%v new routers, of which %v need a fix, %v in all, and one alone gives %v", checks["total"], checks["fix"], all["total"], one["total"])
+	}
+	const day = `"time":{"last":"24h"}`
+	_, compared := get(t, h, "POST", "/connections/compare", "role=read-only", "{"+day+"}")
+	fits := ""
+	for _, x := range list(compared, "items") {
+		fits += field(field(x, "connection"), "name").(string) + " " + field(x, "fit").(string) + " " + strconv.Itoa(len(field(x, "tunnels").([]any))) + ";"
+	}
+	if want := "VPN West less 1;VPN South not-apart 1;Cloud access more 3;Example partner fits 2;VPN East fits 1;"; fits != want {
+		t.Errorf("the connections are %s, want %s", fits, want)
+	}
+	_, named := get(t, h, "POST", "/connections/compare", "", `{"connection":105,`+day+"}")
+	backup := field(list(named, "items")[0], "tunnels").([]any)[1]
+	if named["total"] != 1.0 || len(field(field(backup, "points"), "in").([]any)) != 24 {
+		t.Errorf("the partner alone: %v", named)
+	}
+	if code, _ := get(t, h, "POST", "/connections/compare", "", `{"connection":9,`+day+"}"); code != 404 {
+		t.Errorf("a connection that is not there: %d", code)
+	}
+	if _, x := get(t, h, "GET", "/connections/104", "", ""); x["name"] != "Cloud access" || len(list(x, "tunnels")) != 3 {
+		t.Errorf("the connection 104 is %v", x)
+	}
+	for role, want := range map[string]string{"read-only": "internet", "operator": "threat"} { // D-26
+		_, pairs := get(t, h, "POST", "/relations/pairs", "role="+role, `{"selection":[{"field":"near.host","values":["198.18.0.25"]}],"order":"-hours","limit":2,`+day+"}")
+		first := list(pairs, "items")[0]
+		if got := field(field(first, "server"), "class"); got != want || field(field(first, "client"), "id") != "198.18.0.25" || pairs["total"] != 6.0 || pairs["next"] != "2" {
+			t.Errorf("%s sees the class %v first: %v", role, got, pairs)
+		}
+	}
+	code, limits := get(t, h, "PUT", "/check-limits?revision=0", "", `{"items":[{"key":"bytes-low","value":85}]}`)
+	wrong, _ := get(t, h, "PUT", "/check-limits?revision=0", "", `{"items":[{"key":"esp-low","value":90}]}`)
+	if code != 200 || field(list(limits, "items")[1], "value") != 85.0 || wrong != 422 {
+		t.Errorf("a new limit: %d %v, and one above its highest: %d", code, limits, wrong)
+	}
+	_, ways := get(t, h, "POST", "/query", "", `{"view":"counted","kind":"ranking","group_by":["gateway"],"selection":[{"field":"far.host","values":["203.0.113.49"]}],`+day+"}")
+	if rows := list(ways, "rows"); len(rows) != 5 || len(field(field(rows[0], "key").([]any)[0], "seen_as").([]any)) != 2 {
+		t.Errorf("the gateways to one address: %v", ways["rows"])
 	}
 }
 

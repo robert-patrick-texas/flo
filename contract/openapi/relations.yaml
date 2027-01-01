@@ -23,8 +23,89 @@ paths:
         '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
         default: {$ref: '#/components/responses/ErrorOther'}
+
+  /relations/pairs:
+    post:
+      operationId: listHostPairs
+      summary: Who talked to whom, by the hour
+      description: >-
+        One row for each client, server and application of the selection. The hours come from the table of host pairs, which is kept longer than the
+        flow records (retention.pair_days), and the parts of an hour from the flow records. The table has no ports: a selection that needs them is
+        answered from the flow records alone, and info says how far back that goes.
+      tags: [relations]
+      x-role: read-only
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/HostPairsQuery'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/HostPairs'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
 components:
   schemas:
+    HostPairsQuery:
+      description: ''
+      allOf:
+        - {$ref: '#/components/schemas/Focus'}
+        - type: object
+          properties:
+            order:
+              type: string
+              enum: [bytes, -bytes, sent, -sent, received, -received, hours, -hours, first, -first, last, -last]
+              description: >-
+                The column to sort by, with - in front for the largest or the newest first. -bytes, unless said otherwise. bytes is sent and received
+                together. Where the selection names one near host, sent is what that host sent, and received what it got, in each row. A page about a
+                host shows them so. Else both are those of the client
+              example: -bytes
+            limit: {type: integer, format: int64, minimum: 1, maximum: 1000, description: '100, unless said otherwise', example: 100}
+            cursor: {type: string, maxLength: 5000, description: 'From next of the page before, with the same question'}
+
+    HostPairs:
+      type: object
+      description: ''
+      required: [items, total, info]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/HostPair'}, maxItems: 1000}
+        total: {type: integer, format: int64, description: 'All rows that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+        info: {$ref: '#/components/schemas/Info'}
+
+    HostPair:
+      type: object
+      description: >-
+        The client is the host that began. Where nobody knows who did, known is false, and the host with the lower address stands first. So two hosts
+        can have three rows for one application: one for each of them that began, and one for what nobody knows.
+      properties:
+        client: {$ref: '#/components/schemas/PairHost'}
+        server: {$ref: '#/components/schemas/PairHost'}
+        application: {$ref: '#/components/schemas/Ref'}
+        sent: {type: number, format: double, description: Bytes from the client to the server, example: 1123456}
+        received: {type: number, format: double, description: Bytes from the server to the client, example: 51234567}
+        hours: {type: integer, format: int64, description: In how many hours they talked, example: 3}
+        first: {type: string, format: date-time, description: Start of the first such hour, example: '2026-12-26T12:00:00Z'}
+        last: {type: string, format: date-time, description: Start of the last one, example: '2026-12-26T14:00:00Z'}
+        known: {type: boolean, description: 'false: nobody knows who began', example: true}
+      required: [client, server, application, sent, received, hours, first, last, known]
+
+    PairHost:
+      type: object
+      description: A host as this account may see it. For a watched or threat range, a read-only account gets the range around it and no such class.
+      properties:
+        id: {type: string, description: Its address, example: 198.18.0.25}
+        name: {type: string, description: Its address when it has no name, example: s01-ws-025.example.com}
+        site: {$ref: '#/components/schemas/Ref'}
+        range: {allOf: [{$ref: '#/components/schemas/Ref'}], description: The smallest range that holds it}
+        class: {type: string, description: 'One class, the first that matches, as at a flow record', example: internal}
+      required: [id, name, site, range, class]
+
     GraphQuery:
       description: >-
         Opens one host at a time. It never draws the whole network. direction chooses nothing here: a link shows both

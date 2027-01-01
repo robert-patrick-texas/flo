@@ -137,6 +137,8 @@ components:
             The traffic of the enterprise servers is counted for all that was stored before this moment. It is 1 to 2 minutes ago as a rule.
             null: nothing is counted yet
           example: '2026-12-26T14:58:00Z'
+        pairs_counted: {type: string, format: date-time, nullable: true, description: 'The same for Host pairs. null: nothing is counted yet, or retention.pair_days is 0', example: '2026-12-26T14:58:00Z'}
+        tunnels_counted: {type: string, format: date-time, nullable: true, description: 'The same for VPNs and partners. null: nothing is counted yet, or there is no connection', example: '2026-12-26T14:58:00Z'}
         faults:
           type: array
           items: {type: string}
@@ -158,4 +160,6 @@ components:
         - alerts_checked_seconds
         - senders_waiting
         - servers_counted
+        - pairs_counted
+        - tunnels_counted
         - faults

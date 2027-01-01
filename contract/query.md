@@ -112,6 +112,7 @@ comes from the flow records, and reaches back only as far as they are kept. *Par
 | `circuit` | ID | | partly | Its interface |
 | `carrier` | Text | | partly | Of the circuit |
 | `data_center` | Site ID | | yes | Only in `group_by`, beside `near.site`: the data center on the way. See below |
+| `gateway` | Site ID | | yes | Only in `group_by`, alone or beside `near.site`: the site whose firewall the traffic passed. 0: not seen. See below |
 | `conversation` | Two addresses | | yes | Only in `group_by` |
 | `hour` | 0 to 23 | | | In the time zone of flo |
 | `weekday` | 1 to 7, Monday first | | | |
@@ -127,6 +128,20 @@ are out of their source's site, and those that leave by one are in to their dest
 center. It needs no term for a router. Traffic that crosses two data centers stands in both rows, so `total` is the sum of the
 rows and not the total of the enterprise. A question of the kind `total` with it is refused with 422. The lines of the map and the middle of a Sankey ask in this way. **The picker "data
 center" is another thing:** it makes the term `far.site`.
+
+**The gateway.** `gateway` says by which firewall traffic with outside left and came back, in `view: counted`. A site with a line of its own is a
+gateway too. Each direction goes by its own way:
+
+- **Out is where it left.** A stored record of the same traffic leaves by an interface with the role `firewall`: the site of that router is the gateway. The
+  record that counts was made where the traffic entered, so flo asks the kept records too. A packet that passes two firewalls counts for the first one that it
+  leaves by.
+- **In is where it came in:** the site of the router that counts it on an interface with the role `firewall`.
+- **The rows add up to the total,** out and in each by itself, to the byte. What no router at a firewall saw, and what its record does not say, is in the row 0,
+  "Not seen". So is all traffic that stays inside.
+- The role is that of the interface at the time when the router sent the record, as for the mark.
+- **`seen_as` in the key** has the addresses that the outside sees for this gateway, five at most, those with the most traffic first. They come from the
+  records outside the firewall. It is missing where no router outside the firewall sent any.
+- Beside `gateway`, `group_by` has `near.site` or nothing. All else is refused with 422. The selection can have every field but those of an interface.
 
 **A size or a duration belongs to a whole conversation** in the period: in `POST /conversations`, and in `/query` grouped by
 `conversation`. A router sends a record each minute, so a copy of 5 GB is ten records, and none of them is over 1 GB. In
@@ -145,6 +160,7 @@ The query layer chooses, and `info.resolution` says what it read. The first one 
 | `range_pair` | `counted` | site, region, kind of site, app, initiator, range, label, organization, group, provider, scope, class |
 | `host_5m` | `counted` | host as a near end, with site. Only without an application, and not beside a site, region or kind of site without an end. A host whose range is newer than the period comes from the records up to then |
 | `server` | `counted` | server, with site, region, kind of site, app, initiator. Only where a term or `group_by` names a server |
+| `host_pair` | `counted` | host at both ends, address, site, region, kind of site, app, initiator, range, label, organization, group, provider, scope, class, AS number. Whole hours only, and bytes, and how many hosts met. **A page reads it only when its answer is the same as from the records:** see [Host pairs](#host-pairs) |
 | `interface` | `interface` | router, interface, role, circuit, carrier, app, dscp |
 | `flow` | all | everything |
 
@@ -181,7 +197,8 @@ stood for two interfaces. When the minutes are gone, a note says that the hour m
 **A part of the records or of a summary can go early,** because of a limit of the disk, or because a person asked for it. The table
 `removed_part` names each one, and `until` is the first moment after it: days of records and of the summaries by minutes, and months of
 those by the hour. A few late records can fill a piece of such a part again, so flo reads each table only from the end of its last removed
-part on. Another table answers for the time before, or a note says that it is gone.
+part on. Another table answers for the time before, or a note says that it is gone. For Host pairs and the tunnels, a row can also say from
+when on they were counted: then nothing went ([why](README.md#tables)).
 
 **The first hour of the oldest day of records is not whole.** A record is stored in the day in which it begins, and lasts up to an
 hour. When a day goes, so do the parts of its records that belong to the next day. So flo reads records from one hour after the
@@ -210,6 +227,32 @@ the entry with the port. `internal/servers` has the rule, and nobody writes it a
   the start of that period. When nothing is counted yet, a question for some servers is answered from the flow records, as far back as they are kept, and one that
   groups by server is refused in words.
 - **The days that still have flow records follow the servers of now.** After a change flo counts them again. Older time stays as it was counted.
+
+### Host pairs
+
+`host_pair_1h` has one row for each hour, client, server and application, and is kept longer than the flow records (`retention.pair_days`). The client is the host that
+began. [`0506_pairs.sql`](clickhouse/0506_pairs.sql) says what each column means.
+
+- **A page reads it only when its answer is the same as from the flow records,** to the byte and to the host. Those that can are the ranking of hosts by the hosts
+  that they met, Hosts that contact many others, the clients and destinations of Top talkers, the graph of hosts, New destinations, the list of host pairs, and what
+  two hosts sent each other by the hour. A test asks each of them both ways. Internet and cloud has nothing to gain: its sites with a line come from the summaries,
+  and the rest of it needs ports or the records outside.
+- **Most of these pages read it only for a period that begins before the flow records do.** Later it is no faster. This holds for the graph, the list, Top talkers,
+  two hosts by the hour, and the time before in New destinations. Hosts that contact many others reads it for its usual values alone, by the same rule. The ranking
+  of hosts by the hosts that they met reads it always.
+- **It has no ports, services, DSCP, tags, routers or interfaces, and nothing of the outside view.** A question with one of these goes to the flow records. So does the
+  part of an answer that needs one, such as the number of ports beside a host.
+- **It has whole hours.** The parts of an hour at both ends of a period, and the newest batches, come from the flow records, by the same rule as for the servers.
+  `counted` says how far it is.
+- **"Met" is `sent_records` or `received_records` above 0,** and never an amount of bytes above 0: a small part of a long record can be 0 bytes.
+- **It has no time inside an hour.** What needs one comes from the flow records, such as points shorter than an hour. So does an hour of the day in a time zone that is
+  half an hour off.
+- **It has no single record.** New destinations shows the address of the largest record in a network, and the first moment. So it reads the period from the flow records, and
+  only the time before it from the table.
+- **It has no packets and no number of flows.** `sent_records` says that there was one, and is no such number.
+- **Further back than the flow records it is alone.** `info` then says so, and what needs ports says that it is no longer kept.
+- **What is not counted is never zero.** Before the first count, behind it, and while a day is made again, the flow records answer, or the answer is incomplete and
+  says why. With `retention.pair_days` at 0 there is no such table for a question, and each page works from the flow records.
 
 ### Range numbers
 

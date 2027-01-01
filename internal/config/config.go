@@ -202,7 +202,7 @@ func (c *Config) List(key string) []string          { return get[[]string](c, ke
 // LongestKept is how long a summary can name a range that has ended.
 func (c *Config) LongestKept() time.Duration {
 	days := 0
-	for _, key := range []string{"retention.flow_days", "retention.minute_days", "retention.hour_days", "retention.range_hour_days"} {
+	for _, key := range []string{"retention.flow_days", "retention.minute_days", "retention.hour_days", "retention.range_hour_days", "retention.pair_days"} {
 		days = max(days, c.Int(key))
 	}
 	return time.Duration(days) * 24 * time.Hour

@@ -438,6 +438,13 @@ components:
         detail: {type: string, description: A short second line, example: S14}
         slot: {type: integer, format: int64, description: 'Color of a category, 1 to 8. 0: none', example: 4}
         rest: {type: boolean, description: 'In cross: all values that were cut from this column', example: false}
+        seen_as:
+          type: array
+          items: {type: string}
+          maxItems: 5
+          description: >-
+            For the field gateway: the addresses that the outside sees for it, those with the most traffic first. Missing: no router outside the
+            firewall saw them
       required: [id, name]
 
     Rest:
@@ -821,6 +828,11 @@ components:
         address: {type: string, maxLength: 45, example: 192.0.2.73}
         name: {type: string, example: s01-ph-073.example.com}
         name_given: {type: boolean, description: 'true: a person or a file gave the name. false: a name server said it, or there is none', example: false}
+        also:
+          type: array
+          items: {type: string, maxLength: 45}
+          maxItems: 100
+          description: 'Other addresses with the same name, such as the IPv6 one of this host. Traffic of this address leaves theirs out. Missing: none'
         site: {$ref: '#/components/schemas/Ref'}
         range: {$ref: '#/components/schemas/Ref'}
         scope: {type: string, example: private}

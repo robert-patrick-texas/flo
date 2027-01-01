@@ -8,6 +8,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/model/fake"
 )
 
 // own gives the routes whose answer depends on the question. They come from the stand-in of the query
@@ -29,6 +30,17 @@ func (m *mock) own(operation string, s scene) func(*http.Request) (any, error) {
 				l.Rows, l.More = []apitypes.TalkerRow{}, false
 			}
 		})
+	case "listHostPairs":
+		return asked(s, viewer, q.HostPairs, func(p *apitypes.HostPairs) { p.Items, p.Total, p.Next = []apitypes.HostPair{}, 0, "" })
+	case "compareConnections":
+		return asked(s, viewer, func(_ context.Context, _ model.Viewer, in apitypes.ConnectionsCompare) (*apitypes.ConnectionsCompared, error) {
+			return q.Compare(in)
+		},
+			func(c *apitypes.ConnectionsCompared) {
+				c.Items, c.Total, c.Look = []apitypes.ConnectionCompared{}, 0, 0
+			})
+	case "listRouterChecks", "getCountedOnce", "getCheckLimits", "setCheckLimits":
+		return checks(operation, s, q)
 	case "getMe":
 		return func(*http.Request) (any, error) { return s.me(), nil }
 	case "signIn", "signInDisplay":
@@ -59,6 +71,34 @@ func (m *mock) own(operation string, s scene) func(*http.Request) (any, error) {
 		}
 	}
 	return nil
+}
+
+// checks gives the routes that say whether flo measures and counts right, and by which numbers it judges.
+func checks(operation string, s scene, q fake.Querier) func(*http.Request) (any, error) {
+	return func(r *http.Request) (any, error) {
+		switch operation {
+		case "getCheckLimits":
+			return fake.Limits(nil)
+		case "setCheckLimits":
+			in, err := read[apitypes.CheckLimitsInput](r)
+			if err != nil {
+				return nil, err
+			}
+			return fake.Limits(in.Items)
+		case "getCountedOnce":
+			out := q.CountedOnce()
+			if s.state == "empty" {
+				out.Items, out.Total = []apitypes.CountedOnceFinding{}, 0
+			}
+			return out, nil
+		}
+		router, _ := strconv.ParseInt(r.URL.Query().Get("router"), 10, 64) // the contract has checked it
+		out := q.RouterChecks(r.URL.Query().Get("all") == "true", router)
+		if s.state == "empty" {
+			out.Items, out.Total, out.Fix = []apitypes.RouterChecks{}, 0, 0
+		}
+		return out, nil
+	}
 }
 
 // asked reads a question and answers it. empty takes the rows out, for a scene without any.

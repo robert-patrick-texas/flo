@@ -9,13 +9,16 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/model/fake"
 )
 
-// servers gives the enterprise servers, or the lines of their list by site.
-func servers(operation string) (out []map[string]any) {
-	if operation == "listEnterpriseServers" {
-		for _, x := range fake.Servers() {
-			out = append(out, clone(x).(map[string]any))
-		}
-		return out
+// things gives the lists of the stand-ins that are whole things of the API: the enterprise servers, or the lines of their list by site, the
+// connections, and the proposals.
+func things(operation string) (out []map[string]any) {
+	switch operation {
+	case "listEnterpriseServers":
+		return cloned(fake.Servers())
+	case "listConnections":
+		return cloned(fake.Connections())
+	case "listMeasuredProposals":
+		return cloned(fake.Proposals())
 	}
 	for _, x := range fake.Servers() {
 		for _, e := range x.Entries {

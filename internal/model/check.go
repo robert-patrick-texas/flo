@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 
@@ -46,7 +47,7 @@ func (v Viewer) Check(q Question) error {
 	if q.BothEnds && (q.Kind != apitypes.QueryKindRanking || !OwnTraffic(q.GroupBy)) {
 		return apitypes.NotPossible("Only a list of hosts, of sites or of servers can count each one with all of its own traffic.", "Leave out both_ends, or ask for the kind ranking and group by near.host, near.site or near.server alone.")
 	}
-	if err := q.checkServers(); err != nil {
+	if err := cmp.Or(q.checkServers(), q.checkGateways()); err != nil {
 		return err
 	}
 	if q.View == apitypes.QueryViewInterface && !slices.ContainsFunc(q.Terms, namesRouters) && !slices.Contains(q.GroupBy, "data_center") {
@@ -82,6 +83,20 @@ func (q *Question) checkServers() error {
 		if !slices.Contains(serverTerms, field(t.Field)) {
 			return apitypes.NotPossible(fmt.Sprintf("flo does not know the traffic by server for a selection by %q.", t.Field), "Take that part out of the selection. Or select one server, and group by another field.")
 		}
+	}
+	return nil
+}
+
+// checkGateways holds a grouping by gateway against what flo knows of it: contract/query.md, "The gateway".
+func (q *Question) checkGateways() error {
+	if !slices.Contains(q.GroupBy, "gateway") {
+		return nil
+	}
+	if q.View != apitypes.QueryViewCounted {
+		return apitypes.NotPossible("The gateway is known for counted traffic only.", "Ask for the view counted, without a router or an interface.")
+	}
+	if slices.ContainsFunc(q.GroupBy, func(name string) bool { return !slices.Contains([]string{"gateway", "site", "near.site"}, name) }) {
+		return apitypes.NotPossible("flo knows the gateway alone or beside a site.", "Group by gateway, or by near.site and gateway.")
 	}
 	return nil
 }

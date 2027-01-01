@@ -152,6 +152,22 @@ paths:
         '503': {$ref: '#/components/responses/Error503'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
+  /quality/counted-once:
+    get:
+      operationId: getCountedOnce
+      summary: Did each conversation count once?
+      description: >-
+        Each hour flo takes one in 64 conversations of the hour before and looks at every router that saw it. The answer is that of the last
+        look, so no page waits for it. Two routers that share the load of a conversation are no finding.
+      tags: [quality]
+      x-role: read-only
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/CountedOnce'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
   /collectors:
     get:
       operationId: listCollectors
@@ -328,6 +344,7 @@ components:
             twice, or two exporters of the router send the same flows. flo counts each flow once
           example: silent
         since: {type: string, format: date-time, example: '2026-12-26T14:47:00Z'}
+        until: {type: string, format: date-time, description: 'Of silent, when the router sends again at the end of the period. Missing: the fault is still there, or nobody knows its end'}
         detail: {type: string, example: Nothing came for 12 minutes. It usually sends every 15 seconds.}
         next: {type: string, example: Look at the router and at the way to flo.}
       required: [router, site, fault, since, detail, next]
@@ -359,16 +376,23 @@ components:
             does not say so, or traffic that the firewall turned back, which has counted at its entry. around-firewall: addresses of a
             site behind a firewall that arrived on hosts or cloud. They count only as they arrive from that firewall
           example: no-range
+        no_fault:
+          type: boolean
+          description: >-
+            true: nothing is wrong. A firewall turned this traffic back, and it has counted already. Only a DMZ or a VPN behind that
+            firewall needs something
+          example: false
         detail: {type: string, example: Private addresses that no range covers}
-      required: [prefix, bytes, hosts, site_of_router, kind, detail]
+      required: [prefix, bytes, hosts, site_of_router, kind, no_fault, detail]
 
     UnknownTrafficList:
       type: object
-      description: A page of traffic from unknown or wrong ranges.
-      required: [items, total]
+      description: A page of traffic from unknown or wrong ranges. What is no fault comes last.
+      required: [items, total, no_fault]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/UnknownTraffic'}}
         total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        no_fault: {type: integer, format: int64, description: 'How many of total are no fault', example: 0}
         next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
 
     ImportHealth:
@@ -443,6 +467,52 @@ components:
         left: {type: number, format: double, example: 9023456789}
       required: [router, entered, left]
 
+    CountedOnce:
+      type: object
+      description: ''
+      properties:
+        from: {type: string, format: date-time, nullable: true, description: 'The hour that flo looked at. null, as in to: it has not looked yet', example: '2026-12-26T14:00:00Z'}
+        to: {type: string, format: date-time, nullable: true, example: '2026-12-26T15:00:00Z'}
+        one_in: {type: integer, format: int64, description: Of so many conversations flo looked at one, example: 64}
+        conversations: {type: integer, format: int64, description: How many it looked at, example: 18250}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/CountedOnceFinding'}
+          maxItems: 100
+          description: 'Those with the most bytes first. Empty after a look: no mistake among the conversations that began and ended in that hour'
+        total: {type: integer, format: int64, description: 'All findings, not only these', example: 1}
+      required: [from, to, one_in, conversations, items, total]
+
+    CountedOnceFinding:
+      type: object
+      description: An interface where traffic counts that has counted already, or where traffic of ours counts nowhere.
+      properties:
+        kind: {type: string, enum: [twice, nowhere], description: 'twice: another router counted the same packets. nowhere: routers saw them, and none counted them', example: twice}
+        interface: {$ref: '#/components/schemas/Ref'}
+        router: {$ref: '#/components/schemas/Ref'}
+        site: {$ref: '#/components/schemas/Ref'}
+        role: {$ref: '#/components/schemas/InterfaceRole'}
+        share: {type: number, format: double, description: 'twice: the part of what counts here that has counted elsewhere. nowhere: the part of what arrives here. 0 to 1', example: 0.38}
+        bytes: {type: number, format: double, description: 'So many bytes of the hour, worked out from the sample', example: 912345678}
+        sources: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 5, description: 'The sites that sent it, the most first. With nowhere also Outside, for a public address without a range'}
+        text: {type: string, example: '38% of what counts here has counted already, most of it at S01.'}
+        next: {type: string, example: 'It crosses the server network from DC1. Let it count only sources at DC1 and DC2.'}
+        mend:
+          allOf: [{$ref: '#/components/schemas/CountedOnceMend'}]
+          description: 'The change that an admin can confirm. Missing: flo knows none, or something else comes first, as next says'
+      required: [kind, interface, router, site, role, share, bytes, sources, text, next]
+
+    CountedOnceMend:
+      type: object
+      description: >-
+        flo changes nothing by itself. only_sites goes to POST /interfaces/roles with the interface of the finding, and behind_ids to PUT
+        /sites/{id} with the site named here. Both can count stored flows again.
+      properties:
+        field: {type: string, enum: [only_sites, behind_ids], example: only_sites}
+        site: {allOf: [{$ref: '#/components/schemas/Ref'}], description: 'For behind_ids: the site that lies behind these gateways'}
+        sites: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 50, description: 'The whole new list, with those that are in it now'}
+      required: [field, sites]
+
     Collector:
       type: object
       description: ''
@@ -502,7 +572,7 @@ components:
           description: What the flow records take on the disk, with those of the demo
           example: 536870912000
         summary_bytes: {type: integer, format: int64, nullable: true, description: The same for the summaries, example: 214748364800}
-        record_days: {type: integer, format: int64, nullable: true, description: 'Whole days of flow records that are there, without the day of now', example: 10}
+        record_days: {type: integer, format: int64, nullable: true, description: 'Whole days of flow records that are there, without today', example: 10}
         record_days_wanted: {type: integer, format: int64, description: The option retention.flow_days, example: 10}
         shortened:
           type: array
@@ -531,6 +601,10 @@ components:
           nullable: true
           description: 'As in Status, for the records of this collector. null: nothing is counted yet'
           example: '2026-12-26T14:58:00Z'
+        pairs_counted: {type: string, format: date-time, nullable: true, description: 'As in Status, for the records of this collector', example: '2026-12-26T14:58:00Z'}
+        tunnels_counted: {type: string, format: date-time, nullable: true, description: 'As in Status, for the records of this collector', example: '2026-12-26T14:58:00Z'}
+        pair_bytes: {type: integer, format: int64, nullable: true, description: 'What Host pairs take on the disk. summary_bytes has them too. retention.pair_percent limits them. null: not known', example: 42949672960}
+        pair_days: {type: integer, format: int64, nullable: true, description: 'Whole days of Host pairs that are there. null: not known', example: 30}
         warnings: {type: array, items: {type: string}, maxItems: 20, example: []}
       required:
         - id
@@ -563,6 +637,10 @@ components:
         - buffer_asked
         - buffer_got
         - servers_counted
+        - pairs_counted
+        - tunnels_counted
+        - pair_bytes
+        - pair_days
         - warnings
 
     SummaryGone:

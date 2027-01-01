@@ -390,6 +390,36 @@ paths:
         '403': {$ref: '#/components/responses/Error403'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
+  /check-limits:
+    get:
+      operationId: getCheckLimits
+      summary: The numbers by which flo judges routers and tunnels
+      tags: [admin]
+      x-role: read-only
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/CheckLimits'}}}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: setCheckLimits
+      summary: Change some of them
+      description: >-
+        A change works at once and counts nothing again. A lowest number is never above its highest one: 422. Each change is one line in the audit.
+      tags: [admin]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Revision'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CheckLimitsInput'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/CheckLimits'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
   /tool-links:
     get:
       operationId: getToolLinks
@@ -747,6 +777,43 @@ components:
             - {key: retention.audit_days, value: '365', default: '730', from: '/etc/flo/config.toml:14', description: Days that the audit and the log of searches are kept.}
         total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
         next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    CheckLimit:
+      type: object
+      description: One number by which flo judges. internal/model/limits.go has all of them.
+      properties:
+        key: {type: string, maxLength: 32, example: bytes-low}
+        name: {type: string, description: As the page writes it, example: 'Bytes against the counter: lowest'}
+        value: {type: integer, format: int64, description: The number in force, example: 90}
+        shipped: {type: integer, format: int64, description: The number that flo came with, example: 90}
+        low: {type: integer, format: int64, description: The lowest that can be chosen, example: 50}
+        high: {type: integer, format: int64, description: The highest that can be chosen, example: 100}
+        unit: {type: string, enum: [days, percent, bytes], example: percent}
+      required: [key, name, value, shipped, low, high, unit]
+
+    CheckLimits:
+      type: object
+      description: ''
+      required: [items, total, revision]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/CheckLimit'}, maxItems: 50}
+        total: {type: integer, format: int64, example: 1}
+        revision: {type: integer, format: int64, description: For the next change. 0 while nobody changed any, example: 0}
+
+    CheckLimitsInput:
+      type: object
+      description: Only what changes.
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/CheckLimitInput'}, minItems: 1, maxItems: 50}
+      required: [items]
+
+    CheckLimitInput:
+      type: object
+      description: ''
+      properties:
+        key: {type: string, maxLength: 32, example: bytes-low}
+        value: {type: integer, format: int64, nullable: true, description: 'null: back to the number that flo came with', example: 85}
+      required: [key, value]
 
     ToolLinks:
       type: object

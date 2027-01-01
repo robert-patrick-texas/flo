@@ -362,15 +362,15 @@ components:
           example: field
         latitude: {type: number, format: double, nullable: true, example: 32.8}
         longitude: {type: number, format: double, nullable: true, example: -96.8}
-        behind_id:
-          type: integer
-          format: int64
-          nullable: true
+        behind_ids:
+          type: array
+          items: {type: integer, format: int64}
+          maxItems: 8
           description: >-
-            The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then
-            counts only where it arrives from that firewall: on an interface with the role firewall of a router of that site. That
-            site lies behind none itself
-          example: null
+            The sites whose firewalls this one lies behind, such as those of a DMZ or of the people on a VPN. What comes from its addresses
+            then counts only where it arrives from one of these firewalls: on an interface with the role firewall of a router of such a site.
+            None of them lies behind another one itself. Empty or missing: an ordinary site
+          example: []
         enabled:
           type: boolean
           description: false disables it; docs/design/addresses.md says what still works then
@@ -386,7 +386,7 @@ components:
           properties:
             revision: {type: integer, format: int64, example: 3}
             region: {$ref: '#/components/schemas/Ref'}
-            behind: {$ref: '#/components/schemas/Ref'}
+            behind: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 8, description: 'The sites of behind_ids by name, in the same order. Missing: none', example: []}
             source: {type: string, description: 'flo, csv, hirdir or vakr', example: flo}
             routers: {type: integer, format: int64, example: 2}
             ranges: {type: integer, format: int64, example: 8}

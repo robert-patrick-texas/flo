@@ -52,6 +52,7 @@ var Fields = []Field{
 	{Name: "circuit", Kind: FieldID, Group: true, Select: true},
 	{Name: "carrier", Kind: FieldText, Group: true, Select: true},
 	{Name: "data_center", Kind: FieldID, Group: true}, // only beside near.site
+	{Name: "gateway", Kind: FieldID, Group: true},     // alone, or beside near.site
 	{Name: "conversation", Kind: FieldText, Group: true},
 	{Name: "hour", Kind: FieldNumber, Group: true, Select: true},
 	{Name: "weekday", Kind: FieldNumber, Group: true, Select: true},

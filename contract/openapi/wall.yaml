@@ -109,6 +109,6 @@ components:
           type: array
           items: {type: integer, format: int64}
           maxItems: 100
-          description: 'Only for a site behind the firewall of another one: the routers there that count what it sends'
+          description: 'Only for a site behind the firewalls of others: the routers there that count what it sends'
           example: [311]
       required: [id, code, name, kind, latitude, longitude, routers]

@@ -35,7 +35,7 @@ type ImportedSite struct {
 	Code, Name, Region  string
 	Kind                SiteKind // 0: not said
 	Latitude, Longitude *float64
-	Behind              string // the code of the site whose firewall it lies behind. none takes it away
+	Behind              string // the codes of the sites whose firewalls it lies behind, with a space between them. none takes them away
 	HirdirID            string
 	Ended               bool
 }
@@ -57,8 +57,9 @@ type ImportedInterface struct {
 	Index             uint32 // 0: not said
 	Name, Description string
 	Speed             uint64
-	Role              Role   // 0: not said
-	Measured          string // arriving or leaving: Interface.Measured. "": not said
+	Role              Role     // 0: not said
+	Measured          string   // arriving or leaving: Interface.Measured. "": not said
+	OnlySites         []string // the codes of Interface.Only. nil: not said. Empty: any source
 	Class             Class
 	Addresses         []netip.Addr
 	Since             time.Time // the router's restart, when it is known: the index is valid from then on, and flo-worker rebuilds the marks from there

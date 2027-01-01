@@ -190,6 +190,27 @@ func (e BackwardSearchState) Valid() bool {
 	}
 }
 
+// Defines values for CheckLimitUnit.
+const (
+	CheckLimitUnitBytes   CheckLimitUnit = "bytes"
+	CheckLimitUnitDays    CheckLimitUnit = "days"
+	CheckLimitUnitPercent CheckLimitUnit = "percent"
+)
+
+// Valid indicates whether the value is a known member of the CheckLimitUnit enum.
+func (e CheckLimitUnit) Valid() bool {
+	switch e {
+	case CheckLimitUnitBytes:
+		return true
+	case CheckLimitUnitDays:
+		return true
+	case CheckLimitUnitPercent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CircuitUseFills.
 const (
 	CircuitUseFillsIn  CircuitUseFills = "in"
@@ -283,6 +304,57 @@ func (e ConflictChoiceUse) Valid() bool {
 	case ConflictChoiceUseLoser:
 		return true
 	case ConflictChoiceUseWinner:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionComparedFit.
+const (
+	ConnectionComparedFitFits        ConnectionComparedFit = "fits"
+	ConnectionComparedFitLess        ConnectionComparedFit = "less"
+	ConnectionComparedFitMore        ConnectionComparedFit = "more"
+	ConnectionComparedFitNotApart    ConnectionComparedFit = "not-apart"
+	ConnectionComparedFitNotCounted  ConnectionComparedFit = "not-counted"
+	ConnectionComparedFitNotMeasured ConnectionComparedFit = "not-measured"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionComparedFit enum.
+func (e ConnectionComparedFit) Valid() bool {
+	switch e {
+	case ConnectionComparedFitFits:
+		return true
+	case ConnectionComparedFitLess:
+		return true
+	case ConnectionComparedFitMore:
+		return true
+	case ConnectionComparedFitNotApart:
+		return true
+	case ConnectionComparedFitNotCounted:
+		return true
+	case ConnectionComparedFitNotMeasured:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionKind.
+const (
+	ConnectionKindPartner   ConnectionKind = "partner"
+	ConnectionKindVpn       ConnectionKind = "vpn"
+	ConnectionKindZeroTrust ConnectionKind = "zero-trust"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionKind enum.
+func (e ConnectionKind) Valid() bool {
+	switch e {
+	case ConnectionKindPartner:
+		return true
+	case ConnectionKindVpn:
+		return true
+	case ConnectionKindZeroTrust:
 		return true
 	default:
 		return false
@@ -409,6 +481,42 @@ func (e ConversationQueryView) Valid() bool {
 	case ConversationQueryViewInterface:
 		return true
 	case ConversationQueryViewOutside:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CountedOnceFindingKind.
+const (
+	CountedOnceFindingKindNowhere CountedOnceFindingKind = "nowhere"
+	CountedOnceFindingKindTwice   CountedOnceFindingKind = "twice"
+)
+
+// Valid indicates whether the value is a known member of the CountedOnceFindingKind enum.
+func (e CountedOnceFindingKind) Valid() bool {
+	switch e {
+	case CountedOnceFindingKindNowhere:
+		return true
+	case CountedOnceFindingKindTwice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CountedOnceMendField.
+const (
+	CountedOnceMendFieldBehindIds CountedOnceMendField = "behind_ids"
+	CountedOnceMendFieldOnlySites CountedOnceMendField = "only_sites"
+)
+
+// Valid indicates whether the value is a known member of the CountedOnceMendField enum.
+func (e CountedOnceMendField) Valid() bool {
+	switch e {
+	case CountedOnceMendFieldBehindIds:
+		return true
+	case CountedOnceMendFieldOnlySites:
 		return true
 	default:
 		return false
@@ -778,6 +886,75 @@ func (e HostNameSource) Valid() bool {
 	}
 }
 
+// Defines values for HostPairsQueryDirection.
+const (
+	HostPairsQueryDirectionBoth HostPairsQueryDirection = "both"
+	HostPairsQueryDirectionIn   HostPairsQueryDirection = "in"
+	HostPairsQueryDirectionOut  HostPairsQueryDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the HostPairsQueryDirection enum.
+func (e HostPairsQueryDirection) Valid() bool {
+	switch e {
+	case HostPairsQueryDirectionBoth:
+		return true
+	case HostPairsQueryDirectionIn:
+		return true
+	case HostPairsQueryDirectionOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HostPairsQueryOrder.
+const (
+	HostPairsQueryOrderBytes         HostPairsQueryOrder = "bytes"
+	HostPairsQueryOrderFirst         HostPairsQueryOrder = "first"
+	HostPairsQueryOrderHours         HostPairsQueryOrder = "hours"
+	HostPairsQueryOrderLast          HostPairsQueryOrder = "last"
+	HostPairsQueryOrderMinusBytes    HostPairsQueryOrder = "-bytes"
+	HostPairsQueryOrderMinusFirst    HostPairsQueryOrder = "-first"
+	HostPairsQueryOrderMinusHours    HostPairsQueryOrder = "-hours"
+	HostPairsQueryOrderMinusLast     HostPairsQueryOrder = "-last"
+	HostPairsQueryOrderMinusReceived HostPairsQueryOrder = "-received"
+	HostPairsQueryOrderMinusSent     HostPairsQueryOrder = "-sent"
+	HostPairsQueryOrderReceived      HostPairsQueryOrder = "received"
+	HostPairsQueryOrderSent          HostPairsQueryOrder = "sent"
+)
+
+// Valid indicates whether the value is a known member of the HostPairsQueryOrder enum.
+func (e HostPairsQueryOrder) Valid() bool {
+	switch e {
+	case HostPairsQueryOrderBytes:
+		return true
+	case HostPairsQueryOrderFirst:
+		return true
+	case HostPairsQueryOrderHours:
+		return true
+	case HostPairsQueryOrderLast:
+		return true
+	case HostPairsQueryOrderMinusBytes:
+		return true
+	case HostPairsQueryOrderMinusFirst:
+		return true
+	case HostPairsQueryOrderMinusHours:
+		return true
+	case HostPairsQueryOrderMinusLast:
+		return true
+	case HostPairsQueryOrderMinusReceived:
+		return true
+	case HostPairsQueryOrderMinusSent:
+		return true
+	case HostPairsQueryOrderReceived:
+		return true
+	case HostPairsQueryOrderSent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ImportState.
 const (
 	ImportStateApplied    ImportState = "applied"
@@ -835,6 +1012,7 @@ func (e ImportHealthState) Valid() bool {
 // Defines values for ImportInputKind.
 const (
 	ImportInputKindCircuits         ImportInputKind = "circuits"
+	ImportInputKindConnections      ImportInputKind = "connections"
 	ImportInputKindHirdir           ImportInputKind = "hirdir"
 	ImportInputKindHosts            ImportInputKind = "hosts"
 	ImportInputKindInterfaces       ImportInputKind = "interfaces"
@@ -852,6 +1030,8 @@ const (
 func (e ImportInputKind) Valid() bool {
 	switch e {
 	case ImportInputKindCircuits:
+		return true
+	case ImportInputKindConnections:
 		return true
 	case ImportInputKindHirdir:
 		return true
@@ -1507,6 +1687,63 @@ func (e RouterInterfacesFrom) Valid() bool {
 	case RouterInterfacesFromSnmp:
 		return true
 	case RouterInterfacesFromVakr:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RouterCheckId.
+const (
+	RouterCheckIdBytes       RouterCheckId = "bytes"
+	RouterCheckIdClock       RouterCheckId = "clock"
+	RouterCheckIdCountedOnce RouterCheckId = "counted-once"
+	RouterCheckIdFields      RouterCheckId = "fields"
+	RouterCheckIdLoss        RouterCheckId = "loss"
+	RouterCheckIdRoles       RouterCheckId = "roles"
+	RouterCheckIdSends       RouterCheckId = "sends"
+	RouterCheckIdTimeouts    RouterCheckId = "timeouts"
+)
+
+// Valid indicates whether the value is a known member of the RouterCheckId enum.
+func (e RouterCheckId) Valid() bool {
+	switch e {
+	case RouterCheckIdBytes:
+		return true
+	case RouterCheckIdClock:
+		return true
+	case RouterCheckIdCountedOnce:
+		return true
+	case RouterCheckIdFields:
+		return true
+	case RouterCheckIdLoss:
+		return true
+	case RouterCheckIdRoles:
+		return true
+	case RouterCheckIdSends:
+		return true
+	case RouterCheckIdTimeouts:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RouterCheckState.
+const (
+	RouterCheckStateFix     RouterCheckState = "fix"
+	RouterCheckStateGood    RouterCheckState = "good"
+	RouterCheckStateUnknown RouterCheckState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the RouterCheckState enum.
+func (e RouterCheckState) Valid() bool {
+	switch e {
+	case RouterCheckStateFix:
+		return true
+	case RouterCheckStateGood:
+		return true
+	case RouterCheckStateUnknown:
 		return true
 	default:
 		return false
@@ -2215,6 +2452,99 @@ func (e TopTalkersQueryDirection) Valid() bool {
 	case TopTalkersQueryDirectionIn:
 		return true
 	case TopTalkersQueryDirectionOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TunnelUse.
+const (
+	TunnelUseAny    TunnelUse = "any"
+	TunnelUseBackup TunnelUse = "backup"
+	TunnelUseMain   TunnelUse = "main"
+)
+
+// Valid indicates whether the value is a known member of the TunnelUse enum.
+func (e TunnelUse) Valid() bool {
+	switch e {
+	case TunnelUseAny:
+		return true
+	case TunnelUseBackup:
+		return true
+	case TunnelUseMain:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TunnelFindingKind.
+const (
+	TunnelFindingKindBackupCarries TunnelFindingKind = "backup-carries"
+	TunnelFindingKindOtherGateway  TunnelFindingKind = "other-gateway"
+	TunnelFindingKindSilent        TunnelFindingKind = "silent"
+	TunnelFindingKindTwoWays       TunnelFindingKind = "two-ways"
+)
+
+// Valid indicates whether the value is a known member of the TunnelFindingKind enum.
+func (e TunnelFindingKind) Valid() bool {
+	switch e {
+	case TunnelFindingKindBackupCarries:
+		return true
+	case TunnelFindingKindOtherGateway:
+		return true
+	case TunnelFindingKindSilent:
+		return true
+	case TunnelFindingKindTwoWays:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TunnelInputUse.
+const (
+	TunnelInputUseAny    TunnelInputUse = "any"
+	TunnelInputUseBackup TunnelInputUse = "backup"
+	TunnelInputUseMain   TunnelInputUse = "main"
+)
+
+// Valid indicates whether the value is a known member of the TunnelInputUse enum.
+func (e TunnelInputUse) Valid() bool {
+	switch e {
+	case TunnelInputUseAny:
+		return true
+	case TunnelInputUseBackup:
+		return true
+	case TunnelInputUseMain:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TunnelWrapWrap.
+const (
+	TunnelWrapWrapControl TunnelWrapWrap = "control"
+	TunnelWrapWrapEsp     TunnelWrapWrap = "esp"
+	TunnelWrapWrapEspUdp  TunnelWrapWrap = "esp-udp"
+	TunnelWrapWrapTls     TunnelWrapWrap = "tls"
+	TunnelWrapWrapUdp     TunnelWrapWrap = "udp"
+)
+
+// Valid indicates whether the value is a known member of the TunnelWrapWrap enum.
+func (e TunnelWrapWrap) Valid() bool {
+	switch e {
+	case TunnelWrapWrapControl:
+		return true
+	case TunnelWrapWrapEsp:
+		return true
+	case TunnelWrapWrapEspUdp:
+		return true
+	case TunnelWrapWrapTls:
+		return true
+	case TunnelWrapWrapUdp:
 		return true
 	default:
 		return false
@@ -3652,6 +3982,9 @@ type AddressExplained struct {
 	// Address Example: 192.0.2.73
 	Address string `json:"address"`
 
+	// Also Other addresses with the same name, such as the IPv6 one of this host. Traffic of this address leaves theirs out. Missing: none
+	Also []string `json:"also,omitempty,omitzero"`
+
 	// AsName Example:
 	AsName string `json:"as_name"`
 
@@ -4174,6 +4507,23 @@ type BalanceRow struct {
 	Router Ref `json:"router"`
 }
 
+// BothWays null: not known, and never 0.
+type BothWays struct {
+	// In Bytes
+	//
+	// Example: 312000000000
+	In *float64 `json:"in"`
+
+	// Out Example: 121000000000
+	Out *float64 `json:"out"`
+
+	// PacketsIn Example: 340000000
+	PacketsIn *float64 `json:"packets_in"`
+
+	// PacketsOut Example: 210000000
+	PacketsOut *float64 `json:"packets_out"`
+}
+
 // BusyDays The busy hour of each working day, and the straight line through them.
 type BusyDays struct {
 	// Busy bit/s. null: under 20 hours of that day are known
@@ -4309,6 +4659,72 @@ type CategoryList struct {
 	//
 	// Example: 1
 	Total int64 `json:"total"`
+}
+
+// CheckLimit One number by which flo judges. internal/model/limits.go has all of them.
+type CheckLimit struct {
+	// High The highest that can be chosen
+	//
+	// Example: 100
+	High int64 `json:"high"`
+
+	// Key Example: bytes-low
+	Key string `json:"key"`
+
+	// Low The lowest that can be chosen
+	//
+	// Example: 50
+	Low int64 `json:"low"`
+
+	// Name As the page writes it
+	//
+	// Example: Bytes against the counter: lowest
+	Name string `json:"name"`
+
+	// Shipped The number that flo came with
+	//
+	// Example: 90
+	Shipped int64 `json:"shipped"`
+
+	// Unit Example: percent
+	Unit CheckLimitUnit `json:"unit"`
+
+	// Value The number in force
+	//
+	// Example: 90
+	Value int64 `json:"value"`
+}
+
+// CheckLimitUnit Example: percent
+type CheckLimitUnit string
+
+// CheckLimitInput defines model for CheckLimitInput.
+type CheckLimitInput struct {
+	// Key Example: bytes-low
+	Key string `json:"key"`
+
+	// Value null: back to the number that flo came with
+	//
+	// Example: 85
+	Value *int64 `json:"value"`
+}
+
+// CheckLimits defines model for CheckLimits.
+type CheckLimits struct {
+	Items []CheckLimit `json:"items"`
+
+	// Revision For the next change. 0 while nobody changed any
+	//
+	// Example: 0
+	Revision int64 `json:"revision"`
+
+	// Total Example: 1
+	Total int64 `json:"total"`
+}
+
+// CheckLimitsInput Only what changes.
+type CheckLimitsInput struct {
+	Items []CheckLimitInput `json:"items"`
 }
 
 // Chip defines model for Chip.
@@ -4605,6 +5021,21 @@ type Collector struct {
 	// Example: 0
 	NotStoredHour int64 `json:"not_stored_hour"`
 
+	// PairBytes What Host pairs take on the disk. summary_bytes has them too. retention.pair_percent limits them. null: not known
+	//
+	// Example: 42949672960
+	PairBytes *int64 `json:"pair_bytes"`
+
+	// PairDays Whole days of Host pairs that are there. null: not known
+	//
+	// Example: 30
+	PairDays *int64 `json:"pair_days"`
+
+	// PairsCounted As in Status, for the records of this collector
+	//
+	// Example: 2026-12-26T14:58:00Z
+	PairsCounted *time.Time `json:"pairs_counted"`
+
 	// Peak Highest 10 seconds of the past day
 	//
 	// Example: 21400
@@ -4618,7 +5049,7 @@ type Collector struct {
 	// Example: 536870912000
 	RecordBytes *int64 `json:"record_bytes"`
 
-	// RecordDays Whole days of flow records that are there, without the day of now
+	// RecordDays Whole days of flow records that are there, without today
 	//
 	// Example: 10
 	RecordDays *int64 `json:"record_days"`
@@ -4664,6 +5095,11 @@ type Collector struct {
 	//
 	// Example: 214748364800
 	SummaryBytes *int64 `json:"summary_bytes"`
+
+	// TunnelsCounted As in Status, for the records of this collector
+	//
+	// Example: 2026-12-26T14:58:00Z
+	TunnelsCounted *time.Time `json:"tunnels_counted"`
 
 	// UnknownHour Packets from unregistered senders
 	//
@@ -4816,6 +5252,223 @@ type ConflictList struct {
 	// Total All that match, not only this page
 	//
 	// Example: 1
+	Total int64 `json:"total"`
+}
+
+// Connection ConnectionInput as stored.
+type Connection struct {
+	// CreatedAt Example: 2026-12-01T14:00:00Z
+	CreatedAt time.Time `json:"created_at"`
+
+	// Hides Example: false
+	Hides bool `json:"hides"`
+
+	// Id Never used again
+	//
+	// Example: 101
+	Id int64 `json:"id"`
+
+	// Inside What is inside, as ranges: those of the site, or the ones typed
+	//
+	// Example: ["198.18.200.0/21"]
+	Inside []string `json:"inside"`
+
+	// Kind Who is at the other end. vpn: people on a VPN, each at any address. zero-trust: the cloud of a provider, where the person ends. partner: the gateway of a partner.
+	Kind ConnectionKind `json:"kind"`
+
+	// Name Example: VPN East
+	Name string `json:"name"`
+
+	// Ranges Example: []
+	Ranges []string `json:"ranges"`
+
+	// Revision For the next change
+	//
+	// Example: 3
+	Revision int64 `json:"revision"`
+
+	// Site Missing: ranges says what is inside
+	Site Ref `json:"site,omitempty,omitzero"`
+
+	// SiteId Example: 105
+	SiteId *int64 `json:"site_id"`
+
+	// Source flo (somebody typed it) or csv
+	//
+	// Example: flo
+	Source string `json:"source"`
+
+	// Tunnels In the order in which they were typed
+	Tunnels []Tunnel `json:"tunnels"`
+
+	// UpdatedAt Example: 2026-12-20T14:00:00Z
+	UpdatedAt time.Time `json:"updated_at"`
+
+	// UpdatedBy Shown name of the person
+	//
+	// Example: Example Admin
+	UpdatedBy string `json:"updated_by,omitempty,omitzero"`
+}
+
+// ConnectionCompared One connection. in is what the enterprise receives from it, and out is what it sends to it, on both sides.
+type ConnectionCompared struct {
+	// Added Bytes that the encryption adds to each packet inside, as measured: outside less inside, over the packets inside. null: not known
+	//
+	// Example: 71
+	Added *float64 `json:"added"`
+
+	// Addresses How many addresses came out inside. Many people can stand behind one, where the connection hides them. null: not known
+	//
+	// Example: 1204
+	Addresses *int64 `json:"addresses"`
+
+	// Connection A thing with its name, so that a page can link to it.
+	Connection Ref `json:"connection"`
+
+	// Expected Between these bytes the outside fits, in and out together. null: nothing can be expected
+	//
+	// Example: {"high":520000000000,"low":412000000000}
+	Expected *struct {
+		// High Example: 520000000000
+		High float64 `json:"high"`
+
+		// Low Example: 412000000000
+		Low float64 `json:"low"`
+	} `json:"expected"`
+
+	// Findings What flo sees in its tunnels
+	//
+	// Example: []
+	Findings []TunnelFinding `json:"findings"`
+
+	// Fit Does the outside carry the inside? less: a part is missing outside. more: more goes through the gateway than comes out inside. not-apart: the address carries other traffic too, and nothing tells it apart. The tables have no such traffic, so flo looks for it in the newest flow records of the period. not-measured: a router was silent, or flo knows the inside or the outside only for a part of the period, or the question about its inside took too long. not-counted: flo has not counted this time yet. With the last three, outside is null
+	//
+	// Example: fits
+	Fit ConnectionComparedFit `json:"fit"`
+
+	// Inside What came out of the tunnels and went into them
+	Inside BothWays `json:"inside"`
+
+	// Kind Who is at the other end. vpn: people on a VPN, each at any address. zero-trust: the cloud of a provider, where the person ends. partner: the gateway of a partner.
+	Kind ConnectionKind `json:"kind"`
+
+	// Next What to look at. Missing: nothing
+	//
+	// Example:
+	Next string `json:"next,omitempty,omitzero"`
+
+	// Outside The sum of its tunnels, encrypted. Its fields are null while it is not known
+	Outside BothWays `json:"outside"`
+
+	// Points Of the inside. Missing, as at each tunnel: the question named no connection
+	Points WaysOverTime `json:"points,omitempty,omitzero"`
+
+	// Text In words, with what flo measured and expected
+	//
+	// Example: Outside 463 GB. Good: 415 GB to 591 GB. The tunnel adds 64 bytes to a packet on average: ESP in UDP.
+	Text string `json:"text"`
+
+	// Tunnels In the order of the connection
+	Tunnels []TunnelCompared `json:"tunnels"`
+
+	// Wraps The outside by the way it is wrapped, the most first
+	Wraps []TunnelWrap `json:"wraps"`
+}
+
+// ConnectionComparedFit Does the outside carry the inside? less: a part is missing outside. more: more goes through the gateway than comes out inside. not-apart: the address carries other traffic too, and nothing tells it apart. The tables have no such traffic, so flo looks for it in the newest flow records of the period. not-measured: a router was silent, or flo knows the inside or the outside only for a part of the period, or the question about its inside took too long. not-counted: flo has not counted this time yet. With the last three, outside is null
+//
+// Example: fits
+type ConnectionComparedFit string
+
+// ConnectionInput One of site_id and ranges says what comes out inside. Its form saves all of it at once.
+type ConnectionInput struct {
+	// Hides true: the connector or the partner translates, so many people stand behind one address
+	//
+	// Example: false
+	Hides bool `json:"hides,omitempty,omitzero"`
+
+	// Kind Who is at the other end. vpn: people on a VPN, each at any address. zero-trust: the cloud of a provider, where the person ends. partner: the gateway of a partner.
+	Kind ConnectionKind `json:"kind"`
+
+	// Name No two connections have the same one, in any case of its letters
+	//
+	// Example: VPN East
+	Name string `json:"name"`
+
+	// Ranges Inside: addresses or ranges, as for a partner. Not together with site_id
+	//
+	// Example: []
+	Ranges []string `json:"ranges,omitempty,omitzero"`
+
+	// SiteId Inside: a site that lies behind the firewall, such as the pool of a VPN. null: ranges says it
+	//
+	// Example: 105
+	SiteId  *int64        `json:"site_id"`
+	Tunnels []TunnelInput `json:"tunnels"`
+}
+
+// ConnectionKind Who is at the other end. vpn: people on a VPN, each at any address. zero-trust: the cloud of a provider, where the person ends. partner: the gateway of a partner.
+type ConnectionKind string
+
+// ConnectionList A page of Connection.
+type ConnectionList struct {
+	Items []Connection `json:"items"`
+
+	// Next Give this as cursor for the next page. Missing on the last one
+	Next string `json:"next,omitempty,omitzero"`
+
+	// Total All that match, not only this page
+	//
+	// Example: 1
+	Total int64 `json:"total"`
+}
+
+// ConnectionsCompare defines model for ConnectionsCompare.
+type ConnectionsCompare struct {
+	// Connection Only this one, with its points over time. Missing: all, without points
+	//
+	// Example: 101
+	Connection int64 `json:"connection,omitempty,omitzero"`
+
+	// Time A period. Give last, preset, or from and to. A moving one follows the clock.
+	Time TimeRange `json:"time"`
+}
+
+// ConnectionsCompared defines model for ConnectionsCompared.
+type ConnectionsCompared struct {
+	// CountedTo Up to when the outside is counted. null: not at all yet
+	//
+	// Example: 2026-12-26T14:58:00Z
+	CountedTo *time.Time `json:"counted_to"`
+
+	// Counting flo counts the stored days, for the first time or again after a change of a tunnel. Until then the outside of older days can be missing
+	//
+	// Example: false
+	Counting bool `json:"counting"`
+
+	// Info Stands on every answer that has numbers.
+	Info  Info                 `json:"info"`
+	Items []ConnectionCompared `json:"items"`
+
+	// Limits The limits by which flo judged: those of esp, esp-udp, udp and tls, tunnel-under and tunnel-over
+	Limits []CheckLimit `json:"limits"`
+
+	// Look How many of them need a look
+	//
+	// Example: 0
+	Look int64 `json:"look"`
+
+	// Start Start of the first point. Missing, as step: there are none
+	//
+	// Example: 2026-12-25T15:00:00Z
+	Start time.Time `json:"start,omitempty,omitzero"`
+
+	// Step Seconds of one point
+	//
+	// Example: 3600
+	Step int64 `json:"step,omitempty,omitzero"`
+
+	// Total Example: 1
 	Total int64 `json:"total"`
 }
 
@@ -4997,6 +5650,97 @@ type ConversationQueryOrder string
 //
 // Example: counted
 type ConversationQueryView string
+
+// CountedOnce defines model for CountedOnce.
+type CountedOnce struct {
+	// Conversations How many it looked at
+	//
+	// Example: 18250
+	Conversations int64 `json:"conversations"`
+
+	// From The hour that flo looked at. null, as in to: it has not looked yet
+	//
+	// Example: 2026-12-26T14:00:00Z
+	From *time.Time `json:"from"`
+
+	// Items Those with the most bytes first. Empty after a look: no mistake among the conversations that began and ended in that hour
+	Items []CountedOnceFinding `json:"items"`
+
+	// OneIn Of so many conversations flo looked at one
+	//
+	// Example: 64
+	OneIn int64 `json:"one_in"`
+
+	// To Example: 2026-12-26T15:00:00Z
+	To *time.Time `json:"to"`
+
+	// Total All findings, not only these
+	//
+	// Example: 1
+	Total int64 `json:"total"`
+}
+
+// CountedOnceFinding An interface where traffic counts that has counted already, or where traffic of ours counts nowhere.
+type CountedOnceFinding struct {
+	// Bytes So many bytes of the hour, worked out from the sample
+	//
+	// Example: 912345678
+	Bytes float64 `json:"bytes"`
+
+	// Interface A thing with its name, so that a page can link to it.
+	Interface Ref `json:"interface"`
+
+	// Kind twice: another router counted the same packets. nowhere: routers saw them, and none counted them
+	//
+	// Example: twice
+	Kind CountedOnceFindingKind `json:"kind"`
+
+	// Mend The change that an admin can confirm. Missing: flo knows none, or something else comes first, as next says
+	Mend CountedOnceMend `json:"mend,omitempty,omitzero"`
+
+	// Next Example: It crosses the server network from DC1. Let it count only sources at DC1 and DC2.
+	Next string `json:"next"`
+
+	// Role What is on the far side. docs/design/data-model.md says which ones count.
+	Role InterfaceRole `json:"role"`
+
+	// Router A thing with its name, so that a page can link to it.
+	Router Ref `json:"router"`
+
+	// Share twice: the part of what counts here that has counted elsewhere. nowhere: the part of what arrives here. 0 to 1
+	//
+	// Example: 0.38
+	Share float64 `json:"share"`
+
+	// Site A thing with its name, so that a page can link to it.
+	Site Ref `json:"site"`
+
+	// Sources The sites that sent it, the most first. With nowhere also Outside, for a public address without a range
+	Sources []Ref `json:"sources"`
+
+	// Text Example: 38% of what counts here has counted already, most of it at S01.
+	Text string `json:"text"`
+}
+
+// CountedOnceFindingKind twice: another router counted the same packets. nowhere: routers saw them, and none counted them
+//
+// Example: twice
+type CountedOnceFindingKind string
+
+// CountedOnceMend flo changes nothing by itself. only_sites goes to POST /interfaces/roles with the interface of the finding, and behind_ids to PUT /sites/{id} with the site named here. Both can count stored flows again.
+type CountedOnceMend struct {
+	// Field Example: only_sites
+	Field CountedOnceMendField `json:"field"`
+
+	// Site For behind_ids: the site that lies behind these gateways
+	Site Ref `json:"site,omitempty,omitzero"`
+
+	// Sites The whole new list, with those that are in it now
+	Sites []Ref `json:"sites"`
+}
+
+// CountedOnceMendField Example: only_sites
+type CountedOnceMendField string
 
 // Coverage How complete an answer is. Every answer with a number has one.
 type Coverage struct {
@@ -5274,7 +6018,7 @@ type Effect struct {
 	// NeedsApproval Why a second yes is needed, or missing
 	NeedsApproval string `json:"needs_approval,omitempty,omitzero"`
 
-	// RecordsChanged Stored records that a rebuild would count or label in another way. null, or missing: nobody counted them
+	// RecordsChanged Stored records of the chosen interfaces that a rebuild would count in another way. It can correct those of other routers too. null, or missing: nobody counted them
 	//
 	// Example: 0
 	RecordsChanged *int64 `json:"records_changed"`
@@ -6147,6 +6891,11 @@ type Hop struct {
 	// InInterface A thing with its name, so that a page can link to it.
 	InInterface Ref `json:"in_interface"`
 
+	// Little With only: the other way passed this router too, with little traffic. false: it did not pass it at all
+	//
+	// Example: false
+	Little bool `json:"little"`
+
 	// Only A router with a quarter or more of this way, and the other way has none of it or little. This is what differ rests on, so it is false while that is not known
 	//
 	// Example: false
@@ -6348,6 +7097,105 @@ type HostPage struct {
 	// Example: 0.02
 	Unstarted *Unstarted `json:"unstarted"`
 }
+
+// HostPair The client is the host that began. Where nobody knows who did, known is false, and the host with the lower address stands first. So two hosts can have three rows for one application: one for each of them that began, and one for what nobody knows.
+type HostPair struct {
+	// Application A thing with its name, so that a page can link to it.
+	Application Ref `json:"application"`
+
+	// Client A host as this account may see it. For a watched or threat range, a read-only account gets the range around it and no such class.
+	Client PairHost `json:"client"`
+
+	// First Start of the first such hour
+	//
+	// Example: 2026-12-26T12:00:00Z
+	First time.Time `json:"first"`
+
+	// Hours In how many hours they talked
+	//
+	// Example: 3
+	Hours int64 `json:"hours"`
+
+	// Known false: nobody knows who began
+	//
+	// Example: true
+	Known bool `json:"known"`
+
+	// Last Start of the last one
+	//
+	// Example: 2026-12-26T14:00:00Z
+	Last time.Time `json:"last"`
+
+	// Received Bytes from the server to the client
+	//
+	// Example: 51234567
+	Received float64 `json:"received"`
+
+	// Sent Bytes from the client to the server
+	//
+	// Example: 1123456
+	Sent float64 `json:"sent"`
+
+	// Server A host as this account may see it. For a watched or threat range, a read-only account gets the range around it and no such class.
+	Server PairHost `json:"server"`
+}
+
+// HostPairs defines model for HostPairs.
+type HostPairs struct {
+	// Info Stands on every answer that has numbers.
+	Info  Info       `json:"info"`
+	Items []HostPair `json:"items"`
+
+	// Next Give this as cursor for the next page. Missing on the last one
+	Next string `json:"next,omitempty,omitzero"`
+
+	// Total All rows that match, not only this page
+	//
+	// Example: 1
+	Total int64 `json:"total"`
+}
+
+// HostPairsQuery defines model for HostPairsQuery.
+type HostPairsQuery struct {
+	// Cursor From next of the page before, with the same question
+	Cursor string `json:"cursor,omitempty,omitzero"`
+
+	// Direction both, unless said otherwise
+	//
+	// Example: both
+	Direction HostPairsQueryDirection `json:"direction,omitempty,omitzero"`
+
+	// Limit 100, unless said otherwise
+	//
+	// Example: 100
+	Limit int64 `json:"limit,omitempty,omitzero"`
+
+	// Order The column to sort by, with - in front for the largest or the newest first. -bytes, unless said otherwise. bytes is sent and received together. Where the selection names one near host, sent is what that host sent, and received what it got, in each row. A page about a host shows them so. Else both are those of the client
+	//
+	// Example: -bytes
+	Order HostPairsQueryOrder `json:"order,omitempty,omitzero"`
+
+	// Search And this text, in the words of the search box. An unknown name is an error
+	//
+	// Example: site:S01 app:backup
+	Search string `json:"search,omitempty,omitzero"`
+
+	// Selection All of these
+	Selection []Term `json:"selection,omitempty,omitzero"`
+
+	// Time A period. Give last, preset, or from and to. A moving one follows the clock.
+	Time TimeRange `json:"time"`
+}
+
+// HostPairsQueryDirection both, unless said otherwise
+//
+// Example: both
+type HostPairsQueryDirection string
+
+// HostPairsQueryOrder The column to sort by, with - in front for the largest or the newest first. -bytes, unless said otherwise. bytes is sent and received together. Where the selection names one near host, sent is what that host sent, and received what it got, in each row. A page about a host shows them so. Else both are those of the client
+//
+// Example: -bytes
+type HostPairsQueryOrder string
 
 // Import defines model for Import.
 type Import struct {
@@ -6678,6 +7526,16 @@ type Interface struct {
 	// Name Example: Te0/0/0
 	Name string `json:"name"`
 
+	// Only The sites of only_sites by name, in the same order
+	//
+	// Example: []
+	Only []Ref `json:"only,omitempty,omitzero"`
+
+	// OnlySites As in InterfaceInput. Missing: any source counts
+	//
+	// Example: []
+	OnlySites []int64 `json:"only_sites,omitempty,omitzero"`
+
 	// Revision Example: 3
 	Revision int64 `json:"revision"`
 
@@ -6769,6 +7627,11 @@ type InterfaceInput struct {
 
 	// Measured Where the router measures what arrives on an interface. arriving, as a rule: as it arrives. leaving: as it leaves the router, such as on the LANs. The records that it makes then count, by the role of the interface that the traffic arrived on, and those of the arrival do not
 	Measured Measured `json:"measured,omitempty,omitzero"`
+
+	// OnlySites Traffic enters here from these sites only. For the roles hosts and cloud, where traffic that has counted already comes by again, such as on a server network between data centers. What another source sends here is kept and does not count. An empty list takes them away, and then any source counts. Without the field nothing changes
+	//
+	// Example: [201,202]
+	OnlySites []int64 `json:"only_sites,omitempty,omitzero"`
 
 	// Role What is on the far side. docs/design/data-model.md says which ones count.
 	Role InterfaceRole `json:"role,omitempty,omitzero"`
@@ -7063,6 +7926,9 @@ type Key struct {
 	// Example: false
 	Rest bool `json:"rest,omitempty,omitzero"`
 
+	// SeenAs For the field gateway: the addresses that the outside sees for it, those with the most traffic first. Missing: no router outside the firewall saw them
+	SeenAs []string `json:"seen_as,omitempty,omitzero"`
+
 	// Slot Color of a category, 1 to 8. 0: none
 	//
 	// Example: 4
@@ -7288,6 +8154,75 @@ type Measure string
 // Measured Where the router measures what arrives on an interface. arriving, as a rule: as it arrives. leaving: as it leaves the router, such as on the LANs. The records that it makes then count, by the role of the interface that the traffic arrived on, and those of the arrival do not
 type Measured string
 
+// MeasuredChange defines model for MeasuredChange.
+type MeasuredChange struct {
+	// Dismiss true: turn the proposals down. They do not come back until the role of the interface changes
+	//
+	// Example: false
+	Dismiss bool `json:"dismiss,omitempty,omitzero"`
+
+	// Interfaces Example: [501,502]
+	Interfaces []int64 `json:"interfaces"`
+
+	// Measured How they are measured from now on. With dismiss: the proposal that is turned down
+	//
+	// Example: leaving
+	Measured Measured `json:"measured"`
+
+	// Rebuild true: count the stored flows of these interfaces again too, as far back as they are kept. Else only new flows change
+	//
+	// Example: false
+	Rebuild bool `json:"rebuild,omitempty,omitzero"`
+}
+
+// MeasuredProposal One interface, and what the flow records of the past hour say of it.
+type MeasuredProposal struct {
+	// Arriving Flow records of the past hour that the router made as the traffic arrived here
+	//
+	// Example: 0
+	Arriving int64 `json:"arriving"`
+
+	// Interface A thing with its name, so that a page can link to it.
+	Interface Ref `json:"interface"`
+
+	// Leaving And of traffic that came in here, those that it made as the traffic left the router
+	//
+	// Example: 48210
+	Leaving int64 `json:"leaving"`
+
+	// Measured What flo is told now
+	//
+	// Example: arriving
+	Measured Measured `json:"measured"`
+
+	// Propose What the router does
+	//
+	// Example: leaving
+	Propose Measured `json:"propose"`
+
+	// Role Example: wan
+	Role InterfaceRole `json:"role"`
+
+	// Router A thing with its name, so that a page can link to it.
+	Router Ref `json:"router"`
+
+	// Site A thing with its name, so that a page can link to it.
+	Site Ref `json:"site"`
+
+	// Why In words
+	//
+	// Example: The router reports this traffic only as it leaves. So nothing of it counts yet.
+	Why string `json:"why"`
+}
+
+// MeasuredProposalList All proposals, by router and interface. It has no pages.
+type MeasuredProposalList struct {
+	Items []MeasuredProposal `json:"items"`
+
+	// Total Example: 1
+	Total int64 `json:"total"`
+}
+
 // NewContact One enterprise host and one network that it had not begun a conversation with before.
 type NewContact struct {
 	// Bytes Example: 812345
@@ -7511,6 +8446,30 @@ type PageView struct {
 	Page string `json:"page"`
 }
 
+// PairHost A host as this account may see it. For a watched or threat range, a read-only account gets the range around it and no such class.
+type PairHost struct {
+	// Class One class, the first that matches, as at a flow record
+	//
+	// Example: internal
+	Class string `json:"class"`
+
+	// Id Its address
+	//
+	// Example: 198.18.0.25
+	Id string `json:"id"`
+
+	// Name Its address when it has no name
+	//
+	// Example: s01-ws-025.example.com
+	Name string `json:"name"`
+
+	// Range The smallest range that holds it
+	Range Ref `json:"range"`
+
+	// Site A thing with its name, so that a page can link to it.
+	Site Ref `json:"site"`
+}
+
 // Panel defines model for Panel.
 type Panel struct {
 	// Ask The body for another source than query
@@ -7633,7 +8592,7 @@ type PathChange struct {
 // PathChangeDirection Example: out
 type PathChangeDirection string
 
-// PathDifference Two sites whose traffic goes out by other routers than it comes back by, all of it or a large part: the rule is that of differ of a path. out and in have each router that saw at least a quarter of what the busiest one saw. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has.
+// PathDifference Two sites whose traffic goes out by other routers than it comes back by, all of it or a large part: the rule is that of differ of a path. out and in have each router that saw at least a quarter of what the busiest one saw. out_little and in_little have those of the other list that this way passed too, with less. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has.
 type PathDifference struct {
 	// Bytes Both directions, as counted
 	//
@@ -7646,11 +8605,17 @@ type PathDifference struct {
 	// In Routers from far to near, in the order of their sites
 	In []Ref `json:"in"`
 
+	// InLittle Routers of out that the way from far to near passed too, with little traffic
+	InLittle []Ref `json:"in_little"`
+
 	// Near A thing with its name, so that a page can link to it.
 	Near Ref `json:"near"`
 
 	// Out Routers from near to far, in the order of their sites
 	Out []Ref `json:"out"`
+
+	// OutLittle Routers of in that the way from near to far passed too, with little traffic
+	OutLittle []Ref `json:"out_little"`
 }
 
 // PathDifferences defines model for PathDifferences.
@@ -7660,6 +8625,23 @@ type PathDifferences struct {
 
 	// Items Most traffic first. A note says when there are more
 	Items []PathDifference `json:"items"`
+}
+
+// PathGateway The part of a way that passes the firewall of one site, such as a data center, or a field site with a line of its own. The id 0 is what no router at a firewall saw.
+type PathGateway struct {
+	// Bytes Example: 612345678
+	Bytes float64 `json:"bytes"`
+
+	// Gateway A thing with its name, so that a page can link to it.
+	Gateway Ref `json:"gateway"`
+
+	// Hops The routers that saw this part, in order. The share of a hop is of the busiest one here
+	Hops []Hop `json:"hops"`
+
+	// Share Of all of these ways, Not seen too, 0 to 1
+	//
+	// Example: 0.6
+	Share float64 `json:"share"`
 }
 
 // PathQuery A conversation, or two sites. The answer has both ways, so direction is not for this question. A path shows every router, so the selection names none.
@@ -7698,6 +8680,11 @@ type PathQueryDirection string
 
 // PathWay defines model for PathWay.
 type PathWay struct {
+	// Gateways The same way once for each gateway that the traffic passed, the one with the most of it first. What no router at a firewall saw is one more, with the id 0 and the name Not seen, from 1 percent on. hops above has the routers of all of them. Missing: there is only one such way
+	//
+	// Example: [{"bytes":612345678,"gateway":{"id":"201","kind":"site","name":"DC1"},"hops":[{"beside":false,"bytes":612345678,"in_interface":{"id":"3011","kind":"interface","name":"Te0/0/0"},"little":false,"only":false,"out_interface":{"id":"3012","kind":"interface","name":"Te0/0/1"},"router":{"id":"301","kind":"router","name":"s01-wan-r01"},"share":1,"site":{"id":"101","kind":"site","name":"S01"},"sure":true},{"beside":false,"bytes":612345678,"in_interface":{"id":"4011","kind":"interface","name":"Te0/0/0"},"little":false,"only":false,"out_interface":{"id":"4012","kind":"interface","name":"Te0/0/1"},"router":{"id":"401","kind":"router","name":"dc1-wan-r01"},"share":1,"site":{"id":"201","kind":"site","name":"DC1"},"sure":true}],"share":0.6},{"bytes":408230452,"gateway":{"id":"202","kind":"site","name":"DC2"},"hops":[{"beside":false,"bytes":408230452,"in_interface":{"id":"3011","kind":"interface","name":"Te0/0/0"},"little":false,"only":false,"out_interface":{"id":"3012","kind":"interface","name":"Te0/0/1"},"router":{"id":"301","kind":"router","name":"s01-wan-r01"},"share":1,"site":{"id":"101","kind":"site","name":"S01"},"sure":true},{"beside":false,"bytes":408230452,"in_interface":{"id":"4021","kind":"interface","name":"Te0/0/0"},"little":false,"only":false,"out_interface":{"id":"4022","kind":"interface","name":"Te0/0/1"},"router":{"id":"402","kind":"router","name":"dc2-wan-r01"},"share":1,"site":{"id":"202","kind":"site","name":"DC2"},"sure":true}],"share":0.4}]
+	Gateways []PathGateway `json:"gateways,omitempty,omitzero"`
+
 	// Hops In order
 	Hops []Hop `json:"hops"`
 
@@ -8466,7 +9453,7 @@ type Ref struct {
 	// Example: 101
 	Id string `json:"id"`
 
-	// Kind site, router, interface, label, group, category, tag, organization, dashboard, host, server (an enterprise server, by its number), circuit, range, provider, alert_rule
+	// Kind site, router, interface, label, group, category, tag, organization, dashboard, host, server (an enterprise server, by its number), circuit, range, provider, connection, tunnel, alert_rule
 	//
 	// Example: site
 	Kind string `json:"kind"`
@@ -8566,10 +9553,13 @@ type RoleChange struct {
 	// Measured Without it each interface stays as it is
 	Measured Measured `json:"measured,omitempty,omitzero"`
 
+	// OnlySites As in InterfaceInput. An empty list takes them away, and without the field each interface stays as it is
+	OnlySites []int64 `json:"only_sites,omitempty,omitzero"`
+
 	// RebuildFrom Count stored flows again from here on, and their coverage. Without it, only new flows change
 	RebuildFrom time.Time `json:"rebuild_from,omitempty,omitzero"`
 
-	// Role Without it each interface keeps the role that it has. One of role and measured must be there
+	// Role Without it each interface keeps the role that it has. One of role, measured and only_sites must be there
 	Role InterfaceRole `json:"role,omitempty,omitzero"`
 }
 
@@ -8666,6 +9656,82 @@ type Router struct {
 //
 // Example: router
 type RouterInterfacesFrom string
+
+// RouterCheck defines model for RouterCheck.
+type RouterCheck struct {
+	// Id Example: timeouts
+	Id RouterCheckId `json:"id"`
+
+	// Lines What to type on the router. Missing: the router has nothing to change
+	Lines RouterLines `json:"lines,omitempty,omitzero"`
+
+	// Next What to do. Missing: nothing
+	//
+	// Example: Long flows arrive late. Set the active timeout to 60 seconds.
+	Next string `json:"next,omitempty,omitzero"`
+
+	// State unknown: flo cannot judge it, and text says why
+	//
+	// Example: fix
+	State RouterCheckState `json:"state"`
+
+	// Text What flo sees, in a few words. Where a limit judges, with that limit
+	//
+	// Example: 30 minutes, not 60 seconds
+	Text string `json:"text"`
+}
+
+// RouterCheckId Example: timeouts
+type RouterCheckId string
+
+// RouterCheckState unknown: flo cannot judge it, and text says why
+//
+// Example: fix
+type RouterCheckState string
+
+// RouterChecks One router and its eight checks.
+type RouterChecks struct {
+	// AcceptedAt When flo began to take its flows: when it was accepted, or its first packet when that came later
+	//
+	// Example: 2026-12-23T15:00:00Z
+	AcceptedAt time.Time `json:"accepted_at"`
+
+	// Checks Always in this order: sends, fields, timeouts, clock, loss, roles, counted-once, bytes
+	//
+	// Example: [{"id":"sends","state":"good","text":"Sends now"},{"id":"fields","state":"good","text":"No field is missing"},{"id":"timeouts","lines":{"ios-xe":"flow monitor FLO-V4\n cache timeout active 60\nflow monitor FLO-V6\n cache timeout active 60","junos":"set services flow-monitoring version-ipfix template FLO-V4 flow-active-timeout 60"},"next":"Long flows arrive late. Set the active timeout to 60 seconds.","state":"fix","text":"30 minutes, not 60 seconds"},{"id":"clock","state":"good","text":"Right"},{"id":"loss","state":"good","text":"Nothing is lost"},{"id":"roles","state":"good","text":"Each interface has a role"},{"id":"counted-once","state":"good","text":"No mistake among the conversations that began and ended in this hour"},{"id":"bytes","next":"Give the router an SNMP credential. Or let vakr supply its counters.","state":"unknown","text":"No counters yet"}]
+	Checks []RouterCheck `json:"checks"`
+
+	// Day The day of its first week: 1 is the first one
+	//
+	// Example: 3
+	Day int64 `json:"day"`
+
+	// Router A thing with its name, so that a page can link to it.
+	Router Ref `json:"router"`
+
+	// Shown It is on the page First week: it is new, or something is still to fix
+	//
+	// Example: true
+	Shown bool `json:"shown"`
+
+	// Site A thing with its name, so that a page can link to it.
+	Site Ref `json:"site"`
+}
+
+// RouterChecksList Routers with something to fix first, then the newest. It has no pages.
+type RouterChecksList struct {
+	// Fix How many of them have something to fix
+	//
+	// Example: 1
+	Fix   int64          `json:"fix"`
+	Items []RouterChecks `json:"items"`
+
+	// Limits The limits by which flo judged: router-days, bytes-low and bytes-high
+	Limits []CheckLimit `json:"limits"`
+
+	// Total Example: 1
+	Total int64 `json:"total"`
+}
 
 // RouterDomain defines model for RouterDomain.
 type RouterDomain struct {
@@ -8786,6 +9852,9 @@ type RouterFault struct {
 
 	// Site A thing with its name, so that a page can link to it.
 	Site Ref `json:"site"`
+
+	// Until Of silent, when the router sends again at the end of the period. Missing: the fault is still there, or nobody knows its end
+	Until time.Time `json:"until,omitempty,omitzero"`
 }
 
 // RouterFaultFault arrival-not-metered: traffic counts nowhere, because the interface that it enters by is not metered. arrival-metered-too: what enters by an interface is measured where it leaves, and the router also meters it as it arrives. flo leaves those records out. leaving-not-metered: an interface of the router is measured where its traffic leaves, and a LAN sends no records of that, so what goes there from it counts nowhere. no-addresses: the site has two routers or more, and an interface with the role hosts or cloud has no address, so traffic between the routers can count twice. copies: packets came twice, or two exporters of the router send the same flows. flo counts each flow once
@@ -8910,6 +9979,20 @@ type RouterInput struct {
 //
 // Example: router
 type RouterInputInterfacesFrom string
+
+// RouterLines The same change for two makers: flo does not know which one the router is of. docs/operations/routers.md has the same lines.
+type RouterLines struct {
+	// IosXe For Cisco IOS XE
+	//
+	// Example: flow monitor FLO-V4
+	//  cache timeout active 60
+	IosXe string `json:"ios-xe"`
+
+	// Junos For Junos
+	//
+	// Example: set services flow-monitoring version-ipfix template FLO-V4 flow-active-timeout 60
+	Junos string `json:"junos"`
+}
 
 // RouterList A page of Router.
 type RouterList struct {
@@ -9720,12 +10803,16 @@ type Silence struct {
 
 // Site SiteInput as stored.
 type Site struct {
-	// Behind A thing with its name, so that a page can link to it.
-	Behind Ref `json:"behind,omitempty,omitzero"`
+	// Behind The sites of behind_ids by name, in the same order. Missing: none
+	//
+	// Example: []
+	Behind []Ref `json:"behind,omitempty,omitzero"`
 
-	// BehindId The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts only where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself
-	BehindId *int64   `json:"behind_id"`
-	Busiest  SiteBusy `json:"busiest,omitempty,omitzero"`
+	// BehindIds The sites whose firewalls this one lies behind, such as those of a DMZ or of the people on a VPN. What comes from its addresses then counts only where it arrives from one of these firewalls: on an interface with the role firewall of a router of such a site. None of them lies behind another one itself. Empty or missing: an ordinary site
+	//
+	// Example: []
+	BehindIds []int64  `json:"behind_ids,omitempty,omitzero"`
+	Busiest   SiteBusy `json:"busiest,omitempty,omitzero"`
 
 	// Code What people type, and what a CSV names
 	//
@@ -9906,8 +10993,10 @@ type SiteExits struct {
 
 // SiteInput defines model for SiteInput.
 type SiteInput struct {
-	// BehindId The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts only where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself
-	BehindId *int64 `json:"behind_id"`
+	// BehindIds The sites whose firewalls this one lies behind, such as those of a DMZ or of the people on a VPN. What comes from its addresses then counts only where it arrives from one of these firewalls: on an interface with the role firewall of a router of such a site. None of them lies behind another one itself. Empty or missing: an ordinary site
+	//
+	// Example: []
+	BehindIds []int64 `json:"behind_ids,omitempty,omitzero"`
 
 	// Code What people type, and what a CSV names
 	//
@@ -9957,7 +11046,7 @@ type SiteList struct {
 
 // SitePage defines model for SitePage.
 type SitePage struct {
-	// CountedBy The routers that count what it sends. For a site behind a firewall they are those of its gateway. Empty: nothing counts it
+	// CountedBy The routers that count what it sends. For a site behind firewalls they are those of its gateways. Empty: nothing counts it
 	CountedBy []Ref `json:"counted_by"`
 
 	// DependsOn Enterprise servers at other sites that it uses most
@@ -10295,6 +11384,11 @@ type Status struct {
 	// Example: 2026-12-26T14:59:00Z
 	Newest time.Time `json:"newest"`
 
+	// PairsCounted The same for Host pairs. null: nothing is counted yet, or retention.pair_days is 0
+	//
+	// Example: 2026-12-26T14:58:00Z
+	PairsCounted *time.Time `json:"pairs_counted"`
+
 	// RecordsPerSecond Mean of the last full minute
 	//
 	// Example: 8120
@@ -10323,6 +11417,11 @@ type Status struct {
 	//
 	// Example: 0.01
 	SpoolShare float64 `json:"spool_share"`
+
+	// TunnelsCounted The same for VPNs and partners. null: nothing is counted yet, or there is no connection
+	//
+	// Example: 2026-12-26T14:58:00Z
+	TunnelsCounted *time.Time `json:"tunnels_counted"`
 }
 
 // Stored Fields that flo sets.
@@ -10767,6 +11866,186 @@ type TopTalkersQueryBy string
 // Example: both
 type TopTalkersQueryDirection string
 
+// Tunnel TunnelInput as stored.
+type Tunnel struct {
+	// EndsAt Missing: not said
+	EndsAt Ref `json:"ends_at,omitempty,omitzero"`
+
+	// EndsAtId The site of the gateway, such as DC1. null: not said
+	//
+	// Example: 201
+	EndsAtId *int64 `json:"ends_at_id"`
+
+	// Id Its number, from the answer of before. Without it the tunnel is a new one, and starts without a past
+	//
+	// Example: 101
+	Id int64 `json:"id"`
+
+	// OtherEnd Outside, the other end: addresses or ranges. Empty and without provider_id: anybody, as for people on a VPN. It tells two tunnels at one address apart
+	//
+	// Example: []
+	OtherEnd []string `json:"other_end,omitempty,omitzero"`
+
+	// Outside Outside, here: the addresses of the gateway or the connector, as the Internet sees them
+	//
+	// Example: ["203.0.113.90"]
+	Outside []string `json:"outside"`
+
+	// Ports More ports of the gateway that belong to the tunnel, such as udp/10000. flo knows ESP, UDP 500, 4500, 4501 and 443, and TCP 443. They matter where the other end is anybody
+	//
+	// Example: []
+	Ports []string `json:"ports,omitempty,omitzero"`
+
+	// Provider Missing: none
+	Provider Ref `json:"provider,omitempty,omitzero"`
+
+	// ProviderId The other end is on this provider list, beside other_end. null: on none
+	ProviderId *int64 `json:"provider_id"`
+
+	// Use any: the nearest one, or a shared load
+	//
+	// Example: any
+	Use TunnelUse `json:"use"`
+}
+
+// TunnelUse any: the nearest one, or a shared load
+//
+// Example: any
+type TunnelUse string
+
+// TunnelCompared defines model for TunnelCompared.
+type TunnelCompared struct {
+	// Last When it last carried a packet. null: never, as far as flo knows
+	//
+	// Example: 2026-12-26T14:55:00Z
+	Last *time.Time `json:"last"`
+
+	// Outside null: not known, and never 0.
+	Outside BothWays `json:"outside"`
+
+	// Points Bits a second. A point without data is null.
+	Points WaysOverTime `json:"points,omitempty,omitzero"`
+
+	// ShareIn Of the outside of the connection, 0 to 1
+	//
+	// Example: 1
+	ShareIn *float64 `json:"share_in"`
+
+	// ShareOut Example: 1
+	ShareOut *float64 `json:"share_out"`
+
+	// Tunnel Its number
+	//
+	// Example: 101
+	Tunnel int64 `json:"tunnel"`
+}
+
+// TunnelFinding defines model for TunnelFinding.
+type TunnelFinding struct {
+	// Bytes How much of the period it is about. null: none can be named, as for silent
+	//
+	// Example: 81234567890
+	Bytes *float64 `json:"bytes"`
+
+	// Kind backup-carries: a backup carries more than the main tunnel. silent: a tunnel had no packet for a day. two-ways: in by one tunnel and out by another. other-gateway: the inside also comes in at a site whose firewall it does not lie behind, and there flo does not count it
+	//
+	// Example: backup-carries
+	Kind TunnelFindingKind `json:"kind"`
+
+	// Next What to do. Missing: nothing
+	//
+	// Example: Look at the main tunnel.
+	Next string `json:"next,omitempty,omitzero"`
+
+	// Since null: since before the period
+	//
+	// Example: 2026-12-26T02:14:00Z
+	Since *time.Time `json:"since"`
+
+	// Site For other-gateway: the site where it also comes in
+	Site Ref `json:"site,omitempty,omitzero"`
+
+	// Text Example: The backup carries the traffic, since Dec 26, 02:14.
+	Text string `json:"text"`
+
+	// Tunnel The number of the tunnel. Missing: it is about none alone
+	//
+	// Example: 101
+	Tunnel int64 `json:"tunnel,omitempty,omitzero"`
+}
+
+// TunnelFindingKind backup-carries: a backup carries more than the main tunnel. silent: a tunnel had no packet for a day. two-ways: in by one tunnel and out by another. other-gateway: the inside also comes in at a site whose firewall it does not lie behind, and there flo does not count it
+//
+// Example: backup-carries
+type TunnelFindingKind string
+
+// TunnelInput One way by which the encrypted traffic goes. Each flow record outside the firewall belongs to one tunnel at most.
+type TunnelInput struct {
+	// EndsAtId The site of the gateway, such as DC1. null: not said
+	//
+	// Example: 201
+	EndsAtId *int64 `json:"ends_at_id"`
+
+	// Id Its number, from the answer of before. Without it the tunnel is a new one, and starts without a past
+	//
+	// Example: 101
+	Id int64 `json:"id,omitempty,omitzero"`
+
+	// OtherEnd Outside, the other end: addresses or ranges. Empty and without provider_id: anybody, as for people on a VPN. It tells two tunnels at one address apart
+	//
+	// Example: []
+	OtherEnd []string `json:"other_end,omitempty,omitzero"`
+
+	// Outside Outside, here: the addresses of the gateway or the connector, as the Internet sees them
+	//
+	// Example: ["203.0.113.90"]
+	Outside []string `json:"outside"`
+
+	// Ports More ports of the gateway that belong to the tunnel, such as udp/10000. flo knows ESP, UDP 500, 4500, 4501 and 443, and TCP 443. They matter where the other end is anybody
+	//
+	// Example: []
+	Ports []string `json:"ports,omitempty,omitzero"`
+
+	// ProviderId The other end is on this provider list, beside other_end. null: on none
+	ProviderId *int64 `json:"provider_id"`
+
+	// Use any: the nearest one, or a shared load
+	//
+	// Example: any
+	Use TunnelInputUse `json:"use"`
+}
+
+// TunnelInputUse any: the nearest one, or a shared load
+//
+// Example: any
+type TunnelInputUse string
+
+// TunnelWrap defines model for TunnelWrap.
+type TunnelWrap struct {
+	// Bytes In and out together
+	//
+	// Example: 433000000000
+	Bytes float64 `json:"bytes"`
+
+	// Packets Example: 550000000
+	Packets float64 `json:"packets"`
+
+	// Share Of the bytes outside, 0 to 1
+	//
+	// Example: 1
+	Share float64 `json:"share"`
+
+	// Wrap esp: protocol 50. esp-udp: the same in UDP 4500 or 4501. udp: any other UDP, such as DTLS and WireGuard. tls: TCP. control: IKE in UDP 500, which carries no traffic of people
+	//
+	// Example: esp-udp
+	Wrap TunnelWrapWrap `json:"wrap"`
+}
+
+// TunnelWrapWrap esp: protocol 50. esp-udp: the same in UDP 4500 or 4501. udp: any other UDP, such as DTLS and WireGuard. tls: TCP. control: IKE in UDP 500, which carries no traffic of people
+//
+// Example: esp-udp
+type TunnelWrapWrap string
+
 // UnknownTraffic defines model for UnknownTraffic.
 type UnknownTraffic struct {
 	// Bytes Example: 91234567
@@ -10783,6 +12062,11 @@ type UnknownTraffic struct {
 	// Example: no-range
 	Kind UnknownTrafficKind `json:"kind"`
 
+	// NoFault true: nothing is wrong. A firewall turned this traffic back, and it has counted already. Only a DMZ or a VPN behind that firewall needs something
+	//
+	// Example: false
+	NoFault bool `json:"no_fault"`
+
 	// Prefix A /24 or /64 that holds the addresses
 	//
 	// Example: 192.0.2.0/24
@@ -10797,12 +12081,17 @@ type UnknownTraffic struct {
 // Example: no-range
 type UnknownTrafficKind string
 
-// UnknownTrafficList A page of traffic from unknown or wrong ranges.
+// UnknownTrafficList A page of traffic from unknown or wrong ranges. What is no fault comes last.
 type UnknownTrafficList struct {
 	Items []UnknownTraffic `json:"items"`
 
 	// Next Give this as cursor for the next page. Missing on the last one
 	Next string `json:"next,omitempty,omitzero"`
+
+	// NoFault How many of total are no fault
+	//
+	// Example: 0
+	NoFault int64 `json:"no_fault"`
 
 	// Total All that match, not only this page
 	//
@@ -10964,7 +12253,7 @@ type WallSite struct {
 	// Code Example: S01
 	Code string `json:"code"`
 
-	// CountedBy Only for a site behind the firewall of another one: the routers there that count what it sends
+	// CountedBy Only for a site behind the firewalls of others: the routers there that count what it sends
 	//
 	// Example: [311]
 	CountedBy []int64 `json:"counted_by,omitempty,omitzero"`
@@ -11140,6 +12429,15 @@ type WatchRangeList struct {
 	//
 	// Example: 1
 	Total int64 `json:"total"`
+}
+
+// WaysOverTime Bits a second. A point without data is null.
+type WaysOverTime struct {
+	// In Example: [29000000,null,31000000]
+	In []*float64 `json:"in"`
+
+	// Out Example: [11000000,null,12000000]
+	Out []*float64 `json:"out"`
 }
 
 // Welcome defines model for Welcome.
@@ -11424,6 +12722,12 @@ type OrderCategoriesParams struct {
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
 }
 
+// SetCheckLimitsParams defines parameters for SetCheckLimits.
+type SetCheckLimitsParams struct {
+	// Revision The revision that you changed. 409 when it is no longer the newest
+	Revision Revision `form:"revision" json:"revision"`
+}
+
 // ListCircuitsParams defines parameters for ListCircuits.
 type ListCircuitsParams struct {
 	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
@@ -11494,6 +12798,41 @@ type ListConflictsParams struct {
 
 // ListConflictsParamsOrder defines parameters for ListConflicts.
 type ListConflictsParamsOrder string
+
+// ListConnectionsParams defines parameters for ListConnections.
+type ListConnectionsParams struct {
+	Find Find `form:"find,omitempty" json:"find,omitempty,omitzero"`
+
+	// Cursor From next of the page before, with the same filters and the same order
+	Cursor Cursor `form:"cursor,omitempty" json:"cursor,omitempty,omitzero"`
+
+	// Limit 200, unless said otherwise
+	Limit Limit `form:"limit,omitempty" json:"limit,omitempty,omitzero"`
+
+	// Kind Only this kind
+	Kind ConnectionKind `form:"kind,omitempty" json:"kind,omitempty,omitzero"`
+}
+
+// CreateConnectionParams defines parameters for CreateConnection.
+type CreateConnectionParams struct {
+	// DryRun Change nothing. Answer with the effect
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
+
+// DeleteConnectionParams defines parameters for DeleteConnection.
+type DeleteConnectionParams struct {
+	// Revision The revision that you changed. 409 when it is no longer the newest
+	Revision Revision `form:"revision" json:"revision"`
+}
+
+// UpdateConnectionParams defines parameters for UpdateConnection.
+type UpdateConnectionParams struct {
+	// Revision The revision that you changed. 409 when it is no longer the newest
+	Revision Revision `form:"revision" json:"revision"`
+
+	// DryRun Change nothing. Answer with the effect
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
 
 // ListDashboardsParams defines parameters for ListDashboards.
 type ListDashboardsParams struct {
@@ -11762,6 +13101,18 @@ type ListInterfacesParamsState string
 
 // ListInterfacesParamsOrder defines parameters for ListInterfaces.
 type ListInterfacesParamsOrder string
+
+// SetMeasuredParams defines parameters for SetMeasured.
+type SetMeasuredParams struct {
+	// DryRun Change nothing. Answer with the effect
+	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
+}
+
+// ListMeasuredProposalsParams defines parameters for ListMeasuredProposals.
+type ListMeasuredProposalsParams struct {
+	// Router Only this router
+	Router int64 `form:"router,omitempty" json:"router,omitempty,omitzero"`
+}
 
 // SetRolesParams defines parameters for SetRoles.
 type SetRolesParams struct {
@@ -12218,6 +13569,15 @@ type CreateRouterParams struct {
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
 }
 
+// ListRouterChecksParams defines parameters for ListRouterChecks.
+type ListRouterChecksParams struct {
+	// All true: every router, and not only the new ones
+	All bool `form:"all,omitempty" json:"all,omitempty,omitzero"`
+
+	// Router Only this one, new or not
+	Router int64 `form:"router,omitempty" json:"router,omitempty,omitzero"`
+}
+
 // DeleteRouterParams defines parameters for DeleteRouter.
 type DeleteRouterParams struct {
 	// Revision The revision that you changed. 409 when it is no longer the newest
@@ -12292,7 +13652,7 @@ type CreateSiteParams struct {
 	// DryRun Change nothing. Answer with the effect
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
 
-	// RebuildFrom Count the stored flows of this site again from here on, by its ranges, its behind_id and the roles of now, and their coverage. Without it, only new flows change
+	// RebuildFrom Count the stored flows of this site again from here on, by its ranges, its behind_ids and the roles of now, and their coverage. Without it, only new flows change
 	RebuildFrom SiteRebuildFrom `form:"rebuild_from,omitempty" json:"rebuild_from,omitempty,omitzero"`
 }
 
@@ -12310,7 +13670,7 @@ type UpdateSiteParams struct {
 	// DryRun Change nothing. Answer with the effect
 	DryRun DryRun `form:"dry_run,omitempty" json:"dry_run,omitempty,omitzero"`
 
-	// RebuildFrom Count the stored flows of this site again from here on, by its ranges, its behind_id and the roles of now, and their coverage. Without it, only new flows change
+	// RebuildFrom Count the stored flows of this site again from here on, by its ranges, its behind_ids and the roles of now, and their coverage. Without it, only new flows change
 	RebuildFrom SiteRebuildFrom `form:"rebuild_from,omitempty" json:"rebuild_from,omitempty,omitzero"`
 }
 
@@ -12530,6 +13890,9 @@ type GetApplicationPageJSONRequestBody = Focus
 // OrderCategoriesJSONRequestBody defines body for OrderCategories for application/json ContentType.
 type OrderCategoriesJSONRequestBody = Order
 
+// SetCheckLimitsJSONRequestBody defines body for SetCheckLimits for application/json ContentType.
+type SetCheckLimitsJSONRequestBody = CheckLimitsInput
+
 // CreateCircuitJSONRequestBody defines body for CreateCircuit for application/json ContentType.
 type CreateCircuitJSONRequestBody = CircuitInput
 
@@ -12538,6 +13901,15 @@ type UpdateCircuitJSONRequestBody = CircuitInput
 
 // SettleConflictJSONRequestBody defines body for SettleConflict for application/json ContentType.
 type SettleConflictJSONRequestBody = ConflictChoice
+
+// CreateConnectionJSONRequestBody defines body for CreateConnection for application/json ContentType.
+type CreateConnectionJSONRequestBody = ConnectionInput
+
+// CompareConnectionsJSONRequestBody defines body for CompareConnections for application/json ContentType.
+type CompareConnectionsJSONRequestBody = ConnectionsCompare
+
+// UpdateConnectionJSONRequestBody defines body for UpdateConnection for application/json ContentType.
+type UpdateConnectionJSONRequestBody = ConnectionInput
 
 // ListConversationsJSONRequestBody defines body for ListConversations for application/json ContentType.
 type ListConversationsJSONRequestBody = ConversationQuery
@@ -12595,6 +13967,9 @@ type CreateImportJSONRequestBody = ImportInput
 
 // ApplyImportJSONRequestBody defines body for ApplyImport for application/json ContentType.
 type ApplyImportJSONRequestBody = ImportChoice
+
+// SetMeasuredJSONRequestBody defines body for SetMeasured for application/json ContentType.
+type SetMeasuredJSONRequestBody = MeasuredChange
 
 // SetRolesJSONRequestBody defines body for SetRoles for application/json ContentType.
 type SetRolesJSONRequestBody = RoleChange
@@ -12676,6 +14051,9 @@ type UpdateRegionJSONRequestBody = RegionInput
 
 // GetGraphJSONRequestBody defines body for GetGraph for application/json ContentType.
 type GetGraphJSONRequestBody = GraphQuery
+
+// ListHostPairsJSONRequestBody defines body for ListHostPairs for application/json ContentType.
+type ListHostPairsJSONRequestBody = HostPairsQuery
 
 // CreateRouterJSONRequestBody defines body for CreateRouter for application/json ContentType.
 type CreateRouterJSONRequestBody = RouterInput

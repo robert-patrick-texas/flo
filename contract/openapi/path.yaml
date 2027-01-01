@@ -49,15 +49,18 @@ components:
       type: object
       description: >-
         Two sites whose traffic goes out by other routers than it comes back by, all of it or a large part: the rule is that of differ of a
-        path. out and in have each router that saw at least a quarter of what the busiest one saw. Two sites are not here when one direction
+        path. out and in have each router that saw at least a quarter of what the busiest one saw. out_little and in_little have those of the other
+        list that this way passed too, with less. Two sites are not here when one direction
         has no traffic, and when the routers that differ may have carried more than flo has.
       properties:
         near: {$ref: '#/components/schemas/Ref'}
         far: {$ref: '#/components/schemas/Ref'}
         out: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: 'Routers from near to far, in the order of their sites'}
         in: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: 'Routers from far to near, in the order of their sites'}
+        out_little: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: 'Routers of in that the way from near to far passed too, with little traffic'}
+        in_little: {type: array, items: {$ref: '#/components/schemas/Ref'}, maxItems: 20, description: 'Routers of out that the way from far to near passed too, with little traffic'}
         bytes: {type: number, format: double, description: 'Both directions, as counted', example: 912345678}
-      required: [near, far, out, in, bytes]
+      required: [near, far, out, in, out_little, in_little, bytes]
 
     PathDifferences:
       type: object
@@ -127,7 +130,39 @@ components:
           type: string
           description: What the order rests on, in words
           example: From next hops and interface addresses. Two routers sent no next hop.
+        gateways:
+          type: array
+          items: {$ref: '#/components/schemas/PathGateway'}
+          maxItems: 20
+          description: >-
+            The same way once for each gateway that the traffic passed, the one with the most of it first. What no router at a firewall saw is one more,
+            with the id 0 and the name Not seen, from 1 percent on. hops above has the routers of all of them. Missing: there is only one such way
+          example:
+            - gateway: {kind: site, id: '201', name: DC1}
+              bytes: 612345678
+              share: 0.6
+              hops:
+                - {router: {kind: router, id: '301', name: s01-wan-r01}, site: {kind: site, id: '101', name: S01}, in_interface: {kind: interface, id: '3011', name: Te0/0/0}, out_interface: {kind: interface, id: '3012', name: Te0/0/1}, bytes: 612345678, share: 1, sure: true, beside: false, only: false, little: false}
+                - {router: {kind: router, id: '401', name: dc1-wan-r01}, site: {kind: site, id: '201', name: DC1}, in_interface: {kind: interface, id: '4011', name: Te0/0/0}, out_interface: {kind: interface, id: '4012', name: Te0/0/1}, bytes: 612345678, share: 1, sure: true, beside: false, only: false, little: false}
+            - gateway: {kind: site, id: '202', name: DC2}
+              bytes: 408230452
+              share: 0.4
+              hops:
+                - {router: {kind: router, id: '301', name: s01-wan-r01}, site: {kind: site, id: '101', name: S01}, in_interface: {kind: interface, id: '3011', name: Te0/0/0}, out_interface: {kind: interface, id: '3012', name: Te0/0/1}, bytes: 408230452, share: 1, sure: true, beside: false, only: false, little: false}
+                - {router: {kind: router, id: '402', name: dc2-wan-r01}, site: {kind: site, id: '202', name: DC2}, in_interface: {kind: interface, id: '4021', name: Te0/0/0}, out_interface: {kind: interface, id: '4022', name: Te0/0/1}, bytes: 408230452, share: 1, sure: true, beside: false, only: false, little: false}
       required: [hops, inferred]
+
+    PathGateway:
+      type: object
+      description: >-
+        The part of a way that passes the firewall of one site, such as a data center, or a field site with a line of its own. The id 0 is what no
+        router at a firewall saw.
+      properties:
+        gateway: {$ref: '#/components/schemas/Ref'}
+        bytes: {type: number, format: double, example: 612345678}
+        share: {type: number, format: double, description: 'Of all of these ways, Not seen too, 0 to 1', example: 0.6}
+        hops: {type: array, items: {$ref: '#/components/schemas/Hop'}, maxItems: 20, description: 'The routers that saw this part, in order. The share of a hop is of the busiest one here'}
+      required: [gateway, bytes, share, hops]
 
     Hop:
       type: object
@@ -152,7 +187,8 @@ components:
           type: boolean
           description: 'A router with a quarter or more of this way, and the other way has none of it or little. This is what differ rests on, so it is false while that is not known'
           example: false
-      required: [router, site, in_interface, out_interface, bytes, share, sure, beside, only]
+        little: {type: boolean, description: 'With only: the other way passed this router too, with little traffic. false: it did not pass it at all', example: false}
+      required: [router, site, in_interface, out_interface, bytes, share, sure, beside, only, little]
 
     PathChange:
       type: object

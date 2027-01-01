@@ -291,10 +291,18 @@ func (q Querier) valuesOf(field string) []apitypes.Key {
 		}
 	case "server":
 		return serverKeys()
+	case "gateway":
+		return gatewayKeys()
 	default:
 		out = q.valuesOfRouters(field)
 	}
 	return out
+}
+
+// gatewayKeys are three data centers and a site with a line of its own, by which an outside address is reached, and what no router at a firewall saw.
+func gatewayKeys() []apitypes.Key {
+	return []apitypes.Key{{Id: "201", Name: "DC1", Detail: "Data center 1", SeenAs: []string{"192.0.2.10", "192.0.2.11"}}, {Id: "202", Name: "DC2", Detail: "Data center 2", SeenAs: []string{"192.0.2.26"}},
+		{Id: "203", Name: "DC3", Detail: "Data center 3", SeenAs: []string{"192.0.2.42"}}, {Id: "135", Name: "S35", Detail: "Its own line", SeenAs: []string{"198.51.100.35"}}, {Id: "0", Name: "Not seen"}}
 }
 
 func (q Querier) valuesOfRouters(field string) []apitypes.Key {

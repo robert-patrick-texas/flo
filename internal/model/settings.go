@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/json"
 	"net/netip"
 	"time"
 
@@ -29,6 +30,9 @@ type Settings struct {
 	Categories    []Category     `json:"categories"` // in the order in which their rules are tried
 	Tags          []Tag          `json:"tags"`
 	ASFile        string         `json:"as_file"` // the AS data (contract/csv.md) in the folder of this file, or "". ReadSettings gives the whole path
+
+	Connections []Connection       `json:"connections,omitempty"`  // VPNs and partners (D-81). No total depends on them
+	CheckLimits map[LimitKey]int64 `json:"check_limits,omitempty"` // those that an admin changed. Limits gives all
 }
 
 // Fresh says that a router of these settings can be new: flod writes a row for each router at the end of each minute, and has none of a new
@@ -48,9 +52,43 @@ type Site struct {
 	Name   string   `json:"name"`
 	Region uint32   `json:"region"`
 	Kind   SiteKind `json:"kind"`
-	Behind uint32   `json:"behind,omitempty"` // the site whose firewall it lies behind, such as a DMZ or a VPN (D-64). 0: none
-	// Deleted says that only old flows carry its number. It keeps Behind: a rebuild must count those flows as before.
+	// Gateways are the sites whose firewalls it lies behind, such as those of a DMZ or a VPN (D-64, D-85), 8 at most. Empty: an ordinary site.
+	Gateways []uint32 `json:"gateways,omitempty"`
+	// Deleted says that only old flows carry its number. It keeps Gateways: a rebuild must count those flows as before.
 	Deleted bool `json:"deleted,omitempty"`
+}
+
+// Walled says that the site lies behind the firewall of another one.
+func (x *Site) Walled() bool { return len(x.Gateways) > 0 }
+
+// plainSite is a Site without the two methods below.
+type plainSite Site
+
+// olderSite is a Site in the published file. The release before knows one gateway, as behind. It reads this file after a way back, and this
+// release reads the file of that one after an update.
+type olderSite struct {
+	plainSite
+	Behind uint32 `json:"behind,omitempty"`
+}
+
+func (x Site) MarshalJSON() ([]byte, error) {
+	out := olderSite{plainSite: plainSite(x)}
+	if x.Walled() {
+		out.Behind = x.Gateways[0]
+	}
+	return json.Marshal(out)
+}
+
+func (x *Site) UnmarshalJSON(data []byte) error {
+	var in olderSite
+	if err := json.Unmarshal(data, &in); err != nil {
+		return err
+	}
+	if in.Behind != 0 && len(in.Gateways) == 0 {
+		in.Gateways = []uint32{in.Behind}
+	}
+	*x = Site(in.plainSite)
+	return nil
 }
 
 type Router struct {
@@ -75,6 +113,7 @@ type Interface struct {
 	Class       Class         `json:"class"`              // default class of addresses that arrive on it; 0: none
 	Addresses   []netip.Addr  `json:"addresses"`          // its own, for the peer router rule: IPv4, IPv6, link-local, and shared ones (HSRP, VRRP)
 	Indexes     []IndexPeriod `json:"indexes"`            // oldest first; two periods of a router never share an index
+	Only        []uint32      `json:"only,omitempty"`     // for the roles hosts and cloud: only what comes from these sites enters here (D-86), 50 at most. Empty: any source
 }
 
 // MeasuredLeaving says that the router measures what arrives on an interface where it leaves, such as on the LANs (D-66).

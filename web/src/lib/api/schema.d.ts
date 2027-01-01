@@ -381,6 +381,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/check-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The numbers by which flo judges routers and tunnels */
+        get: operations["getCheckLimits"];
+        /**
+         * Change some of them
+         * @description A change works at once and counts nothing again. A lowest number is never above its highest one: 422. Each change is one line in the audit.
+         */
+        put: operations["setCheckLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/circuits": {
         parameters: {
             query?: never;
@@ -489,6 +510,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List connections with their tunnels, by name */
+        get: operations["listConnections"];
+        put?: never;
+        /**
+         * Add a connection
+         * @description 409 when another connection has the name, or when a tunnel of another one would take the same records: the answer names it. flo then counts the days that still have flow records.
+         */
+        post: operations["createConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Does the outside of each connection carry its inside?
+         * @description All connections for one period, those to look at first. The outside of a connection is the sum of its tunnels, because a packet can go out by one of them and come back by another. A connection can be named: then it has points over time too.
+         */
+        post: operations["compareConnections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a connection */
+        get: operations["getConnection"];
+        /**
+         * Change a connection
+         * @description The body is the whole connection. A tunnel that is not in it goes. 409 as at POST.
+         */
+        put: operations["updateConnection"];
+        post?: never;
+        /**
+         * Delete a connection
+         * @description Its tunnels go too. No total changes.
+         */
+        delete: operations["deleteConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/conversations": {
         parameters: {
             query?: never;
@@ -515,7 +602,7 @@ export interface paths {
         };
         /**
          * The current data as CSV
-         * @description The same columns that an import takes. organizations and labels are for everyone; the others need an admin. published-servers has the public addresses alone, and servers has each server with all of its entries. hosts has the given names only: an import would make a given name of a looked-up one.
+         * @description The same columns that an import takes. organizations and labels are for everyone; the others need an admin. published-servers has the public addresses alone, and servers has each server with all of its entries. connections has a row for each tunnel. hosts has the given names only: an import would make a given name of a looked-up one.
          */
         get: operations["getCsv"];
         put?: never;
@@ -1113,6 +1200,46 @@ export interface paths {
         };
         /** List interfaces */
         get: operations["listInterfaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interfaces/measured": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm or turn down such proposals
+         * @description One line in the audit for each request. With dismiss nothing else changes.
+         */
+        post: operations["setMeasured"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interfaces/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Interfaces that are measured in another way than flo is told
+         * @description flo looks at the stored flow records of the past hour of each router. They say whether the router made them as traffic arrived or as it left. An interface is here when it has a role other than hosts and unused, 100 such records or more, and all of them of the kind that flo is not told. One with the role cloud is never proposed as leaving: it is measured as traffic arrives. A router whose records do not say their direction has none here: such a record is stored like one of an arrival. Its state says so (undirected). One that an admin turned down is not here until its role changes. flo changes nothing by itself.
+         */
+        get: operations["listMeasuredProposals"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1737,6 +1864,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quality/counted-once": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Did each conversation count once?
+         * @description Each hour flo takes one in 64 conversations of the hour before and looks at every router that saw it. The answer is that of the last look, so no page waits for it. Two routers that share the load of a conversation are no finding.
+         */
+        get: operations["getCountedOnce"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quality/coverage": {
         parameters: {
             query?: never;
@@ -1976,6 +2123,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/relations/pairs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Who talked to whom, by the hour
+         * @description One row for each client, server and application of the selection. The hours come from the table of host pairs, which is kept longer than the flow records (retention.pair_days), and the parts of an hour from the flow records. The table has no ports: a selection that needs them is answered from the flow records alone, and info says how far back that goes.
+         */
+        post: operations["listHostPairs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/router-events": {
         parameters: {
             query?: never;
@@ -2005,6 +2172,26 @@ export interface paths {
         put?: never;
         /** Add a router */
         post: operations["createRouter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/routers/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is each new router measured right?
+         * @description The eight checks of First week, for each router that flo accepted in the past days (check limit router-days). A router with a check that says fix stays longer. A check that flo cannot judge says unknown, and never good. The checks are the faults of a router in another form.
+         */
+        get: operations["listRouterChecks"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2909,6 +3096,8 @@ export interface components {
         AddressExplained: {
             /** @example 192.0.2.73 */
             address: string;
+            /** @description Other addresses with the same name, such as the IPv6 one of this host. Traffic of this address leaves theirs out. Missing: none */
+            also?: string[];
             /** @example  */
             as_name: string;
             /**
@@ -3353,6 +3542,30 @@ export interface components {
             left: number;
             router: components["schemas"]["Ref"];
         };
+        /** @description null: not known, and never 0. */
+        BothWays: {
+            /**
+             * Format: double
+             * @description Bytes
+             * @example 312000000000
+             */
+            in: number | null;
+            /**
+             * Format: double
+             * @example 121000000000
+             */
+            out: number | null;
+            /**
+             * Format: double
+             * @example 340000000
+             */
+            packets_in: number | null;
+            /**
+             * Format: double
+             * @example 210000000
+             */
+            packets_out: number | null;
+        };
         /** @description The busy hour of each working day, and the straight line through them. */
         BusyDays: {
             /**
@@ -3455,6 +3668,73 @@ export interface components {
              * @example 1
              */
             total: number;
+        };
+        /** @description One number by which flo judges. internal/model/limits.go has all of them. */
+        CheckLimit: {
+            /**
+             * Format: int64
+             * @description The highest that can be chosen
+             * @example 100
+             */
+            high: number;
+            /** @example bytes-low */
+            key: string;
+            /**
+             * Format: int64
+             * @description The lowest that can be chosen
+             * @example 50
+             */
+            low: number;
+            /**
+             * @description As the page writes it
+             * @example Bytes against the counter: lowest
+             */
+            name: string;
+            /**
+             * Format: int64
+             * @description The number that flo came with
+             * @example 90
+             */
+            shipped: number;
+            /**
+             * @example percent
+             * @enum {string}
+             */
+            unit: "days" | "percent" | "bytes";
+            /**
+             * Format: int64
+             * @description The number in force
+             * @example 90
+             */
+            value: number;
+        };
+        CheckLimitInput: {
+            /** @example bytes-low */
+            key: string;
+            /**
+             * Format: int64
+             * @description null: back to the number that flo came with
+             * @example 85
+             */
+            value: number | null;
+        };
+        CheckLimits: {
+            items: components["schemas"]["CheckLimit"][];
+            /**
+             * Format: int64
+             * @description For the next change. 0 while nobody changed any
+             * @example 0
+             */
+            revision: number;
+            /**
+             * Format: int64
+             * @example 1
+             */
+            total: number;
+        };
+        /** @description Only what changes. */
+        CheckLimitsInput: {
+            items: components["schemas"]["CheckLimitInput"][];
         };
         Chip: {
             /** @example site */
@@ -3690,6 +3970,24 @@ export interface components {
              */
             not_stored_hour: number;
             /**
+             * Format: int64
+             * @description What Host pairs take on the disk. summary_bytes has them too. retention.pair_percent limits them. null: not known
+             * @example 42949672960
+             */
+            pair_bytes: number | null;
+            /**
+             * Format: int64
+             * @description Whole days of Host pairs that are there. null: not known
+             * @example 30
+             */
+            pair_days: number | null;
+            /**
+             * Format: date-time
+             * @description As in Status, for the records of this collector
+             * @example 2026-12-26T14:58:00Z
+             */
+            pairs_counted: string | null;
+            /**
              * Format: double
              * @description Highest 10 seconds of the past day
              * @example 21400
@@ -3708,7 +4006,7 @@ export interface components {
             record_bytes: number | null;
             /**
              * Format: int64
-             * @description Whole days of flow records that are there, without the day of now
+             * @description Whole days of flow records that are there, without today
              * @example 10
              */
             record_days: number | null;
@@ -3767,6 +4065,12 @@ export interface components {
              * @example 214748364800
              */
             summary_bytes: number | null;
+            /**
+             * Format: date-time
+             * @description As in Status, for the records of this collector
+             * @example 2026-12-26T14:58:00Z
+             */
+            tunnels_counted: string | null;
             /**
              * Format: int64
              * @description Packets from unregistered senders
@@ -3919,6 +4223,223 @@ export interface components {
              */
             total: number;
         };
+        /** @description ConnectionInput as stored. */
+        Connection: {
+            /**
+             * Format: date-time
+             * @example 2026-12-01T14:00:00Z
+             */
+            created_at: string;
+            /** @example false */
+            hides: boolean;
+            /**
+             * Format: int64
+             * @description Never used again
+             * @example 101
+             */
+            id: number;
+            /**
+             * @description What is inside, as ranges: those of the site, or the ones typed
+             * @example [
+             *       "198.18.200.0/21"
+             *     ]
+             */
+            inside: string[];
+            kind: components["schemas"]["ConnectionKind"];
+            /** @example VPN East */
+            name: string;
+            /** @example [] */
+            ranges: string[];
+            /**
+             * Format: int64
+             * @description For the next change
+             * @example 3
+             */
+            revision: number;
+            /** @description Missing: ranges says what is inside */
+            site?: components["schemas"]["Ref"];
+            /**
+             * Format: int64
+             * @example 105
+             */
+            site_id: number | null;
+            /**
+             * @description flo (somebody typed it) or csv
+             * @example flo
+             */
+            source: string;
+            /** @description In the order in which they were typed */
+            tunnels: components["schemas"]["Tunnel"][];
+            /**
+             * Format: date-time
+             * @example 2026-12-20T14:00:00Z
+             */
+            updated_at: string;
+            /**
+             * @description Shown name of the person
+             * @example Example Admin
+             */
+            updated_by?: string;
+        };
+        /** @description One connection. in is what the enterprise receives from it, and out is what it sends to it, on both sides. */
+        ConnectionCompared: {
+            /**
+             * Format: double
+             * @description Bytes that the encryption adds to each packet inside, as measured: outside less inside, over the packets inside. null: not known
+             * @example 71
+             */
+            added: number | null;
+            /**
+             * Format: int64
+             * @description How many addresses came out inside. Many people can stand behind one, where the connection hides them. null: not known
+             * @example 1204
+             */
+            addresses: number | null;
+            connection: components["schemas"]["Ref"];
+            /**
+             * @description Between these bytes the outside fits, in and out together. null: nothing can be expected
+             * @example {
+             *       "high": 520000000000,
+             *       "low": 412000000000
+             *     }
+             */
+            expected: {
+                /**
+                 * Format: double
+                 * @example 520000000000
+                 */
+                high: number;
+                /**
+                 * Format: double
+                 * @example 412000000000
+                 */
+                low: number;
+            } | null;
+            /**
+             * @description What flo sees in its tunnels
+             * @example []
+             */
+            findings: components["schemas"]["TunnelFinding"][];
+            /**
+             * @description Does the outside carry the inside? less: a part is missing outside. more: more goes through the gateway than comes out inside. not-apart: the address carries other traffic too, and nothing tells it apart. The tables have no such traffic, so flo looks for it in the newest flow records of the period. not-measured: a router was silent, or flo knows the inside or the outside only for a part of the period, or the question about its inside took too long. not-counted: flo has not counted this time yet. With the last three, outside is null
+             * @example fits
+             * @enum {string}
+             */
+            fit: "fits" | "less" | "more" | "not-apart" | "not-measured" | "not-counted";
+            /** @description What came out of the tunnels and went into them */
+            inside: components["schemas"]["BothWays"];
+            kind: components["schemas"]["ConnectionKind"];
+            /**
+             * @description What to look at. Missing: nothing
+             * @example
+             */
+            next?: string;
+            /** @description The sum of its tunnels, encrypted. Its fields are null while it is not known */
+            outside: components["schemas"]["BothWays"];
+            /** @description Of the inside. Missing, as at each tunnel: the question named no connection */
+            points?: components["schemas"]["WaysOverTime"];
+            /**
+             * @description In words, with what flo measured and expected
+             * @example Outside 463 GB. Good: 415 GB to 591 GB. The tunnel adds 64 bytes to a packet on average: ESP in UDP.
+             */
+            text: string;
+            /** @description In the order of the connection */
+            tunnels: components["schemas"]["TunnelCompared"][];
+            /** @description The outside by the way it is wrapped, the most first */
+            wraps: components["schemas"]["TunnelWrap"][];
+        };
+        /** @description One of site_id and ranges says what comes out inside. Its form saves all of it at once. */
+        ConnectionInput: {
+            /**
+             * @description true: the connector or the partner translates, so many people stand behind one address
+             * @example false
+             */
+            hides?: boolean;
+            kind: components["schemas"]["ConnectionKind"];
+            /**
+             * @description No two connections have the same one, in any case of its letters
+             * @example VPN East
+             */
+            name: string;
+            /**
+             * @description Inside: addresses or ranges, as for a partner. Not together with site_id
+             * @example []
+             */
+            ranges?: string[];
+            /**
+             * Format: int64
+             * @description Inside: a site that lies behind the firewall, such as the pool of a VPN. null: ranges says it
+             * @example 105
+             */
+            site_id?: number | null;
+            tunnels: components["schemas"]["TunnelInput"][];
+        };
+        /**
+         * @description Who is at the other end. vpn: people on a VPN, each at any address. zero-trust: the cloud of a provider, where the person ends. partner: the gateway of a partner.
+         * @enum {string}
+         */
+        ConnectionKind: "vpn" | "zero-trust" | "partner";
+        /** @description A page of Connection. */
+        ConnectionList: {
+            items: components["schemas"]["Connection"][];
+            /** @description Give this as cursor for the next page. Missing on the last one */
+            next?: string;
+            /**
+             * Format: int64
+             * @description All that match, not only this page
+             * @example 1
+             */
+            total: number;
+        };
+        ConnectionsCompare: {
+            /**
+             * Format: int64
+             * @description Only this one, with its points over time. Missing: all, without points
+             * @example 101
+             */
+            connection?: number;
+            time: components["schemas"]["TimeRange"];
+        };
+        ConnectionsCompared: {
+            /**
+             * Format: date-time
+             * @description Up to when the outside is counted. null: not at all yet
+             * @example 2026-12-26T14:58:00Z
+             */
+            counted_to: string | null;
+            /**
+             * @description flo counts the stored days, for the first time or again after a change of a tunnel. Until then the outside of older days can be missing
+             * @example false
+             */
+            counting: boolean;
+            info: components["schemas"]["Info"];
+            items: components["schemas"]["ConnectionCompared"][];
+            /** @description The limits by which flo judged: those of esp, esp-udp, udp and tls, tunnel-under and tunnel-over */
+            limits: components["schemas"]["CheckLimit"][];
+            /**
+             * Format: int64
+             * @description How many of them need a look
+             * @example 0
+             */
+            look: number;
+            /**
+             * Format: date-time
+             * @description Start of the first point. Missing, as step: there are none
+             * @example 2026-12-25T15:00:00Z
+             */
+            start?: string;
+            /**
+             * Format: int64
+             * @description Seconds of one point
+             * @example 3600
+             */
+            step?: number;
+            /**
+             * Format: int64
+             * @example 1
+             */
+            total: number;
+        };
         /** @description One host and one address in a watched or threat range. */
         Contact: {
             /**
@@ -4063,6 +4584,84 @@ export interface components {
              * @enum {string}
              */
             view?: "counted" | "interface" | "outside";
+        };
+        CountedOnce: {
+            /**
+             * Format: int64
+             * @description How many it looked at
+             * @example 18250
+             */
+            conversations: number;
+            /**
+             * Format: date-time
+             * @description The hour that flo looked at. null, as in to: it has not looked yet
+             * @example 2026-12-26T14:00:00Z
+             */
+            from: string | null;
+            /** @description Those with the most bytes first. Empty after a look: no mistake among the conversations that began and ended in that hour */
+            items: components["schemas"]["CountedOnceFinding"][];
+            /**
+             * Format: int64
+             * @description Of so many conversations flo looked at one
+             * @example 64
+             */
+            one_in: number;
+            /**
+             * Format: date-time
+             * @example 2026-12-26T15:00:00Z
+             */
+            to: string | null;
+            /**
+             * Format: int64
+             * @description All findings, not only these
+             * @example 1
+             */
+            total: number;
+        };
+        /** @description An interface where traffic counts that has counted already, or where traffic of ours counts nowhere. */
+        CountedOnceFinding: {
+            /**
+             * Format: double
+             * @description So many bytes of the hour, worked out from the sample
+             * @example 912345678
+             */
+            bytes: number;
+            interface: components["schemas"]["Ref"];
+            /**
+             * @description twice: another router counted the same packets. nowhere: routers saw them, and none counted them
+             * @example twice
+             * @enum {string}
+             */
+            kind: "twice" | "nowhere";
+            /** @description The change that an admin can confirm. Missing: flo knows none, or something else comes first, as next says */
+            mend?: components["schemas"]["CountedOnceMend"];
+            /** @example It crosses the server network from DC1. Let it count only sources at DC1 and DC2. */
+            next: string;
+            role: components["schemas"]["InterfaceRole"];
+            router: components["schemas"]["Ref"];
+            /**
+             * Format: double
+             * @description twice: the part of what counts here that has counted elsewhere. nowhere: the part of what arrives here. 0 to 1
+             * @example 0.38
+             */
+            share: number;
+            site: components["schemas"]["Ref"];
+            /** @description The sites that sent it, the most first. With nowhere also Outside, for a public address without a range */
+            sources: components["schemas"]["Ref"][];
+            /** @example 38% of what counts here has counted already, most of it at S01. */
+            text: string;
+        };
+        /** @description flo changes nothing by itself. only_sites goes to POST /interfaces/roles with the interface of the finding, and behind_ids to PUT /sites/{id} with the site named here. Both can count stored flows again. */
+        CountedOnceMend: {
+            /**
+             * @example only_sites
+             * @enum {string}
+             */
+            field: "only_sites" | "behind_ids";
+            /** @description For behind_ids: the site that lies behind these gateways */
+            site?: components["schemas"]["Ref"];
+            /** @description The whole new list, with those that are in it now */
+            sites: components["schemas"]["Ref"][];
         };
         /** @description How complete an answer is. Every answer with a number has one. */
         Coverage: {
@@ -4302,7 +4901,7 @@ export interface components {
             needs_approval?: string;
             /**
              * Format: int64
-             * @description Stored records that a rebuild would count or label in another way. null, or missing: nobody counted them
+             * @description Stored records of the chosen interfaces that a rebuild would count in another way. It can correct those of other routers too. null, or missing: nobody counted them
              * @example 0
              */
             records_changed?: number | null;
@@ -4990,6 +5589,11 @@ export interface components {
             bytes: number;
             in_interface: components["schemas"]["Ref"];
             /**
+             * @description With only: the other way passed this router too, with little traffic. false: it did not pass it at all
+             * @example false
+             */
+            little: boolean;
+            /**
              * @description A router with a quarter or more of this way, and the other way has none of it or little. This is what differ rests on, so it is false while that is not known
              * @example false
              */
@@ -5187,6 +5791,75 @@ export interface components {
             serves: components["schemas"]["ServiceUse"][];
             unstarted: components["schemas"]["Unstarted"];
         };
+        /** @description The client is the host that began. Where nobody knows who did, known is false, and the host with the lower address stands first. So two hosts can have three rows for one application: one for each of them that began, and one for what nobody knows. */
+        HostPair: {
+            application: components["schemas"]["Ref"];
+            client: components["schemas"]["PairHost"];
+            /**
+             * Format: date-time
+             * @description Start of the first such hour
+             * @example 2026-12-26T12:00:00Z
+             */
+            first: string;
+            /**
+             * Format: int64
+             * @description In how many hours they talked
+             * @example 3
+             */
+            hours: number;
+            /**
+             * @description false: nobody knows who began
+             * @example true
+             */
+            known: boolean;
+            /**
+             * Format: date-time
+             * @description Start of the last one
+             * @example 2026-12-26T14:00:00Z
+             */
+            last: string;
+            /**
+             * Format: double
+             * @description Bytes from the server to the client
+             * @example 51234567
+             */
+            received: number;
+            /**
+             * Format: double
+             * @description Bytes from the client to the server
+             * @example 1123456
+             */
+            sent: number;
+            server: components["schemas"]["PairHost"];
+        };
+        HostPairs: {
+            info: components["schemas"]["Info"];
+            items: components["schemas"]["HostPair"][];
+            /** @description Give this as cursor for the next page. Missing on the last one */
+            next?: string;
+            /**
+             * Format: int64
+             * @description All rows that match, not only this page
+             * @example 1
+             */
+            total: number;
+        };
+        HostPairsQuery: components["schemas"]["Focus"] & {
+            /** @description From next of the page before, with the same question */
+            cursor?: string;
+            /**
+             * Format: int64
+             * @description 100, unless said otherwise
+             * @example 100
+             */
+            limit?: number;
+            /**
+             * @description The column to sort by, with - in front for the largest or the newest first. -bytes, unless said otherwise. bytes is sent and received together. Where the selection names one near host, sent is what that host sent, and received what it got, in each row. A page about a host shows them so. Else both are those of the client
+             * @example -bytes
+             * @enum {string}
+             */
+            order?: "bytes" | "-bytes" | "sent" | "-sent" | "received" | "-received" | "hours" | "-hours" | "first" | "-first" | "last" | "-last";
+        };
         Import: {
             /** Format: date-time */
             applied_at?: string;
@@ -5280,7 +5953,7 @@ export interface components {
              * @example ranges
              * @enum {string}
              */
-            kind: "sites" | "routers" | "interfaces" | "circuits" | "ranges" | "organizations" | "labels" | "published-servers" | "servers" | "hosts" | "hirdir" | "palo-alto";
+            kind: "sites" | "routers" | "interfaces" | "circuits" | "ranges" | "organizations" | "labels" | "published-servers" | "servers" | "connections" | "hosts" | "hirdir" | "palo-alto";
             /**
              * @description File name
              * @example ranges.csv
@@ -6053,6 +6726,16 @@ export interface components {
             /** @example Te0/0/0 */
             name: string;
             /**
+             * @description The sites of only_sites by name, in the same order
+             * @example []
+             */
+            only?: components["schemas"]["Ref"][];
+            /**
+             * @description As in InterfaceInput. Missing: any source counts
+             * @example []
+             */
+            only_sites?: number[];
+            /**
              * Format: int64
              * @example 3
              */
@@ -6128,6 +6811,14 @@ export interface components {
             /** @description Only where the source of the router is csv */
             description?: string;
             measured?: components["schemas"]["Measured"];
+            /**
+             * @description Traffic enters here from these sites only. For the roles hosts and cloud, where traffic that has counted already comes by again, such as on a server network between data centers. What another source sends here is kept and does not count. An empty list takes them away, and then any source counts. Without the field nothing changes
+             * @example [
+             *       201,
+             *       202
+             *     ]
+             */
+            only_sites?: number[];
             role?: components["schemas"]["InterfaceRole"];
         };
         /** @description A page of interfaces. */
@@ -6404,6 +7095,8 @@ export interface components {
              * @example false
              */
             rest?: boolean;
+            /** @description For the field gateway: the addresses that the outside sees for it, those with the most traffic first. Missing: no router outside the firewall saw them */
+            seen_as?: string[];
             /**
              * Format: int64
              * @description Color of a category, 1 to 8. 0: none
@@ -6565,6 +7258,74 @@ export interface components {
          * @enum {string}
          */
         Measured: "arriving" | "leaving";
+        MeasuredChange: {
+            /**
+             * @description true: turn the proposals down. They do not come back until the role of the interface changes
+             * @example false
+             */
+            dismiss?: boolean;
+            /**
+             * @example [
+             *       501,
+             *       502
+             *     ]
+             */
+            interfaces: number[];
+            /**
+             * @description How they are measured from now on. With dismiss: the proposal that is turned down
+             * @example leaving
+             */
+            measured: components["schemas"]["Measured"];
+            /**
+             * @description true: count the stored flows of these interfaces again too, as far back as they are kept. Else only new flows change
+             * @example false
+             */
+            rebuild?: boolean;
+        };
+        /** @description One interface, and what the flow records of the past hour say of it. */
+        MeasuredProposal: {
+            /**
+             * Format: int64
+             * @description Flow records of the past hour that the router made as the traffic arrived here
+             * @example 0
+             */
+            arriving: number;
+            interface: components["schemas"]["Ref"];
+            /**
+             * Format: int64
+             * @description And of traffic that came in here, those that it made as the traffic left the router
+             * @example 48210
+             */
+            leaving: number;
+            /**
+             * @description What flo is told now
+             * @example arriving
+             */
+            measured: components["schemas"]["Measured"];
+            /**
+             * @description What the router does
+             * @example leaving
+             */
+            propose: components["schemas"]["Measured"];
+            /** @example wan */
+            role: components["schemas"]["InterfaceRole"];
+            router: components["schemas"]["Ref"];
+            site: components["schemas"]["Ref"];
+            /**
+             * @description In words
+             * @example The router reports this traffic only as it leaves. So nothing of it counts yet.
+             */
+            why: string;
+        };
+        /** @description All proposals, by router and interface. It has no pages. */
+        MeasuredProposalList: {
+            items: components["schemas"]["MeasuredProposal"][];
+            /**
+             * Format: int64
+             * @example 1
+             */
+            total: number;
+        };
         /** @description One enterprise host and one network that it had not begun a conversation with before. */
         NewContact: {
             /**
@@ -6759,6 +7520,27 @@ export interface components {
              */
             page: string;
         };
+        /** @description A host as this account may see it. For a watched or threat range, a read-only account gets the range around it and no such class. */
+        PairHost: {
+            /**
+             * @description One class, the first that matches, as at a flow record
+             * @example internal
+             */
+            class: string;
+            /**
+             * @description Its address
+             * @example 198.18.0.25
+             */
+            id: string;
+            /**
+             * @description Its address when it has no name
+             * @example s01-ws-025.example.com
+             */
+            name: string;
+            /** @description The smallest range that holds it */
+            range: components["schemas"]["Ref"];
+            site: components["schemas"]["Ref"];
+        };
         Panel: {
             /** @description The body for another source than query */
             ask?: {
@@ -6863,7 +7645,7 @@ export interface components {
             from: components["schemas"]["Ref"][];
             to: components["schemas"]["Ref"][];
         };
-        /** @description Two sites whose traffic goes out by other routers than it comes back by, all of it or a large part: the rule is that of differ of a path. out and in have each router that saw at least a quarter of what the busiest one saw. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has. */
+        /** @description Two sites whose traffic goes out by other routers than it comes back by, all of it or a large part: the rule is that of differ of a path. out and in have each router that saw at least a quarter of what the busiest one saw. out_little and in_little have those of the other list that this way passed too, with less. Two sites are not here when one direction has no traffic, and when the routers that differ may have carried more than flo has. */
         PathDifference: {
             /**
              * Format: double
@@ -6874,14 +7656,35 @@ export interface components {
             far: components["schemas"]["Ref"];
             /** @description Routers from far to near, in the order of their sites */
             in: components["schemas"]["Ref"][];
+            /** @description Routers of out that the way from far to near passed too, with little traffic */
+            in_little: components["schemas"]["Ref"][];
             near: components["schemas"]["Ref"];
             /** @description Routers from near to far, in the order of their sites */
             out: components["schemas"]["Ref"][];
+            /** @description Routers of in that the way from near to far passed too, with little traffic */
+            out_little: components["schemas"]["Ref"][];
         };
         PathDifferences: {
             info: components["schemas"]["Info"];
             /** @description Most traffic first. A note says when there are more */
             items: components["schemas"]["PathDifference"][];
+        };
+        /** @description The part of a way that passes the firewall of one site, such as a data center, or a field site with a line of its own. The id 0 is what no router at a firewall saw. */
+        PathGateway: {
+            /**
+             * Format: double
+             * @example 612345678
+             */
+            bytes: number;
+            gateway: components["schemas"]["Ref"];
+            /** @description The routers that saw this part, in order. The share of a hop is of the busiest one here */
+            hops: components["schemas"]["Hop"][];
+            /**
+             * Format: double
+             * @description Of all of these ways, Not seen too, 0 to 1
+             * @example 0.6
+             */
+            share: number;
         };
         /** @description A conversation, or two sites. The answer has both ways, so direction is not for this question. A path shows every router, so the selection names none. */
         PathQuery: components["schemas"]["Focus"] & {
@@ -6897,6 +7700,146 @@ export interface components {
             near: string;
         };
         PathWay: {
+            /**
+             * @description The same way once for each gateway that the traffic passed, the one with the most of it first. What no router at a firewall saw is one more, with the id 0 and the name Not seen, from 1 percent on. hops above has the routers of all of them. Missing: there is only one such way
+             * @example [
+             *       {
+             *         "bytes": 612345678,
+             *         "gateway": {
+             *           "id": "201",
+             *           "kind": "site",
+             *           "name": "DC1"
+             *         },
+             *         "hops": [
+             *           {
+             *             "beside": false,
+             *             "bytes": 612345678,
+             *             "in_interface": {
+             *               "id": "3011",
+             *               "kind": "interface",
+             *               "name": "Te0/0/0"
+             *             },
+             *             "little": false,
+             *             "only": false,
+             *             "out_interface": {
+             *               "id": "3012",
+             *               "kind": "interface",
+             *               "name": "Te0/0/1"
+             *             },
+             *             "router": {
+             *               "id": "301",
+             *               "kind": "router",
+             *               "name": "s01-wan-r01"
+             *             },
+             *             "share": 1,
+             *             "site": {
+             *               "id": "101",
+             *               "kind": "site",
+             *               "name": "S01"
+             *             },
+             *             "sure": true
+             *           },
+             *           {
+             *             "beside": false,
+             *             "bytes": 612345678,
+             *             "in_interface": {
+             *               "id": "4011",
+             *               "kind": "interface",
+             *               "name": "Te0/0/0"
+             *             },
+             *             "little": false,
+             *             "only": false,
+             *             "out_interface": {
+             *               "id": "4012",
+             *               "kind": "interface",
+             *               "name": "Te0/0/1"
+             *             },
+             *             "router": {
+             *               "id": "401",
+             *               "kind": "router",
+             *               "name": "dc1-wan-r01"
+             *             },
+             *             "share": 1,
+             *             "site": {
+             *               "id": "201",
+             *               "kind": "site",
+             *               "name": "DC1"
+             *             },
+             *             "sure": true
+             *           }
+             *         ],
+             *         "share": 0.6
+             *       },
+             *       {
+             *         "bytes": 408230452,
+             *         "gateway": {
+             *           "id": "202",
+             *           "kind": "site",
+             *           "name": "DC2"
+             *         },
+             *         "hops": [
+             *           {
+             *             "beside": false,
+             *             "bytes": 408230452,
+             *             "in_interface": {
+             *               "id": "3011",
+             *               "kind": "interface",
+             *               "name": "Te0/0/0"
+             *             },
+             *             "little": false,
+             *             "only": false,
+             *             "out_interface": {
+             *               "id": "3012",
+             *               "kind": "interface",
+             *               "name": "Te0/0/1"
+             *             },
+             *             "router": {
+             *               "id": "301",
+             *               "kind": "router",
+             *               "name": "s01-wan-r01"
+             *             },
+             *             "share": 1,
+             *             "site": {
+             *               "id": "101",
+             *               "kind": "site",
+             *               "name": "S01"
+             *             },
+             *             "sure": true
+             *           },
+             *           {
+             *             "beside": false,
+             *             "bytes": 408230452,
+             *             "in_interface": {
+             *               "id": "4021",
+             *               "kind": "interface",
+             *               "name": "Te0/0/0"
+             *             },
+             *             "little": false,
+             *             "only": false,
+             *             "out_interface": {
+             *               "id": "4022",
+             *               "kind": "interface",
+             *               "name": "Te0/0/1"
+             *             },
+             *             "router": {
+             *               "id": "402",
+             *               "kind": "router",
+             *               "name": "dc2-wan-r01"
+             *             },
+             *             "share": 1,
+             *             "site": {
+             *               "id": "202",
+             *               "kind": "site",
+             *               "name": "DC2"
+             *             },
+             *             "sure": true
+             *           }
+             *         ],
+             *         "share": 0.4
+             *       }
+             *     ]
+             */
+            gateways?: components["schemas"]["PathGateway"][];
             /** @description In order */
             hops: components["schemas"]["Hop"][];
             /**
@@ -7575,7 +8518,7 @@ export interface components {
              */
             id: string;
             /**
-             * @description site, router, interface, label, group, category, tag, organization, dashboard, host, server (an enterprise server, by its number), circuit, range, provider, alert_rule
+             * @description site, router, interface, label, group, category, tag, organization, dashboard, host, server (an enterprise server, by its number), circuit, range, provider, connection, tunnel, alert_rule
              * @example site
              */
             kind: string;
@@ -7634,12 +8577,14 @@ export interface components {
             interfaces: number[];
             /** @description Without it each interface stays as it is */
             measured?: components["schemas"]["Measured"];
+            /** @description As in InterfaceInput. An empty list takes them away, and without the field each interface stays as it is */
+            only_sites?: number[];
             /**
              * Format: date-time
              * @description Count stored flows again from here on, and their coverage. Without it, only new flows change
              */
             rebuild_from?: string;
-            /** @description Without it each interface keeps the role that it has. One of role and measured must be there */
+            /** @description Without it each interface keeps the role that it has. One of role, measured and only_sites must be there */
             role?: components["schemas"]["InterfaceRole"];
         };
         /** @description RouterInput as stored. */
@@ -7671,6 +8616,122 @@ export interface components {
              * @example 1
              */
             without_role: number;
+        };
+        RouterCheck: {
+            /**
+             * @example timeouts
+             * @enum {string}
+             */
+            id: "sends" | "fields" | "timeouts" | "clock" | "loss" | "roles" | "counted-once" | "bytes";
+            /** @description What to type on the router. Missing: the router has nothing to change */
+            lines?: components["schemas"]["RouterLines"];
+            /**
+             * @description What to do. Missing: nothing
+             * @example Long flows arrive late. Set the active timeout to 60 seconds.
+             */
+            next?: string;
+            /**
+             * @description unknown: flo cannot judge it, and text says why
+             * @example fix
+             * @enum {string}
+             */
+            state: "good" | "fix" | "unknown";
+            /**
+             * @description What flo sees, in a few words. Where a limit judges, with that limit
+             * @example 30 minutes, not 60 seconds
+             */
+            text: string;
+        };
+        /** @description One router and its eight checks. */
+        RouterChecks: {
+            /**
+             * Format: date-time
+             * @description When flo began to take its flows: when it was accepted, or its first packet when that came later
+             * @example 2026-12-23T15:00:00Z
+             */
+            accepted_at: string;
+            /**
+             * @description Always in this order: sends, fields, timeouts, clock, loss, roles, counted-once, bytes
+             * @example [
+             *       {
+             *         "id": "sends",
+             *         "state": "good",
+             *         "text": "Sends now"
+             *       },
+             *       {
+             *         "id": "fields",
+             *         "state": "good",
+             *         "text": "No field is missing"
+             *       },
+             *       {
+             *         "id": "timeouts",
+             *         "lines": {
+             *           "ios-xe": "flow monitor FLO-V4\n cache timeout active 60\nflow monitor FLO-V6\n cache timeout active 60",
+             *           "junos": "set services flow-monitoring version-ipfix template FLO-V4 flow-active-timeout 60"
+             *         },
+             *         "next": "Long flows arrive late. Set the active timeout to 60 seconds.",
+             *         "state": "fix",
+             *         "text": "30 minutes, not 60 seconds"
+             *       },
+             *       {
+             *         "id": "clock",
+             *         "state": "good",
+             *         "text": "Right"
+             *       },
+             *       {
+             *         "id": "loss",
+             *         "state": "good",
+             *         "text": "Nothing is lost"
+             *       },
+             *       {
+             *         "id": "roles",
+             *         "state": "good",
+             *         "text": "Each interface has a role"
+             *       },
+             *       {
+             *         "id": "counted-once",
+             *         "state": "good",
+             *         "text": "No mistake among the conversations that began and ended in this hour"
+             *       },
+             *       {
+             *         "id": "bytes",
+             *         "next": "Give the router an SNMP credential. Or let vakr supply its counters.",
+             *         "state": "unknown",
+             *         "text": "No counters yet"
+             *       }
+             *     ]
+             */
+            checks: components["schemas"]["RouterCheck"][];
+            /**
+             * Format: int64
+             * @description The day of its first week: 1 is the first one
+             * @example 3
+             */
+            day: number;
+            router: components["schemas"]["Ref"];
+            /**
+             * @description It is on the page First week: it is new, or something is still to fix
+             * @example true
+             */
+            shown: boolean;
+            site: components["schemas"]["Ref"];
+        };
+        /** @description Routers with something to fix first, then the newest. It has no pages. */
+        RouterChecksList: {
+            /**
+             * Format: int64
+             * @description How many of them have something to fix
+             * @example 1
+             */
+            fix: number;
+            items: components["schemas"]["RouterChecks"][];
+            /** @description The limits by which flo judged: router-days, bytes-low and bytes-high */
+            limits: components["schemas"]["CheckLimit"][];
+            /**
+             * Format: int64
+             * @example 1
+             */
+            total: number;
         };
         RouterDomain: {
             /**
@@ -7799,6 +8860,11 @@ export interface components {
              */
             since: string;
             site: components["schemas"]["Ref"];
+            /**
+             * Format: date-time
+             * @description Of silent, when the router sends again at the end of the period. Missing: the fault is still there, or nobody knows its end
+             */
+            until?: string;
         };
         /** @description A page of routers that need attention. */
         RouterFaultList: {
@@ -7925,6 +8991,20 @@ export interface components {
              * @description null: the default one. When there is none either, flo asks nothing and says so
              */
             snmp_credential_id?: number | null;
+        };
+        /** @description The same change for two makers: flo does not know which one the router is of. docs/operations/routers.md has the same lines. */
+        RouterLines: {
+            /**
+             * @description For Cisco IOS XE
+             * @example flow monitor FLO-V4
+             *      cache timeout active 60
+             */
+            "ios-xe": string;
+            /**
+             * @description For Junos
+             * @example set services flow-monitoring version-ipfix template FLO-V4 flow-active-timeout 60
+             */
+            junos: string;
         };
         /** @description A page of Router. */
         RouterList: {
@@ -8811,7 +9891,11 @@ export interface components {
         };
         /** @description SiteInput as stored. */
         Site: components["schemas"]["SiteInput"] & components["schemas"]["Stored"] & {
-            behind?: components["schemas"]["Ref"];
+            /**
+             * @description The sites of behind_ids by name, in the same order. Missing: none
+             * @example []
+             */
+            behind?: components["schemas"]["Ref"][];
             busiest?: components["schemas"]["SiteBusy"];
             /**
              * Format: int64
@@ -9141,11 +10225,10 @@ export interface components {
         };
         SiteInput: {
             /**
-             * Format: int64
-             * @description The site whose firewall this one lies behind, such as a DMZ or the people on a VPN. What comes from its addresses then counts only where it arrives from that firewall: on an interface with the role firewall of a router of that site. That site lies behind none itself
-             * @example null
+             * @description The sites whose firewalls this one lies behind, such as those of a DMZ or of the people on a VPN. What comes from its addresses then counts only where it arrives from one of these firewalls: on an interface with the role firewall of a router of such a site. None of them lies behind another one itself. Empty or missing: an ordinary site
+             * @example []
              */
-            behind_id?: number | null;
+            behind_ids?: number[];
             /**
              * @description What people type, and what a CSV names
              * @example S01
@@ -9193,7 +10276,7 @@ export interface components {
             total: number;
         };
         SitePage: {
-            /** @description The routers that count what it sends. For a site behind a firewall they are those of its gateway. Empty: nothing counts it */
+            /** @description The routers that count what it sends. For a site behind firewalls they are those of its gateways. Empty: nothing counts it */
             counted_by: components["schemas"]["Ref"][];
             /** @description Enterprise servers at other sites that it uses most */
             depends_on: components["schemas"]["ServiceNeed"][];
@@ -9468,6 +10551,12 @@ export interface components {
              */
             newest: string;
             /**
+             * Format: date-time
+             * @description The same for Host pairs. null: nothing is counted yet, or retention.pair_days is 0
+             * @example 2026-12-26T14:58:00Z
+             */
+            pairs_counted: string | null;
+            /**
              * Format: double
              * @description Mean of the last full minute
              * @example 8120
@@ -9506,6 +10595,12 @@ export interface components {
              * @example 0.01
              */
             spool_share: number;
+            /**
+             * Format: date-time
+             * @description The same for VPNs and partners. null: nothing is counted yet, or there is no connection
+             * @example 2026-12-26T14:58:00Z
+             */
+            tunnels_counted: string | null;
         };
         /** @description Fields that flo sets. */
         Stored: {
@@ -9877,6 +10972,144 @@ export interface components {
              */
             limit?: number;
         };
+        /** @description TunnelInput as stored. */
+        Tunnel: components["schemas"]["TunnelInput"] & {
+            /** @description Missing: not said */
+            ends_at?: components["schemas"]["Ref"];
+            /** @description Missing: none */
+            provider?: components["schemas"]["Ref"];
+        };
+        TunnelCompared: {
+            /**
+             * Format: date-time
+             * @description When it last carried a packet. null: never, as far as flo knows
+             * @example 2026-12-26T14:55:00Z
+             */
+            last: string | null;
+            outside: components["schemas"]["BothWays"];
+            points?: components["schemas"]["WaysOverTime"];
+            /**
+             * Format: double
+             * @description Of the outside of the connection, 0 to 1
+             * @example 1
+             */
+            share_in: number | null;
+            /**
+             * Format: double
+             * @example 1
+             */
+            share_out: number | null;
+            /**
+             * Format: int64
+             * @description Its number
+             * @example 101
+             */
+            tunnel: number;
+        };
+        TunnelFinding: {
+            /**
+             * Format: double
+             * @description How much of the period it is about. null: none can be named, as for silent
+             * @example 81234567890
+             */
+            bytes: number | null;
+            /**
+             * @description backup-carries: a backup carries more than the main tunnel. silent: a tunnel had no packet for a day. two-ways: in by one tunnel and out by another. other-gateway: the inside also comes in at a site whose firewall it does not lie behind, and there flo does not count it
+             * @example backup-carries
+             * @enum {string}
+             */
+            kind: "backup-carries" | "silent" | "two-ways" | "other-gateway";
+            /**
+             * @description What to do. Missing: nothing
+             * @example Look at the main tunnel.
+             */
+            next?: string;
+            /**
+             * Format: date-time
+             * @description null: since before the period
+             * @example 2026-12-26T02:14:00Z
+             */
+            since: string | null;
+            /** @description For other-gateway: the site where it also comes in */
+            site?: components["schemas"]["Ref"];
+            /** @example The backup carries the traffic, since Dec 26, 02:14. */
+            text: string;
+            /**
+             * Format: int64
+             * @description The number of the tunnel. Missing: it is about none alone
+             * @example 101
+             */
+            tunnel?: number;
+        };
+        /** @description One way by which the encrypted traffic goes. Each flow record outside the firewall belongs to one tunnel at most. */
+        TunnelInput: {
+            /**
+             * Format: int64
+             * @description The site of the gateway, such as DC1. null: not said
+             * @example 201
+             */
+            ends_at_id?: number | null;
+            /**
+             * Format: int64
+             * @description Its number, from the answer of before. Without it the tunnel is a new one, and starts without a past
+             * @example 101
+             */
+            id?: number;
+            /**
+             * @description Outside, the other end: addresses or ranges. Empty and without provider_id: anybody, as for people on a VPN. It tells two tunnels at one address apart
+             * @example []
+             */
+            other_end?: string[];
+            /**
+             * @description Outside, here: the addresses of the gateway or the connector, as the Internet sees them
+             * @example [
+             *       "203.0.113.90"
+             *     ]
+             */
+            outside: string[];
+            /**
+             * @description More ports of the gateway that belong to the tunnel, such as udp/10000. flo knows ESP, UDP 500, 4500, 4501 and 443, and TCP 443. They matter where the other end is anybody
+             * @example []
+             */
+            ports?: string[];
+            /**
+             * Format: int64
+             * @description The other end is on this provider list, beside other_end. null: on none
+             * @example null
+             */
+            provider_id?: number | null;
+            /**
+             * @description any: the nearest one, or a shared load
+             * @example any
+             * @enum {string}
+             */
+            use: "any" | "main" | "backup";
+        };
+        TunnelWrap: {
+            /**
+             * Format: double
+             * @description In and out together
+             * @example 433000000000
+             */
+            bytes: number;
+            /**
+             * Format: double
+             * @example 550000000
+             */
+            packets: number;
+            /**
+             * Format: double
+             * @description Of the bytes outside, 0 to 1
+             * @example 1
+             */
+            share: number;
+            /**
+             * @description esp: protocol 50. esp-udp: the same in UDP 4500 or 4501. udp: any other UDP, such as DTLS and WireGuard. tls: TCP. control: IKE in UDP 500, which carries no traffic of people
+             * @example esp-udp
+             * @enum {string}
+             */
+            wrap: "esp" | "esp-udp" | "udp" | "tls" | "control";
+        };
         UnknownTraffic: {
             /**
              * Format: double
@@ -9897,6 +11130,11 @@ export interface components {
              */
             kind: "no-range" | "wrong-site" | "nat-gap" | "spoofed" | "from-firewall" | "around-firewall";
             /**
+             * @description true: nothing is wrong. A firewall turned this traffic back, and it has counted already. Only a DMZ or a VPN behind that firewall needs something
+             * @example false
+             */
+            no_fault: boolean;
+            /**
              * @description A /24 or /64 that holds the addresses
              * @example 192.0.2.0/24
              */
@@ -9904,11 +11142,17 @@ export interface components {
             /** @description Where it entered */
             site_of_router: components["schemas"]["Ref"];
         };
-        /** @description A page of traffic from unknown or wrong ranges. */
+        /** @description A page of traffic from unknown or wrong ranges. What is no fault comes last. */
         UnknownTrafficList: {
             items: components["schemas"]["UnknownTraffic"][];
             /** @description Give this as cursor for the next page. Missing on the last one */
             next?: string;
+            /**
+             * Format: int64
+             * @description How many of total are no fault
+             * @example 0
+             */
+            no_fault: number;
             /**
              * Format: int64
              * @description All that match, not only this page
@@ -10067,7 +11311,7 @@ export interface components {
             /** @example S01 */
             code: string;
             /**
-             * @description Only for a site behind the firewall of another one: the routers there that count what it sends
+             * @description Only for a site behind the firewalls of others: the routers there that count what it sends
              * @example [
              *       311
              *     ]
@@ -10188,6 +11432,25 @@ export interface components {
              * @example 1
              */
             total: number;
+        };
+        /** @description Bits a second. A point without data is null. */
+        WaysOverTime: {
+            /**
+             * @example [
+             *       29000000,
+             *       null,
+             *       31000000
+             *     ]
+             */
+            in: (number | null)[];
+            /**
+             * @example [
+             *       11000000,
+             *       null,
+             *       12000000
+             *     ]
+             */
+            out: (number | null)[];
         };
         Welcome: {
             /** @example false */
@@ -10411,7 +11674,7 @@ export interface components {
          */
         Revision: number;
         /**
-         * @description Count the stored flows of this site again from here on, by its ranges, its behind_id and the roles of now, and their coverage. Without it, only new flows change
+         * @description Count the stored flows of this site again from here on, by its ranges, its behind_ids and the roles of now, and their coverage. Without it, only new flows change
          * @example 2026-12-14T00:00:00Z
          */
         SiteRebuildFrom: string;
@@ -11442,6 +12705,65 @@ export interface operations {
             default: components["responses"]["ErrorOther"];
         };
     };
+    getCheckLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckLimits"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    setCheckLimits: {
+        parameters: {
+            query: {
+                /**
+                 * @description The revision that you changed. 409 when it is no longer the newest
+                 * @example 3
+                 */
+                revision: components["parameters"]["Revision"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckLimitsInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckLimits"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
     listCircuits: {
         parameters: {
             query?: {
@@ -11738,6 +13060,222 @@ export interface operations {
                 "application/json": components["schemas"]["ConflictChoice"];
             };
         };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    listConnections: {
+        parameters: {
+            query?: {
+                /** @example Text to look for in names and codes */
+                find?: components["parameters"]["Find"];
+                /** @description From next of the page before, with the same filters and the same order */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 200, unless said otherwise */
+                limit?: components["parameters"]["Limit"];
+                /** @description Only this kind */
+                kind?: components["schemas"]["ConnectionKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    createConnection: {
+        parameters: {
+            query?: {
+                /** @description Change nothing. Answer with the effect */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            /** @description With dry_run: nothing is saved. What it would do */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Effect"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    compareConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionsCompare"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionsCompared"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    getConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    updateConnection: {
+        parameters: {
+            query: {
+                /**
+                 * @description The revision that you changed. 409 when it is no longer the newest
+                 * @example 3
+                 */
+                revision: components["parameters"]["Revision"];
+                /** @description Change nothing. Answer with the effect */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            /** @description With dry_run: nothing is saved. What it would do */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Effect"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    deleteConnection: {
+        parameters: {
+            query: {
+                /**
+                 * @description The revision that you changed. 409 when it is no longer the newest
+                 * @example 3
+                 */
+                revision: components["parameters"]["Revision"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Done */
             204: {
@@ -13256,6 +14794,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterfaceList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            503: components["responses"]["Error503"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    setMeasured: {
+        parameters: {
+            query?: {
+                /** @description Change nothing. Answer with the effect */
+                dry_run?: components["parameters"]["DryRun"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeasuredChange"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Effect"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    listMeasuredProposals: {
+        parameters: {
+            query?: {
+                /** @description Only this router */
+                router?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeasuredProposalList"];
                 };
             };
             400: components["responses"]["Error400"];
@@ -14803,6 +16401,30 @@ export interface operations {
             default: components["responses"]["ErrorOther"];
         };
     };
+    getCountedOnce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountedOnce"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            503: components["responses"]["Error503"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
     getCoverage: {
         parameters: {
             query?: {
@@ -15490,6 +17112,37 @@ export interface operations {
             default: components["responses"]["ErrorOther"];
         };
     };
+    listHostPairs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostPairsQuery"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostPairs"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
     listRouterEvents: {
         parameters: {
             query?: {
@@ -15602,6 +17255,40 @@ export interface operations {
             403: components["responses"]["Error403"];
             409: components["responses"]["Error409"];
             422: components["responses"]["Error422"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    listRouterChecks: {
+        parameters: {
+            query?: {
+                /**
+                 * @description true: every router, and not only the new ones
+                 * @example false
+                 */
+                all?: boolean;
+                /** @description Only this one, new or not */
+                router?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouterChecksList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
             default: components["responses"]["ErrorOther"];
         };
     };
@@ -16399,7 +18086,7 @@ export interface operations {
                 /** @description Change nothing. Answer with the effect */
                 dry_run?: components["parameters"]["DryRun"];
                 /**
-                 * @description Count the stored flows of this site again from here on, by its ranges, its behind_id and the roles of now, and their coverage. Without it, only new flows change
+                 * @description Count the stored flows of this site again from here on, by its ranges, its behind_ids and the roles of now, and their coverage. Without it, only new flows change
                  * @example 2026-12-14T00:00:00Z
                  */
                 rebuild_from?: components["parameters"]["SiteRebuildFrom"];
@@ -16478,7 +18165,7 @@ export interface operations {
                 /** @description Change nothing. Answer with the effect */
                 dry_run?: components["parameters"]["DryRun"];
                 /**
-                 * @description Count the stored flows of this site again from here on, by its ranges, its behind_id and the roles of now, and their coverage. Without it, only new flows change
+                 * @description Count the stored flows of this site again from here on, by its ranges, its behind_ids and the roles of now, and their coverage. Without it, only new flows change
                  * @example 2026-12-14T00:00:00Z
                  */
                 rebuild_from?: components["parameters"]["SiteRebuildFrom"];

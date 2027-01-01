@@ -423,7 +423,7 @@ components:
           type: array
           items: {$ref: '#/components/schemas/Ref'}
           maxItems: 100
-          description: 'The routers that count what it sends. For a site behind a firewall they are those of its gateway. Empty: nothing counts it'
+          description: 'The routers that count what it sends. For a site behind firewalls they are those of its gateways. Empty: nothing counts it'
         info: {$ref: '#/components/schemas/Info'}
       required: [site, facts, hosts, depends_on, counted_by, info]
 

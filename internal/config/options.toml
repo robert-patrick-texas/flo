@@ -282,6 +282,26 @@ reload = "live"
 description = "Days that the summary of range pairs by hour is kept. It is the largest one. Filters by group, label and organization reach back this far."
 
 [[options]]
+key = "retention.pair_days"
+type = "int"
+min = 0
+max = 400
+default = 30
+since = "0.5.0"
+reload = "live"
+description = "Days that Host pairs are kept: who talked to whom, by the hour. They name people's computers. 0 turns them off and removes them."
+
+[[options]]
+key = "retention.pair_percent"
+type = "int"
+min = 1
+max = 50
+default = 10
+since = "0.5.0"
+reload = "live"
+description = "The most that Host pairs take of the disk of the flow database, in percent. When they take more, their oldest day goes, but never one of the newest 2 days. When flo must remove data early for another limit, the days of Host pairs without flow records go first."
+
+[[options]]
 key = "retention.health_days"
 type = "int"
 min = 7

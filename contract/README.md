@@ -13,6 +13,7 @@ What the parts of flo agree on, so that each part can be built by itself.
 | `clickhouse/`, `postgres/` | The tables of the two databases | Add a file with the next free number. Never change a file that a release has |
 | [`netops/`](netops/README.md) | The exchange format that hirdir writes | Copy it again |
 | `../internal/model` | The Go types between the parts, and their interfaces in `parts.go` | |
+| `../internal/model/limits.go` | The numbers by which flo judges a new router and a tunnel | The page and the API take them from here |
 | `../internal/config/options.toml` | Every option of `/etc/flo` | Edit it, then `make config-docs` |
 
 ## Routes
@@ -52,10 +53,20 @@ An area belongs to the part of flo that serves it. That part may add to its file
 - A release only adds columns and tables to ClickHouse. The release before must still read them, because an update that fails goes back to it.
 - **`removed_part` lists what went before its time:** days of `flow` and of the summaries by minutes, and months of those by the hour.
   `chstore` writes a part down before it goes. Late rows can fill a piece of it again, so whoever reads such a table looks at the end of
-  its last removed part first. The query layer does. `removed_day` stays for the release before: `flod` takes over its days at
+  its last removed part first. The query layer does.
+  `why` is `limit` or `person`. Host pairs have three more: `share`, they took more than `retention.pair_percent`; `age`, the day was older than
+  `retention.pair_days`; and `count`, nothing went, but the time before `until` was never counted. The tunnels have `count` too. In each case the
+  table is whole only from `until` on. To ask what went, choose by `why`. `removed_day` stays for the release before: `flod` takes over its days at
   each start, and nobody else reads it.
-- **Two programs write to the flow database.** `flod` writes the records and most summaries. `flo-worker` writes `server_5m`, `server_1h` and `server_counted`, and corrects
-  stored days. `flod` never asks the tables by server which batches they hold, or it would wait for one that it never sent there. It does drop their old parts.
+- **Two programs write to the flow database.** `flod` writes the records and most summaries. `flo-worker` writes `server_5m`, `server_1h` and `server_counted`,
+  and `host_pair_1h`, `tunnel_5m`, `tunnel_1h` and `counted`. It corrects stored days too. `flod` never asks these tables which batches they hold, or it would wait for one that
+  it never sent there. It does drop their old parts.
+- **`counted` says how far `flo-worker` is** with Host pairs (`pairs`) and with the tunnels (`tunnels`), as `server_counted` does for the servers. `internal/tally` reads and
+  writes it, and nobody writes that SQL a second time.
+- **A page reads `host_pair_1h` only when its answer is the same as from the flow records.** [`query.md`](query.md#host-pairs) has the rule.
+- **`internal/tunnels` says which tunnel a record outside belongs to,** once for all. `model.Settings.Tunnels` gives its table.
+- **`check_limit`, `measured_refused`, `connection`, `tunnel` and `site_gateway`** are in the settings database. The first one holds only the numbers that differ from
+  those that flo comes with.
 - **Both rows of a flow between two servers say the same.** The top of `clickhouse/0505_servers.sql` has the three conditions that keep one of them. Every question to these
   tables needs one.
 - In PostgreSQL, text that is sorted or compared has `COLLATE "C"`. A list that a person sorts by a column has `COLLATE flo_natural` instead: the order
@@ -75,8 +86,8 @@ An area belongs to the part of flo that serves it. That part may add to its file
 A number in a flow record is never given to another thing. An older copy of the settings database does not know the newest
 numbers, and would give them out again. So **`flo restore`, and the rollback of `flo self-update`, call `numbers.Raise`
 (`internal/numbers`) before any service starts.** The rollback takes the numbers of the newer settings database first. It moves each sequence above what the flow database and the last published
-settings use, also that of the enterprise servers. The migration that brought these (`postgres/0460_servers.sql`) begins their numbers at the seconds since 2026: a release
-that did not know them cannot raise them, and a way back and forward again must not give a used number to another server. It raises the version of the settings too: `flod` takes only a newer one.
+settings use, also that of the enterprise servers and of the tunnels. The migrations that brought these (`postgres/0460_servers.sql`, `0470_tunnel.sql`) begin their numbers at the seconds since 2026: a release
+that did not know them cannot raise them, and a way back and forward again must not give a used number to another server or tunnel. It raises the version of the settings too: `flod` takes only a newer one.
 
 An update saves `settings.json` and the collector's last good copy beside the copy of the settings database, and a rollback puts
 them back. `flod` reads settings of its own format and of the one before. The files of the spool carry a format number under the

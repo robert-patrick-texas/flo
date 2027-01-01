@@ -1,0 +1,357 @@
+# Insight: VPN and partners. A connection has one inside and one tunnel or several (docs/DECISIONS.md, D-81). Outside is the encrypted
+# traffic of its tunnels, and inside is what comes out of them. The two are never added.
+paths:
+  /connections:
+    get:
+      operationId: listConnections
+      summary: List connections with their tunnels, by name
+      tags: [connections]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Find'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {name: kind, in: query, description: Only this kind, schema: {$ref: '#/components/schemas/ConnectionKind'}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/ConnectionList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    post:
+      operationId: createConnection
+      summary: Add a connection
+      description: >-
+        409 when another connection has the name, or when a tunnel of another one would take the same records: the answer names it. flo then counts the
+        days that still have flow records.
+      tags: [connections]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConnectionInput'}}}}
+      responses:
+        '201': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Connection'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /connections/{id}:
+    get:
+      operationId: getConnection
+      summary: Read a connection
+      tags: [connections]
+      x-role: read-only
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Connection'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    put:
+      operationId: updateConnection
+      summary: Change a connection
+      description: The body is the whole connection. A tunnel that is not in it goes. 409 as at POST.
+      tags: [connections]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConnectionInput'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Connection'}}}}
+        '202':
+          description: 'With dry_run: nothing is saved. What it would do'
+          content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+    delete:
+      operationId: deleteConnection
+      summary: Delete a connection
+      description: Its tunnels go too. No total changes.
+      tags: [connections]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/Revision'}
+      responses:
+        '204': {description: Done}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /connections/compare:
+    post:
+      operationId: compareConnections
+      summary: Does the outside of each connection carry its inside?
+      description: >-
+        All connections for one period, those to look at first. The outside of a connection is the sum of its tunnels, because a packet can go out by one
+        of them and come back by another. A connection can be named: then it has points over time too.
+      tags: [connections]
+      x-role: read-only
+      x-limits:
+        seconds: query.timeout
+        memory: query.memory
+        records_read: query.read_records
+        running_per_account: query.at_once_per_account
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConnectionsCompare'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/ConnectionsCompared'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+components:
+  schemas:
+    ConnectionKind:
+      type: string
+      description: >-
+        Who is at the other end. vpn: people on a VPN, each at any address. zero-trust: the cloud of a provider, where the person ends. partner: the
+        gateway of a partner.
+      enum: [vpn, zero-trust, partner]
+
+    ConnectionInput:
+      type: object
+      description: 'One of site_id and ranges says what comes out inside. Its form saves all of it at once.'
+      properties:
+        name: {type: string, maxLength: 120, description: 'No two connections have the same one, in any case of its letters', example: VPN East}
+        kind: {$ref: '#/components/schemas/ConnectionKind'}
+        site_id: {type: integer, format: int64, nullable: true, description: 'Inside: a site that lies behind the firewall, such as the pool of a VPN. null: ranges says it', example: 105}
+        ranges:
+          type: array
+          items: {type: string, maxLength: 64}
+          maxItems: 50
+          description: 'Inside: addresses or ranges, as for a partner. Not together with site_id'
+          example: []
+        hides: {type: boolean, description: 'true: the connector or the partner translates, so many people stand behind one address', example: false}
+        tunnels: {type: array, items: {$ref: '#/components/schemas/TunnelInput'}, minItems: 1, maxItems: 16}
+      required: [name, kind, tunnels]
+
+    TunnelInput:
+      type: object
+      description: One way by which the encrypted traffic goes. Each flow record outside the firewall belongs to one tunnel at most.
+      properties:
+        id: {type: integer, format: int64, description: 'Its number, from the answer of before. Without it the tunnel is a new one, and starts without a past', example: 101}
+        outside:
+          type: array
+          items: {type: string, maxLength: 45}
+          minItems: 1
+          maxItems: 16
+          description: 'Outside, here: the addresses of the gateway or the connector, as the Internet sees them'
+          example: [203.0.113.90]
+        other_end:
+          type: array
+          items: {type: string, maxLength: 64}
+          maxItems: 50
+          description: >-
+            Outside, the other end: addresses or ranges. Empty and without provider_id: anybody, as for people on a VPN. It tells two tunnels at one
+            address apart
+          example: []
+        provider_id: {type: integer, format: int64, nullable: true, description: 'The other end is on this provider list, beside other_end. null: on none', example: null}
+        ends_at_id: {type: integer, format: int64, nullable: true, description: 'The site of the gateway, such as DC1. null: not said', example: 201}
+        use: {type: string, enum: [any, main, backup], description: 'any: the nearest one, or a shared load', example: any}
+        ports:
+          type: array
+          items: {type: string, maxLength: 16}
+          maxItems: 16
+          description: >-
+            More ports of the gateway that belong to the tunnel, such as udp/10000. flo knows ESP, UDP 500, 4500, 4501 and 443, and TCP 443. They matter
+            where the other end is anybody
+          example: []
+      required: [outside, use]
+
+    Tunnel:
+      description: TunnelInput as stored.
+      allOf:
+        - {$ref: '#/components/schemas/TunnelInput'}
+        - type: object
+          properties:
+            ends_at: {allOf: [{$ref: '#/components/schemas/Ref'}], description: 'Missing: not said'}
+            provider: {allOf: [{$ref: '#/components/schemas/Ref'}], description: 'Missing: none'}
+          required: [id]
+
+    Connection:
+      type: object
+      description: ConnectionInput as stored.
+      properties:
+        id: {type: integer, format: int64, description: Never used again, example: 101}
+        revision: {type: integer, format: int64, description: For the next change, example: 3}
+        name: {type: string, example: VPN East}
+        kind: {$ref: '#/components/schemas/ConnectionKind'}
+        site_id: {type: integer, format: int64, nullable: true, example: 105}
+        site: {allOf: [{$ref: '#/components/schemas/Ref'}], description: 'Missing: ranges says what is inside'}
+        ranges: {type: array, items: {type: string}, maxItems: 50, example: []}
+        inside: {type: array, items: {type: string}, maxItems: 50, description: 'What is inside, as ranges: those of the site, or the ones typed', example: [198.18.200.0/21]}
+        hides: {type: boolean, example: false}
+        tunnels: {type: array, items: {$ref: '#/components/schemas/Tunnel'}, maxItems: 16, description: In the order in which they were typed}
+        source: {type: string, description: 'flo (somebody typed it) or csv', example: flo}
+        created_at: {type: string, format: date-time, example: '2026-12-01T14:00:00Z'}
+        updated_at: {type: string, format: date-time, example: '2026-12-20T14:00:00Z'}
+        updated_by: {type: string, description: Shown name of the person, example: Example Admin}
+      required: [id, revision, name, kind, site_id, ranges, inside, hides, tunnels, source, created_at, updated_at]
+
+    ConnectionList:
+      type: object
+      description: A page of Connection.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Connection'}}
+        total: {type: integer, format: int64, description: 'All that match, not only this page', example: 1}
+        next: {type: string, description: Give this as cursor for the next page. Missing on the last one}
+
+    ConnectionsCompare:
+      type: object
+      description: ''
+      properties:
+        time: {$ref: '#/components/schemas/TimeRange'}
+        connection: {type: integer, format: int64, description: 'Only this one, with its points over time. Missing: all, without points', example: 101}
+      required: [time]
+
+    ConnectionsCompared:
+      type: object
+      description: ''
+      required: [items, total, look, counted_to, counting, limits, info]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ConnectionCompared'}, maxItems: 200}
+        total: {type: integer, format: int64, example: 1}
+        look: {type: integer, format: int64, description: How many of them need a look, example: 0}
+        counted_to: {type: string, format: date-time, nullable: true, description: 'Up to when the outside is counted. null: not at all yet', example: '2026-12-26T14:58:00Z'}
+        counting: {type: boolean, description: 'flo counts the stored days, for the first time or again after a change of a tunnel. Until then the outside of older days can be missing', example: false}
+        limits:
+          type: array
+          items: {$ref: '#/components/schemas/CheckLimit'}
+          maxItems: 20
+          description: 'The limits by which flo judged: those of esp, esp-udp, udp and tls, tunnel-under and tunnel-over'
+        start: {type: string, format: date-time, description: 'Start of the first point. Missing, as step: there are none', example: '2026-12-25T15:00:00Z'}
+        step: {type: integer, format: int64, description: Seconds of one point, example: 3600}
+        info: {$ref: '#/components/schemas/Info'}
+
+    ConnectionCompared:
+      type: object
+      description: One connection. in is what the enterprise receives from it, and out is what it sends to it, on both sides.
+      properties:
+        connection: {$ref: '#/components/schemas/Ref'}
+        kind: {$ref: '#/components/schemas/ConnectionKind'}
+        fit:
+          type: string
+          enum: [fits, less, more, not-apart, not-measured, not-counted]
+          description: >-
+            Does the outside carry the inside? less: a part is missing outside. more: more goes through the gateway than comes out inside. not-apart: the
+            address carries other traffic too, and nothing tells it apart. The tables have no such traffic, so flo looks for it in the newest flow records of
+            the period. not-measured: a router was silent, or flo knows the inside or the outside only for a part of the period, or the question about its inside took too long. not-counted: flo has not counted this time yet. With the last three, outside is null
+          example: fits
+        text: {type: string, description: 'In words, with what flo measured and expected', example: 'Outside 463 GB. Good: 415 GB to 591 GB. The tunnel adds 64 bytes to a packet on average: ESP in UDP.'}
+        next: {type: string, description: 'What to look at. Missing: nothing', example: ''}
+        outside: {allOf: [{$ref: '#/components/schemas/BothWays'}], description: 'The sum of its tunnels, encrypted. Its fields are null while it is not known'}
+        inside: {allOf: [{$ref: '#/components/schemas/BothWays'}], description: What came out of the tunnels and went into them}
+        wraps:
+          type: array
+          items: {$ref: '#/components/schemas/TunnelWrap'}
+          maxItems: 5
+          description: The outside by the way it is wrapped, the most first
+        added:
+          type: number
+          format: double
+          nullable: true
+          description: 'Bytes that the encryption adds to each packet inside, as measured: outside less inside, over the packets inside. null: not known'
+          example: 71
+        expected:
+          type: object
+          nullable: true
+          description: 'Between these bytes the outside fits, in and out together. null: nothing can be expected'
+          properties:
+            low: {type: number, format: double, example: 412000000000}
+            high: {type: number, format: double, example: 520000000000}
+          required: [low, high]
+          example: {low: 412000000000, high: 520000000000}
+        addresses: {type: integer, format: int64, nullable: true, description: 'How many addresses came out inside. Many people can stand behind one, where the connection hides them. null: not known', example: 1204}
+        findings: {type: array, items: {$ref: '#/components/schemas/TunnelFinding'}, maxItems: 64, description: What flo sees in its tunnels, example: []}
+        tunnels: {type: array, items: {$ref: '#/components/schemas/TunnelCompared'}, maxItems: 16, description: In the order of the connection}
+        points: {allOf: [{$ref: '#/components/schemas/WaysOverTime'}], description: 'Of the inside. Missing, as at each tunnel: the question named no connection'}
+      required: [connection, kind, fit, text, outside, inside, wraps, added, expected, addresses, findings, tunnels]
+
+    BothWays:
+      type: object
+      description: 'null: not known, and never 0.'
+      properties:
+        in: {type: number, format: double, nullable: true, description: Bytes, example: 312000000000}
+        out: {type: number, format: double, nullable: true, example: 121000000000}
+        packets_in: {type: number, format: double, nullable: true, example: 340000000}
+        packets_out: {type: number, format: double, nullable: true, example: 210000000}
+      required: [in, out, packets_in, packets_out]
+
+    TunnelWrap:
+      type: object
+      description: ''
+      properties:
+        wrap:
+          type: string
+          enum: [esp, esp-udp, udp, tls, control]
+          description: >-
+            esp: protocol 50. esp-udp: the same in UDP 4500 or 4501. udp: any other UDP, such as DTLS and WireGuard. tls: TCP. control: IKE in UDP
+            500, which carries no traffic of people
+          example: esp-udp
+        bytes: {type: number, format: double, description: In and out together, example: 433000000000}
+        packets: {type: number, format: double, example: 550000000}
+        share: {type: number, format: double, description: 'Of the bytes outside, 0 to 1', example: 1}
+      required: [wrap, bytes, packets, share]
+
+    TunnelFinding:
+      type: object
+      description: ''
+      properties:
+        kind:
+          type: string
+          enum: [backup-carries, silent, two-ways, other-gateway]
+          description: >-
+            backup-carries: a backup carries more than the main tunnel. silent: a tunnel had no packet for a day. two-ways: in by one tunnel and out by
+            another. other-gateway: the inside also comes in at a site whose firewall it does not lie behind, and there flo does not count it
+          example: backup-carries
+        tunnel: {type: integer, format: int64, description: 'The number of the tunnel. Missing: it is about none alone', example: 101}
+        site: {allOf: [{$ref: '#/components/schemas/Ref'}], description: 'For other-gateway: the site where it also comes in'}
+        since: {type: string, format: date-time, nullable: true, description: 'null: since before the period', example: '2026-12-26T02:14:00Z'}
+        bytes: {type: number, format: double, nullable: true, description: 'How much of the period it is about. null: none can be named, as for silent', example: 81234567890}
+        text: {type: string, example: 'The backup carries the traffic, since Dec 26, 02:14.'}
+        next: {type: string, description: 'What to do. Missing: nothing', example: Look at the main tunnel.}
+      required: [kind, since, bytes, text]
+
+    TunnelCompared:
+      type: object
+      description: ''
+      properties:
+        tunnel: {type: integer, format: int64, description: Its number, example: 101}
+        outside: {$ref: '#/components/schemas/BothWays'}
+        share_in: {type: number, format: double, nullable: true, description: 'Of the outside of the connection, 0 to 1', example: 1}
+        share_out: {type: number, format: double, nullable: true, example: 1}
+        last: {type: string, format: date-time, nullable: true, description: 'When it last carried a packet. null: never, as far as flo knows', example: '2026-12-26T14:55:00Z'}
+        points: {$ref: '#/components/schemas/WaysOverTime'}
+      required: [tunnel, outside, share_in, share_out, last]
+
+    WaysOverTime:
+      type: object
+      description: Bits a second. A point without data is null.
+      properties:
+        in: {type: array, items: {type: number, format: double, nullable: true}, maxItems: 600, example: [29000000, null, 31000000]}
+        out: {type: array, items: {type: number, format: double, nullable: true}, maxItems: 600, example: [11000000, null, 12000000]}
+      required: [in, out]

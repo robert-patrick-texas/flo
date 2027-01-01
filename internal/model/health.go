@@ -99,8 +99,8 @@ type RouterPart struct {
 	Out  bool   `json:"out,omitempty"`  // it counts what its site sends
 	In   bool   `json:"in,omitempty"`   // and what all sites get: it stands at a data center or a gateway
 	Line bool   `json:"line,omitempty"` // and what its own site gets from the Internet: a field site with a line of its own
-	// Behind are the sites whose traffic it counts as it comes from the firewall: they lie behind that of its site. counting.Rules.Part
-	// fills it, so that a minute keeps the sites that it had.
+	// Behind are the other sites whose traffic it counts: those that lie behind the firewall of its site, and those that its interfaces name (D-86).
+	// counting.Rules.Part fills it, so that a minute keeps the sites that it had.
 	Behind []uint32 `json:"behind,omitempty"`
 }
 
@@ -291,8 +291,11 @@ type RouterInterface struct {
 	Name, Description string
 }
 
+// Framing is what a counter adds to each packet and a flow does not hold: the header of Ethernet and its check sum (R-10, RFC 3635).
+const Framing = 14 + 4
+
 // InterfaceCounters is what an interface counted in one step of 5 minutes, from vakr or SNMP. A nil
-// value is not known. Bytes include framing (R-10).
+// value is not known. Bytes include Framing.
 type InterfaceCounters struct {
 	Time                int64 // start of the step
 	Router, Index       uint32

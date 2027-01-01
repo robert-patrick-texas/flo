@@ -140,6 +140,27 @@ paths:
         '503': {$ref: '#/components/responses/Error503'}
         default: {$ref: '#/components/responses/ErrorOther'}
 
+  /routers/checks:
+    get:
+      operationId: listRouterChecks
+      summary: Is each new router measured right?
+      description: >-
+        The eight checks of First week, for each router that flo accepted in the past days (check limit router-days). A router with a check that
+        says fix stays longer. A check that flo cannot judge says unknown, and never good. The checks are the faults of a router in another form.
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {name: all, in: query, description: 'true: every router, and not only the new ones', schema: {type: boolean}, example: false}
+        - {name: router, in: query, description: 'Only this one, new or not', schema: {type: integer, format: int64}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/RouterChecksList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
   /routers/discover:
     post:
       operationId: discoverRouters
@@ -283,6 +304,45 @@ paths:
       parameters:
         - {$ref: '#/components/parameters/DryRun'}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RoleChange'}}}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /interfaces/proposals:
+    get:
+      operationId: listMeasuredProposals
+      summary: Interfaces that are measured in another way than flo is told
+      description: >-
+        flo looks at the stored flow records of the past hour of each router. They say whether the router made them as traffic arrived or as it
+        left. An interface is here when it has a role other than hosts and unused, 100 such records or more, and all of them of the kind that
+        flo is not told. One with the role cloud is never proposed as leaving: it is measured as traffic arrives. A router whose records do not say their direction has none here: such a record is stored like one of an arrival. Its state says
+        so (undirected). One that an admin turned down is not here until its role changes. flo changes nothing by itself.
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {name: router, in: query, description: Only this router, schema: {type: integer, format: int64}}
+      responses:
+        '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/MeasuredProposalList'}}}}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '503': {$ref: '#/components/responses/Error503'}
+        default: {$ref: '#/components/responses/ErrorOther'}
+
+  /interfaces/measured:
+    post:
+      operationId: setMeasured
+      summary: Confirm or turn down such proposals
+      description: One line in the audit for each request. With dismiss nothing else changes.
+      tags: [routers]
+      x-role: admin
+      parameters:
+        - {$ref: '#/components/parameters/DryRun'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MeasuredChange'}}}}
       responses:
         '200': {description: Done, content: {application/json: {schema: {$ref: '#/components/schemas/Effect'}}}}
         '400': {$ref: '#/components/responses/Error400'}
@@ -809,6 +869,18 @@ components:
             suggested_role: {allOf: [{$ref: '#/components/schemas/InterfaceRole'}], description: From the description}
             suggested_why: {type: string, example: The description holds the word WAN}
             class: {type: string, description: 'Default class of what arrives, or ""', example: ''}
+            only_sites:
+              type: array
+              items: {type: integer, format: int64}
+              maxItems: 50
+              description: 'As in InterfaceInput. Missing: any source counts'
+              example: []
+            only:
+              type: array
+              items: {$ref: '#/components/schemas/Ref'}
+              maxItems: 50
+              description: The sites of only_sites by name, in the same order
+              example: []
             addresses:
               type: array
               items: {type: string}
@@ -870,6 +942,15 @@ components:
           maxLength: 100
           description: extranet, for a line that leads to a partner. none takes it away, and without it nothing changes
           example: ''
+        only_sites:
+          type: array
+          items: {type: integer, format: int64}
+          maxItems: 50
+          description: >-
+            Traffic enters here from these sites only. For the roles hosts and cloud, where traffic that has counted already comes by again, such
+            as on a server network between data centers. What another source sends here is kept and does not count. An empty list takes them
+            away, and then any source counts. Without the field nothing changes
+          example: [201, 202]
         description: {type: string, maxLength: 500, description: Only where the source of the router is csv}
         addresses:
           type: array
@@ -885,8 +966,13 @@ components:
       description: ''
       properties:
         interfaces: {type: array, items: {type: integer, format: int64}, maxItems: 1000, example: [201, 202]}
-        role: {allOf: [{$ref: '#/components/schemas/InterfaceRole'}], description: 'Without it each interface keeps the role that it has. One of role and measured must be there'}
+        role: {allOf: [{$ref: '#/components/schemas/InterfaceRole'}], description: 'Without it each interface keeps the role that it has. One of role, measured and only_sites must be there'}
         measured: {allOf: [{$ref: '#/components/schemas/Measured'}], description: Without it each interface stays as it is}
+        only_sites:
+          type: array
+          items: {type: integer, format: int64}
+          maxItems: 50
+          description: As in InterfaceInput. An empty list takes them away, and without the field each interface stays as it is
         rebuild_from:
           type: string
           format: date-time
@@ -894,6 +980,102 @@ components:
             Count stored flows again from here on, and their coverage. Without it, only new flows
             change
       required: [interfaces]
+
+    MeasuredProposal:
+      type: object
+      description: One interface, and what the flow records of the past hour say of it.
+      properties:
+        interface: {$ref: '#/components/schemas/Ref'}
+        router: {$ref: '#/components/schemas/Ref'}
+        site: {$ref: '#/components/schemas/Ref'}
+        role: {allOf: [{$ref: '#/components/schemas/InterfaceRole'}], example: wan}
+        measured: {allOf: [{$ref: '#/components/schemas/Measured'}], description: What flo is told now, example: arriving}
+        propose: {allOf: [{$ref: '#/components/schemas/Measured'}], description: What the router does, example: leaving}
+        arriving: {type: integer, format: int64, description: 'Flow records of the past hour that the router made as the traffic arrived here', example: 0}
+        leaving: {type: integer, format: int64, description: 'And of traffic that came in here, those that it made as the traffic left the router', example: 48210}
+        why: {type: string, description: In words, example: The router reports this traffic only as it leaves. So nothing of it counts yet.}
+      required: [interface, router, site, role, measured, propose, arriving, leaving, why]
+
+    MeasuredProposalList:
+      type: object
+      description: All proposals, by router and interface. It has no pages.
+      required: [items, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/MeasuredProposal'}}
+        total: {type: integer, format: int64, example: 1}
+
+    MeasuredChange:
+      type: object
+      description: ''
+      properties:
+        interfaces: {type: array, items: {type: integer, format: int64}, minItems: 1, maxItems: 200, example: [501, 502]}
+        measured: {allOf: [{$ref: '#/components/schemas/Measured'}], description: 'How they are measured from now on. With dismiss: the proposal that is turned down', example: leaving}
+        rebuild: {type: boolean, description: 'true: count the stored flows of these interfaces again too, as far back as they are kept. Else only new flows change', example: false}
+        dismiss: {type: boolean, description: 'true: turn the proposals down. They do not come back until the role of the interface changes', example: false}
+      required: [interfaces, measured]
+
+    RouterChecksList:
+      type: object
+      description: Routers with something to fix first, then the newest. It has no pages.
+      required: [items, total, fix, limits]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RouterChecks'}}
+        total: {type: integer, format: int64, example: 1}
+        fix: {type: integer, format: int64, description: How many of them have something to fix, example: 1}
+        limits:
+          type: array
+          items: {$ref: '#/components/schemas/CheckLimit'}
+          maxItems: 20
+          description: 'The limits by which flo judged: router-days, bytes-low and bytes-high'
+
+    RouterChecks:
+      type: object
+      description: One router and its eight checks.
+      properties:
+        router: {$ref: '#/components/schemas/Ref'}
+        site: {$ref: '#/components/schemas/Ref'}
+        accepted_at: {type: string, format: date-time, description: 'When flo began to take its flows: when it was accepted, or its first packet when that came later', example: '2026-12-23T15:00:00Z'}
+        day: {type: integer, format: int64, description: 'The day of its first week: 1 is the first one', example: 3}
+        shown: {type: boolean, description: 'It is on the page First week: it is new, or something is still to fix', example: true}
+        checks:
+          type: array
+          items: {$ref: '#/components/schemas/RouterCheck'}
+          minItems: 8
+          maxItems: 8
+          description: 'Always in this order: sends, fields, timeouts, clock, loss, roles, counted-once, bytes'
+          example:
+            - {id: sends, state: good, text: Sends now}
+            - {id: fields, state: good, text: No field is missing}
+            - id: timeouts
+              state: fix
+              text: 30 minutes, not 60 seconds
+              next: Long flows arrive late. Set the active timeout to 60 seconds.
+              lines: {ios-xe: "flow monitor FLO-V4\n cache timeout active 60\nflow monitor FLO-V6\n cache timeout active 60", junos: "set services flow-monitoring version-ipfix template FLO-V4 flow-active-timeout 60"}
+            - {id: clock, state: good, text: Right}
+            - {id: loss, state: good, text: Nothing is lost}
+            - {id: roles, state: good, text: Each interface has a role}
+            - {id: counted-once, state: good, text: No mistake among the conversations that began and ended in this hour}
+            - {id: bytes, state: unknown, text: No counters yet, next: Give the router an SNMP credential. Or let vakr supply its counters.}
+      required: [router, site, accepted_at, day, shown, checks]
+
+    RouterCheck:
+      type: object
+      description: ''
+      properties:
+        id: {type: string, enum: [sends, fields, timeouts, clock, loss, roles, counted-once, bytes], example: timeouts}
+        state: {type: string, enum: [good, fix, unknown], description: 'unknown: flo cannot judge it, and text says why', example: fix}
+        text: {type: string, description: 'What flo sees, in a few words. Where a limit judges, with that limit', example: '30 minutes, not 60 seconds'}
+        next: {type: string, description: 'What to do. Missing: nothing', example: Long flows arrive late. Set the active timeout to 60 seconds.}
+        lines: {allOf: [{$ref: '#/components/schemas/RouterLines'}], description: 'What to type on the router. Missing: the router has nothing to change'}
+      required: [id, state, text]
+
+    RouterLines:
+      type: object
+      description: 'The same change for two makers: flo does not know which one the router is of. docs/operations/routers.md has the same lines.'
+      properties:
+        ios-xe: {type: string, description: For Cisco IOS XE, example: "flow monitor FLO-V4\n cache timeout active 60"}
+        junos: {type: string, description: For Junos, example: set services flow-monitoring version-ipfix template FLO-V4 flow-active-timeout 60}
+      required: [ios-xe, junos]
 
     CircuitInput:
       type: object

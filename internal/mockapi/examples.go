@@ -182,8 +182,8 @@ func (m *mock) rows(operation string) []map[string]any {
 		}
 	case "listDashboards", "listTemplates":
 		return m.dashboards(operation)
-	case "listEnterpriseServers", "listServerSites":
-		return servers(operation)
+	case "listEnterpriseServers", "listServerSites", "listConnections", "listMeasuredProposals":
+		return things(operation)
 	case "listLabels":
 		for _, x := range n.Labels {
 			add(map[string]any{"id": x.ID, "name": x.Name, "slug": x.Slug})
@@ -192,13 +192,17 @@ func (m *mock) rows(operation string) []map[string]any {
 	return out
 }
 
+func cloned[T any](list []T) (out []map[string]any) {
+	for _, x := range list {
+		out = append(out, clone(x).(map[string]any))
+	}
+	return out
+}
+
 func (m *mock) dashboards(operation string) []map[string]any {
 	var out []map[string]any
 	if operation == "listTemplates" {
-		for _, x := range m.boards.Templates {
-			out = append(out, clone(x).(map[string]any))
-		}
-		return out
+		return cloned(m.boards.Templates)
 	}
 	for i, x := range m.boards.BuiltIn {
 		out = append(out, map[string]any{"id": 100 + i, "name": x.Name, "shared": true, "builtin": true, "key": x.Key, "owner": "flo", "mine": false, "content": clone(x.Content)})

@@ -418,7 +418,7 @@ paths:
       summary: The current data as CSV
       description: >-
         The same columns that an import takes. organizations and labels are for everyone; the
-        others need an admin. published-servers has the public addresses alone, and servers has each server with all of its entries. hosts has the given names only: an import would make a given name of a looked-up one.
+        others need an admin. published-servers has the public addresses alone, and servers has each server with all of its entries. connections has a row for each tunnel. hosts has the given names only: an import would make a given name of a looked-up one.
       tags: [addresses]
       x-role: read-only
       parameters:
@@ -982,6 +982,7 @@ components:
             - labels
             - published-servers
             - servers
+            - connections
             - hosts
             - hirdir
             - palo-alto
