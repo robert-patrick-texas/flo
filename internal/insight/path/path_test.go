@@ -257,8 +257,8 @@ func TestDiffer(t *testing.T) {
 		{"another hub", "13 13", "14 14", "yes, only 3 and 4"},
 		{"one more", "13", "1", "yes, only 3 and "},
 		{"a tenth by another hub", "13 134'", "13 13", "no"},
-		{"most by one hub, and most back by the other", "13 134'", "14 143'", "yes, only 3 and 4"},
-		{"a third by the other hub, and nearly all back", "134 14 14", "13 13 134'", "yes, only 4 and "},
+		{"most by one hub, and most back by the other", "13 134'", "14 143'", "yes, only 3 and 4, and a little of 34 the other way"},
+		{"a third by the other hub, and nearly all back", "134 14 14", "13 13 134'", "yes, only 4 and , and a little of 4 the other way"},
 		{"a few packets by another hub", "13 13 13 134'", "13", "no"},
 		{"one that may be there is missing", "13!1", "3!1", "not known"},
 		{"and another hub", "13!1", "4!1", "yes, only 3 and 4"},
@@ -269,13 +269,16 @@ func TestDiffer(t *testing.T) {
 		{"silent while nothing was sent", "13 -!4", "13 -!4", "no"},
 		{"a tunnel beside a large transfer", "123'" + strings.Repeat(" 12", 30), "123'", "no"},
 		{"a tunnel both ways, and another hub", "123'" + strings.Repeat(" 12", 30), "1243'", "yes, only  and 4"},
-		{"hubs that see next to nothing of the other way", "13 13'4" + strings.Repeat(" 13", 30), "14 143'" + strings.Repeat(" 14", 30), "yes, only 3 and 4"},
+		{"hubs that see next to nothing of the other way", "13 13'4" + strings.Repeat(" 13", 30), "14 143'" + strings.Repeat(" 14", 30), "yes, only 3 and 4, and a little of 34 the other way"},
 		{"no traffic back", "13", "-", "not known"},
 		{"no traffic", "-", "-", "not known"},
 	} {
 		got := "not known"
 		if d, only := Differ(stepsOf(c.out), stepsOf(c.in)); d != nil {
 			got = map[bool]string{true: "yes, only " + digits(only.Out) + " and " + digits(only.In), false: "no"}[*d]
+			if len(only.Little) > 0 {
+				got += ", and a little of " + digits(only.Little) + " the other way"
+			}
 		}
 		if got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)

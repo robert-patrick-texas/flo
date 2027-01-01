@@ -153,7 +153,9 @@ func TestBeforeAGap(t *testing.T) {
 	})
 	healthy(t, p, off.Add(10*time.Minute), at(15, 0), nil)
 	load(t, p, "router_1m", "time UInt32, router UInt32, site UInt32, collector UInt16, reporting Bool, records UInt64, lost_records UInt64, sampling UInt32", []string{row(at(14, 0).Unix(), r02, s02, 1, true, 75, 25, 1)})
-	load(t, p, "router_state", "router UInt32, domain UInt32, collector UInt16, time UInt32, state String", []string{row(r02, 0, 1, at(15, 0).Unix(), `{"active_ms":300000,"idle_ms":30000}`)})
+	load(t, p, "router_state", "router UInt32, domain UInt32, collector UInt16, time UInt32, state String", []string{
+		row(r02, 0, 1, at(15, 0).Unix(), `{"active_ms":300000,"idle_ms":30000,"last":"2026-12-26T15:00:00Z"}`),
+		row(r02, 7, 1, at(8, 0).Unix(), `{"active_ms":1800000,"idle_ms":30000,"last":"2026-12-26T08:00:00Z"}`)}) // the source that it left when somebody set it up anew
 	q := querier(p, s)
 	for _, c := range []struct {
 		site     string

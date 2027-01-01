@@ -56,7 +56,7 @@ func (q *Querier) query(ctx context.Context, v model.Viewer, in model.Query, max
 		return nil, err
 	}
 	err = q.gated(ctx, v, timeout, func(ctx context.Context) error {
-		return j.steady(ctx, func(ctx context.Context) error {
+		return q.steady(ctx, qu, j.oldest(from, to), func(ctx context.Context) error {
 			times, err := j.times(from, j.settled(from, to))
 			if err == nil {
 				err = j.plan(ctx, times)
@@ -64,7 +64,10 @@ func (q *Querier) query(ctx context.Context, v model.Viewer, in model.Query, max
 			if err != nil {
 				return err
 			}
-			return j.run(ctx)
+			if err := j.run(ctx); err != nil {
+				return err
+			}
+			return j.seenAs(ctx)
 		})
 	})
 	if err != nil {
@@ -102,7 +105,7 @@ func (q *Querier) question(ctx context.Context, v model.Viewer, in model.Questio
 	if err != nil {
 		return nil, err
 	}
-	qu := &question{ix: ix, reader: !v.Role.Allows(model.Operator), view: in.View, by: columnsOf(in.GroupBy), zone: q.o.Zone()}
+	qu := &question{ix: ix, reader: !v.Role.Allows(model.Operator), view: in.View, by: columnsOf(in.GroupBy), zone: q.o.Zone(), paired: q.o.Limits().Pairs, pairsFirst: q.pairsFirst}
 	for _, t := range terms {
 		if t.field == "bytes" || t.field == "packets" || t.field == "seconds" {
 			qu.sizes = append(qu.sizes, t)
@@ -173,6 +176,7 @@ func (j *job) check() error {
 		return apitypes.NotPossible("The points of an hour of the day or of a weekday have no rate.", "Ask for bytes, packets or flows.")
 	}
 	j.qu.dir, j.qu.points = directionOf(string(in.Direction)), in.Kind == apitypes.QueryKindSeries || in.Trend
+	j.qu.byHour = !j.qu.hosts && j.column == "b" && (!j.qu.points || in.Step*1000 >= hour && in.Step*1000%hour == 0)
 	return j.qu.prepare()
 }
 
@@ -224,6 +228,11 @@ func (j *job) plan(ctx context.Context, times []stretch) error {
 		if p.cov, err = j.q.coverage(ctx, j.qu, p, c, now); err != nil {
 			return err
 		}
+		if gatewayAt(j.qu.by) >= 0 {
+			if err := j.q.blindGateways(ctx, j.qu, p, now); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -246,7 +255,7 @@ func (j *job) planAlone() {
 		alone.needs(t.field, t.ids)
 	}
 	alone.pick()
-	if alone.ofServers() && !j.qu.ofServers() {
+	if alone.ofCounted() && alone.family[0] != j.qu.family[0] {
 		alone.family = records // nobody looked how far those tables go
 	}
 	j.alonePeriods = nil

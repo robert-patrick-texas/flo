@@ -13,7 +13,7 @@
 	import { HOUR, length, MINUTE, period, when } from '#lib/time.ts';
 	import EndPicker from './EndPicker.svelte';
 	import { endsOf, fit, wire } from './ends.ts';
-	import { headline, names, ofChanges, ofDifferences, ofPath } from './path.ts';
+	import { headline, names, ofChanges, ofDifferences, ofPath, passed } from './path.ts';
 	import Way from './Way.svelte';
 
 	type Difference = Schema['PathDifference'];
@@ -96,8 +96,8 @@
 
 	const pairs: Col<Difference>[] = [
 		{ id: 'pair', name: 'Between', cell: between, sort: (d) => d.near.name },
-		{ id: 'out', name: '↓ Out', text: (d) => names(d.out) },
-		{ id: 'in', name: '↑ In', text: (d) => names(d.in) },
+		{ id: 'out', name: '↓ Out', text: (d) => passed(d.out, d.out_little) },
+		{ id: 'in', name: '↑ In', text: (d) => passed(d.in, d.in_little) },
 		{
 			id: 'bytes',
 			name: 'Traffic',

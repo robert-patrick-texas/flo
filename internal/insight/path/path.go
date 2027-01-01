@@ -50,16 +50,14 @@ type Network struct {
 	routers    map[uint32]*model.Router
 	interfaces map[uint32]*model.Interface
 	owners     map[netip.Addr][]*model.Interface // by address. A shared one has several
-	gateways   map[uint32]uint32                 // from a site to the one whose firewall it lies behind: its traffic crosses the routers there
+	gateways   map[uint32][]uint32               // from a site to those whose firewalls it lies behind: its traffic crosses the routers there
 }
 
 // New reads the settings. Nobody changes them while the Network is in use.
 func New(s *model.Settings) *Network {
-	n := &Network{routers: map[uint32]*model.Router{}, interfaces: map[uint32]*model.Interface{}, owners: map[netip.Addr][]*model.Interface{}, gateways: map[uint32]uint32{}}
+	n := &Network{routers: map[uint32]*model.Router{}, interfaces: map[uint32]*model.Interface{}, owners: map[netip.Addr][]*model.Interface{}, gateways: map[uint32][]uint32{}}
 	for i := range s.Sites {
-		if x := &s.Sites[i]; x.Behind != 0 {
-			n.gateways[x.ID] = x.Behind
-		}
+		n.gateways[s.Sites[i].ID] = s.Sites[i].Gateways
 	}
 	for i := range s.Routers {
 		n.routers[s.Routers[i].ID] = &s.Routers[i]
@@ -173,7 +171,7 @@ func (n *Network) nodes(sights []Sight, from, to []uint32) []*node {
 func (n *Network) stageOf(x *node, from, to []uint32) stage {
 	in, out, site := n.role(x.In), n.role(x.Out), n.site(x.Router)
 	outside := in == model.RoleOutside || out == model.RoleOutside
-	behind := func(id uint32) bool { return site != 0 && n.gateways[id] == site }
+	behind := func(id uint32) bool { return slices.Contains(n.gateways[id], site) }
 	starts, walled := slices.Contains(from, site) || slices.ContainsFunc(from, behind), slices.ContainsFunc(to, behind)
 	ends := slices.Contains(to, site) || walled
 	switch {

@@ -84,7 +84,7 @@ func newIndex(s *model.Settings) *index {
 	for i := range s.Sites {
 		if s.Sites[i].Kind != model.FieldSite {
 			ix.centers = append(ix.centers, s.Sites[i].ID)
-			if s.Sites[i].Behind == 0 {
+			if !s.Sites[i].Walled() {
 				ix.inlets = append(ix.inlets, s.Sites[i].ID)
 			}
 		}

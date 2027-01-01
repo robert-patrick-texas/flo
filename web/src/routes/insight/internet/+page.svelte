@@ -4,6 +4,7 @@
 	import { byApp } from '#lib/explore/choices.ts';
 	import { together, watch } from '#lib/explore/pages.svelte.ts';
 	import { scopeOf } from '#lib/explore/subject.ts';
+	import WaysPanel from '#lib/explore/WaysPanel.svelte';
 	import { inAndOut, percent, whole } from '#lib/format.ts';
 	import Partial from '#lib/frame/Partial.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
@@ -77,6 +78,7 @@
 			</div>
 			<Shares />
 			<Lines />
+			<WaysPanel />
 			<Exits />
 			<Sides />
 			<Servers />

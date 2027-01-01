@@ -1,14 +1,10 @@
 package query
 
 import (
-	"context"
 	"math"
 	"net/http"
 	"slices"
-	"strconv"
 	"time"
-
-	"github.com/ClickHouse/ch-go/proto"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/format"
@@ -32,72 +28,9 @@ func (t *table) ofServers() bool { return t == serverTables[0] || t == serverTab
 
 func (q *question) ofServers() bool { return q.family[0] == serverTables[0] }
 
-// LateAfter is from when on the counting of the servers is behind (docs/design/servers.md). As a rule it is a minute or two.
-const LateAfter = 15 * time.Minute
-
-// counts say how far flo-worker counted: the rows of server_counted.
-type counts struct {
-	collectors []uint32 // also one that is not counted yet: taken is 0 then
-	taken      []uint64
-	border     int64 // ms: from here on the tables can hold a part of a batch that is being counted now
-	until      int64 // ms: what was stored before is counted, of every collector whose stored days were counted once
-	stale      bool  // the servers changed or a collector is new, and the stored days are not counted again yet
-	since      int64 // ms: from here on a server of the question is counted
-	now        int64 // ms
-}
-
-func (c *counts) same(o *counts) bool {
-	return slices.Equal(c.collectors, o.collectors) && slices.Equal(c.taken, o.taken)
-}
-
-// counts reads them. It goes past the memory of answers: a question asks twice, and the second time must tell what changed since. A collector that
-// measured nothing since the oldest record has no record that is not counted.
-func (q *Querier) counts(ctx context.Context, servers *roster) (*counts, error) {
-	k, err := q.horizon(ctx)
-	if err != nil {
-		return nil, err
-	}
-	a := &args{}
-	c := &counts{border: math.MaxInt64, until: math.MaxInt64, now: q.o.Clock.Now().UnixMilli()}
-	var collector proto.ColUInt16
-	var batch, taken, mark, version proto.ColUInt64
-	var oldest, until proto.ColInt64
-	sql := "SELECT collector, sum(b) AS batch, sum(t) AS taken, sum(o) AS oldest, sum(u) AS until, sum(s) AS servers, sum(v) AS version FROM (" +
-		"SELECT collector, batch AS b, taken AS t, toInt64(toUnixTimestamp(oldest)) AS o, toInt64(toUnixTimestamp(until)) AS u, servers AS s, version AS v FROM server_counted FINAL UNION ALL " +
-		"SELECT DISTINCT collector, toUInt64(0), toUInt64(0), toInt64(0), toInt64(0), toUInt64(0), toUInt64(0) FROM collector_1m WHERE time >= " + a.seconds(k.since[flow.name]/1000) + ") GROUP BY collector ORDER BY collector"
-	err = q.run(ctx, sql, a, proto.Results{{Name: "collector", Data: &collector}, {Name: "batch", Data: &batch}, {Name: "taken", Data: &taken}, {Name: "oldest", Data: &oldest}, {Name: "until", Data: &until},
-		{Name: "servers", Data: &mark}, {Name: "version", Data: &version}}, func(rows int) error {
-		for i := range rows {
-			c.collectors, c.taken = append(c.collectors, uint32(collector.Row(i))), append(c.taken, taken.Row(i))
-			if batch.Row(i) != taken.Row(i) {
-				c.border = min(c.border, oldest.Row(i)*1000)
-			}
-			if version.Row(i) > 0 {
-				if until.Row(i) > 0 {
-					c.until = min(c.until, until.Row(i)*1000)
-				}
-				c.stale = c.stale || mark.Row(i) != servers.mark() // also 0: flo-worker writes it when it sees the change
-			}
-		}
-		return nil
-	})
-	return c, err
-}
-
-// begun says that flo-worker counted some batch.
-func (c *counts) begun() bool { return c.until < math.MaxInt64 }
-
-// behind says that what came lately is not counted.
-func (c *counts) behind() bool { return c.until < c.now-LateAfter.Milliseconds() }
-
-// counted finds how far the servers of a question are counted. A question with a row for each server is refused while nothing is.
-func (q *Querier) counted(ctx context.Context, qu *question) error {
-	c, err := q.counts(ctx, qu.ix.servers)
-	if err != nil {
-		return err
-	}
-	qu.counts = c
-	ids := qu.serverIDs()
+// countedServers finds from when on the servers of a question are counted. A question with a row for each server is refused while nothing is.
+func (qu *question) countedServers() error {
+	c, ids := qu.counts, qu.serverIDs()
 	if len(ids) == 0 {
 		for i := range qu.ix.servers.list {
 			ids = append(ids, qu.ix.servers.list[i].Number)
@@ -212,18 +145,8 @@ func (pl *planner) servers(q *question, a, b int64, level int) {
 		p.lacks = true
 		p.notes = append(p.notes, "The traffic by server between "+pl.day(lo)+" and "+pl.day(hi)+" was never counted, and its records have expired.")
 	}
-	border := max(a, min(b, c.border))
-	pl.cover(a, border, level)
-	var spans []span
-	for _, x := range p.pieces {
-		if x.t.ofServers() {
-			spans = append(spans, x.spans...)
-		}
-	}
-	pl.cover(border, b, len(pl.family)-1)
-	if len(spans) > 0 {
-		p.pieces = append(p.pieces, piece{t: flow, spans: joinedSpans(spans), late: true})
-	}
+	pl.counted(c, a, b, level)
+	pl.uncounted()
 }
 
 // countedSince is from when on the server in the key of a row is counted, in ms. 0: the row has no server.
@@ -286,30 +209,6 @@ func (pl *planner) later(q *question, a int64) {
 	pl.p.notes = append(pl.p.notes, "Counted later than this period begins: "+format.Some(all, few)+". What they had before is not known"+where+".")
 }
 
-// joinedSpans puts together those that follow one another.
-func joinedSpans(list []span) []span {
-	slices.SortFunc(list, func(a, b span) int { return int(a.from/minute - b.from/minute) })
-	out := list[:1:1]
-	for _, x := range list[1:] {
-		if last := &out[len(out)-1]; x.from <= last.to {
-			last.to = max(last.to, x.to)
-			continue
-		}
-		out = append(out, x)
-	}
-	return out
-}
-
-// uncounted is the condition that a record is in no table by server yet.
-func (b *builder) uncounted() string {
-	c := b.q.counts
-	any := []string{"0"}
-	for i, id := range c.collectors { // the index of the batches helps in this form
-		any = append(any, "(batch > "+b.a.add("UInt64", strconv.FormatUint(c.taken[i], 10))+" AND collector = "+b.a.number(int64(id))+")")
-	}
-	return or(any...)
-}
-
 // bare says that flows without a server are in the question. A flow has one row in site_pair, and the same one here once more when it has a server:
 // so what site_pair has, and the rows by server with their server, and less the same rows without it, are all flows with their servers.
 func (q *question) bare() bool {
@@ -366,28 +265,4 @@ func (b *builder) serverColumn(side string) string {
 		return "if(c_none, 0, if(direction = 2, " + mine + "))"
 	}
 	return "if(direction = 2, " + mine + ")"
-}
-
-// steady answers a question again when flo-worker began to count new batches while flo read: those would be in the table and in what flo read of
-// the records.
-func (j *job) steady(ctx context.Context, answer func(context.Context) error) error {
-	if !j.qu.ofServers() {
-		return answer(ctx)
-	}
-	asked := *j.qu
-	for range 3 {
-		*j.qu = asked
-		if err := j.q.counted(ctx, j.qu); err != nil {
-			return err
-		}
-		if err := answer(ctx); err != nil || !j.qu.ofServers() || j.qu.onlyTables() {
-			return err
-		}
-		now, err := j.q.counts(ctx, j.qu.ix.servers)
-		if err != nil || now.same(j.qu.counts) {
-			return err
-		}
-		ctx = j.q.arrived(ctx) // with a new look at the tables
-	}
-	return apitypes.Problem{Code: "busy", Status: http.StatusServiceUnavailable, Title: "flo counted new flows by server each time that it read them.", Next: "Try again in a minute, or choose a shorter period."}
 }

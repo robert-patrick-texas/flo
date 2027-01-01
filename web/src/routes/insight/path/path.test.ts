@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headline, ofPath, places, type Path } from './path.ts';
+import { headline, ofDifferences, ofPath, places, type Path } from './path.ts';
 
 const ref = (kind: string, id: string) => ({ kind, id, name: `${kind}-${id}` });
 const way = (...routers: string[]): Path['out'] => ({
@@ -13,7 +13,8 @@ const way = (...routers: string[]): Path['out'] => ({
 		share: 1,
 		sure: id !== '9',
 		beside: id === '7',
-		only: false
+		only: false,
+		little: false
 	}))
 });
 const path = (out: Path['out'], back: Path['in'], differ: boolean | null): Path =>
@@ -56,10 +57,29 @@ describe('a path', () => {
 
 	it('puts hops that stand beside each other in one place', () => {
 		const shown = (...routers: string[]) =>
-			places(way(...routers)).map((p) => p.map((h) => h.router.id).join('+'));
+			places(way(...routers).hops).map((p) => p.map((h) => h.router.id).join('+'));
 		expect(shown('1', '7', '7', '2')).toEqual(['1+7+7', '2']);
 		expect(shown('7', '1')).toEqual(['7', '1']);
 		expect(shown()).toEqual([]);
+	});
+
+	it('names a router that a way passed with little traffic, beside those it mostly uses', () => {
+		const one = {
+			near: ref('site', '125'),
+			far: ref('site', '1'),
+			out: [ref('router', '1')],
+			out_little: [ref('router', '2'), ref('router', '3')],
+			in: [ref('router', '3'), ref('router', '2')],
+			in_little: [],
+			bytes: 5
+		};
+		expect(ofDifferences([one]).rows[0]?.cells).toEqual([
+			'site-125',
+			'site-1',
+			'router-1. A little: router-2, router-3',
+			'router-3, router-2',
+			5
+		]);
 	});
 
 	it('has a row for each hop, and says which place is a guess', () => {
@@ -70,6 +90,25 @@ describe('a path', () => {
 			['Out', 'router-2', '3, side by side'],
 			['Out', 'router-7', '3, side by side'],
 			['In', 'router-1', '1']
+		]);
+	});
+
+	it('has each gateway as a way of its own, where there are several', () => {
+		const gate = (id: string, ...routers: string[]) => ({
+			gateway: ref('site', id),
+			bytes: 5,
+			share: 0.5,
+			hops: way(...routers).hops
+		});
+		const out = { ...way('1', '2', '7'), gateways: [gate('201', '1', '2'), gate('202', '1', '7')] };
+		const numbers = ofPath(path(out, way('1'), false));
+		expect(numbers.columns[1]?.name).toBe('Gateway');
+		expect(numbers.rows.map((r) => r.cells.slice(0, 3))).toEqual([
+			['Out', 'site-201', 'router-1'],
+			['Out', 'site-201', 'router-2'],
+			['Out', 'site-202', 'router-1'],
+			['Out', 'site-202', 'router-7'],
+			['In', '', 'router-1']
 		]);
 	});
 });

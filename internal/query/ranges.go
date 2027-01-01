@@ -13,6 +13,7 @@ import (
 // renumber finds the new ranges that change the answer, and the moment up to which records carry the number of a larger
 // range. from is the start of the oldest period, or of the oldest data.
 func (q *question) renumber(from int64) {
+	q.fresh, q.until = nil, 0 // a question can read more than one period
 	if q.family[0] == hosts5m[0] && q.hostTerm() {
 		q.sinceHost(from)
 		return
@@ -141,7 +142,7 @@ func (ix *index) named(ids []uint32, p netip.Prefix) bool {
 }
 
 // ranged says that the range numbers of a row are worked out, and not used as they are stored.
-func (b *builder) ranged() bool { return b.t == flow && len(b.q.fresh) > 0 }
+func (b *builder) ranged() bool { return b.t.hosts() && len(b.q.fresh) > 0 }
 
 // number gives the range number of one side of a record. One from before a new range carries the number of a larger range. Its
 // address says that it belongs to the new one, unless its number is of a range inside that. There is one lookup for each

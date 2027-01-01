@@ -15,13 +15,8 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/query"
 )
 
-const (
-	// framing is what a counter adds to each packet and a flow does not hold: the header of Ethernet and its check sum (R-10,
-	// RFC 3635).
-	framing = 14 + 4
-	// finest is the step of the counters (model.InterfaceCounters).
-	finest = 5 * time.Minute
-)
+// finest is the step of the counters (model.InterfaceCounters).
+const finest = 5 * time.Minute
 
 // Interface puts the five figures of an interface side by side (R-19): the rate of its circuit, the speed of its port, what it
 // counted, the part of that which the flows explain, and the 95th percentile. circuit is nil when it has none.
@@ -86,7 +81,7 @@ func framed(bits, packets []*float64) []*float64 {
 	out := make([]*float64, len(bits))
 	for i, b := range bits {
 		if b != nil && i < len(packets) && packets[i] != nil {
-			out[i] = new(*b + *packets[i]*framing*8)
+			out[i] = new(*b + *packets[i]*model.Framing*8)
 		}
 	}
 	return out
@@ -219,7 +214,7 @@ func note(p *apitypes.InterfacePage) string {
 	text := "Of what the interface counted, the flows explain " + strings.Join(said, " and ") + ", with framing added."
 	switch {
 	case len(high) > 0:
-		return text + " More than all: look for a router that measures twice, or for a number that belongs to another interface." + covered
+		return text + " More than all: some routers count without framing, as Junos does by default. Else look for a router that measures twice, or for a number that belongs to another interface." + covered
 	case len(low) > 0:
 		return text + fmt.Sprintf(" The flows miss a part of what goes %s: what is no IP, or what the router does not measure.", strings.Join(low, " and ")) + covered
 	}

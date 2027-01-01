@@ -43,7 +43,8 @@ func (q *Querier) FanOut(ctx context.Context, v model.Viewer, in apitypes.FanOut
 	out := &apitypes.FanOuts{Items: []apitypes.HostFanOut{}}
 	focus := apitypes.Focus{Selection: in.Selection, Search: in.Search, Time: in.Time}
 	var err error
-	out.Info, err = q.look(ctx, v, focus, sighting{back: (usualDays + 1) * 24 * time.Hour, hours: true, dir: directionOf(string(in.Direction))}, func(ctx context.Context, s *sight) error {
+	out.Info, err = q.look(ctx, v, focus, sighting{back: (usualDays + 1) * 24 * time.Hour, met: true, hours: true, dir: directionOf(string(in.Direction))}, func(ctx context.Context, s *sight) error {
+		out.Items = []apitypes.HostFanOut{} // it can be a second try
 		heavy := in.Order == apitypes.FanOutQueryOrderBytes
 		fans, err := s.fans(ctx, heavy)
 		if err != nil || len(fans) == 0 {
@@ -94,23 +95,26 @@ func hourly(from int64) cells { return cells{step: hour, eras: []era{{from, from
 // began is SQL that is true where the source began the conversation.
 const began = "initiator = 1"
 
-// hours gives the SELECT of what each source sent and contacted by the hour. hosts holds it to some of them. nil: all. wanted are the
+// hours gives the SELECT of what each source sent and contacted by the hour. hosts holds it to some of them, and Host pairs can answer then. nil: all. wanted are the
 // stretches of whole hours that it reads. None: all of the time.
 func (s *sight) hours(a *args, from, to int64, hosts []netip.Addr, wanted ...span) string {
 	qu := *s.qu
 	if hosts != nil {
 		qu.terms = append(slices.Clone(qu.terms), term{field: "host", end: "src", addrs: hosts})
 	}
+	if hosts == nil {
+		qu.family = records // every host by the hour is as many rows in both, and the table needs more memory for it
+	}
 	b := s.builder(a, &qu, from, to)
-	more := append([]string{"src_addr AS x", "dst_addr AS y", "dst_port AS dp", in("protocol", a.ids(portProtocols())) + " AS ported", began + " AS asks", cmp.Or(b.mine(), "1") + " AS mine"}, b.facts("1", source)...)
+	more := append([]string{"src_addr AS x", "dst_addr AS y", began + " AS asks", cmp.Or(b.mine(), "1") + " AS mine"}, b.facts("1", source)...)
 	if len(wanted) == 0 || b.long() {
 		wanted = []span{{from, to}}
 	}
 	var parts []string
 	for _, x := range wanted {
-		parts = append(parts, b.records(x, secondsOf(x), shape{cells: hourly(from), more: more}))
+		parts = append(parts, qu.selects(a, qu.fit(s.kept, period{from: x.from, to: x.to}), shape{cells: hourly(from), more: more})...)
 	}
-	return "SELECT x, toInt64(c) AS c, toInt64(uniqExactIf(y, asks)) AS n, toInt64(uniqExactIf(dp, asks AND ported)) AS ports, toInt64(sum(b)) AS sent, " + strings.Join(choose("1", "b"), ", ") + " FROM (" + strings.Join(parts, " UNION ALL ") + ") WHERE mine GROUP BY x, c"
+	return "SELECT x, toInt64(c) AS c, toInt64(uniqExactIf(y, asks)) AS n, toInt64(sum(b)) AS sent, " + strings.Join(choose("1", "b"), ", ") + " FROM (" + strings.Join(parts, " UNION ALL ") + ") WHERE mine GROUP BY x, c"
 }
 
 // fansSQL gives the hosts for both orders, each with its place in them: its busiest hour, and its hours with the most bytes. The page asks
@@ -267,7 +271,7 @@ func (s *sight) measured(ctx context.Context, from, to int64) (map[siteHour]floa
 	return out, err
 }
 
-// answered finds which part of the hosts that each one contacted sent something back. The selection says which ones it contacted. An
+// answered finds which part of the hosts that each one contacted sent something back, and on how many ports it contacted them: only the records know both. The selection says which ones it contacted. An
 // answer counts as one wherever it was counted, whatever the selection leaves out.
 func (s *sight) answered(ctx context.Context, fans []*fan) error {
 	from := s.p.from / hour * hour
@@ -278,14 +282,16 @@ func (s *sight) answered(ctx context.Context, fans []*fan) error {
 	a := &args{}
 	back := *s.qu
 	back.terms, back.dir = s.qu.shared(), 0
-	side := func(qu question, end, x, y, asks, reply string) string {
+	side := func(qu question, end, x, y, asks, reply, port string) string {
 		qu.terms = append(slices.Clone(qu.terms), term{field: "host", end: end, addrs: hosts})
 		b := s.builder(a, &qu, s.p.from, s.p.to)
-		return b.records(span{s.p.from, s.p.to}, secondsOf(span{s.p.from, s.p.to}), shape{cells: hourly(s.p.from), more: []string{x + " AS x", y + " AS y", asks + " AS asks", reply + " AS reply"}})
+		return b.records(span{s.p.from, s.p.to}, secondsOf(span{s.p.from, s.p.to}), shape{cells: hourly(s.p.from), more: []string{x + " AS x", y + " AS y", asks + " AS asks", reply + " AS reply", "toInt32(" + port + ") AS port"}})
 	}
-	sql := "SELECT x, toInt64(c) AS c, toInt64(countIf(o)) AS n, toInt64(countIf(o AND i)) AS sent FROM (SELECT x, c, y, max(asks) AS o, max(reply) AS i FROM (" +
-		side(*s.qu, "src", "src_addr", "dst_addr", "toUInt8("+began+")", "toUInt8(0)") + " UNION ALL " +
-		side(back, "dst", "dst_addr", "src_addr", "toUInt8(0)", "toUInt8(initiator != 1 AND NOT "+refusal+")") + ") GROUP BY x, c, y) GROUP BY x, c"
+	mine := cmp.Or(s.builder(a, s.qu, s.p.from, s.p.to).mine(), "1")
+	port := "if(" + and(began, mine, in("protocol", a.ids(portProtocols()))) + ", toInt32(dst_port), -1)"
+	sql := "SELECT x, toInt64(c) AS c, toInt64(countIf(o)) AS n, toInt64(countIf(o AND i)) AS sent, toInt64(uniqExactArray(ps)) AS ports FROM (SELECT x, c, y, max(asks) AS o, max(reply) AS i, groupUniqArrayIf(port, port >= 0) AS ps FROM (" +
+		side(*s.qu, "src", "src_addr", "dst_addr", "toUInt8("+began+")", "toUInt8(0)", port) + " UNION ALL " +
+		side(back, "dst", "dst_addr", "src_addr", "toUInt8(0)", "toUInt8(initiator != 1 AND NOT "+refusal+")", "-1") + ") GROUP BY x, c, y) GROUP BY x, c"
 	rows, err := rowsBy[*fan](ctx, s.q, sql, a)
 	if err != nil {
 		return err
@@ -303,6 +309,9 @@ func (s *sight) answered(ctx context.Context, fans []*fan) error {
 		at := f.at.UnixMilli()
 		part := float64(min(at+hour, s.p.to)-max(at, s.p.from)) / float64(hour) // of the hour that is in the period
 		r := seen[hostHour{f.X, at}]
+		if r != nil {
+			f.Ports = r.Ports
+		}
 		if r != nil && r.N > 0 && measured[siteHour{f.Site1, model.In, at}] >= model.Sound*part {
 			f.answered = new(float64(r.Sent) / float64(r.N))
 		}

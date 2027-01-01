@@ -23,7 +23,7 @@ type builder struct {
 	p *period
 
 	once  bool     // a list of records: each one once, also when it arrived and left by chosen interfaces
-	late  bool     // only what no table by server has yet
+	late  bool     // only what flo-worker has not counted yet
 	twice bool     // each row of a table by server once with its servers, and once taken away without them: see bare
 	named []string // long conditions, which stand in the SELECT once: see atServer
 }
@@ -42,7 +42,7 @@ func (b *builder) col(fact, side string) string {
 		return b.serverColumn(side)
 	}
 	switch b.t {
-	case flow:
+	case flow, hostPairs[0]:
 		return b.recordCol(fact, side)
 	case outside[0], outside[1]:
 		// One row says where the enterprise end is, and what the other end is.
@@ -231,6 +231,9 @@ func (b *builder) conditions() []string {
 		if t.not {
 			c = not(c)
 		}
+		if b.q.exits && !f.Ends && !isClock(t.field) { // it chooses what counts. Another router can know the application by another name
+			c = "mark = 2 OR " + c
+		}
 		out = append(out, "("+c+")")
 	}
 	return out
@@ -268,6 +271,8 @@ func (b *builder) fact(field string) string {
 		return "toDayOfWeek(toDateTime(c_t), 0, " + b.a.text(b.q.zone.String()) + ")"
 	case "data_center":
 		return b.lead("router", ix.routerSites())
+	case "gateway":
+		return b.gateway()
 	case "interface":
 		return b.line()
 	case "role":

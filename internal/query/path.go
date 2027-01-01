@@ -32,9 +32,12 @@ type trail struct {
 	from, to []uint32 // sites of the near and the far end. None: it is outside
 	place    bool     // an end is a site, so the traffic of many hosts is in it
 	net      *path.Network
-	ways     [3]path.Way // by model.Direction
-	cells    cells
-	steps    [3][]path.Step // by model.Direction
+	ways     [3]path.Way       // by model.Direction
+	whole    *period           // from the first record on
+	cells    cells             // its steps
+	steps    [3][]path.Step    // by model.Direction
+	sights   map[uint64]oneWay // of both ways, by their sightKey
+	gates    [3][]byFirewall   // by model.Direction
 }
 
 // Path gives the routers that saw the traffic between two ends, each way in its order, and when a route changed.
@@ -50,18 +53,19 @@ func (q *Querier) Path(ctx context.Context, v model.Viewer, in apitypes.PathQuer
 		if err != nil {
 			return err
 		}
-		if err := t.follow(ctx); err != nil {
-			return err
-		}
-		routers, blind, err := t.cover(ctx)
+		t.part()
+		// Each of the two reads all records of the traffic. So they go side by side.
+		err = Together(ctx, t.walk, func(ctx context.Context) error {
+			if err := t.follow(ctx); err != nil {
+				return err
+			}
+			return Together(ctx, t.divide, t.doubt)
+		})
 		if err != nil {
 			return err
 		}
-		if err := t.walk(ctx, routers, blind); err != nil {
-			return err
-		}
 		differ, only := path.Differ(t.steps[model.Out], t.steps[model.In])
-		out.Differ, out.Out, out.In = differ, t.way(model.Out, only.Out), t.way(model.In, only.In)
+		out.Differ, out.Out, out.In = differ, t.way(model.Out, only), t.way(model.In, only)
 		out.Changes, out.SettlesSeconds = t.changes(), path.Settled*t.cells.step/1000
 		out.Info = q.info(t.qu.ix, t.p, k)
 		return nil
@@ -87,7 +91,7 @@ func (q *Querier) trail(ctx context.Context, v model.Viewer, in apitypes.PathQue
 	if a, b := qu.terms[0], qu.terms[1]; a.field == b.field && slices.Equal(a.ids, b.ids) && slices.Equal(a.addrs, b.addrs) && slices.Equal(a.prefixes, b.prefixes) {
 		return nil, apitypes.NotPossible("Both ends are the same.", "Choose two sites, or two hosts.")
 	}
-	return &trail{q: q, qu: qu, p: p, from: qu.sitesOf("near"), to: qu.sitesOf("far"), place: ends[0].Field == "near.site" || ends[1].Field == "far.site", net: path.New(qu.ix.s)}, nil
+	return &trail{sights: map[uint64]oneWay{}, q: q, qu: qu, p: p, from: qu.sitesOf("near"), to: qu.sitesOf("far"), place: ends[0].Field == "near.site" || ends[1].Field == "far.site", net: path.New(qu.ix.s)}, nil
 }
 
 // PathEnds are the two ends as terms of a selection: a site by its ID, or a host.
@@ -162,34 +166,67 @@ func (qu *question) passed(a *args, p *period, s shape, inside bool) string {
 	return "(" + strings.Join(qu.selects(a, p, s), " UNION ALL ") + ") WHERE ok"
 }
 
+// oneWay is what one router saw of one direction.
+type oneWay struct {
+	path.Sight
+	way model.Direction
+}
+
+// sightColumns read what the routers saw, a row for each pair of interfaces and next hop.
+type sightColumns struct {
+	way, counted proto.ColUInt8
+	n            [5]proto.ColUInt32
+	next         proto.ColIPv6
+	bytes, key   proto.ColUInt64
+}
+
+func (c *sightColumns) result() proto.Results {
+	return proto.Results{{Name: "d", Data: &c.way}, {Name: "router", Data: &c.n[0]}, {Name: "in_id", Data: &c.n[1]}, {Name: "in_index", Data: &c.n[2]}, {Name: "out_id", Data: &c.n[3]}, {Name: "out_index", Data: &c.n[4]},
+		{Name: "next_hop", Data: &c.next}, {Name: "counted", Data: &c.counted}, {Name: "bytes_all", Data: &c.bytes}, {Name: "sight", Data: &c.key}}
+}
+
+func (c *sightColumns) sight(i int) path.Sight {
+	return path.Sight{Router: c.n[0].Row(i), In: path.Port{ID: c.n[1].Row(i), Index: c.n[2].Row(i)}, Out: path.Port{ID: c.n[3].Row(i), Index: c.n[4].Row(i)},
+		Next: netip.AddrFrom16(c.next.Row(i)).Unmap(), Bytes: c.bytes.Row(i), Counted: c.counted.Row(i) == 1}
+}
+
+// sightKeys are the columns that make one row.
+const sightKeys = "d, router, in_id, in_index, out_id, out_index, next_hop"
+
+// sightKey is one number for them.
+const sightKey = "cityHash64(" + sightKeys + ")"
+
+// sightsOf is SQL that gives the records with these columns.
+func (t *trail) sightsOf(a *args, b *builder, more ...string) string {
+	list := []string{"mark = " + itoa(model.Counted) + " AS entered", "next_hop", "in_if", "out_if", b.lineAt("in_if") + " AS in_id", b.lineAt("out_if") + " AS out_id", "toUInt32(if(in_id = 0, in_if, 0)) AS in_index", "toUInt32(if(out_id = 0, out_if, 0)) AS out_index"}
+	return t.qu.passed(a, t.p, shape{more: append(list, more...)}, t.place)
+}
+
 // follow asks which interfaces saw the traffic, and puts them in order.
 func (t *trail) follow(ctx context.Context) error {
 	a := &args{}
 	b := &builder{q: t.qu, a: a, t: flow, p: t.p}
-	from := t.qu.passed(a, t.p, shape{more: []string{"mark = " + itoa(model.Counted) + " AS entered", "next_hop", "in_if", "out_if", b.lineAt("in_if") + " AS in_id", b.lineAt("out_if") + " AS out_id"}}, t.place)
-	sql := "SELECT d, router, in_id, toUInt32(if(in_id = 0, in_if, 0)) AS in_index, out_id, toUInt32(if(out_id = 0, out_if, 0)) AS out_index, next_hop, toUInt8(max(entered)) AS counted, sum(b) AS bytes_all FROM " + from +
-		" GROUP BY d, router, in_id, in_index, out_id, out_index, next_hop HAVING bytes_all > 0 ORDER BY bytes_all DESC, d, router, in_id, in_index, out_id, out_index, next_hop LIMIT " + itoa(maxSights+1)
-	var way, counted proto.ColUInt8
-	n := make([]proto.ColUInt32, 5)
-	var next proto.ColIPv6
-	var bytes proto.ColUInt64
+	sql := "SELECT " + sightKeys + ", toUInt8(max(entered)) AS counted, sum(b) AS bytes_all, " + sightKey + " AS sight FROM " + t.sightsOf(a, b) + " GROUP BY " + sightKeys + " HAVING bytes_all > 0 ORDER BY bytes_all DESC, " + sightKeys + " LIMIT " + itoa(maxSights+1)
+	var c sightColumns
 	sights := [3][]path.Sight{}
 	rows := 0
-	err := t.q.ask(ctx, sql, a, proto.Results{{Name: "d", Data: &way}, {Name: "router", Data: &n[0]}, {Name: "in_id", Data: &n[1]}, {Name: "in_index", Data: &n[2]}, {Name: "out_id", Data: &n[3]}, {Name: "out_index", Data: &n[4]},
-		{Name: "next_hop", Data: &next}, {Name: "counted", Data: &counted}, {Name: "bytes_all", Data: &bytes}}, func(count int) error {
+	err := t.q.ask(ctx, sql, a, c.result(), func(count int) error {
 		for i := range count {
 			if rows++; rows > maxSights {
 				t.p.notes = append(t.p.notes, "More than "+itoa(maxSights)+" pairs of interfaces saw this traffic. Those with the least are left out.")
 				break
 			}
-			d := way.Row(i)
-			sights[d] = append(sights[d], path.Sight{Router: n[0].Row(i), In: path.Port{ID: n[1].Row(i), Index: n[2].Row(i)}, Out: path.Port{ID: n[3].Row(i), Index: n[4].Row(i)},
-				Next: netip.AddrFrom16(next.Row(i)).Unmap(), Bytes: bytes.Row(i), Counted: counted.Row(i) == 1})
+			d, x := c.way.Row(i), c.sight(i)
+			sights[d] = append(sights[d], x)
+			t.sights[c.key.Row(i)] = oneWay{x, model.Direction(d)}
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
 	t.ways[model.Out], t.ways[model.In] = t.net.Way(sights[model.Out], t.from, t.to), t.net.Way(sights[model.In], t.to, t.from)
-	return err
+	return nil
 }
 
 // cover reads how complete the answer is: from the routers that saw the traffic, and from all of both sites. It gives all routers that
@@ -198,8 +235,8 @@ func (t *trail) cover(ctx context.Context) (all, blind []uint32, err error) {
 	ix, set, others := t.qu.ix, map[uint32]bool{}, map[uint32]bool{}
 	ends := slices.Concat(t.from, t.to)
 	for _, id := range ends {
-		if s := ix.sites[id]; s != nil && s.Behind != 0 { // its traffic crosses the routers there
-			ends = append(ends, s.Behind)
+		if s := ix.sites[id]; s != nil {
+			ends = append(ends, s.Gateways...) // its traffic crosses the routers there
 		}
 	}
 	for _, w := range t.ways {
@@ -282,20 +319,30 @@ func (q *Querier) blind(ctx context.Context, qu *question, p *period) ([]uint32,
 	return out, err
 }
 
-// way names what one direction crossed. only are the routers that the other one does not have.
-func (t *trail) way(d model.Direction, only []uint32) apitypes.PathWay {
+// way names what one direction crossed. only are the routers that the other one does not have, or hardly.
+func (t *trail) way(d model.Direction, only path.Only) apitypes.PathWay {
 	ix, w := t.qu.ix, t.ways[d]
-	out := apitypes.PathWay{Hops: []apitypes.Hop{}, Inferred: w.Inferred}
+	out := apitypes.PathWay{Hops: ix.hops(w, d, only), Inferred: w.Inferred, Gateways: t.gateways(d, only)}
 	firewall := false
 	for _, h := range w.Hops {
-		out.Hops = append(out.Hops, apitypes.Hop{Router: ix.ref("router", h.Router), Site: ix.ref("site", ix.siteOfRouter(h.Router)), InInterface: ix.portOf(h.Router, h.In), OutInterface: ix.portOf(h.Router, h.Out),
-			Bytes: float64(h.Bytes), Share: h.Share, Sure: h.Sure, Beside: h.Beside, Only: slices.Contains(only, h.Router)})
 		for _, p := range []path.Port{h.In, h.Out} {
 			firewall = firewall || ix.interfaces[p.ID] != nil && ix.interfaces[p.ID].Role == model.RoleFirewall
 		}
 	}
 	if firewall && (len(t.from) == 0 || len(t.to) == 0) {
 		out.Inferred += " Outside the firewall addresses are translated, so a router there can be missing."
+	}
+	return out
+}
+
+func (ix *index) hops(w path.Way, d model.Direction, only path.Only) []apitypes.Hop {
+	out, mine := []apitypes.Hop{}, only.Out
+	if d == model.In {
+		mine = only.In
+	}
+	for _, h := range w.Hops {
+		out = append(out, apitypes.Hop{Router: ix.ref("router", h.Router), Site: ix.ref("site", ix.siteOfRouter(h.Router)), InInterface: ix.portOf(h.Router, h.In), OutInterface: ix.portOf(h.Router, h.Out),
+			Bytes: float64(h.Bytes), Share: h.Share, Sure: h.Sure, Beside: h.Beside, Only: slices.Contains(mine, h.Router), Little: slices.Contains(mine, h.Router) && slices.Contains(only.Little, h.Router)})
 	}
 	return out
 }

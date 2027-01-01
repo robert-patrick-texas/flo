@@ -31,7 +31,7 @@ func (q *Querier) ServersReached(ctx context.Context, v model.Viewer) (map[uint3
 }
 
 func (q *Querier) serversReached(ctx context.Context, r *roster) (map[uint32]int64, error) {
-	c, err := q.counts(ctx, r)
+	c, err := q.countsOf(ctx, serverRows, r.mark())
 	if err != nil || !c.begun() || c.behind() || c.stale {
 		return nil, err
 	}

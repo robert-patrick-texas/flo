@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/netip"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
@@ -14,8 +13,8 @@ import (
 )
 
 // A graph of hosts asks what no Query can say: what a host shares with each of its neighbors, whichever of the two the selection
-// is about, and whatever interface the traffic passed. So it reads the records with the selection as it is, and near, far, in and
-// out play no part in the amounts.
+// is about, and whatever interface the traffic passed. So it reads the selection as it is, and near, far, in and out play no part in
+// the amounts.
 
 // Shared is what two hosts have with each other, or all that a host has.
 type Shared struct {
@@ -44,7 +43,7 @@ type NeighborsQuery struct {
 	Time      model.TimeRange
 }
 
-// Neighbors gives the hosts in the order of the question. It reads the records once for all of them.
+// Neighbors gives the hosts in the order of the question. It reads Host pairs or the records once for all of them.
 func (q *Querier) Neighbors(ctx context.Context, v model.Viewer, in NeighborsQuery) ([]Neighbors, model.Info, error) {
 	begin := time.Now()
 	var info model.Info
@@ -61,19 +60,11 @@ func (q *Querier) Neighbors(ctx context.Context, v model.Viewer, in NeighborsQue
 	if err != nil {
 		return nil, info, err
 	}
-	p := &period{from: from.UnixMilli(), to: max(from.UnixMilli(), min(to.UnixMilli(), settled.UnixMilli()))}
+	p := period{from: from.UnixMilli(), to: max(from.UnixMilli(), min(to.UnixMilli(), settled.UnixMilli()))}
 	out := make([]Neighbors, len(in.Hosts))
-	for i, a := range in.Hosts {
-		out[i].Address, out[i].Name = a.String(), a.String()
-	}
-	err = q.gated(ctx, v, 0, func(ctx context.Context) error {
-		k, err := q.horizon(ctx)
-		if err != nil {
-			return err
-		}
-		(&listing{qu: qu, p: p}).keep(k)
-		if err := q.cover(ctx, qu.allOf(in.Hosts), p); err != nil {
-			return err
+	err = q.exchanged(ctx, v, qu, p, in.Hosts, func(ctx context.Context, p *period, k *kept) error {
+		for i, a := range in.Hosts {
+			out[i] = Neighbors{Shared: Shared{Address: a.String(), Name: a.String()}}
 		}
 		info = q.info(qu.ix, p, k)
 		if p.from == p.to {
@@ -98,11 +89,8 @@ func (q *question) allOf(hosts []netip.Addr) *question {
 
 // neighborsSQL has a row for each of the largest neighbors of each host. Every row has the sums of all neighbors of its host too.
 func (q *question) neighborsSQL(a *args, p *period, ask NeighborsQuery) string {
-	b := &builder{q: q, a: a, t: flow, p: p, once: true}
-	with, where := b.whole()
 	hosts := a.addresses(ask.Hosts)
-	columns := []string{"src_addr AS s", "dst_addr AS t", "toUInt32(src_site) AS s_site", "toUInt32(dst_site) AS t_site", "toUInt32(category) AS app", "toUInt8(initiator) AS st", part("bytes") + " AS b"}
-	records := b.frame(with, strings.Join(columns, ", "), and(where, or(in("src_addr", hosts), in("dst_addr", hosts))))
+	records := q.exchanges(a, p, ask.Hosts, shape{more: []string{"src_addr AS s", "dst_addr AS t", "toUInt32(src_site) AS s_site", "toUInt32(dst_site) AS t_site", "toUInt32(category) AS app", "toUInt8(initiator) AS st"}})
 	const each = "SELECT s, t, s_site, t_site, app, st, sum(b) AS b FROM "
 	// Seen from each end that was asked for: this host, the other one, the site of each, who of the two started it, and who sent it.
 	sent := "(s, t, s_site, t_site, st, toUInt8(1))"

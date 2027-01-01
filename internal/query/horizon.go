@@ -66,6 +66,7 @@ func (q *Querier) extent(ctx context.Context, look *reading) (*kept, error) {
 	first := map[string]int64{}
 	k := &kept{since: map[string]int64{}, removed: look.removed, half: look.half}
 	all := []*table{flow}
+	pairs := hostPairs[0].name
 	for _, f := range []family{sitePairs, rangePairs, outside, lines, hosts5m} {
 		all = append(all, f[:len(f)-1]...)
 	}
@@ -74,6 +75,7 @@ func (q *Querier) extent(ctx context.Context, look *reading) (*kept, error) {
 		k.newest = max(k.newest, look.times[t.name].to)
 	}
 	k.fill(first, look.removed, look.times["coverage_1m"].from)
+	k.since[pairs] = k.sincePairs(look.times[pairs].from, look.removed[pairs])
 	var err error
 	if limit := q.o.Clock.Now().Add(time.Minute); k.newest > limit.UnixMilli() { // rows of a time when the clock was ahead
 		k.newest, err = q.newestUntil(ctx, limit)

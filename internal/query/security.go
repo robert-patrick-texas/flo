@@ -16,7 +16,7 @@ import (
 )
 
 // The page Security asks what no Query can say: who contacts many others, what is new, which ports are rare, and who had to do
-// with a watched range. Each of them reads the counted flow records, with the selection, the limits and the coverage of every
+// with a watched range. Each of them reads the counted flow records, or Host pairs where they say the same, with the selection, the limits and the coverage of every
 // other question. A router in the selection is the one that counted the traffic.
 
 // sight is such a question on its way.
@@ -24,18 +24,28 @@ type sight struct {
 	q     *Querier
 	qu    *question
 	p     *period
-	since int64 // ms: from when on the flow records are whole
+	kept  *kept
+	since int64 // ms: from when on the tables of the question are whole
 }
 
 // sighting says what a sight needs beside the selection.
 type sighting struct {
 	by    []string      // fields whose new ranges matter
-	back  time.Duration // how far before the period it looks
+	back  time.Duration // how far before the period it looks. 0, and met: as far as Host pairs go
 	toNow bool          // as a list of records, and not only up to the newest full minute
+	met   bool          // Host pairs can say a part of it: who met whom by the hour
 	hours bool          // whole hours: the first one begins before the period
 	dir   model.Direction
 	// outside: the answer needs the routers outside the firewall too, so its coverage says what they missed.
 	outside bool
+}
+
+// oldest is from when on it needs Host pairs, in ms: see steady.
+func (o sighting) oldest(asked *period) int64 {
+	if o.back == 0 {
+		return anyTime
+	}
+	return asked.from - o.back.Milliseconds()
 }
 
 func (q *Querier) look(ctx context.Context, v model.Viewer, in apitypes.Focus, o sighting, work func(context.Context, *sight) error) (model.Info, error) {
@@ -52,22 +62,25 @@ func (q *Querier) look(ctx context.Context, v model.Viewer, in apitypes.Focus, o
 	if err := qu.prepare(); err != nil {
 		return info, err
 	}
-	p, err := q.settledPeriod(in.Time)
+	asked, err := q.settledPeriod(in.Time)
 	if o.toNow {
-		p, _, err = q.stretch(in.Time, "")
+		asked, _, err = q.stretch(in.Time, "")
 	}
 	if err != nil {
 		return info, err
 	}
-	if o.hours && p.from < p.to {
-		p.from = p.from / hour * hour
+	if o.hours && asked.from < asked.to {
+		asked.from = asked.from / hour * hour
 	}
-	err = q.gated(ctx, v, 0, func(ctx context.Context) error {
+	if qu.family = records; o.met {
+		qu.whoMet()
+	}
+	answer := func(ctx context.Context) error {
 		k, err := q.horizon(ctx)
 		if err != nil {
 			return err
 		}
-		qu.family = records
+		p := new(*asked)
 		qu.renumber(max(p.from-o.back.Milliseconds(), k.begin))
 		pl := &planner{family: records, kept: k, p: p, zone: qu.zone}
 		pl.cover(p.from, p.to, 0)
@@ -81,15 +94,26 @@ func (q *Querier) look(ctx context.Context, v model.Viewer, in apitypes.Focus, o
 			}
 		}
 		if p.from < p.to {
-			if err := work(ctx, &sight{q: q, qu: qu, p: p, since: max(k.since[flow.name], k.begin)}); err != nil {
+			if err := work(ctx, &sight{q: q, qu: qu, p: p, kept: k, since: qu.reach(k)}); err != nil {
 				return err
 			}
 		}
 		info = q.info(qu.ix, p, k)
 		return nil
-	})
+	}
+	err = q.gated(ctx, v, 0, func(ctx context.Context) error { return q.steady(ctx, qu, o.oldest(asked), answer) })
 	info.TookMs = time.Since(begin).Milliseconds()
 	return info, err
+}
+
+// reach is how far back the tables of a question are whole, in ms. Where the count stopped before the oldest record, nobody knows what was between the two: then
+// it is as far as the records go.
+func (q *question) reach(k *kept) int64 {
+	first := k.since[flow.name]
+	if q.ofPairs() && q.counts.until >= first {
+		first = min(first, k.since[hostPairs[0].name])
+	}
+	return max(first, k.begin)
 }
 
 // coverOutside adds what the routers outside the firewall missed: what the firewall stops on its way in, only they see.

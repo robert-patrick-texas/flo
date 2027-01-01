@@ -299,7 +299,7 @@ func TestEveryFieldAnswers(t *testing.T) {
 				names = append(names, "near."+f.Name, "far."+f.Name, "src."+f.Name, "dst."+f.Name)
 			}
 			for _, name := range names {
-				if !f.Group || f.Name == "data_center" || f.Name == "server" && view != "counted" {
+				if !f.Group || f.Name == "data_center" || (f.Name == "server" || f.Name == "gateway") && view != "counted" {
 					continue
 				}
 				by := ask(t, q, model.Query{View: view, Kind: "ranking", GroupBy: []string{name}, Limit: 100, Time: when, Selection: held})

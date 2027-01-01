@@ -6,7 +6,8 @@
 	import type { Schema } from '#lib/api/client.ts';
 	import { percent, words } from '#lib/format.ts';
 	import { pageOf } from '#lib/entity/open.ts';
-	import { places } from './path.ts';
+	import { UNSEEN } from '#lib/explore/ways.ts';
+	import { byGateway, places } from './path.ts';
 
 	interface Props {
 		way: Schema['PathWay'];
@@ -17,14 +18,22 @@
 	}
 	let { way, from, to, back = false }: Props = $props();
 	const title = $derived(back ? '↑ In' : '↓ Out');
+	/** Several gateways: each is a way of its own. */
+	const ways = $derived(byGateway(way));
 </script>
 
 <section aria-label="{back ? 'In' : 'Out'}: {from} to {to}">
 	<h3>{title}<small>{from} to {to}</small></h3>
-	{#if way.hops.length > 0}
+	{#each ways as one (one.id)}
+		{#if one.name}
+			<h4>
+				{one.id === UNSEEN ? 'Not seen at a firewall' : `By ${one.name}`}
+				<small>{percent(one.share)}, {words(one.bytes, 'bytes')}</small>
+			</h4>
+		{/if}
 		<ol class={{ back }}>
 			<li class="end">{from}</li>
-			{#each places(way) as place, i (i)}
+			{#each places(one.hops) as place, i (i)}
 				<li class="place">
 					{#if place.length > 1}<span class="line">Side by side</span>{/if}
 					{#each place as h, j (j)}
@@ -38,7 +47,7 @@
 							<span class="track" aria-hidden="true">
 								<i class={{ stripe: !back }} style:width="{h.share * 100}%"></i>
 							</span>
-							{#if h.only}<b>Only this way</b>{/if}
+							{#if h.only}<b>{h.little ? 'Mostly this way' : 'Only this way'}</b>{/if}
 							{#if !h.sure}<em>Its place is a guess</em>{/if}
 						</div>
 					{/each}
@@ -46,7 +55,7 @@
 			{/each}
 			<li class="end">{to}</li>
 		</ol>
-	{/if}
+	{/each}
 	<p>{way.inferred}</p>
 </section>
 
@@ -57,6 +66,10 @@
 	h3 {
 		margin: 0 0 8px;
 		font: 600 14px/20px var(--font-body);
+	}
+	h4 {
+		margin: 16px 0 8px;
+		font: 600 13px/20px var(--font-body);
 	}
 	small {
 		margin-left: 8px;

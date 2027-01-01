@@ -17,6 +17,7 @@ const hop = (id: string, router: string, site: string, more: Partial<Schema['Hop
 	sure: true,
 	beside: false,
 	only: false,
+	little: false,
 	...more
 });
 const r1 = hop('1', 's01-wan-r01', 'S01');
@@ -108,6 +109,55 @@ test('routers that share the traffic stand in one place, with one arrow', async 
 	await page.screenshot({ path: 'test-results/path-side-by-side.png', fullPage: true });
 });
 
+test('each gateway is a way of its own, with its share', async ({ page }) => {
+	const far = hop('5', 'dc2-inside-r01', 'DC2');
+	const mute = hop('6', 'dc1-hub-r02', 'DC1');
+	await paths(page, (p) => {
+		twoWays(p);
+		p.out.hops = [r1, hub, far, mute];
+		p.out.gateways = [
+			{ gateway: ref('site', '201', 'DC1'), bytes: 3_000_000, share: 0.5, hops: [r1, hub] },
+			{ gateway: ref('site', '202', 'DC2'), bytes: 2_400_000, share: 0.4, hops: [r1, far] },
+			{ gateway: ref('site', '0', 'Not seen'), bytes: 600_000, share: 0.1, hops: [r1, mute] }
+		];
+	});
+	await open(page, '/insight/path?is=site:101&is=far.site:1');
+	const out = page.getByRole('region', { name: /^Out: / });
+	await expect(out.getByRole('heading', { level: 4 })).toHaveText([
+		/By DC1\s*50%, 3.00 MB/,
+		/By DC2\s*40%, 2.40 MB/,
+		/Not seen at a firewall\s*10%, 600 kB/
+	]);
+	await expect(hops(page, 'Out')).toHaveText([
+		's01-wan-r01',
+		'dc1-hub-r01',
+		's01-wan-r01',
+		'dc2-inside-r01',
+		's01-wan-r01',
+		'dc1-hub-r02'
+	]);
+	await expect(
+		page.getByRole('region', { name: /^In: / }).getByRole('heading', { level: 4 })
+	).toHaveCount(0);
+	await accessible(page);
+	await page.screenshot({ path: 'test-results/path-by-gateway.png', fullPage: true });
+});
+
+test('a router that the other way passes with little traffic is not called one of this way alone', async ({
+	page
+}) => {
+	await paths(page, (p) => {
+		twoWays(p);
+		p.out.hops = [r1, { ...r2, little: true }, hub];
+		p.in.hops = [hub, { ...r2, only: false, bytes: 90_000, share: 0.03 }, r1];
+	});
+	await open(page, BOTH);
+	await expect(page.getByText('Only this way')).toHaveCount(0);
+	await expect(page.locator('.hop', { hasText: 'Mostly this way' })).toContainText('s02-wan-r01');
+	await expect(page.getByText('Mostly this way')).toHaveCount(1);
+	await accessible(page);
+});
+
 test('what is not known is not called the same', async ({ page }) => {
 	await paths(page, (p) => {
 		twoWays(p);
@@ -149,7 +199,8 @@ test('two ends are chosen by name, and one of them again', async ({ page }) => {
 	await page.getByRole('button', { name: 'To: choose' }).click();
 	await page.getByRole('option', { name: 'Outside' }).click();
 	await expect(headline(page)).toContainText('outside:');
-	expect(asked.at(-1)).toMatchObject({ near: 'site/101', far: 'site/1' });
+	// The names of the ends stand there before the question goes.
+	await expect.poll(() => asked.at(-1)).toMatchObject({ near: 'site/101', far: 'site/1' });
 	await page.getByRole('button', { name: /^To: / }).click();
 	await page.getByRole('combobox', { name: 'To: find a site' }).fill('S02');
 	await page.getByRole('option', { name: 'S02' }).first().click();
@@ -195,7 +246,7 @@ test('a router in the selection is left out, and the page says so', async ({ pag
 	const asked = await paths(page, twoWays);
 	await open(page, BOTH + '&is=router:301');
 	await expect(page.getByText('so that part of the selection is left out')).toBeVisible();
-	expect(asked[0]?.selection).toEqual([]);
+	await expect.poll(() => asked[0]?.selection).toEqual([]);
 });
 
 test('it can fail, be incomplete, and be empty', async ({ page, context }) => {

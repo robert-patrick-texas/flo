@@ -295,16 +295,6 @@ func TestALineWhoseRouterIsSilent(t *testing.T) {
 	}
 }
 
-func TestUnavailable(t *testing.T) {
-	busy := apitypes.Problem{Status: 503, Title: "The database is busy.", Next: "Try again."}
-	if got := unavailable(t.Context(), busy); got != "The database is busy. Try again." {
-		t.Errorf("busy: %q", got)
-	}
-	if got := unavailable(t.Context(), apitypes.Problem{Status: 400, Title: "Wrong."}); got != "" {
-		t.Errorf("a wrong question: %q", got)
-	}
-}
-
 // TestASiteThatWasSilent: the quarters without its router are no quarters of no traffic, and the page says what is missing.
 func TestASiteThatWasSilent(t *testing.T) {
 	w := newWorld(t, 60, 40, flogen.Fault{Kind: "silent", Router: "s03-wan-r01", From: 15 * 60, To: 30 * 60})

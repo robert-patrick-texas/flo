@@ -92,19 +92,28 @@ func (q *Querier) differing(ctx context.Context, qu *question, p *period, router
 	on := func(way string) string {
 		return "arrayFilter((x, n) -> n * " + itoa(path.Main) + " >= arrayMax(saw_" + way + ".2), saw_" + way + ".1, saw_" + way + ".2)"
 	}
-	sql := "SELECT one, two, bytes_all, " + on("there") + " AS onward, " + on("back") + " AS back FROM (" + pair + ") WHERE " + only("there", "back") + " OR " + only("back", "there") + " ORDER BY bytes_all DESC, one, two LIMIT " + itoa(maxDifferences+1)
-	sql = "SELECT one, two, bytes_all, onward, back FROM (" + sql + ") ORDER BY bytes_all DESC, one, two"
+	// little are the routers of the other way that this one passed too.
+	little := func(way, mine, other string) string {
+		return "arrayFilter(x -> has(" + other + ", x) AND NOT has(" + mine + ", x), saw_" + way + ".1)"
+	}
+	sql := "SELECT one, two, bytes_all, " + on("there") + " AS onward, " + on("back") + " AS back, " + little("there", "onward", "back") + " AS onward_little, " + little("back", "back", "onward") + " AS back_little FROM (" + pair + ") WHERE " + only("there", "back") + " OR " + only("back", "there") + " ORDER BY bytes_all DESC, one, two LIMIT " + itoa(maxDifferences+1)
+	sql = "SELECT one, two, bytes_all, onward, back, onward_little, back_little FROM (" + sql + ") ORDER BY bytes_all DESC, one, two"
 	var one, two proto.ColUInt32
 	var bytes proto.ColUInt64
-	onward, back := new(proto.ColUInt32).Array(), new(proto.ColUInt32).Array()
+	var lists [4]*proto.ColArr[uint32] // onward, back, and the little of each
+	for i := range lists {
+		lists[i] = new(proto.ColUInt32).Array()
+	}
 	out := []apitypes.PathDifference{}
-	err := q.ask(ctx, sql, a, proto.Results{{Name: "one", Data: &one}, {Name: "two", Data: &two}, {Name: "bytes_all", Data: &bytes}, {Name: "onward", Data: onward}, {Name: "back", Data: back}}, func(count int) error {
+	err := q.ask(ctx, sql, a, proto.Results{{Name: "one", Data: &one}, {Name: "two", Data: &two}, {Name: "bytes_all", Data: &bytes}, {Name: "onward", Data: lists[0]}, {Name: "back", Data: lists[1]}, {Name: "onward_little", Data: lists[2]}, {Name: "back_little", Data: lists[3]}}, func(count int) error {
 		for i := range count {
-			near, far, there, home := one.Row(i), two.Row(i), onward.Row(i), back.Row(i)
+			near, far, there, home := one.Row(i), two.Row(i), 0, 1
 			if qu.nearer(far, near) {
 				near, far, there, home = far, near, home, there
 			}
-			out = append(out, apitypes.PathDifference{Near: qu.ix.ref("site", near), Far: qu.ix.ref("site", far), Out: qu.ix.bySite(there, near, far), In: qu.ix.bySite(home, far, near), Bytes: float64(bytes.Row(i))})
+			out = append(out, apitypes.PathDifference{Near: qu.ix.ref("site", near), Far: qu.ix.ref("site", far), Bytes: float64(bytes.Row(i)),
+				Out: qu.ix.bySite(lists[there].Row(i), near, far), In: qu.ix.bySite(lists[home].Row(i), far, near),
+				OutLittle: qu.ix.bySite(lists[there+2].Row(i), near, far), InLittle: qu.ix.bySite(lists[home+2].Row(i), far, near)})
 		}
 		return nil
 	})

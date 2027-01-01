@@ -41,7 +41,7 @@ type span struct{ from, to int64 } // ms
 type piece struct {
 	t     *table
 	spans []span
-	late  bool // only the records that no table by server has yet
+	late  bool // only the records that flo-worker has not counted yet
 }
 
 // period is one stretch of time and what is read for it. from and to can grow to whole steps of a table.
@@ -90,15 +90,17 @@ type planner struct {
 // one that is still kept (contract/query.md, "Which table").
 func (q *question) plan(k *kept, from, to time.Time) *period {
 	p := &period{from: from.UnixMilli(), to: to.UnixMilli()}
+	if (q.parts != 0 || q.points) && slices.ContainsFunc(offsets(q.zone, p.from, p.to), func(o offset) bool { return o.ahead%hour != 0 }) {
+		if q.parts = hour / 4; q.ofPairs() {
+			q.family = records // a day begins inside an hour of the table
+		}
+	}
 	pl := &planner{family: q.family, kept: q.keptOf(k), p: p, zone: q.zone}
 	switch {
 	case p.from == p.to && q.onlyTables():
 		p.notes = append(p.notes, "The traffic by server of this period is not counted yet.")
 	case p.from == p.to:
 		p.notes = append(p.notes, NotYet)
-	}
-	if (q.parts != 0 || q.points) && slices.ContainsFunc(offsets(q.zone, p.from, p.to), func(o offset) bool { return o.ahead%hour != 0 }) {
-		q.parts = hour / 4
 	}
 	if q.view == apitypes.QueryViewInterface && len(q.family) > 1 {
 		pl.cuts = q.cuts(p.from, p.to)
@@ -109,7 +111,7 @@ func (q *question) plan(k *kept, from, to time.Time) *period {
 	}
 	a, b := p.from, p.to
 	last := len(q.family) - 1
-	if until := min(q.until, b); until > a && level < last {
+	if until := min(q.until, b); until > a && level < last && !q.ofPairs() { // Host pairs have the addresses
 		have := min(max(a, k.since[flow.name]), until)
 		switch {
 		case have <= a:
@@ -126,9 +128,12 @@ func (q *question) plan(k *kept, from, to time.Time) *period {
 		pl.cover(have, until, last)
 		a = until
 	}
-	if q.ofServers() {
+	switch {
+	case q.ofServers():
 		pl.servers(q, a, b, level)
-	} else {
+	case q.ofPairs():
+		pl.pairs(q, a, b)
+	default:
 		pl.cover(a, b, level)
 	}
 	if len(p.pieces) == 0 {

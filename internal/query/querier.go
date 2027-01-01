@@ -27,13 +27,14 @@ type Limits struct {
 	Cores       int // 0: half of the server
 	ExportRows  int64
 	ExportSize  int64
+	Pairs       bool // Host pairs are kept: retention.pair_days
 }
 
 // LimitsFrom reads the limits of a configuration.
 func LimitsFrom(c *config.Config) Limits {
 	return Limits{Timeout: c.Duration("query.timeout"), Memory: c.Size("query.memory"), ReadRecords: int64(c.Int("query.read_records")),
 		AtOnce: c.Int("query.at_once"), PerAccount: c.Int("query.at_once_per_account"), Cores: c.Int("query.cores"),
-		ExportRows: int64(c.Int("query.export_rows")), ExportSize: c.Size("query.export_size")}
+		ExportRows: int64(c.Int("query.export_rows")), ExportSize: c.Size("query.export_size"), Pairs: c.Int("retention.pair_days") > 0}
 }
 
 // Options say what a Querier works with. Limits and Zone are asked for each question, so a reload is in force at once.
@@ -55,6 +56,8 @@ type Querier struct {
 	busy    atomic.Int64 // statements that the database works on
 	index   atomic.Pointer[index]
 	servers atomic.Pointer[roster]
+
+	pairsFirst bool // each page reads Host pairs also where the records would do: a test holds the two against each other
 
 	turn  chan struct{} // holds one: who asks what the tables keep
 	kept  *kept
@@ -92,6 +95,13 @@ func (q *Querier) gated(ctx context.Context, v model.Viewer, timeout time.Durati
 	}
 	defer leave()
 	run, end := context.WithTimeout(ctx, cmp.Or(timeout, l.Timeout))
+	defer end()
+	return problemOf(run, work(run))
+}
+
+// Within runs all questions of a page that has many of them, and ends them together after query.timeout. Each one still waits in line by itself.
+func (q *Querier) Within(ctx context.Context, work func(context.Context) error) error {
+	run, end := context.WithTimeout(ctx, q.o.Limits().Timeout)
 	defer end()
 	return problemOf(run, work(run))
 }

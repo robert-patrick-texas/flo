@@ -155,7 +155,7 @@ func flags(f uint16) string {
 
 func (ix *index) whyMark(f *model.Flow) string {
 	m, r := f.Mark, f.InRole
-	source, gateway := ix.gatewayOf(f.SrcFacts.Site)
+	source, gateways := ix.gatewaysOf(f.SrcFacts.Site)
 	switch {
 	case m == model.Extra && f.Impossible():
 		return "Its bytes do not fit its packets: no router can have seen that. So it is in no total."
@@ -175,11 +175,15 @@ func (ix *index) whyMark(f *model.Flow) string {
 		return "It arrived on an interface that faces a cloud network."
 	case m == model.Counted:
 		return "It arrived on an interface that faces hosts."
-	case (r == model.RoleHosts || r == model.RoleCloud) && gateway != nil:
-		return counting.OnlyFrom(source.Code, gateway.Code)
-	case r == model.RoleHosts || r == model.RoleCloud || r == model.RoleFirewall && f.SrcFacts.Scope.Outside():
-		return "Its next hop is another router of this site, and that one counts it."
-	case r == model.RoleFirewall && gateway != nil && gateway.ID == ix.siteOfRouter(f.Router):
+	case counting.Meets(r) && len(gateways) > 0:
+		return counting.OnlyFrom(source.Code, gateways...)
+	case counting.Meets(r) && !counting.Takes(ix.interfaceAt(f.Router, f.InIf, f.Sent()), f.SrcFacts.Site):
+		return "Only what comes from some sites enters at this interface, and this source is at none of them. It has counted where it entered, or no router saw it enter."
+	case counting.Meets(r) || r == model.RoleFirewall && f.SrcFacts.Scope.Outside():
+		return "Its next hop is another router that counts it."
+	case r == model.RoleFirewall && source != nil && counting.TurnsBack(source.Gateways, ix.siteOfRouter(f.Router), f.DstFacts):
+		return "It goes to a public address that the firewall of another gateway translates. That firewall turns it back, and there it counts."
+	case r == model.RoleFirewall && source != nil && slices.Contains(source.Gateways, ix.siteOfRouter(f.Router)):
 		return "It arrived from the firewall that " + source.Code + " lies behind, and nobody had said so yet. To count it, count the stored flows of " + source.Code + " again."
 	case r == model.RoleFirewall:
 		return "It arrived from the firewall, but its source is inside the enterprise and does not lie behind this firewall. What a firewall turns back has counted where it entered."
@@ -209,12 +213,17 @@ func (ix *index) whyExtra(f *model.Flow) string {
 	return "This interface was measured at the other end of the router when it came. To count it, count the stored flows of the interface again."
 }
 
-// gatewayOf gives a site and the one whose firewall it lies behind. nil: none.
-func (ix *index) gatewayOf(id uint32) (site, gateway *model.Site) {
-	if site = ix.sites[id]; site == nil || site.Behind == 0 {
-		return site, nil
+// gatewaysOf gives a site and the codes of those whose firewalls it lies behind.
+func (ix *index) gatewaysOf(id uint32) (site *model.Site, codes []string) {
+	if site = ix.sites[id]; site == nil {
+		return nil, nil
 	}
-	return site, ix.sites[site.Behind]
+	for _, at := range site.Gateways {
+		if gateway := ix.sites[at]; gateway != nil {
+			codes = append(codes, gateway.Code)
+		}
+	}
+	return site, codes
 }
 
 // whyCategory says which evidence the rule used: of a list of values, the one that this record has.

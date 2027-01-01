@@ -231,7 +231,7 @@ func TestCollectorsWithoutRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c, err := q.counts(q.arrived(t.Context()), r); err != nil || !slices.Equal(c.collectors, []uint32{1, 2}) || !slices.Equal(c.taken, []uint64{1, 0}) {
+	if c, err := q.countsOf(q.arrived(t.Context()), serverRows, r.mark()); err != nil || !slices.Equal(c.collectors, []uint32{1, 2}) || !slices.Equal(c.taken, []uint64{1, 0}) {
 		t.Errorf("counted up to %+v (%v)", c, err)
 	}
 }

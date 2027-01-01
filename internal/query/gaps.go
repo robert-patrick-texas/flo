@@ -219,7 +219,7 @@ func (q *Querier) timeouts(ctx context.Context, routers []uint32) (map[uint32]ti
 	var id proto.ColUInt32
 	var active, inactive proto.ColInt64
 	var repeats proto.ColUInt8
-	return out, q.ask(ctx, "SELECT router, toInt64(max(JSONExtractInt(state, 'active_ms'))) AS active, toInt64(max(JSONExtractInt(state, 'idle_ms'))) AS inactive, max(JSONExtractBool(state, 'repeats')) AS repeats FROM router_state FINAL WHERE router IN "+a.ids(routers)+" GROUP BY router ORDER BY router",
+	return out, q.ask(ctx, "SELECT router, toInt64(max(JSONExtractInt(state, 'active_ms'))) AS active, toInt64(max(JSONExtractInt(state, 'idle_ms'))) AS inactive, max(JSONExtractBool(state, 'repeats')) AS repeats FROM "+RouterStates+" WHERE live AND router IN "+a.ids(routers)+" GROUP BY router ORDER BY router",
 		a, proto.Results{{Name: "router", Data: &id}, {Name: "active", Data: &active}, {Name: "inactive", Data: &inactive}, {Name: "repeats", Data: &repeats}}, func(n int) error {
 			for i := range n {
 				out[id.Row(i)] = timeouts{active.Row(i), inactive.Row(i), repeats.Row(i) == 1}
@@ -332,3 +332,8 @@ func (qu *question) between(from, to int64) string {
 	}
 	return "from " + a.Format("January 2, 15:04") + " to " + z.Format(end)
 }
+
+// RouterStates are the rows of router_state. live: the router still sends from that source. One that is set up anew can send from another source ID or
+// to another collector, and nothing deletes the old row. A router that is silent as a whole keeps what flo knows of it.
+const RouterStates = `(SELECT router, state, last + 3600 >= max(last) OVER (PARTITION BY router) AS live
+	FROM (SELECT router, state, parseDateTimeBestEffortOrZero(JSONExtractString(state, 'last'), 'UTC') AS last FROM router_state FINAL))`

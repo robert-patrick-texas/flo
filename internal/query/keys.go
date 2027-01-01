@@ -28,7 +28,7 @@ func (b *builder) key(c column) (sql, kind string) {
 	case "far":
 		near, far = far, near
 	}
-	if c.field == "host" && b.t != flow {
+	if c.field == "host" && !b.t.hosts() {
 		return "host", kind
 	}
 	return "if(c_o, " + b.endKey(c.field, near) + ", " + b.endKey(c.field, far) + ")", kind

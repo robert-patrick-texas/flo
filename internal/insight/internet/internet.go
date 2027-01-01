@@ -4,8 +4,6 @@
 package internet
 
 import (
-	"context"
-	"errors"
 	"slices"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
@@ -52,14 +50,4 @@ func noRouters(terms []model.Term) error {
 // with gives the terms and some more, without a change to the first ones.
 func with(terms []model.Term, more ...model.Term) []model.Term {
 	return append(append([]model.Term{}, terms...), more...)
-}
-
-// unavailable says why an answer is missing, and what to do, where the rest of the page can stand without it: too many records, or a
-// busy database. "": it cannot.
-func unavailable(ctx context.Context, err error) string {
-	p, ok := errors.AsType[apitypes.Problem](err)
-	if !ok || ctx.Err() != nil || p.Status != 422 && p.Status != 503 && p.Status != 429 {
-		return ""
-	}
-	return p.Title + " " + p.Next
 }

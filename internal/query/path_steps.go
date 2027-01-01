@@ -20,45 +20,55 @@ func (q *Querier) doubts(a *args, routers, blind []uint32, p *period, c cells) s
 	these, count := " AND router IN "+a.ids(routers), "toUInt32("+a.number(c.count(p.to))+")"
 	now := model.Settled(q.o.Clock.Now()).UnixMilli()
 	silent := "SELECT router, toInt64(toUnixTimestamp(time)) AS t FROM router_1m FINAL WHERE " + p.minutes(a) + these + " GROUP BY router, time HAVING NOT max(reporting)"
-	late := "SELECT router, toInt64(max(JSONExtractInt(state, 'active_ms'))) AS ms, greatest(intDiv(" + a.number(now) + " - ms, 1000), " + a.number(p.from/1000) + ") AS t FROM router_state FINAL WHERE true" + these +
+	late := "SELECT router, toInt64(max(JSONExtractInt(state, 'active_ms'))) AS ms, greatest(intDiv(" + a.number(now) + " - ms, 1000), " + a.number(p.from/1000) + ") AS t FROM " + RouterStates + " WHERE live" + these +
 		" GROUP BY router HAVING ms > " + a.number(onTime) + " AND t < " + a.number(p.to/1000)
 	return "SELECT DISTINCT router, c FROM (SELECT router, " + c.number(a, "t") + " AS c FROM (" + silent + ")" +
 		" UNION ALL SELECT router, arrayJoin(range(" + c.number(a, "t") + ", " + count + ")) AS c FROM (" + late + ")" +
 		" UNION ALL SELECT arrayJoin(" + a.ids(blind) + ") AS router, arrayJoin(range(" + count + ")) AS c)"
 }
 
-// walk reads what each router saw in each step of time, and what it may have seen without a word.
-func (t *trail) walk(ctx context.Context, routers, blind []uint32) error {
-	if t.p.from >= t.p.to {
-		return nil
+// part cuts the period into steps of time.
+func (t *trail) part() {
+	if t.whole = t.p.filled(); t.p.from >= t.p.to {
+		return
 	}
-	p := t.p.filled()
-	t.cells = cut(p, 0, 0, maxSteps, t.qu.zone)
-	if len(t.ways[model.In].Hops)+len(t.ways[model.Out].Hops) == 0 {
-		return nil
+	t.cells = cut(t.whole, 0, 0, maxSteps, t.qu.zone)
+	for d := range t.steps {
+		for range t.cells.count(t.whole.to) {
+			t.steps[d] = append(t.steps[d], path.Step{Seen: map[uint32]path.Seen{}})
+		}
 	}
-	silent := make([][]uint32, t.cells.count(p.to))
+}
+
+// doubt reads how complete the answer is, and in which steps of time a router may have seen more than it said.
+func (t *trail) doubt(ctx context.Context) error {
+	routers, blind, err := t.cover(ctx)
+	if err != nil || t.cells.step == 0 || len(t.ways[model.In].Hops)+len(t.ways[model.Out].Hops) == 0 {
+		return err
+	}
 	a := &args{}
-	var way proto.ColUInt8
 	var cell, router proto.ColUInt32
-	err := t.q.ask(ctx, t.q.doubts(a, routers, blind, p, t.cells), a, proto.Results{{Name: "router", Data: &router}, {Name: "c", Data: &cell}}, func(count int) error {
+	return t.q.ask(ctx, t.q.doubts(a, routers, blind, t.whole, t.cells), a, proto.Results{{Name: "router", Data: &router}, {Name: "c", Data: &cell}}, func(count int) error {
 		for i := range count {
-			if at := int(cell.Row(i)); at < len(silent) {
-				silent[at] = append(silent[at], router.Row(i))
+			for _, list := range t.steps {
+				if at := int(cell.Row(i)); at < len(list) {
+					list[at].Silent = append(list[at].Silent, router.Row(i))
+				}
 			}
 		}
 		return nil
 	})
-	if err != nil {
-		return err
+}
+
+// walk reads what each router saw in each step of time.
+func (t *trail) walk(ctx context.Context) error {
+	if t.cells.step == 0 {
+		return nil
 	}
-	for d := range t.steps {
-		for _, ids := range silent {
-			t.steps[d] = append(t.steps[d], path.Step{Seen: map[uint32]path.Seen{}, Silent: ids})
-		}
-	}
-	a = &args{}
-	from := t.qu.passed(a, p, shape{cells: t.cells, more: []string{"greatest(from_ms, c_lo) AS s", "least(to_ms, c_hi) AS e", "cityHash64(src_addr, dst_addr, src_port, dst_port, protocol) AS talk"}}, t.place)
+	a := &args{}
+	var way proto.ColUInt8
+	var cell, router proto.ColUInt32
+	from := t.qu.passed(a, t.whole, shape{cells: t.cells, more: []string{"greatest(from_ms, c_lo) AS s", "least(to_ms, c_hi) AS e", "cityHash64(src_addr, dst_addr, src_port, dst_port, protocol) AS talk"}}, t.place)
 	var bytes proto.ColUInt64
 	var first, last proto.ColInt64
 	talks := new(proto.ColUInt64).Array()

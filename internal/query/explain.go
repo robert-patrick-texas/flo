@@ -82,6 +82,18 @@ func (q *Querier) sources(ctx context.Context, a netip.Addr, role model.AccountR
 	if out.NameGiven, err = q.o.Directory.NameGiven(ctx, a); err != nil {
 		return err
 	}
+	if out.Name != "" {
+		found, err := q.hostsNamed(ctx, out.Name)
+		if err != nil {
+			return err
+		}
+		names, _ := q.names(ctx, found, nil)
+		for _, x := range found { // a longer name begins with this one too
+			if x != a && names[x] == out.Name {
+				out.Also = append(out.Also, x.String())
+			}
+		}
+	}
 	rows, err := q.o.Directory.Covering(ctx, a)
 	if err != nil {
 		return err
@@ -137,15 +149,24 @@ var countsWords = map[model.Role]string{
 // aboutFirewall names the sites behind the firewall that an interface leads to. On hosts at such a site it says what does not count there.
 func (ix *index) aboutFirewall(x *model.Interface) string {
 	at := ix.siteOfRouter(x.Router)
-	if site, gateway := ix.gatewayOf(at); gateway != nil && (x.Role == model.RoleHosts || x.Role == model.RoleCloud) {
-		return " " + counting.OnlyFrom(site.Code, gateway.Code)
+	if len(x.Only) > 0 && counting.Meets(x.Role) {
+		var codes []string
+		for _, id := range x.Only {
+			if s := ix.sites[id]; s != nil {
+				codes = append(codes, s.Code)
+			}
+		}
+		return " Only what comes from " + format.Some(codes, few) + " enters here. The rest is kept."
+	}
+	if site, gateways := ix.gatewaysOf(at); len(gateways) > 0 && counting.Meets(x.Role) {
+		return " " + counting.OnlyFrom(site.Code, gateways...)
 	}
 	if x.Role != model.RoleFirewall {
 		return ""
 	}
 	var codes []string
 	for i := range ix.s.Sites {
-		if s := &ix.s.Sites[i]; s.Behind == at && !s.Deleted {
+		if s := &ix.s.Sites[i]; slices.Contains(s.Gateways, at) && !s.Deleted {
 			codes = append(codes, s.Code)
 		}
 	}

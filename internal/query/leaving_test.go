@@ -122,7 +122,9 @@ func TestARouterMeasuredOnItsLANs(t *testing.T) {
 // muteLAN says what the collector learned of the router of S05: from a time on, nothing leaves by its LAN.
 func muteLAN(t *testing.T, p *chpool.Pool, router uint32, since time.Time) {
 	t.Helper()
-	load(t, p, "router_state", "router UInt32, domain UInt32, collector UInt16, time UInt32, state String", []string{row(router, 0, 1, now.Unix(), fmt.Sprintf(`{"not_leaving":[%d],"not_leaving_since":%d}`, s05LAN, since.Unix()))})
+	load(t, p, "router_state", "router UInt32, domain UInt32, collector UInt16, time UInt32, state String", []string{
+		row(router, 0, 1, now.Unix(), fmt.Sprintf(`{"not_leaving":[%d],"not_leaving_since":%d,"last":%q}`, s05LAN, since.Unix(), now.UTC().Format(time.RFC3339))),
+		row(router, 7, 1, now.Unix(), fmt.Sprintf(`{"not_leaving":[%d],"not_leaving_since":1,"last":%q}`, s05Tunnel, now.Add(-6*time.Hour).UTC().Format(time.RFC3339)))}) // a source that it left
 }
 
 // onlyArrivals gives three hours in which the router of S05 made no record of leaving traffic from minute 20 to 40, and from 80 to 100 not all.

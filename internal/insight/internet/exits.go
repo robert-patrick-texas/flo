@@ -171,7 +171,7 @@ func (x *exits) readThrough(ctx context.Context) error {
 	in.Direction = apitypes.QueryDirectionIn
 	a, err := x.p.Questions.AllRows(ctx, x.v, in)
 	if err != nil {
-		if x.unsure = unavailable(ctx, err); x.unsure != "" {
+		if x.unsure = query.Unavailable(ctx, err); x.unsure != "" {
 			return nil
 		}
 		return err

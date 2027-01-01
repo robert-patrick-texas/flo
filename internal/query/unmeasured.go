@@ -85,7 +85,7 @@ func (q *Querier) mute(ctx context.Context, qu *question, r covRows, p *period) 
 	a := &args{}
 	var id proto.ColUInt32
 	ports := new(proto.ColUInt32).Array()
-	err = q.ask(ctx, "SELECT router, arrayDistinct(arrayFlatten(groupArray(JSONExtract(state, 'not_leaving', 'Array(UInt32)')))) AS ports FROM router_state FINAL WHERE router IN "+a.ids(routers)+" AND JSONExtractInt(state, 'not_leaving_since') BETWEEN 1 AND "+a.number(p.to/1000)+
+	err = q.ask(ctx, "SELECT router, arrayDistinct(arrayFlatten(groupArray(JSONExtract(state, 'not_leaving', 'Array(UInt32)')))) AS ports FROM "+RouterStates+" WHERE live AND router IN "+a.ids(routers)+" AND JSONExtractInt(state, 'not_leaving_since') BETWEEN 1 AND "+a.number(p.to/1000)+
 		" GROUP BY router ORDER BY router LIMIT "+itoa(few), a, proto.Results{{Name: "router", Data: &id}, {Name: "ports", Data: ports}}, func(n int) error {
 		for i := range n {
 			var names []string

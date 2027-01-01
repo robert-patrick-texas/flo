@@ -15,7 +15,7 @@ const vpnEast, rangeVPN = 210, 1020
 // withVPN adds VPN-EAST, whose people come in through the firewall of DC1. It has no router.
 func withVPN() *model.Settings {
 	s := settings()
-	s.Sites = append(s.Sites, model.Site{ID: vpnEast, Code: "VPN-EAST", Name: "Example VPN", Region: east, Kind: model.FieldSite, Behind: dc1})
+	s.Sites = append(s.Sites, model.Site{ID: vpnEast, Code: "VPN-EAST", Name: "Example VPN", Region: east, Kind: model.FieldSite, Gateways: []uint32{dc1}})
 	s.Ranges = append(s.Ranges, model.Range{Number: rangeVPN, Prefix: prefix("198.18.77.0/24"), Parent: model.RangeUnassigned, Since: begin.AddDate(-1, 0, 0), Site: vpnEast, Scope: model.ScopePrivate, Class: model.ClassInternal})
 	return s
 }
@@ -96,7 +96,7 @@ func TestWhyAFirewallRecordCounts(t *testing.T) {
 // not count there.
 func TestWhoLiesBehind(t *testing.T) {
 	s := withVPN()
-	s.Sites = append(s.Sites, model.Site{ID: vpnEast + 1, Code: "DMZ-OLD (deleted)", Kind: model.DataCenter, Behind: dc1, Deleted: true})
+	s.Sites = append(s.Sites, model.Site{ID: vpnEast + 1, Code: "DMZ-OLD (deleted)", Kind: model.DataCenter, Gateways: []uint32{dc1}, Deleted: true})
 	ix := newIndex(s)
 	at := func(router uint32, role model.Role) string {
 		return ix.aboutFirewall(&model.Interface{Router: router, Role: role})

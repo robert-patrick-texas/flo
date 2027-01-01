@@ -20,12 +20,18 @@ type shape struct {
 // selects gives one SELECT for each stretch of a period: k0, k1 ... are the columns of group_by, d the direction, c the
 // cell, w the period, and b, p, f the bytes, packets and flows. h is the host at the far end.
 func (q *question) selects(a *args, p *period, s shape) []string {
+	if at := gatewayAt(s.keys); at >= 0 && !q.exits {
+		return []string{q.byGateway(a, p, s, at)}
+	}
 	var out []string
 	for _, x := range p.pieces {
-		b := &builder{q: q, a: a, t: x.t, p: p, late: x.late, once: q.both && !q.hosts}
+		b := &builder{q: q, a: a, t: x.t, p: p, late: x.late, once: q.once || q.both && !q.hosts}
 		switch {
 		case x.t.ofServers():
 			out = append(out, b.byServer(x.spans, s)...)
+			continue
+		case x.t.ofPairs():
+			out = append(out, b.byPair(x.spans, s)...)
 			continue
 		case x.t != flow:
 			out = append(out, b.summary(x.spans, s, ""))
@@ -69,7 +75,7 @@ func (b *builder) frame(with []string, columns, where string) string {
 	conds := append([]string{where, keep}, b.conditions()...)
 	if b.q.dir != 0 && (len(b.q.sizes) == 0 || b.once) { // a size tests both directions of a conversation: having
 		conds = append(conds, "c_d = "+itoa(b.q.dir))
-		if b.t == flow && b.q.view == apitypes.QueryViewCounted && !b.q.pairs && !b.q.centers {
+		if b.t.hosts() && b.q.view == apitypes.QueryViewCounted && !b.q.pairs && !b.q.centers {
 			conds = append(conds, b.nearIs(map[model.Direction]string{model.In: "dst", model.Out: "src"}[b.q.dir]))
 		}
 	}
@@ -129,21 +135,15 @@ func (b *builder) from() string {
 	if b.t == flow && b.q.view == apitypes.QueryViewInterface && !b.once {
 		return "flow ARRAY JOIN [in_if, out_if] AS c_if, [1, 2] AS c_side"
 	}
+	if b.t.ofPairs() {
+		return pairsHere
+	}
 	return b.t.name
 }
 
 // summary reads whole steps. also is one more condition, or "".
 func (b *builder) summary(spans []span, s shape, also string) string {
-	low, high := spans[0].from, spans[0].to
-	var any []string
-	for _, x := range spans {
-		low, high = min(low, x.from), max(high, x.to)
-		any = append(any, "(time >= "+b.a.seconds(x.from/1000)+" AND time < "+b.a.seconds(x.to/1000)+")")
-	}
-	where := []string{"time >= " + b.a.seconds(low/1000) + " AND time < " + b.a.seconds(high/1000), also}
-	if len(any) > 1 {
-		where = append(where, or(any...))
-	}
+	where := []string{b.steps(spans), also}
 	switch b.t {
 	case outside[0], outside[1]:
 		mark := model.Counted
@@ -159,6 +159,21 @@ func (b *builder) summary(spans []span, s shape, also string) string {
 		with = append(with, "arrayJoin([0, 1]) AS c_none")
 	}
 	return b.frame(with, b.columns(s, b.added("bytes"), b.added("packets"), b.added("flows")), and(where...))
+}
+
+// steps is the condition that a row of a summary is in one of some stretches of time.
+func (b *builder) steps(spans []span) string {
+	low, high := spans[0].from, spans[0].to
+	var any []string
+	for _, x := range spans {
+		low, high = min(low, x.from), max(high, x.to)
+		any = append(any, "(time >= "+b.a.seconds(x.from/1000)+" AND time < "+b.a.seconds(x.to/1000)+")")
+	}
+	where := "time >= " + b.a.seconds(low/1000) + " AND time < " + b.a.seconds(high/1000)
+	if len(any) > 1 {
+		where += " AND " + or(any...)
+	}
+	return where
 }
 
 // seconds is a stretch of the column time. inner: every record that begins in it lies whole in the period.
@@ -218,9 +233,7 @@ func (b *builder) records(x span, at seconds, s shape) string {
 	if b.q.joined {
 		where = append(where, b.best())
 	}
-	if !b.q.whole {
-		where = append(where, b.onlyHosts())
-	}
+	where = append(where, b.rows())
 	step, origin := s.cells.step, int64(0)
 	if b.q.parts > 0 && (step == 0 || step > b.q.parts) {
 		step = b.q.parts
@@ -239,6 +252,14 @@ func (b *builder) records(x span, at seconds, s shape) string {
 	}
 	with = append(append(with, "intDiv(c_lo, 1000) AS c_t"), side...)
 	return b.frame(with, b.columns(s, bytes, packets, flows), and(where...))
+}
+
+// rows is the condition that a flow is in a row, where the read is not for the total too.
+func (b *builder) rows() string {
+	if b.q.whole {
+		return ""
+	}
+	return b.onlyHosts()
 }
 
 // onlyHosts is the condition that the near end is a host, where each row is one. "": there is none.
@@ -279,6 +300,8 @@ func (b *builder) marks() string {
 	switch {
 	case b.q.every:
 		return ""
+	case b.q.exits:
+		return "mark IN (1, 2) AND (mark = 1 OR " + b.leftByFirewall() + ")"
 	case b.q.view == apitypes.QueryViewInterface:
 		return "mark != 4"
 	case b.q.view == apitypes.QueryViewOutside:

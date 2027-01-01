@@ -101,6 +101,16 @@ func lost(err error) bool {
 	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, ch.ErrClosed) || errors.As(err, &op) && op.Op != "dial"
 }
 
+// Unavailable says why an answer is missing, and what to do, where the rest of a page can stand without it: too many records, or a busy
+// database. "": it cannot.
+func Unavailable(ctx context.Context, err error) string {
+	p, ok := errors.AsType[apitypes.Problem](err)
+	if !ok || ctx.Err() != nil || p.Status != http.StatusUnprocessableEntity && p.Status != http.StatusServiceUnavailable && p.Status != http.StatusTooManyRequests {
+		return ""
+	}
+	return p.Title + " " + p.Next
+}
+
 // problemOf turns an error of the database into words. An error that is a Problem stays, and one that the caller made
 // by leaving stays too.
 func problemOf(ctx context.Context, err error) error {

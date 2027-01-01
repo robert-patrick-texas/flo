@@ -27,6 +27,13 @@ func (ix *index) name(field string, id uint32) (name, detail string) {
 			return s.Code, s.Name
 		}
 		return fixed(id, map[uint32]string{model.SiteOutside: "Outside", model.SiteUnknown: "Not known", model.SiteNone: "Multicast or local"}, "Site"), ""
+	case "gateway":
+		if s := ix.sites[id]; s != nil && s.Kind == model.FieldSite {
+			return s.Code, "Its own line"
+		} else if s != nil {
+			return s.Code, s.Name
+		}
+		return fixed(id, map[uint32]string{0: "Not seen"}, "Site"), ""
 	case "region":
 		if r := ix.regions[id]; r != nil {
 			return r.Name, ""

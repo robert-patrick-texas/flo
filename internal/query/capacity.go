@@ -23,6 +23,7 @@ type CapacityStep struct {
 	From      int64   // seconds since 1970
 	Seconds   float64 // how much of the step is known. It is never 0
 	Bytes     float64
+	Packets   float64 // of the flows alone: nobody reads how many a counter has
 }
 
 // CapacitySeen says how well a router told about its traffic: the part of the period, and how many records it sent and lost.
@@ -33,6 +34,9 @@ const CapacityMinutes = 5 * time.Minute
 
 // Zone is the time zone of flo.
 func (q *Querier) Zone() *time.Location { return q.o.Zone() }
+
+// Now is the time of flo.
+func (q *Querier) Now() time.Time { return q.o.Clock.Now() }
 
 // CapacityPeriod turns a time range into whole steps. It never ends after the newest full step, and nothing is left of a period of which
 // no step is over.
@@ -153,7 +157,7 @@ func (q *Querier) CapacityCounters(ctx context.Context, v model.Viewer, interfac
 			for i := range rows {
 				for side, d := range []model.Direction{model.In, model.Out} {
 					if s := seconds[side].Row(i); s > 0 {
-						each(CapacityStep{id.Row(i), d, at.Row(i), s, bytes[side].Row(i)})
+						each(CapacityStep{Interface: id.Row(i), Direction: d, From: at.Row(i), Seconds: s, Bytes: bytes[side].Row(i)})
 					}
 				}
 			}
@@ -201,8 +205,8 @@ type filler struct {
 	ix         *index
 	each       func(CapacityStep)
 
-	id    uint32
-	bytes [3][]float64 // by direction, for the interface id
+	id             uint32
+	bytes, packets [3][]float64 // by direction, for the interface id
 }
 
 // next hands over the interface before, and begins another one. 0: there is no other.
@@ -215,7 +219,7 @@ func (f *filler) next(id uint32) {
 			}
 			for i, s := range known[d] {
 				if s > 0 {
-					f.each(CapacityStep{f.id, d, f.from + int64(i)*f.step, float64(s), f.bytes[d][i]})
+					f.each(CapacityStep{f.id, d, f.from + int64(i)*f.step, float64(s), f.bytes[d][i], f.packets[d][i]})
 				}
 			}
 		}
@@ -223,9 +227,10 @@ func (f *filler) next(id uint32) {
 	f.id = id
 	for d := range f.bytes {
 		if f.bytes[d] == nil {
-			f.bytes[d] = make([]float64, f.cells)
+			f.bytes[d], f.packets[d] = make([]float64, f.cells), make([]float64, f.cells)
 		}
 		clear(f.bytes[d])
+		clear(f.packets[d])
 	}
 }
 
@@ -300,24 +305,25 @@ func (q *Querier) longerSteps(ctx context.Context, to time.Time, f *filler) erro
 // carried reads the summary, and gives each interface to f, also those without any flow.
 func (q *Querier) carried(ctx context.Context, b *builder, to time.Time, f *filler) error {
 	cell := b.a.number(f.step)
-	sql := "SELECT " + b.line() + " AS id, direction AS d, intDiv(toInt64(toUnixTimestamp(time)), " + cell + ") * " + cell + " AS t, toFloat64(sum(bytes)) AS b FROM " + b.t.name +
+	sql := "SELECT " + b.line() + " AS id, direction AS d, intDiv(toInt64(toUnixTimestamp(time)), " + cell + ") * " + cell + " AS t, toFloat64(sum(bytes)) AS b, toFloat64(sum(packets)) AS p FROM " + b.t.name +
 		" WHERE time >= " + b.a.seconds(f.from) + " AND time < " + b.a.seconds(to.Unix()) + " AND " + b.chosen() + " GROUP BY id, d, t ORDER BY id"
 	var id proto.ColUInt32
 	var direction proto.ColUInt8
 	var at proto.ColInt64
-	var bytes proto.ColFloat64
+	var bytes, packets proto.ColFloat64
 	idle := map[uint32]bool{}
 	for x := range b.q.chosen.interfaces {
 		idle[x] = true
 	}
 	f.next(0)
-	err := q.ask(ctx, sql, b.a, proto.Results{{Name: "id", Data: &id}, {Name: "d", Data: &direction}, {Name: "t", Data: &at}, {Name: "b", Data: &bytes}}, func(rows int) error {
+	err := q.ask(ctx, sql, b.a, proto.Results{{Name: "id", Data: &id}, {Name: "d", Data: &direction}, {Name: "t", Data: &at}, {Name: "b", Data: &bytes}, {Name: "p", Data: &packets}}, func(rows int) error {
 		for i := range rows {
 			if id.Row(i) != f.id {
 				f.next(id.Row(i))
 				delete(idle, f.id)
 			}
-			f.bytes[direction.Row(i)][(at.Row(i)-f.from)/f.step] = bytes.Row(i)
+			d, cell := direction.Row(i), (at.Row(i)-f.from)/f.step
+			f.bytes[d][cell], f.packets[d][cell] = bytes.Row(i), packets.Row(i)
 		}
 		return nil
 	})

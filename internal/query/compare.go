@@ -41,6 +41,17 @@ func (j *job) times(from, to time.Time) ([]stretch, error) {
 	return append(times, stretch{a.Truncate(step), j.settled(a, b).Truncate(step)}), err
 }
 
+// oldest is from when on a question needs Host pairs, in ms: see steady. Who met whom is faster by the table for any period.
+func (j *job) oldest(from, to time.Time) int64 {
+	if j.qu.hosts {
+		return anyTime
+	}
+	if a, _, err := j.q.other(j.in.Compare, from, to); err == nil {
+		from = model.Earlier(from, a)
+	}
+	return from.UnixMilli()
+}
+
 type stretch struct{ from, to time.Time }
 
 // inner is the longest stretch of whole steps in it.

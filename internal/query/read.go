@@ -9,6 +9,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/tally"
 )
 
 // Args collects the parameters of a SELECT for Read. Each method gives what to write in the SQL.
@@ -45,6 +46,14 @@ func Small[T any](ctx context.Context, q *Querier, sql string, a *Args) ([]T, er
 	ctx, stop := context.WithTimeout(ctx, newestTime)
 	defer stop()
 	out, err := rowsBy[T](ctx, q, sql, &a.a)
+	return out, problemOf(ctx, err)
+}
+
+// Counted says how far flo-worker counted Host pairs, or the tunnels. It goes past the memory of answers, and needs no place in the line.
+func (q *Querier) Counted(ctx context.Context, what tally.What) (map[uint16]tally.State, error) {
+	ctx, stop := context.WithTimeout(ctx, newestTime)
+	defer stop()
+	out, err := tally.Read(ctx, q.do, what)
 	return out, problemOf(ctx, err)
 }
 

@@ -36,7 +36,9 @@ func quietly(t *testing.T, p *chpool.Pool, silent func(router uint32, m time.Tim
 
 func timeout(t *testing.T, p *chpool.Pool, router uint32, long time.Duration) {
 	t.Helper()
-	load(t, p, "router_state", "router UInt32, domain UInt32, collector UInt16, time UInt32, state String", []string{row(router, 0, 1, now.Unix(), fmt.Sprintf(`{"active_ms":%d}`, long.Milliseconds()))})
+	load(t, p, "router_state", "router UInt32, domain UInt32, collector UInt16, time UInt32, state String", []string{
+		row(router, 0, 1, now.Unix(), fmt.Sprintf(`{"active_ms":%d,"last":%q}`, long.Milliseconds(), now.UTC().Format(time.RFC3339))),
+		row(router, 7, 1, now.Unix(), fmt.Sprintf(`{"active_ms":7200000,"last":%q}`, now.Add(-6*time.Hour).UTC().Format(time.RFC3339)))}) // a source that it left
 }
 
 // compared asks for the path between S01 and DC1, and for the pairs of sites that differ. It gives differ in words, and the pairs.

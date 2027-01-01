@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** The graph of the opened hosts, and the list of all hosts in it. Everything that the picture can do, the list can do too. */
+	/** The graph of the opened hosts, the list of all hosts in it, and below them since when they talk. Everything that the picture can do, the list can do too. */
 	import type { Snippet } from 'svelte';
 	import { api, type Schema } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
@@ -12,6 +12,8 @@
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { notices } from '#lib/state/notices.svelte.ts';
 	import OneWay from './OneWay.svelte';
+	import PairHours from './PairHours.svelte';
+	import PairsPanel from './PairsPanel.svelte';
 	import DataTable, { type Col } from '#lib/table/DataTable.svelte';
 	import type { Numbers } from '#lib/table/numbers.ts';
 
@@ -174,6 +176,8 @@
 			/>
 		{/snippet}
 	</Panel>
+	{#if focus.picked('far.host').length > 0}<PairHours />{/if}
+	<PairsPanel />
 </div>
 
 <style>

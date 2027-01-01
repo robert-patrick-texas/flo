@@ -50,8 +50,12 @@ type arrival struct {
 func (q *Querier) NewDestinations(ctx context.Context, v model.Viewer, in apitypes.Focus) (*apitypes.NewContacts, error) {
 	out := &apitypes.NewContacts{Items: []apitypes.NewContact{}}
 	var err error
-	out.Info, err = q.look(ctx, v, in, sighting{by: []string{"far.range"}, back: farthback, dir: directionOf(string(in.Direction))}, func(ctx context.Context, s *sight) error {
+	out.Info, err = q.look(ctx, v, in, sighting{by: []string{"far.range"}, met: true, dir: directionOf(string(in.Direction))}, func(ctx context.Context, s *sight) error {
+		out.Items = []apitypes.NewContact{} // it can be a second try
 		start := max(s.since, s.p.from-farthback.Milliseconds())
+		if s.qu.ofPairs() {
+			start = max(s.since, min(start, s.kept.since[hostPairs[0].name])) // all days that Host pairs have, and no older ones of the records alone
+		}
 		out.ComparedFrom = time.UnixMilli(s.p.from).UTC()
 		if start >= s.p.from {
 			s.note("flo has no older records to compare with. Choose a period that begins later.")
@@ -102,18 +106,19 @@ func (s *sight) arrivals(ctx context.Context, start int64) ([]arrival, int64, er
 }
 
 func (s *sight) newSQL(a *args, start int64) string {
+	before := s.qu.fit(s.kept, period{from: start, to: s.p.from})
 	b := s.builder(a, s.qu, s.p.from, s.p.to)
 	known := b.col("range", "dst")
 	if p := s.qu.ix.visible(); len(p.from) > 0 { // for everybody: else the answer would tell a reader which range is watched
 		known = "transform(" + known + ", " + a.ids(p.from) + ", " + a.ids(p.to) + ")"
 	}
-	list := b.lead("c_known", s.qu.ix.rangeOf("provider"))
-	with := append(b.span(), known+" AS c_known", list+" AS c_list",
-		"multiIf(c_list != 0, "+itoa(netProvider)+", c_known >= "+itoa(model.FirstNumber)+", "+itoa(netRange)+", dst_as != 0, "+itoa(netAS)+", "+itoa(netPrefix)+") AS c_kind")
+	kind := []string{known + " AS c_known", b.lead("c_known", s.qu.ix.rangeOf("provider")) + " AS c_list",
+		"multiIf(c_list != 0, " + itoa(netProvider) + ", c_known >= " + itoa(model.FirstNumber) + ", " + itoa(netRange) + ", dst_as != 0, " + itoa(netAS) + ", " + itoa(netPrefix) + ") AS c_kind"}
+	with := append(b.span(), kind...)
 	columns := append([]string{"src_addr AS x", "dst_addr AS y", "c_kind AS k", "multiIf(k = " + itoa(netProvider) + ", c_list, k = " + itoa(netRange) + ", c_known, k = " + itoa(netAS) + ", dst_as, 0) AS n",
 		"if(k = " + itoa(netPrefix) + ", tupleElement(IPv6CIDRToRange(dst_addr, toUInt8(if(ip_version = 4, 120, 48))), 1), toIPv6('::')) AS base", "ip_version AS ver", "from_ms AS s", "if(" + began + ", " + part("bytes") + ", 0) AS b", began + " AS own", "category AS c"},
 		slices.Concat(b.facts("1", source), b.facts("2", destination))...)
-	rest := and(b.marks(), "initiator != 2", "src_scope BETWEEN 1 AND 3", "dst_scope != "+itoa(uint8(model.ScopeNone)), b.mine())
+	rest := and("initiator != 2", "src_scope BETWEEN 1 AND 3", "dst_scope != "+itoa(uint8(model.ScopeNone)), b.mine())
 	// Of the time before the period, flo needs only which networks there were: they began at 0. So it reads a few columns of it.
 	gone := []string{"src_addr AS x", "toIPv6('::') AS y"}
 	for _, c := range columns[2:] {
@@ -124,12 +129,26 @@ func (s *sight) newSQL(a *args, start int64) string {
 		gone = append(gone, expression+" AS "+name)
 	}
 	all, begun, inner := span{start, s.p.to}, s.p.from/1000, (start+999)/1000
-	parts := []string{b.frame(with, strings.Join(columns, ", "), and(b.beginning(seconds{from: begun, to: secondsOf(all).to}), b.lasting(all), rest)),
-		"SELECT DISTINCT * FROM (" + b.frame(with, strings.Join(gone, ", "), and(b.beginning(seconds{from: secondsOf(all).from, to: min(inner, begun)}), b.lasting(all), rest)) + ")"}
-	if b.long() {
-		parts = []string{b.frame(with, strings.Join(columns, ", "), and(b.during(all), rest))}
-	} else if inner < begun {
-		parts = append(parts, "SELECT DISTINCT * FROM ("+b.frame(with, strings.Join(gone, ", "), and(b.beginning(seconds{from: inner, to: begun}), rest))+")")
+	parts := []string{b.frame(with, strings.Join(columns, ", "), and(b.beginning(seconds{from: begun, to: secondsOf(all).to}), b.lasting(all), b.marks(), rest))}
+	once := func(where ...string) {
+		parts = append(parts, "SELECT DISTINCT * FROM ("+b.frame(with, strings.Join(gone, ", "), and(append(where, b.marks(), rest)...))+")")
+	}
+	switch {
+	case s.qu.ofPairs():
+		rows := s.qu.selects(a, before, shape{more: slices.Concat(kind, columns[:1], columns[2:5], []string{"(" + rest + ") AS mine"})})
+		for i, c := range gone {
+			if _, name, _ := strings.Cut(c, " AS "); i == 0 || i > 1 && i < 5 {
+				gone[i] = name
+			}
+		}
+		parts = append(parts, "SELECT DISTINCT "+strings.Join(gone, ", ")+" FROM ("+strings.Join(rows, " UNION ALL ")+") WHERE mine")
+	case b.long():
+		parts = []string{b.frame(with, strings.Join(columns, ", "), and(b.during(all), b.marks(), rest))}
+	default:
+		once(b.beginning(seconds{from: secondsOf(all).from, to: min(inner, begun)}), b.lasting(all))
+		if inner < begun {
+			once(b.beginning(seconds{from: inner, to: begun}))
+		}
 	}
 	groups := slices.Concat([]string{"x", "k", "n", "base", "argMax(y, b) AS far", "any(ver) AS v", "min(s) AS first", "max(own) AS asks", "sum(b) AS total", "argMax(c, b) AS cat"}, choose("1", "b"), choose("2", "b"))
 	facts := "range1, site1, scope1, class1, as1, range2, site2, scope2, class2, as2"

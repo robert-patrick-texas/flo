@@ -5,8 +5,9 @@ import (
 	"slices"
 )
 
-// Only are the routers that one way has and the other one surely does without.
-type Only struct{ Out, In []uint32 }
+// Only are the routers that one way has and the other one surely does without. Little are those of them that the other one passed too, with little
+// traffic.
+type Only struct{ Out, In, Little []uint32 }
 
 // Differ says whether two ways used different routers, and which ones. nil: not known, because a way has no traffic, or because a
 // router may have carried more than flo has: see Step.Silent.
@@ -22,6 +23,11 @@ func Differ(out, in []Step) (*bool, Only) {
 	var doubt, more bool
 	only.Out, doubt = there.beside(back)
 	only.In, more = back.beside(there)
+	for _, id := range slices.Concat(only.Out, only.In) {
+		if there.sum[id] > 0 && back.sum[id] > 0 {
+			only.Little = append(only.Little, id)
+		}
+	}
 	switch {
 	case len(only.Out)+len(only.In) > 0:
 		return new(true), only

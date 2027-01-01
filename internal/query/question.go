@@ -1,6 +1,7 @@
 package query
 
 import (
+	"net/netip"
 	"slices"
 	"time"
 
@@ -15,14 +16,20 @@ type question struct {
 	view   apitypes.QueryView
 	every  bool // records of every mark: the view "all" of a list of records
 
-	terms []term
-	sizes []term // bytes, packets, seconds: they test a whole conversation, or one record
-	by    []column
-	dir   model.Direction // 0: both
-	hosts bool            // the measure is the number of different hosts at the far end
-	both  bool            // each row has all of its own traffic, at both ends of a flow (contract/query.md, "both_ends")
-	pairs bool            // each row is a conversation: where both ends could be near, the left one is
-	whole bool            // the read for the rows gives the total of all hosts too: see oneRead
+	terms  []term
+	sizes  []term // bytes, packets, seconds: they test a whole conversation, or one record
+	by     []column
+	dir    model.Direction // 0: both
+	hosts  bool            // the measure is the number of different hosts at the far end
+	both   bool            // each row has all of its own traffic, at both ends of a flow (contract/query.md, "both_ends")
+	paired bool            // Host pairs may answer: they are counted here (retention.pair_days), and the question did not leave them
+	byHour bool            // it is about bytes, and no point is shorter than an hour
+	pairs  bool            // each row is a conversation: where both ends could be near, the left one is
+	among  []netip.Addr    // the read is held to what these take part in. nil: it is not
+	once   bool            // a record that arrived and left by chosen interfaces counts once
+	whole  bool            // the read for the rows gives the total of all hosts too: see oneRead
+
+	pairsFirst bool // see Querier
 
 	zone   *time.Location
 	parts  int64 // ms of one part of an hour in which the hour of the day never changes: 0 when nobody asks for it
@@ -32,6 +39,7 @@ type question struct {
 	joined  bool     // routers in a row: each direction of a conversation from one router
 	centers bool     // the data center on the way: contract/query.md
 	tunnels []uint32 // for it: the routers with the interface of a tunnel
+	exits   bool     // also what a router at a firewall kept of the traffic that leaves there: see byGateway
 
 	need      map[string]bool // the facts of a flow that the question reads
 	family    family
@@ -39,7 +47,7 @@ type question struct {
 	hidden    pairs          // for a reader: from each range that he does not see to the one that shows in its place
 	fresh     []*model.Range // new ranges: older records carry the number of a larger one
 	until     int64          // ms: up to when they do, or up to when host_5m has nothing of the host that is named
-	counts    *counts        // how far the tables by server go. nil: the question does not read them
+	counts    *counts        // how far flo-worker counted the tables of the question. nil: it reads no such table
 	wide      bool           // its servers have too many entries for a question to the records
 	notes     []string
 }
@@ -169,6 +177,8 @@ func (q *question) pick() {
 // choice is the first family of the view that holds every fact (contract/query.md, "Which table").
 func (q *question) choice() family {
 	switch {
+	case q.ofHostPairs():
+		return hostPairs
 	case q.hosts || q.every || q.joined || q.centers || len(q.sizes) > 0:
 		return records
 	case q.view == apitypes.QueryViewInterface:
