@@ -3,6 +3,8 @@ package api
 import (
 	"io"
 	"net/http"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -125,5 +127,23 @@ func TestPageViews(t *testing.T) {
 	use := made[listOf[apitypes.PageUse]](b, b.admin, "GET", "/page-use", nil)
 	if len(use.Items) != 2 || use.Items[0].Page != "/explore" || use.Items[0].Views30Days != 2 || use.Items[1].Page != "/admin/routers" {
 		t.Errorf("%+v", use.Items)
+	}
+}
+
+// Each page of the web app is counted, but for those that are for one moment only: the sign-in, a share, the older address of the servers, and the
+// parts of the pages.
+func TestEachPageIsCounted(t *testing.T) {
+	list, err := os.ReadDir("../../web/src/routes")
+	must(t, err)
+	var pages []string
+	for _, x := range list {
+		if x.IsDir() && !slices.Contains([]string{"login", "parts", "published-servers", "s"}, x.Name()) {
+			if pages = append(pages, x.Name()); !pageName("/" + x.Name()) {
+				t.Errorf("the page /%s is not counted", x.Name())
+			}
+		}
+	}
+	if !slices.Equal(pages, pageParts) {
+		t.Errorf("the pages are %q, and flo counts %q", pages, pageParts)
 	}
 }

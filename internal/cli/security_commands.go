@@ -16,7 +16,7 @@ func newSecurity(a *App) *cobra.Command {
 		securityList(a, "contacts", "List contacts with watched and threat ranges, and whether the firewall stopped them",
 			"Only operators and admins see this list. The verdict comes from which routers saw a contact: it is a sign, and no proof.", contactTable),
 		fanOut(a),
-		securityList(a, "new-destinations", "List networks that a host contacted for the first time", "flo compares with the stored flows of up to 30 days before the period.", newTable),
+		securityList(a, "new-destinations", "List networks that a host contacted for the first time", "flo compares with all days before the period that Host pairs or the flow records have.", newTable),
 		securityList(a, "rare-ports", "List ports in use by 5 hosts or fewer", "A port counts when somebody answers on it. What nobody answers is a scan: see flo security fan-out.", portTable))
 	return c
 }

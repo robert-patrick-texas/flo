@@ -160,7 +160,7 @@ await 10 has_port 270D
 type_this '\n'
 sed -i 's/9996/9997/' /etc/flo/config.toml
 refused "config edit says no" bash -c 'echo y | flo config edit'
-check "it says why, and that flows arrive on the old address" bash -c 'grep -q "another program may have the port" /root/refused.log && grep -q "The addresses of before are open again" /root/refused.log'
+check "it says why, and that flows arrive on the old address" bash -c 'grep -q "another program may have the port" /root/refused.log && grep -q "The old addresses are open again" /root/refused.log'
 check "flod receives there" bash -c 'systemctl is-active flo-listen.socket flod && grep -qi ":270C " /proc/net/udp6'
 systemctl stop taken9997
 check "flo setup opens the new one when the port is free" flo setup --yes

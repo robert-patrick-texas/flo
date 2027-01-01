@@ -1,0 +1,70 @@
+$ flo pairs 198.18.0.25 --limit 3
+OTHER           NAME                    SITE     APP               SENT  RECEIVED  HOURS  FIRST                LAST                 STARTED BY
+198.18.100.31   dc1-fs-001.example.com  DC1      File services  1.12 MB   51.2 MB      1  2026-12-19 18:00:00  2026-12-19 18:00:00  host
+198.18.101.32   dc2-fs-002.example.com  DC2      File services   508 kB   23.5 MB      3  2026-12-18 02:00:00  2026-12-22 16:00:00  host
+198.51.100.241  198.51.100.241          Outside  Web browsing   2.61 MB   0 bytes    239  2026-12-16 10:00:00  2026-12-26 09:00:00  host
+
+These are the first 3 of 6. For more, give a larger --limit.
+From 2026-12-19 09:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the hour. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo pairs 198.18.0.25 198.18.100.31 -o csv
+other,other_name,other_site,class,application,sent,received,hours,first,last,started_by
+198.18.100.31,dc1-fs-001.example.com,DC1,internal,File services,1123456,51234567,1,2026-12-19T23:00:00Z,2026-12-19T23:00:00Z,host
+(standard error)
+From 2026-12-19 09:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the hour. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo pairs 198.18.0.25
+(state=empty)
+Nothing matches.
+From 2026-12-19 09:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the hour. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo pairs 198.18.0.25 --order last -o jsonl
+(role=read-only)
+{"other":"198.51.100.241","other_name":"198.51.100.241","other_site":"Outside","class":"internet","application":"Web browsing","sent":2612345,"received":0,"hours":239,"first":"2026-12-16T15:00:00Z","last":"2026-12-26T14:00:00Z","started_by":"host"}
+{"other":"203.0.113.49","other_name":"","other_site":"Outside","class":"internet","application":"Web browsing","sent":91234,"received":1812345,"hours":11,"first":"2026-12-17T01:00:00Z","last":"2026-12-26T13:00:00Z","started_by":"host"}
+{"other":"198.18.0.9","other_name":"198.18.0.9","other_site":"S01","class":"internal","application":"Unclassified","sent":2834,"received":1912,"hours":11,"first":"2026-12-17T01:00:00Z","last":"2026-12-26T07:00:00Z","started_by":"unknown"}
+{"other":"198.18.100.33","other_name":"198.18.100.33","other_site":"DC1","class":"internal","application":"Backup","sent":147258,"received":2012,"hours":1,"first":"2026-12-26T00:00:00Z","last":"2026-12-26T00:00:00Z","started_by":"host"}
+{"other":"198.18.101.32","other_name":"dc2-fs-002.example.com","other_site":"DC2","class":"internal","application":"File services","sent":508123,"received":23456789,"hours":3,"first":"2026-12-18T07:00:00Z","last":"2026-12-22T21:00:00Z","started_by":"host"}
+{"other":"198.18.100.31","other_name":"dc1-fs-001.example.com","other_site":"DC1","class":"internal","application":"File services","sent":1123456,"received":51234567,"hours":1,"first":"2026-12-19T23:00:00Z","last":"2026-12-19T23:00:00Z","started_by":"host"}
+(standard error)
+From 2026-12-19 09:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the hour. The newest data is 40s old.
+100% covered.
+
+(exit 0)
+
+$ flo pairs
+(standard error)
+flo: type it in this form: flo pairs HOST [HOST] [flags]
+To see more: flo pairs --help
+
+(exit 2)
+
+$ flo pairs 198.18.0.25 --order name
+(standard error)
+flo: invalid argument "name" for "--order" flag: must be bytes, sent, received, hours, first or last
+To see how: flo pairs --help
+
+(exit 2)
+
+$ flo pairs 198.18.0.25 --limit 1
+(state=partial)
+OTHER          NAME                    SITE  APP               SENT  RECEIVED  HOURS  FIRST                LAST                 STARTED BY
+198.18.100.31  dc1-fs-001.example.com  DC1   File services  1.12 MB   51.2 MB      1  2026-12-19 18:00:00  2026-12-19 18:00:00  host
+
+These are the first 1 of 6. For more, give a larger --limit.
+From 2026-12-19 09:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the hour. The newest data is 40s old.
+90.0% covered.
+s14-wan-r01 (S14) was silent from 2026-12-22 05:10:00 to 2026-12-22 21:58:00.
+The averages leave the gap out.
+
+(exit 0)
+

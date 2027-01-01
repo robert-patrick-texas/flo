@@ -49,10 +49,11 @@ type Place struct {
 // apart is how many percent the demo stays away from each limit, so that its own days go before real ones do.
 const apart = 2
 
-// keep is how long the demo keeps its flows and its summaries, and how much space they may take. It needs no more days than it begins with.
+// keep is how long the demo keeps its flows and its summaries, and how much space they may take. It needs no more days than it begins with. Whoever
+// turns Host pairs off has none here either.
 func (p Place) keep() chstore.Keep {
 	k := p.Limits
-	k.Flows, k.Minutes, k.Hours, k.RangeHours, k.Health, k.Apart = Days+1, Days+1, 60, 60, 60, apart
+	k.Flows, k.Minutes, k.Hours, k.RangeHours, k.Health, k.Pairs, k.Apart = Days+1, Days+1, 60, 60, 60, min(k.Pairs, 60), apart
 	return k
 }
 

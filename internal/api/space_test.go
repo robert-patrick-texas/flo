@@ -152,7 +152,8 @@ func TestTheGrowthAfterARemoval(t *testing.T) {
 	} {
 		b.minutes(x.m)
 		at := b.clock.Now().Truncate(time.Minute).Add(-time.Minute - x.removed)
-		b.gone(fmt.Sprintf("('flow', 1, %d, %d, 'person'), ('host_5m', 1, %d, %d, 'limit')", at.Unix(), at.Unix(), at.Unix(), at.Add(-20*day).Unix()))
+		b.gone(fmt.Sprintf("('flow', 1, %d, %d, 'person'), ('host_5m', 1, %d, %d, 'limit')", at.Unix(), at.Unix(), at.Unix(), at.Add(-20*day).Unix()),
+			fmt.Sprintf("('host_pair_1h', 1, %[1]d, %[1]d, 'share')", b.clock.Now().Add(-time.Hour).Unix())) // each day one of them can go
 		switch c, _ := b.ofDisk(); {
 		case x.left < 0 && c.DiskDaysLeft != nil:
 			t.Errorf("%s: %g days, and nobody knows it", x.name, *c.DiskDaysLeft)
@@ -207,6 +208,8 @@ func TestWhatTheLimitCosts(t *testing.T) {
 	}{
 		{"at the limit", full, []string{part("flow", 6, 3*time.Hour, "limit")}, []string{days}, true},
 		{"a person removed it", full, []string{part("flow", 6, 3*time.Hour, "person")}, nil, false},
+		{"Host pairs are the first to go", full, []string{part("host_pair_1h", 9, 3*time.Hour, "limit")}, nil, true},
+		{"Host pairs took all of their share", more, []string{part("host_pair_1h", 9, 3*time.Hour, "share")}, nil, false},
 		{"it would be too old by now", full, []string{part("flow", 11, 100*time.Hour, "limit")}, nil, false},
 		{"a clock that was ahead", full, []string{part("flow", 11, -30*24*time.Hour, "limit")}, nil, false},
 		{"a summary too", full, []string{part("host_5m", 9, time.Hour, "limit"), part("host_5m", 8, 50*time.Hour, "person"), part("range_pair_1h", 91, 9*time.Hour, "limit"), part("interface_1h", 91, 9*time.Hour, "limit")},

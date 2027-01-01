@@ -11,7 +11,13 @@ check "flo setup prepares the server" setup_flo
 section "the made-up network"
 # Its hour ended some minutes ago. The collector takes its time from the flows, so an hour comes in a minute.
 from=$(date -u -d '-65 minutes' +%Y-%m-%dT%H:%M:00Z) to=$(date -u -d '-5 minutes' +%Y-%m-%dT%H:%M:00Z)
-sed "s/^from = 20.*/from = $from/" /scenarios/import.toml >/root/import.toml
+sed "s/^from = 20.*/from = $from/; s/^sites = 100$/&\ntunnels = \"right\"/" /scenarios/import.toml >/root/import.toml
+# What people on two VPNs, those of a zero trust service and a partner do. Each packet passes the firewall inside, and encrypted outside.
+i=0
+for way in "VPN1 users 1>DC1 servers 1" "VPN2 users 1>DC2 servers 1" "ACCESS users 1>DC1 servers 5" "ACCESS-WEST users 1>DC2 servers 5" "partner 1>DC1 servers 7"; do
+    i=$((i + 1))
+    printf '\n[[flow]]\nfrom = "%s"\nto = "%s"\nstart = %d\nlength = 3000\nbytes = %d\npackets = 300000\ncount = 20\nreply_bytes = %d\nreply_packets = 300000\n' "${way%>*}" "${way#*>}" $((60 * i)) $((90000000 + i)) $((210000000 + i))
+done >>/root/import.toml
 /opt/flo/bin/flogen files /root/import.toml --loopback --out /root/flows >/dev/null
 printf '\n[collector]\nlisten = ["127.0.0.1:2055"]\nclock = "traffic"\n' >>/etc/flo/config.toml
 # What flod kept on disk has the time of now, and the hour is older.
@@ -51,6 +57,25 @@ row() { flo top "$1" --from "$from" --to "$to" --measure bytes -o json | python3
 total_of() { flo top apps --search "$1" --from "$from" --to "$to" --measure bytes -o json | python3 -Ic 'import json, sys; t = json.load(sys.stdin)["total"]; print(int(t["in"]), int(t["out"]))'; }
 check "the busiest host is $first, with the bytes of the truth file" is "$(row hosts)" "$first $(truth_of "$first")"
 check "the host that sent the most, $busy, has those of the truth file" is "$(total_of "host:$busy")" "$(truth_of "$busy")"
+
+section "who talked to whom, by the hour"
+pairs() { is "$(ch -q 'SELECT sum(sent) + sum(received) FROM flo.host_pair_1h')" "$(truth bytes)"; }
+check "flo-worker counts each flow once" await 240 pairs
+sums() { python3 -Ic 'import csv, sys; r = list(csv.DictReader(sys.stdin)); print(sum(int(x["received"]) for x in r), sum(int(x["sent"]) for x in r))'; }
+of_pairs() { ch -q "SELECT sumIf(sent, server = toIPv6('$1')) + sumIf(received, client = toIPv6('$1')), sumIf(sent, client = toIPv6('$1')) + sumIf(received, server = toIPv6('$1')) FROM flo.host_pair_1h FORMAT TSV" | tr '\t' ' '; }
+check "Host pairs have the bytes of the busiest host, $first" is "$(of_pairs "$first")" "$(truth_of "$first")"
+check "flo pairs has those of $busy" is "$(flo pairs "$busy" --from "$from" --to "$to" --limit 1000 -o csv 2>/dev/null | sums)" "$(truth_of "$busy")"
+
+section "VPNs and partners"
+# Without the first and the last minutes: a router that had just begun, or has stopped, did not measure all of them.
+fits() { flo connections --from "$(date -u -d "$from + 5 minutes" +%Y-%m-%dT%H:%M:00Z)" --to "$(date -u -d "$to - 5 minutes" +%Y-%m-%dT%H:%M:00Z)" -o csv 2>/dev/null | python3 -Ic 'import csv, sys; r = list(csv.DictReader(sys.stdin)); print(len(r), sum(x["fit"] == "they fit" for x in r))'; }
+fit() { is "$(fits)" "4 4"; }
+check "the encrypted traffic of each one carries what comes out of it" await 240 fit
+
+section "each new router"
+# All of them are set up as they should be, and their hour is over. So nothing is to fix but that they do not send now.
+to_fix() { is "$(flo routers check --all -o csv 2>/dev/null | python3 -Ic 'import csv, sys; print(sorted({x["check"] for x in csv.DictReader(sys.stdin) if x["state"] == "Fix"}))')" "['Sends']"; }
+check "First week finds nothing else to fix" to_fix
 
 section "a server by its name"
 # flo-worker counts by server each minute, in a table of its own. After a change it counts the stored days again. A question for one server also reads

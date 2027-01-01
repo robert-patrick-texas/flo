@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
+	"github.com/robert-patrick-texas/flo/internal/format"
 )
 
 func init() { register(groupAsk, newPath) }
@@ -96,20 +97,31 @@ func pathEnd(ctx context.Context, a *App, typed string) (string, error) {
 // pathTable gives hops that stand beside each other the same place.
 func pathTable(p apitypes.PathAnswer, in asked, near, far string) Table {
 	bytes := showAs(apitypes.MeasureBytes)
-	t := Table{Columns: []Column{{Name: "way"}, {Name: "place"}, {Name: "router"}, {Name: "site"}, {Name: "in_interface", Title: "FROM"}, {Name: "out_interface", Title: "TO"},
+	t := Table{Columns: []Column{{Name: "way"}, {Name: "gateway", Data: len(p.Out.Gateways)+len(p.In.Gateways) == 0}, {Name: "place"}, {Name: "router"}, {Name: "site"}, {Name: "in_interface", Title: "FROM"}, {Name: "out_interface", Title: "TO"},
 		{Name: "bytes", Show: bytes}, {Name: "share", Show: showPercent}, {Name: "sure", Show: showYesNo}}}
 	for _, w := range []struct {
 		name, title string
 		way         apitypes.PathWay
 	}{{"out", "Way out, " + near + " to " + far, p.Out}, {"in", "Way in, " + far + " to " + near, p.In}} {
-		place := 0
-		for _, h := range w.way.Hops {
-			if !h.Beside {
-				place++
+		by := w.way.Gateways
+		if len(by) == 0 {
+			by = []apitypes.PathGateway{{Hops: w.way.Hops}}
+		}
+		var shares []string
+		for _, g := range by {
+			place := 0
+			for _, h := range g.Hops {
+				if !h.Beside {
+					place++
+				}
+				t.Rows = append(t.Rows, []any{w.name, g.Gateway.Name, place, h.Router.Name, h.Site.Name, h.InInterface.Name, h.OutInterface.Name, h.Bytes, h.Share, h.Sure})
 			}
-			t.Rows = append(t.Rows, []any{w.name, place, h.Router.Name, h.Site.Name, h.InInterface.Name, h.OutInterface.Name, h.Bytes, h.Share, h.Sure})
+			shares = append(shares, g.Gateway.Name+" "+format.Percent(g.Share))
 		}
 		t.Notes = append(t.Notes, w.title+": "+w.way.Inferred)
+		if len(by) > 1 {
+			t.Notes = append(t.Notes, "By gateway: "+strings.Join(shares, ", ")+". Each one is a way of its own above.")
+		}
 	}
 	switch {
 	case p.Differ == nil:
@@ -130,24 +142,29 @@ func pathTable(p apitypes.PathAnswer, in asked, near, far string) Table {
 	return withNotes(t, in, p.Info)
 }
 
-// onlyThere names the routers of which the other way has none or little.
-func onlyThere(name string, w apitypes.PathWay) string {
-	var refs []apitypes.Ref
-	for _, h := range w.Hops {
-		if h.Only && !slices.Contains(refs, h.Router) {
-			refs = append(refs, h.Router)
+// onlyThere names the routers that the other way does not pass, and then those of which it has little.
+func onlyThere(name string, w apitypes.PathWay) (out string) {
+	for _, x := range []struct {
+		word   string
+		little bool
+	}{{"Only", false}, {"Mostly", true}} {
+		var refs []apitypes.Ref
+		for _, h := range w.Hops {
+			if h.Only && h.Little == x.little && !slices.Contains(refs, h.Router) {
+				refs = append(refs, h.Router)
+			}
+		}
+		if len(refs) > 0 {
+			out += " " + x.word + " on the way " + name + ": " + refNames(refs) + "."
 		}
 	}
-	if len(refs) == 0 {
-		return ""
-	}
-	return " Mostly on the way " + name + ": " + refNames(refs) + "."
+	return out
 }
 
 func differenceTable(d apitypes.PathDifferences, in asked) Table {
-	t := Table{Columns: []Column{{Name: "near"}, {Name: "far"}, {Name: "out"}, {Name: "in"}, {Name: "bytes", Show: showAs(apitypes.MeasureBytes)}}}
+	t := Table{Columns: []Column{{Name: "near"}, {Name: "far"}, {Name: "out"}, {Name: "in"}, {Name: "bytes", Show: showAs(apitypes.MeasureBytes)}, {Name: "out_little", Title: "A LITTLE OUT"}, {Name: "in_little", Title: "A LITTLE IN"}}}
 	for _, x := range d.Items {
-		t.Rows = append(t.Rows, []any{x.Near.Name, x.Far.Name, refNames(x.Out), refNames(x.In), x.Bytes})
+		t.Rows = append(t.Rows, []any{x.Near.Name, x.Far.Name, refNames(x.Out), refNames(x.In), x.Bytes, refNames(x.OutLittle), refNames(x.InLittle)})
 	}
 	return withNotes(t.orNone("No two sites are known to use different routers for their two ways."), in, d.Info)
 }

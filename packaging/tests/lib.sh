@@ -55,7 +55,8 @@ TOML
 # Brings the network in as a person does: a file for each kind.
 import_network() {
     local kind
-    for kind in sites organizations routers interfaces circuits ranges labels published-servers; do
+    for kind in sites organizations routers interfaces circuits ranges labels published-servers connections; do
+        [ -e "/root/flows/$kind.csv" ] || continue
         flo import "$kind" "/root/flows/$kind.csv" --yes || return 1
         # As if the routers were registered a day ago: a router has its interfaces since then, and not only from now on.
         [ "$kind" != routers ] || pg "UPDATE router SET created_at = created_at - interval '1 day'"

@@ -113,7 +113,7 @@ func fill(ctx context.Context, p Place, h How, db *pgxpool.Pool, flows *chpool.P
 	if err := w.run(ctx, now, h.Report); err != nil {
 		return err
 	}
-	if err := work(ctx, db, store, flows, p.Zone); err != nil {
+	if err := work(ctx, db, store, flows, p); err != nil {
 		return err
 	}
 	if err := store.SetDemo(ctx, audit.System, true); err != nil { // the pages read it here too

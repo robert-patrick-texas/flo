@@ -119,6 +119,10 @@ func (x *searches) listed(c *call, answer any) (out []string) {
 		for i := range list.Items {
 			add(list.Items[i].Client, list.Items[i].Server)
 		}
+	case *apitypes.HostPairs:
+		for _, x := range list.Items {
+			add(apitypes.FlowEnd{Class: x.Client.Class, Range: x.Client.Range}, apitypes.FlowEnd{Class: x.Server.Class, Range: x.Server.Range})
+		}
 	case *model.Answer:
 		return x.s.Questions.Shown(c.ctx(), c.who.Viewer, list)
 	case *apitypes.SettingsVersionList:

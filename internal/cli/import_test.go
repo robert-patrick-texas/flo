@@ -34,7 +34,7 @@ func TestImportAFile(t *testing.T) {
 		out, err             []string
 		applies              bool
 	}{
-		{"yes", planned, "y\n", "", ExitOK, []string{"added    192.0.2.0/25     site: S01", "changed  198.51.100.0/24  class: extranet goes, site: S01 to S02", "1 added, 1 changed, 0 removed, 7 the same", "12,000 stored records would count",
+		{"yes", planned, "y\n", "", ExitOK, []string{"added    192.0.2.0/25     site: S01", "changed  198.51.100.0/24  class: extranet goes, site: S01 to S02", "1 added, 1 changed, 0 removed, 7 the same", "12,000 stored records of these interfaces would count in another way. Counting the past again can also correct other routers.",
 			"Look at this: 192.0.2.0/25 has no organization.", `flo says "S01", and ranges.csv says "S02"`, "--replace-edits", "flo import rollback 42"}, []string{"Apply import 42? [y/N]"}, true},
 		{"no", planned, "n\n", "", ExitFailed, nil, []string{"nothing is changed", "flo import apply 42"}, false},
 		{"nobody", planned, "", "", ExitFailed, nil, []string{"nothing is changed"}, false},

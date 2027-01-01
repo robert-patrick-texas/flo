@@ -1,0 +1,100 @@
+$ flo limits list
+NAME          VALUE  SHIPPED  FROM   TO  UNIT     ABOUT
+router-days       7        7     1   90  days     New routers: days
+bytes-low        90       90    50  100  percent  Bytes against the counter: lowest
+bytes-high      102      102   100  150  percent  Bytes against the counter: highest
+esp-low          54       54     0  300  bytes    VPN: bytes that ESP adds to a packet, lowest
+esp-high         77       77     0  300  bytes    VPN: bytes that ESP adds to a packet, highest
+esp-udp-low      62       62     0  300  bytes    VPN: ESP in UDP, lowest
+esp-udp-high     85       85     0  300  bytes    VPN: ESP in UDP, highest
+udp-low          50       50     0  300  bytes    VPN: another tunnel in UDP, lowest
+udp-high         94       94     0  300  bytes    VPN: another tunnel in UDP, highest
+tls-low          60       60     0  300  bytes    VPN: TLS, lowest
+tls-high        110      110     0  300  bytes    VPN: TLS, highest
+tunnel-under     10       10     0   50  percent  VPN: less than expected, still fits
+tunnel-over      25       25     0  200  percent  VPN: more than expected, still fits
+
+(exit 0)
+
+$ flo limits list -o csv
+name,value,shipped,low,high,unit,about
+router-days,7,7,1,90,days,New routers: days
+bytes-low,90,90,50,100,percent,Bytes against the counter: lowest
+bytes-high,102,102,100,150,percent,Bytes against the counter: highest
+esp-low,54,54,0,300,bytes,"VPN: bytes that ESP adds to a packet, lowest"
+esp-high,77,77,0,300,bytes,"VPN: bytes that ESP adds to a packet, highest"
+esp-udp-low,62,62,0,300,bytes,"VPN: ESP in UDP, lowest"
+esp-udp-high,85,85,0,300,bytes,"VPN: ESP in UDP, highest"
+udp-low,50,50,0,300,bytes,"VPN: another tunnel in UDP, lowest"
+udp-high,94,94,0,300,bytes,"VPN: another tunnel in UDP, highest"
+tls-low,60,60,0,300,bytes,"VPN: TLS, lowest"
+tls-high,110,110,0,300,bytes,"VPN: TLS, highest"
+tunnel-under,10,10,0,50,percent,"VPN: less than expected, still fits"
+tunnel-over,25,25,0,200,percent,"VPN: more than expected, still fits"
+
+(exit 0)
+
+$ flo limits set bytes-low 85
+NAME       VALUE  SHIPPED  FROM   TO  UNIT     ABOUT
+bytes-low     85       90    50  100  percent  Bytes against the counter: lowest
+
+flo judges by it from now on.
+
+(exit 0)
+
+$ flo limits set esp-low 80 esp-high 95 -o jsonl
+{"name":"esp-low","value":80,"shipped":54,"low":0,"high":300,"unit":"bytes","about":"VPN: bytes that ESP adds to a packet, lowest"}
+{"name":"esp-high","value":95,"shipped":77,"low":0,"high":300,"unit":"bytes","about":"VPN: bytes that ESP adds to a packet, highest"}
+(standard error)
+flo judges by it from now on.
+
+(exit 0)
+
+$ flo limits set bytes-low shipped
+NAME       VALUE  SHIPPED  FROM   TO  UNIT     ABOUT
+bytes-low     90       90    50  100  percent  Bytes against the counter: lowest
+
+flo judges by it from now on.
+
+(exit 0)
+
+$ flo limits set esp-low 90
+(standard error)
+flo: esp-low would be 90, and esp-high 77. The lowest number cannot be above the highest one. Change both together.
+
+(exit 1)
+
+$ flo limits set router-days 0
+(standard error)
+flo: The request has a mistake. Correct the fields that are named.
+  router-days: is 0. Give a number from 1 to 90
+
+(exit 1)
+
+$ flo limits set made-up 5
+(standard error)
+flo: The request has a mistake. Correct the fields that are named.
+  made-up: is not the name of a limit
+
+(exit 1)
+
+$ flo limits set bytes-low
+(standard error)
+flo: give a name and a number, such as: flo limits set bytes-low 85
+To see how: flo limits set --help
+
+(exit 2)
+
+$ flo limits set bytes-low many
+(standard error)
+flo: "many" is not a whole number. Give one, or the word shipped
+
+(exit 2)
+
+$ flo limits set bytes-low 85
+(role=operator)
+(standard error)
+flo: Your role cannot do this. Ask an admin.
+
+(exit 3)
+

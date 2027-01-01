@@ -147,3 +147,132 @@ JOB  STATE  SUMMARY
 
 (exit 0)
 
+$ flo routers check
+ROUTER       SITE  DAY  CHECK                STATE      WHAT FLO SEES
+s05-wan-r01  S05     1  Timeouts             Fix        30 minutes, not 60 seconds
+s05-wan-r01  S05     1  Roles and direction  Fix        3 proposals
+s05-wan-r01  S05     1  Bytes                Not known  No counters yet
+s06-wan-r01  S06     1  Fields               Fix        No input interface
+s06-wan-r01  S06     1  Bytes                Not known  No counters yet
+dc1-wan-r01  DC1     3  All                  Good
+dc2-wan-r01  DC2     3  All                  Good
+s01-wan-r01  S01     6  All                  Good
+
+2 of 5 routers need a fix. To see what to do: flo routers check ROUTER
+
+(exit 1)
+
+$ flo routers check s05-wan-r01
+ROUTER       SITE  DAY  CHECK                STATE      WHAT FLO SEES
+s05-wan-r01  S05     1  Sends                Good       Sends now
+s05-wan-r01  S05     1  Fields               Good       No field is missing
+s05-wan-r01  S05     1  Timeouts             Fix        30 minutes, not 60 seconds
+s05-wan-r01  S05     1  Clock                Good       Right
+s05-wan-r01  S05     1  Loss                 Good       Nothing is lost
+s05-wan-r01  S05     1  Roles and direction  Fix        3 proposals
+s05-wan-r01  S05     1  Counted once         Good       No mistake among the conversations that began and ended in this hour
+s05-wan-r01  S05     1  Bytes                Not known  No counters yet
+
+Timeouts: Long flows arrive late. Set the active timeout to 60 seconds.
+On Cisco IOS XE:
+  flow monitor FLO-V4
+   cache timeout active 60
+  flow monitor FLO-V6
+   cache timeout active 60
+On Junos:
+  set services flow-monitoring version-ipfix template FLO-V4 flow-active-timeout 60
+  set services flow-monitoring version-ipfix template FLO-V6 flow-active-timeout 60
+Roles and direction: The router reports the traffic of 3 interfaces only as it leaves. Confirm where they are measured.
+Bytes: Give the router an SNMP credential. Or let vakr supply its counters.
+
+(exit 1)
+
+$ flo routers check s01-wan-r01
+ROUTER       SITE  DAY  CHECK                STATE  WHAT FLO SEES
+s01-wan-r01  S01     6  Sends                Good   Sends now
+s01-wan-r01  S01     6  Fields               Good   No field is missing
+s01-wan-r01  S01     6  Timeouts             Good   60 and 15 seconds
+s01-wan-r01  S01     6  Clock                Good   Right
+s01-wan-r01  S01     6  Loss                 Good   Nothing is lost
+s01-wan-r01  S01     6  Roles and direction  Good   Each interface has a role
+s01-wan-r01  S01     6  Counted once         Good   No mistake among the conversations that began and ended in this hour
+s01-wan-r01  S01     6  Bytes                Good   99% of what its interfaces counted. Good: 90 to 102%
+
+Nothing to fix.
+
+(exit 0)
+
+$ flo routers check --all -o csv
+router,site,day,check,state,text,next,router_id
+s05-wan-r01,S05,1,Sends,Good,Sends now,,305
+s05-wan-r01,S05,1,Fields,Good,No field is missing,,305
+s05-wan-r01,S05,1,Timeouts,Fix,"30 minutes, not 60 seconds",Long flows arrive late. Set the active timeout to 60 seconds.,305
+s05-wan-r01,S05,1,Clock,Good,Right,,305
+s05-wan-r01,S05,1,Loss,Good,Nothing is lost,,305
+s05-wan-r01,S05,1,Roles and direction,Fix,3 proposals,The router reports the traffic of 3 interfaces only as it leaves. Confirm where they are measured.,305
+s05-wan-r01,S05,1,Counted once,Good,No mistake among the conversations that began and ended in this hour,,305
+s05-wan-r01,S05,1,Bytes,Not known,No counters yet,Give the router an SNMP credential. Or let vakr supply its counters.,305
+s06-wan-r01,S06,1,Sends,Good,Sends now,,306
+s06-wan-r01,S06,1,Fields,Fix,No input interface,Without it nothing counts. Add the input interface to the flow record.,306
+s06-wan-r01,S06,1,Timeouts,Good,60 and 15 seconds,,306
+s06-wan-r01,S06,1,Clock,Good,Right,,306
+s06-wan-r01,S06,1,Loss,Good,Nothing is lost,,306
+s06-wan-r01,S06,1,Roles and direction,Good,Each interface has a role,,306
+s06-wan-r01,S06,1,Counted once,Good,No mistake among the conversations that began and ended in this hour,,306
+s06-wan-r01,S06,1,Bytes,Not known,No counters yet,Give the router an SNMP credential. Or let vakr supply its counters.,306
+dc1-wan-r01,DC1,3,Sends,Good,Sends now,,401
+dc1-wan-r01,DC1,3,Fields,Good,No field is missing,,401
+dc1-wan-r01,DC1,3,Timeouts,Good,60 and 15 seconds,,401
+dc1-wan-r01,DC1,3,Clock,Good,Right,,401
+dc1-wan-r01,DC1,3,Loss,Good,Nothing is lost,,401
+dc1-wan-r01,DC1,3,Roles and direction,Good,Each interface has a role,,401
+dc1-wan-r01,DC1,3,Counted once,Good,No mistake among the conversations that began and ended in this hour,,401
+dc1-wan-r01,DC1,3,Bytes,Good,98% of what its interfaces counted. Good: 90 to 102%,,401
+dc2-wan-r01,DC2,3,Sends,Good,Sends now,,402
+dc2-wan-r01,DC2,3,Fields,Good,No field is missing,,402
+dc2-wan-r01,DC2,3,Timeouts,Good,60 and 15 seconds,,402
+dc2-wan-r01,DC2,3,Clock,Good,Right,,402
+dc2-wan-r01,DC2,3,Loss,Good,Nothing is lost,,402
+dc2-wan-r01,DC2,3,Roles and direction,Good,Each interface has a role,,402
+dc2-wan-r01,DC2,3,Counted once,Good,No mistake among the conversations that began and ended in this hour,,402
+dc2-wan-r01,DC2,3,Bytes,Good,97% of what its interfaces counted. Good: 90 to 102%,,402
+s01-wan-r01,S01,6,Sends,Good,Sends now,,301
+s01-wan-r01,S01,6,Fields,Good,No field is missing,,301
+s01-wan-r01,S01,6,Timeouts,Good,60 and 15 seconds,,301
+s01-wan-r01,S01,6,Clock,Good,Right,,301
+s01-wan-r01,S01,6,Loss,Good,Nothing is lost,,301
+s01-wan-r01,S01,6,Roles and direction,Good,Each interface has a role,,301
+s01-wan-r01,S01,6,Counted once,Good,No mistake among the conversations that began and ended in this hour,,301
+s01-wan-r01,S01,6,Bytes,Good,99% of what its interfaces counted. Good: 90 to 102%,,301
+s02-wan-r01,S02,26,Sends,Good,Sends now,,302
+s02-wan-r01,S02,26,Fields,Good,No field is missing,,302
+s02-wan-r01,S02,26,Timeouts,Good,60 and 15 seconds,,302
+s02-wan-r01,S02,26,Clock,Good,Right,,302
+s02-wan-r01,S02,26,Loss,Good,Nothing is lost,,302
+s02-wan-r01,S02,26,Roles and direction,Good,Each interface has a role,,302
+s02-wan-r01,S02,26,Counted once,Good,No mistake among the conversations that began and ended in this hour,,302
+s02-wan-r01,S02,26,Bytes,Good,98% of what its interfaces counted. Good: 90 to 102%,,302
+(standard error)
+2 of 6 routers need a fix. To see what to do: flo routers check ROUTER
+
+(exit 1)
+
+$ flo routers check
+(state=empty)
+No new router. When one sends, it shows here. To see the older ones: flo routers check --all
+
+(exit 0)
+
+$ flo routers check s05-wan-r01 --all
+(standard error)
+flo: --all goes with no router
+
+(exit 2)
+
+$ flo routers check
+(role=operator)
+(standard error)
+flo: Your role cannot do this. Ask an admin.
+
+(exit 3)
+

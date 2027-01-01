@@ -21,11 +21,14 @@ var things = []struct{ word, field string }{
 	{"apps", "app"}, {"hosts", "near.host"}, {"sites", "near.site"}, {"servers", "near.server"}, {"regions", "near.region"}, {"organizations", "near.organization"}, {"labels", "near.label"},
 	{"ranges", "near.range"}, {"conversations", "conversation"}, {"services", "service"}, {"protocols", "protocol"}, {"destinations", "far.host"}, {"groups", "group"},
 	{"providers", "far.provider"}, {"networks", "far.as"}, {"tags", "tag"}, {"dscp", "dscp"}, {"routers", "router"}, {"interfaces", "interface"},
-	{"circuits", "circuit"}, {"carriers", "carrier"}, {"hours", "hour"}, {"weekdays", "weekday"}, {"data-centers", centers},
+	{"circuits", "circuit"}, {"carriers", "carrier"}, {"hours", "hour"}, {"weekdays", "weekday"}, {"data-centers", centers}, {"gateways", gateway},
 }
 
 // centers is the data center on the way. The hubs themselves say it, so it needs the view of their interfaces, and a site beside it.
 const centers = "data_center"
+
+// gateway is the site whose firewall traffic with outside passed: contract/query.md.
+const gateway = "gateway"
 
 // ofRouters are the fields that only the records of a chosen router fill. The router that counts the traffic into a site
 // stands in a data center, so a ranking of all circuits by counted traffic would leave most of it out.
@@ -75,7 +78,9 @@ type ranking struct {
 	lists                   bool // top, and not compare
 }
 
-var thingsHelp = "WHAT is one of: " + strings.Join(thingWords(), ", ") + ".\ndata-centers shows each site with the data center on its way."
+var thingsHelp = "WHAT is one of: " + strings.Join(thingWords(), ", ") + ".\ndata-centers shows each site with the data center on its way.\n" +
+	"gateways shows by which firewall traffic with outside left and came back, such as: flo top gateways --search far.host:203.0.113.49\n" +
+	"With --host and an outside address, in and out are those of that address. With --search far.host: they are those of your network."
 
 func newTop(a *App) *cobra.Command {
 	r := &ranking{lists: true}
@@ -294,6 +299,9 @@ func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 	if slices.Contains(q.GroupBy, centers) {
 		out = append(out, "Traffic that crosses two data centers is in both rows, so the total is that of the rows.")
 	}
+	if slices.Contains(q.GroupBy, gateway) {
+		out = append(out, "Not seen: it stayed inside, or no router at a firewall saw it leave.")
+	}
 	if answer.BothEnds {
 		out = append(out, tui.BothEnds)
 		if q.GroupBy[0] == "near.server" {
@@ -338,7 +346,11 @@ func keyColumns(field string, place int, rows []apitypes.Row) []Column {
 		return []Column{{Name: field + "_id", Title: title}, {Name: field, Title: title + " NAME"}}
 	}
 	detail := slices.ContainsFunc(rows, func(r apitypes.Row) bool { return r.Key[place].Detail != "" })
-	return []Column{{Name: field, Title: title}, {Name: field + "_detail", Title: title + " DETAIL", Data: !detail}, {Name: field + "_id", Data: true}}
+	out := []Column{{Name: field, Title: title}, {Name: field + "_detail", Title: title + " DETAIL", Data: !detail}, {Name: field + "_id", Data: true}}
+	if field == gateway {
+		out = append(out, Column{Name: "seen_as", Title: "SEEN OUTSIDE AS"})
+	}
+	return out
 }
 
 func columnName(field string) string {
@@ -351,6 +363,9 @@ func byAddress(field string) bool {
 }
 
 func keyCells(field string, k apitypes.Key, people bool) []any {
+	if field == gateway {
+		return []any{k.Name, k.Detail, k.Id, strings.Join(k.SeenAs, " ")}
+	}
 	if !byAddress(field) {
 		return []any{k.Name, k.Detail, k.Id}
 	}

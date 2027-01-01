@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"sync"
 	"time"
 
@@ -131,7 +132,7 @@ func (k *Keeper) step(ctx context.Context) error {
 	if err := k.world.Store.Refresh(ctx); err != nil {
 		return err
 	}
-	if err := work(ctx, k.world.DB, k.world.Store, k.world.Flows, k.config().Zone()); err != nil {
+	if err := work(ctx, k.world.DB, k.world.Store, k.world.Flows, p); err != nil {
 		return err
 	}
 	now, state := k.now(), &k.world.State
@@ -174,21 +175,22 @@ func (k *Keeper) renew(p Place) error {
 	return err
 }
 
-// work counts the new traffic by server, and does the jobs that the changes in the demo have made: flo-worker looks at those of the real network only.
-func work(ctx context.Context, db *pgxpool.Pool, store *settings.Store, flows *chpool.Pool, zone *time.Location) error {
+// work counts the new traffic by server, by host pair and by tunnel, and does the jobs that the changes in the demo have made: flo-worker looks at those of the real network only.
+func work(ctx context.Context, db *pgxpool.Pool, store *settings.Store, flows *chpool.Pool, p Place) error {
 	open := func(context.Context) (*chpool.Pool, error) { return flows, nil }
-	small := chores.New(chores.Options{DB: db, Flows: open, Clock: model.SystemClock{}, Zone: func() *time.Location { return zone }})
-	byServer := servercount.New(servercount.Options{Flows: open, DB: db, Servers: store, Clock: model.SystemClock{}})
-	if err := byServer.Tick(ctx); err != nil {
+	small := chores.New(chores.Options{DB: db, Flows: open, Clock: model.SystemClock{}, Zone: func() *time.Location { return p.Zone }})
+	counts := servercount.New(servercount.Options{Flows: open, DB: db, Servers: store, Tunnels: servercount.TunnelsOf(store), Keep: p.keep, Clock: model.SystemClock{}})
+	if err := counts.Tick(ctx); err != nil {
 		return err
 	}
-	return jobs.New(jobs.Options{DB: db, Log: slog.With("network", "demo"), Kinds: map[string]model.JobFunc{
+	kinds := map[string]model.JobFunc{
 		settings.SearchBackward: small.Kinds()[settings.SearchBackward],
-		servercount.Kind:        byServer.Kinds()[servercount.Kind],
 		rebuild.Kind: func(context.Context, []byte, func(float64)) (any, error) {
 			return jobs.Result{Summary: "The demo network corrects no stored flows. The change counts for the flows that come after it."}, nil
 		},
-	}}).Once(ctx)
+	}
+	maps.Copy(kinds, counts.Kinds())
+	return jobs.New(jobs.Options{DB: db, Log: slog.With("network", "demo"), Kinds: kinds}).Once(ctx)
 }
 
 // Questions gives the question layer of the demo. Its answers say that they are made up.

@@ -82,3 +82,40 @@ func graphWithASelection(t *testing.T, w *world, pc, server string) {
 		}
 	}
 }
+
+// TestTheHostPairsOfAHost: nothing is counted here yet, so the flow records answer. internal/query holds the table against them.
+func TestTheHostPairsOfAHost(t *testing.T) {
+	w := newWorld(t)
+	const pc, server, outside = "198.18.1.10", "198.18.3.10", "203.0.113.70"
+	w.carry(flow{pc, server, "S01 hosts", 443, 90000}, flow{server, pc, "DC1 hosts", 50000, 6000}, flow{pc, server, "DC1 wan", 443, 90000}, flow{pc, outside, "S01 hosts", 443, 70})
+	near := []apitypes.Term{{Field: "near.host", Values: []string{pc}}}
+	for _, who := range []person{w.reader, w.operator} {
+		with, in := map[string]float64{}, apitypes.HostPairsQuery{Selection: near, Time: apitypes.TimeRange{Last: "3h"}, Limit: 1}
+		for in.Limit > 0 {
+			a := made[apitypes.HostPairs](w.bench, who, "POST", "/relations/pairs", in)
+			if a.Total != 3 || len(a.Items) != 1 || a.Info.Resolution != "records" {
+				t.Fatalf("%+v", a)
+			}
+			x := a.Items[0]
+			other := x.Server
+			if other.Id == pc {
+				other = x.Client
+			}
+			if with[other.Id] += x.Sent + x.Received; x.Hours != 1 || other.Id == server && other.Site.Name != "DC1" {
+				t.Errorf("%+v", x)
+			}
+			if in.Cursor = a.Next; in.Cursor == "" {
+				break
+			}
+		}
+		if len(with) != 2 || with[server] != 96000 || with[outside] != 70 {
+			t.Errorf("%v", with)
+		}
+	}
+	if r := w.send(w.reader, "POST", "/relations/pairs", apitypes.HostPairsQuery{Time: apitypes.TimeRange{Last: "3h"}, Selection: []apitypes.Term{{Field: "class", Values: []string{"threat"}}}}); r.status != 403 {
+		t.Errorf("a reader asks for threats: %d %s", r.status, r.code())
+	}
+	if n := w.count("SELECT count(*) FROM search_log WHERE text LIKE 'near.host:198.18.1.10%'"); n == 0 {
+		t.Error("no search names the host")
+	}
+}

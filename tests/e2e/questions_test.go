@@ -56,6 +56,10 @@ var questions = []question{
 		"top apps --circuit 'S01 backup' --limit 8", "", "rows", ranked("app")},
 	{"Where do the two directions take different routes?", "/path/differences", `{}`,
 		"path", "", "items", map[string]string{"near": "near.name", "far": "far.name", "bytes": "bytes"}},
+	{"By which gateway does each site reach the Internet?", ranking, `{"view":"counted","kind":"ranking","group_by":["near.site","gateway"],"limit":500,"measure":"bytes","selection":[{"field":"far.scope","values":["internet"]}]}`,
+		"top sites,gateways --search far.scope:internet --limit 500", "", "rows", ranked("near.site", "gateway")},
+	{"Does each VPN carry what comes out of it?", "/connections/compare", `{}`,
+		"connections", "", "items", map[string]string{"id": "=connection.id", "addresses": "addresses", "outside_in": "outside.in", "outside_out": "outside.out", "inside_in": "inside.in", "inside_out": "inside.out"}},
 
 	{"How much traffic goes from site to site?", ranking, `{"view":"counted","kind":"cross","group_by":["src.site","dst.site"],"limit":100,"measure":"bytes","direction":"both"}`,
 		"top src.site,dst.site --limit 500", "", "rows", ranked("src.site", "dst.site")},
@@ -114,6 +118,7 @@ func TestPT12Questions(t *testing.T) {
 	}
 
 	f := showDemo(t)
+	t.Run("Host pairs", func(t *testing.T) { hostPairs(t, f) })
 	for _, q := range questions {
 		t.Run(q.words, func(t *testing.T) {
 			from, to := f.period(q.when)

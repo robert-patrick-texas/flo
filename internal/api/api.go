@@ -62,11 +62,13 @@ type Server struct {
 	doc      *openapi3.T
 	proxies  []netip.Prefix // api.trusted_proxies
 	started  time.Time
+	unmissed sync.Map // of tally.What: when howFar last saw that nobody misses its count
 	searches *searches
 	live     *live
 	exports  *exports
 	figures  *figures
 	servers  serverBook
+	once     once
 	pages    *pages
 	state    kept[*state]
 	healthy  kept[bool]
@@ -138,6 +140,7 @@ func (s *Server) Run(ctx context.Context) {
 	var all sync.WaitGroup
 	all.Go(func() { s.live.run(ctx) })
 	all.Go(func() { s.exports.run(ctx) })
+	all.Go(func() { s.lookEachHour(ctx) })
 	all.Wait()
 }
 

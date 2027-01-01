@@ -50,6 +50,7 @@ func TestALargeChart(t *testing.T) {
 		flows = append(flows, flow{fmt.Sprintf("198.18.%d.%d", site, i/2+1), "203.0.113.5", fmt.Sprintf("S0%d hosts", site), 443, 1000})
 	}
 	w.carry(flows...)
+	w.since(1)
 	x := w.investigation("Case")
 	ask := pinAsk(object{"kind": "series", "group_by": []string{"near.host", "far.host", "app"}, "limit": 500, "time": object{"last": "10h"}, "step": 60})
 	x = made[apitypes.Investigation](w.bench, w.operator, "POST", pinPath(x), pinOf("query", ask))

@@ -132,7 +132,7 @@ func TestTrafficAroundTheFirewall(t *testing.T) {
 	w.sql("INSERT INTO flow SELECT * REPLACE (toUInt8(%d) AS mark) FROM flow WHERE bytes = 200", model.Outside)
 	w.sql("INSERT INTO flow SELECT * REPLACE (toUInt8(%d) AS mark, toUInt8(%d) AS in_role) FROM flow WHERE bytes = 300", model.Kept, model.RoleFirewall)
 	got := map[string]float64{}
-	for _, x := range made[listOf[apitypes.UnknownTraffic]](w.bench, w.reader, "GET", "/quality/unknown?last=2h", nil).Items {
+	for _, x := range made[apitypes.UnknownTrafficList](w.bench, w.reader, "GET", "/quality/unknown?last=2h", nil).Items {
 		got[string(x.Kind)] += x.Bytes
 	}
 	if len(got) != 2 || got["nat-gap"] != 200 || got["from-firewall"] != 300 {
@@ -201,8 +201,8 @@ func TestACollectorThatStopped(t *testing.T) {
 	if st.RecordsPerSecond != 0 || st.RoutersReporting != 0 || len(st.Faults) == 0 {
 		t.Errorf("%+v", st)
 	}
-	if c := made[listOf[apitypes.Collector]](w.bench, w.admin, "GET", "/collectors", nil).Items[0]; c.RecordsPerSecond != 0 || len(c.Warnings) != 1 {
-		t.Errorf("%+v", c)
+	if c := made[listOf[apitypes.Collector]](w.bench, w.admin, "GET", "/collectors", nil).Items[0]; c.RecordsPerSecond != 0 || len(c.Warnings) != 2 || !strings.Contains(c.Warnings[1], "Host pairs is not counted yet") {
+		t.Errorf("%+v", c) // no flo-worker is at work here, so Host pairs are behind too
 	}
 	if r := w.send(w.admin, "GET", "/metrics", nil); !strings.Contains(string(r.body), "\nflo_records_per_second 0\n") || strings.Contains(string(r.body), "flo_collector_") {
 		t.Errorf("%s", r.body)

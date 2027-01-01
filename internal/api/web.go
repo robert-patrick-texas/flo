@@ -152,11 +152,11 @@ func accepts(r *http.Request, word string) bool {
 }
 
 // pageParts are the first parts of the addresses of the web app: docs/design/screens.md.
-var pageParts = []string{"admin", "alerts", "applications", "apps", "dashboards", "explore", "groups", "hosts", "insight", "interfaces", "investigations", "labels", "organizations",
-	"quality", "routers", "servers", "sites", "tags", "wall", "welcome"}
+var pageParts = []string{"admin", "alerts", "applications", "apps", "dashboards", "enterprise-servers", "explore", "groups", "help", "host-names", "hosts", "insight", "interfaces",
+	"investigations", "labels", "organizations", "quality", "routers", "servers", "sites", "tags", "wall", "welcome"}
 
 // pageForm is a page as the browser counts it, up to its first ID. No address and no number fits.
-var pageForm = regexp.MustCompile(`^/([a-z]+)(/[a-z-]{1,30}){0,2}$`)
+var pageForm = regexp.MustCompile(`^/([a-z-]+)(/[a-z-]{1,30}){0,2}$`)
 
 // pageName says that a page is one of the app, so nobody can fill the table of page views.
 func pageName(name string) bool {

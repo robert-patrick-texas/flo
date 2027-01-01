@@ -103,7 +103,7 @@ systemctl start clickhouse-server; await 60 ch -q 'SELECT 1'
 systemd-run --quiet --unit taken9995 python3 -Ic 'import socket, time; s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM); s.bind(("::", 9995)); time.sleep(1e6)'
 sleep 1
 refused "the addresses for flows are taken" flo restore --yes /root/other.tar.gz
-check "all the rest is back and runs" bash -c 'grep -q "The addresses of before are open again" /root/refused.log && systemctl is-active flod flo-listen.socket flo-api flo-worker'
+check "all the rest is back and runs" bash -c 'grep -q "The old addresses are open again" /root/refused.log && systemctl is-active flod flo-listen.socket flo-api flo-worker'
 systemctl stop taken9995
 check "flo restore puts it back" flo restore --yes /root/other.tar.gz
 check "the port is that of this server" bash -c 'flo config show-effective postgres.connection | grep -q port=5432'

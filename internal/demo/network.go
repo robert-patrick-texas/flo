@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -55,10 +57,14 @@ func Define(ctx context.Context, db *pgxpool.Pool, store *settings.Store, folder
 			return connect.ReadAS(bytes.NewReader(text))
 		},
 	}})
-	for _, kind := range append(files, "provider", "as-data") {
+	for _, kind := range append(files, "provider", "as-data", "connections") { // a tunnel can lead to a provider list
 		text := []byte("made up by flogen")
 		if kind != "provider" {
-			if text, err = os.ReadFile(filepath.Join(dir, kind+".csv")); err != nil {
+			text, err = os.ReadFile(filepath.Join(dir, kind+".csv"))
+			if kind == "connections" && errors.Is(err, fs.ErrNotExist) {
+				continue // a network without a VPN
+			}
+			if err != nil {
 				return err
 			}
 			if kind == "published-servers" {

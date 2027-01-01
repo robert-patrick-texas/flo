@@ -7,10 +7,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/spread"
 )
 
-const (
-	counterStep = spread.Five // ms, as vakr and SNMP count
-	framing     = 18          // bytes of each packet on the line that no flow has
-)
+const counterStep = spread.Five // ms, as vakr and SNMP count
 
 // counters gives what each interface with a circuit counted in the steps whose last records arrived in a time: the flows that passed in
 // them, and the framing around each packet. So its page can hold the flows against it. flo reads no other counters of a real router
@@ -37,7 +34,7 @@ func (w *writer) counters(parts []*hour, from, to int64) (out []model.InterfaceC
 			begin, last := f.Span()
 			spread.Over(begin, last, model.Amount{Bytes: f.Bytes, Packets: f.Packets}, counterStep, func(step int64, part model.Amount) {
 				if first <= step && step < end {
-					bytes := part.Bytes + framing*part.Packets
+					bytes := part.Bytes + model.Framing*part.Packets
 					if s := all[key{step, f.Router, f.InIf}]; s != nil {
 						s.in += bytes
 					}

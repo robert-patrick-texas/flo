@@ -16,7 +16,7 @@ func TestASiteBehindAFirewall(t *testing.T) {
 	w := newWorld(t)
 	path := "/sites/" + text(w.site["S02"])
 	x := made[apitypes.Site](w.bench, w.reader, "GET", path, nil)
-	in := apitypes.SiteInput{Code: x.Code, Name: x.Name, Kind: apitypes.SiteInputKind(x.Kind), RegionId: x.RegionId, BehindId: new(w.site["DC1"]), Enabled: true}
+	in := apitypes.SiteInput{Code: x.Code, Name: x.Name, Kind: apitypes.SiteInputKind(x.Kind), RegionId: x.RegionId, BehindIds: []int64{w.site["DC1"]}, Enabled: true}
 	put := path + "?revision=" + text(x.Revision)
 	from := "&rebuild_from=" + w.end.AddDate(0, 0, -1).UTC().Format(time.RFC3339)
 	e := made[apitypes.Effect](w.bench, w.admin, "PUT", put+from+"&dry_run=true", in)
@@ -25,7 +25,7 @@ func TestASiteBehindAFirewall(t *testing.T) {
 	}
 	w.wants(w.admin, "PUT", put+"&rebuild_from="+w.end.AddDate(1, 0, 0).UTC().Format(time.RFC3339), in, 400, "invalid")
 	out := made[apitypes.Site](w.bench, w.admin, "PUT", put+from, in)
-	if out.Behind.Name != "DC1" {
+	if len(out.Behind) != 1 || out.Behind[0].Name != "DC1" {
 		t.Errorf("it lies behind %+v", out.Behind)
 	}
 	var jobs int
@@ -33,7 +33,7 @@ func TestASiteBehindAFirewall(t *testing.T) {
 	if jobs != 1 {
 		t.Errorf("%d jobs count it again", jobs)
 	}
-	in.BehindId = &x.Id
+	in.BehindIds = []int64{x.Id}
 	w.wants(w.admin, "PUT", path+"?revision="+text(out.Revision), in, 400, "invalid")
 	rebuild := apitypes.Rebuild{Kind: "site", Id: x.Id, From: w.end.AddDate(0, 0, -1), To: w.end}
 	if e := made[apitypes.Effect](w.bench, w.admin, "POST", "/rebuilds?dry_run=true", rebuild); !slices.Contains(e.Warnings, knownLater) {
@@ -49,7 +49,7 @@ func TestASiteBehindAFirewall(t *testing.T) {
 func TestThePagesKnowWhoCountsASiteBehindAFirewall(t *testing.T) {
 	w := newWorld(t)
 	x := made[apitypes.Site](w.bench, w.reader, "GET", "/sites/"+text(w.site["S02"]), nil)
-	made[apitypes.Site](w.bench, w.admin, "PUT", "/sites/"+text(x.Id)+"?revision="+text(x.Revision), apitypes.SiteInput{Code: x.Code, Name: x.Name, Kind: apitypes.SiteInputKind(x.Kind), RegionId: x.RegionId, BehindId: new(w.site["DC1"]), Enabled: true})
+	made[apitypes.Site](w.bench, w.admin, "PUT", "/sites/"+text(x.Id)+"?revision="+text(x.Revision), apitypes.SiteInput{Code: x.Code, Name: x.Name, Kind: apitypes.SiteInputKind(x.Kind), RegionId: x.RegionId, BehindIds: []int64{w.site["DC1"]}, Enabled: true})
 	look := func(when, wall string, page ...string) {
 		t.Helper()
 		for _, x := range made[apitypes.WallSites](w.bench, w.reader, "GET", "/wall/sites", nil).Sites {
@@ -76,9 +76,15 @@ func TestWhatCountsIsNotUnknown(t *testing.T) {
 	w.carry(flow{"198.18.1.10", "203.0.113.9", "S01 hosts", 443, 200}, flow{"198.18.1.200", "203.0.113.9", "S01 hosts", 443, 300})
 	w.sql("INSERT INTO flow SELECT * REPLACE (toUInt8(%d) AS mark, toUInt8(%d) AS in_role) FROM flow WHERE bytes = 300", model.Kept, model.RoleFirewall)
 	w.sql("ALTER TABLE flow UPDATE in_role = %d WHERE bytes = 200", model.RoleFirewall)
-	list := made[listOf[apitypes.UnknownTraffic]](w.bench, w.reader, "GET", "/quality/unknown?last=2h", nil).Items
-	if len(list) != 1 || list[0].Kind != "from-firewall" || list[0].Bytes != 300 || !strings.Contains(list[0].Detail, "whose firewall it lies behind") {
+	list := made[apitypes.UnknownTrafficList](w.bench, w.reader, "GET", "/quality/unknown?last=2h", nil)
+	if x := list.Items; len(x) != 1 || x[0].Kind != "from-firewall" || !x[0].NoFault || x[0].Bytes != 300 || !strings.HasPrefix(x[0].Detail, "S01 has routers of its own. They count what the firewall turns back") {
 		t.Errorf("%+v", list)
+	}
+	// What needs somebody comes first, also when it is less.
+	w.sql("INSERT INTO flow SELECT * REPLACE (toUInt64(20) AS bytes, toUInt32(%d) AS src_range, toUInt32(%d) AS src_site) FROM (SELECT * FROM flow WHERE bytes = 200)", model.RangeUnassigned, model.SiteUnknown)
+	list = made[apitypes.UnknownTrafficList](w.bench, w.reader, "GET", "/quality/unknown?last=2h", nil)
+	if x := list.Items; len(x) != 2 || x[0].Kind != "no-range" || x[0].NoFault || !x[1].NoFault || list.Total != 2 || list.NoFault != 1 {
+		t.Errorf("with an address in no range: %+v", list)
 	}
 }
 
@@ -95,8 +101,10 @@ func TestTheAdviceAboutAFirewall(t *testing.T) {
 	advice := func(want map[float64]string) {
 		t.Helper()
 		got := map[float64]string{}
-		for _, x := range made[listOf[apitypes.UnknownTraffic]](w.bench, w.reader, "GET", "/quality/unknown?last=2h", nil).Items {
-			got[x.Bytes] = string(x.Kind) + ": " + x.Detail
+		for _, x := range made[apitypes.UnknownTrafficList](w.bench, w.reader, "GET", "/quality/unknown?last=2h", nil).Items {
+			if got[x.Bytes] = string(x.Kind) + ": " + x.Detail; x.NoFault != strings.Contains(x.Detail, "no fault") {
+				t.Errorf("no fault is %v, and the row says %s", x.NoFault, x.Detail)
+			}
 		}
 		for bytes, start := range want {
 			if !strings.HasPrefix(got[bytes], start) {
@@ -107,9 +115,52 @@ func TestTheAdviceAboutAFirewall(t *testing.T) {
 			t.Errorf("%d rows, want %d: %v", len(got), len(want), got)
 		}
 	}
+	own := "from-firewall: S01 has routers of its own. They count what the firewall turns back, so this is no fault." // behind a firewall they would count nothing
+	advice(map[float64]string{301: own, 302: own})
+	hosts := func(role string) {
+		made[apitypes.Effect](w.bench, w.admin, "POST", "/interfaces/roles", apitypes.RoleChange{Interfaces: []int64{w.ports["S01 hosts"]}, Role: apitypes.InterfaceRole(role)})
+	}
+	hosts("router") // no router counts at S01 now, as at the site of a VPN
 	advice(map[float64]string{301: "from-firewall: A DMZ or a VPN? Say at its site whose firewall it lies behind", 302: "from-firewall: A DMZ or a VPN? Say at its site"})
+	hosts("hosts")
 	x := made[apitypes.Site](w.bench, w.reader, "GET", "/sites/"+text(w.site["S01"]), nil)
-	made[apitypes.Site](w.bench, w.admin, "PUT", "/sites/"+text(x.Id)+"?revision="+text(x.Revision), apitypes.SiteInput{Code: x.Code, Name: x.Name, Kind: apitypes.SiteInputKind(x.Kind), RegionId: x.RegionId, BehindId: new(w.site["DC1"]), Enabled: true})
+	made[apitypes.Site](w.bench, w.admin, "PUT", "/sites/"+text(x.Id)+"?revision="+text(x.Revision), apitypes.SiteInput{Code: x.Code, Name: x.Name, Kind: apitypes.SiteInputKind(x.Kind), RegionId: x.RegionId, BehindIds: []int64{w.site["DC1"]}, Enabled: true})
 	advice(map[float64]string{301: "from-firewall: S01 lies behind this firewall, and nobody had said so when this came. To count it: flo site rebuild S01.",
-		302: "from-firewall: S01 lies behind the firewall of DC1, and this came from another one.", 303: "around-firewall: It lies behind the firewall of DC1, so it counts only as it arrives from there."})
+		302: "from-firewall: S01 lies behind the firewall of DC1, and this came from another one. Do people come in there too? Then it counts nowhere: name that firewall at S01.", 303: "around-firewall: It lies behind the firewall of DC1, so it counts only as it arrives from there."})
+}
+
+// TestUnknownTrafficWithSeveralWaysIn: a pool behind two firewalls whose packet goes to a public address of the other one waits for that firewall. On an
+// interface that counts only some sites, those sites are at home, and an address without a range counts nowhere.
+func TestUnknownTrafficWithSeveralWaysIn(t *testing.T) {
+	w := newWorld(t)
+	w.carry(flow{"198.18.1.10", "203.0.113.9", "S01 hosts", 443, 200})
+	copyOf := func(bytes int, router, source string, sourceSite uint32, mark model.Mark, role model.Role, scope model.Scope, to uint32) {
+		w.sql(`INSERT INTO flow SELECT * REPLACE (toUInt64(%d) AS bytes, toUInt32(%d) AS router, toIPv6('::ffff:%s') AS src_addr, toUInt32(%d) AS src_site, toUInt32(%d) AS src_range, toUInt8(%d) AS src_scope, toUInt8(%d) AS mark, toUInt8(%d) AS in_role, toUInt8(%d) AS dst_scope, toUInt32(%d) AS dst_site)
+			FROM (SELECT * FROM flow WHERE bytes = 200)`, bytes, w.router[router], source, sourceSite, map[bool]uint32{true: model.RangeUnassigned, false: 5000}[sourceSite == model.SiteUnknown], model.ScopePrivate, mark, role, scope, to)
+	}
+	s02, dc1 := uint32(w.site["S02"]), uint32(w.site["DC1"])
+	copyOf(301, "S01", "198.18.2.10", s02, model.Kept, model.RoleFirewall, model.ScopeFirewallNAT, dc1)
+	copyOf(302, "S01", "198.18.2.10", s02, model.Kept, model.RoleFirewall, model.ScopePrivate, dc1)
+	copyOf(303, "DC1", "198.18.2.10", s02, model.Counted, model.RoleHosts, model.ScopePrivate, dc1)
+	copyOf(304, "DC1", "10.9.9.9", model.SiteUnknown, model.Kept, model.RoleHosts, model.ScopePrivate, dc1)
+	is := func(when string, want ...string) {
+		t.Helper()
+		var got []string
+		for _, x := range made[apitypes.UnknownTrafficList](w.bench, w.reader, "GET", "/quality/unknown?last=2h", nil).Items {
+			got = append(got, fmt.Sprintf("%g %s", x.Bytes, x.Kind))
+		}
+		if slices.Sort(got); !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", when, got, want)
+		}
+	}
+	is("before anybody says so", "303 wrong-site", "603 from-firewall")
+	behind := func(gateways ...int64) {
+		x := made[apitypes.Site](w.bench, w.reader, "GET", "/sites/"+text(w.site["S02"]), nil)
+		made[apitypes.Site](w.bench, w.admin, "PUT", "/sites/"+text(x.Id)+"?revision="+text(x.Revision), apitypes.SiteInput{Code: x.Code, Name: x.Name, Kind: apitypes.SiteInputKind(x.Kind), RegionId: x.RegionId, BehindIds: gateways, Enabled: true})
+	}
+	behind(w.site["DC1"])
+	is("with the gateway that turns it back", "302 from-firewall", "303 wrong-site")
+	behind(w.site["DC1"], w.site["S01"])
+	made[apitypes.Effect](w.bench, w.admin, "POST", "/interfaces/roles", apitypes.RoleChange{Interfaces: []int64{w.ports["DC1 hosts"]}, OnlySites: []int64{w.site["DC1"], w.site["S02"]}})
+	is("with two gateways and a shared network", "302 from-firewall", "304 no-range")
 }

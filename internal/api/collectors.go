@@ -31,7 +31,8 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 	hour, today := a.Moment(now.Add(-time.Hour)), a.Moment(now.Add(-day))
 	var rows []collectorRow
 	var gone early
-	var count serverCount
+	var counts []kindCount
+	var ofPairs pairRoom
 	err := query.Together(ctx, func(ctx context.Context) (err error) {
 		rows, err = query.Rows[collectorRow](ctx, s.Questions, v, `SELECT collector AS id, argMax(name, time) AS name, argMax(version, time) AS version, toUnixTimestamp(max(time)) AS Last,
 		argMax(records, time) / 60 AS records_per_second, coalesce(avgIf(records, time >= `+today+`), 0) / 60 AS average, maxIf(peak_10s, time >= `+today+`) / 10 AS peak, toUnixTimestamp(argMaxIf(time, peak_10s, time >= `+today+`)) AS PeakTime,
@@ -41,7 +42,8 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 		FROM collector_1m FINAL WHERE time >= `+a.Moment(now.Add(-growthDays*day))+` AND time <= `+a.Moment(now)+` GROUP BY collector ORDER BY Last DESC, collector`, a)
 		return err
 	}, func(ctx context.Context) (err error) { gone, err = s.early(ctx); return err },
-		func(ctx context.Context) (err error) { count, err = s.serversCounted(ctx); return err })
+		func(ctx context.Context) (err error) { counts, err = s.howFar(ctx); return err },
+		func(ctx context.Context) (err error) { ofPairs, err = s.pairRoom(ctx); return err })
 	if err != nil {
 		return nil, err
 	}
@@ -75,10 +77,11 @@ func (s *Server) collectors(ctx context.Context, v model.Viewer) ([]apitypes.Col
 		warn(c.SpoolLimit > 0 && c.SpoolBytes*2 > c.SpoolLimit, "The spool of %s is more than half full: the flow database is away or too slow.", c.Name)
 		warn(c.BufferGot > 0 && c.BufferGot < c.BufferAsked, "The kernel gave %s a smaller receive buffer than it asked for. Raise net.core.rmem_max.", c.Name)
 		if i == 0 { // the limit is about the one flow database: how it is now, only the newest one knows
+			c.PairBytes, c.PairDays = &ofPairs.bytes, &ofPairs.days
 			c.Shortened, c.DiskDaysLeft = gone.shortened, r.daysLeft(gone, now)
 			c.Warnings = append(c.Warnings, r.warnings(gone, c.DiskDaysLeft, c.RecordDaysWanted, now)...)
 		}
-		s.tellCount(&c, count)
+		s.tellCount(&c, counts)
 		out = append(out, c)
 	}
 	return out, nil

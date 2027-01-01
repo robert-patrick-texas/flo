@@ -28,7 +28,7 @@ func place(t testing.TB) Place {
 	}
 	zone, err := time.LoadLocation("America/New_York")
 	must(t, err)
-	return Place{Postgres: settings.InDatabase(where, nameOf(db)), Flows: testdb.Reach(t, flows), Folder: t.TempDir() + "/demo", Zone: zone, Limits: chstore.Keep{DiskPercent: 99}}
+	return Place{Postgres: settings.InDatabase(where, nameOf(db)), Flows: testdb.Reach(t, flows), Folder: t.TempDir() + "/demo", Zone: zone, Limits: chstore.Keep{DiskPercent: 99, Pairs: 30, PairPercent: 50}}
 }
 
 func nameOf(db *pgxpool.Pool) string { return db.Config().ConnConfig.Database }

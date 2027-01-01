@@ -12,6 +12,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
+	"github.com/robert-patrick-texas/flo/internal/testdb"
 )
 
 // clients gives what each address and port got, and what each one sent.
@@ -63,6 +64,10 @@ func TestTheServersOfTheDemo(t *testing.T) {
 		if name != "" && !used[name] {
 			t.Errorf("%s has no traffic", name)
 		}
+	}
+	records, pairs := testdb.Text(t, w.Flows, "SELECT toString(sum(bytes)) AS n FROM flow WHERE mark = 1"), testdb.Text(t, w.Flows, "SELECT toString(sum(sent) + sum(received)) AS n FROM host_pair_1h")
+	if records == "0" || pairs != records {
+		t.Errorf("Host pairs have %s bytes, and the records that count %s", pairs, records)
 	}
 	asked := askReached(t, w)
 	if len(asked) != len(all) {

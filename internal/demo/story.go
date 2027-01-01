@@ -19,7 +19,7 @@ type story struct {
 }
 
 // network is the size of the demo: 40 field sites, 4 data centers and 2 clouds, with some 60 routers.
-var network = flogen.Plan{Centers: 4, Gateways: 2, Sites: 40, Extras: true}
+var network = flogen.Plan{Centers: 4, Gateways: 2, Sites: 40, Extras: true, Tunnels: "wrong"}
 
 const busiest = 60 // records a second
 
@@ -55,7 +55,7 @@ func (s *story) hour(from time.Time) *flogen.Scenario {
 			x.Traffic.Bursts = append(x.Traffic.Bursts, flogen.Burst{From: int64(i * step), To: int64((i + 1) * step), RecordsPerSecond: r})
 		}
 	}
-	x.Flows = slices.Concat(s.backups(from), s.busyHost(from), s.growing(from), s.copying(), s.newServer(from), s.asksEverybody(from), s.threat(), s.oddPort(from))
+	x.Flows = slices.Concat(s.backups(from), s.busyHost(from), s.growing(from), s.copying(), s.newServer(from), s.asksEverybody(from), s.threat(), s.oddPort(from), s.remote(from))
 	return x
 }
 
@@ -145,4 +145,35 @@ func (s *story) threat() (out []flogen.Spec) {
 		out = append(out, flogen.Spec{From: "S08 users 22", To: "threat 1", Family: 4, App: "web", Start: float64(100 + i*600), Length: 2, Bytes: 1800, Packets: 9})
 	}
 	return out
+}
+
+// remote are the people on the two VPNs and on the zero trust service, and the partner. Outside, the Internet routers see them encrypted. The page VPN and
+// partners finds what is wrong with three of the four: see the plan "wrong" of package flogen, and mainDown.
+func (s *story) remote(from time.Time) (out []flogen.Spec) {
+	hour := from.In(s.zone).Hour()
+	share := s.load(from)
+	add := func(from, to, app string, start, length, mbps float64) {
+		f := bulk(from, to, app, start, length, mbps*(.4+.6*share))
+		f.Bytes, f.ReplyBytes, f.Packets, f.ReplyPackets = f.ReplyBytes, f.Bytes, f.ReplyPackets, f.Packets // they receive more than they send
+		out = append(out, f)
+	}
+	for _, x := range []struct {
+		from, to, app string
+		people        int // at the busiest time
+		mbps          float64
+	}{{"VPN1 users", "DC1 servers 4", "web", 8, 6}, {"VPN2 users", "DC2 servers 6", "files", 8, 5}, {"ACCESS users", "DC1 servers 8", "web", 4, 4}, {"ACCESS-WEST users", "DC2 servers 9", "web", 2, 4}} {
+		for i := range max(2, int(math.Round(share*float64(x.people)))) {
+			add(fmt.Sprintf("%s %d", x.from, 1+(hour*x.people+i)%100), x.to, x.app, float64(15+20*i), 3400, x.mbps) // others come each hour
+		}
+	}
+	for i := range 6 { // in pieces, so that a tunnel that fails shows at once
+		add("partner 1", "DC1 servers 3", "database", float64(5+600*i), 590, 7)
+	}
+	return out
+}
+
+// mainDown says when the main tunnel of the partner is down: each day from 02:14 on. Its backup carries the traffic then.
+func (s *story) mainDown(ms int64) bool {
+	at := time.UnixMilli(ms).In(s.zone)
+	return at.Hour()*60+at.Minute() >= 2*60+14
 }

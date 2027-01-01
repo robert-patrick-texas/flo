@@ -47,7 +47,7 @@ func TestTheQualityOfTheNetwork(t *testing.T) {
 		t.Errorf("the faults are %v", faults)
 	}
 	unknown := map[string]float64{}
-	for _, x := range made[listOf[apitypes.UnknownTraffic]](w.bench, w.reader, "GET", "/quality/unknown?last=2h", nil).Items {
+	for _, x := range made[apitypes.UnknownTrafficList](w.bench, w.reader, "GET", "/quality/unknown?last=2h", nil).Items {
 		unknown[string(x.Kind)+" "+x.Prefix+" "+x.SiteOfRouter.Name] = x.Bytes
 	}
 	if len(unknown) != 3 || unknown["no-range 198.18.200.0/24 S01"] != 40 || unknown["wrong-site 198.18.2.0/24 S01"] != 30 || unknown["spoofed 203.0.113.0/24 S01"] != 20 {

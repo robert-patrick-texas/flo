@@ -24,7 +24,7 @@ func siteList(a *App) *cobra.Command {
 	return listOf(a, "site", "List the sites", "/sites", func(all []apitypes.Site) Table {
 		t := Table{Columns: []Column{{Name: "site"}, {Name: "name"}, {Name: "kind"}, {Name: "region"}, {Name: "behind"}, {Name: "routers"}, {Name: "ranges"}, {Name: "enabled", Data: true}, {Name: "source", Data: true}, {Name: "id", Data: true}}}
 		for _, x := range all {
-			t.Rows = append(t.Rows, []any{x.Code, x.Name, string(x.Kind), x.Region.Name, x.Behind.Name, x.Routers, x.Ranges, x.Enabled, x.Source, x.Id})
+			t.Rows = append(t.Rows, []any{x.Code, x.Name, string(x.Kind), x.Region.Name, refNames(x.Behind), x.Routers, x.Ranges, x.Enabled, x.Source, x.Id})
 		}
 		return t.orNone("There is none. To bring some: flo import sites")
 	})

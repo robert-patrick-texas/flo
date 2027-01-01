@@ -22,7 +22,7 @@ func newDoctor(a *App) *cobra.Command {
 		Use:   "doctor",
 		Short: "Look at the whole server, and say what is wrong and what to do",
 		Long: "Checks the services, both databases and their nightly updates, the kernel, the secrets, and the way to GitHub. It changes nothing.\n" +
-			"It ends with 1 when it finds a fault, and with 0 when there are only warnings.",
+			"Its exit status is 1 when it finds a fault, and 0 when there are only warnings.",
 		Example: "  sudo flo doctor\n  sudo flo doctor -o json",
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {

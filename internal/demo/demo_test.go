@@ -159,8 +159,11 @@ func TestTheDemoKnowsItsFlows(t *testing.T) {
 	if got := testdb.Text(t, w.Flows, "SELECT toString((countIf(mark = 1) > 0, countIf(mark = 3))) AS n FROM flow WHERE dst_addr = "+threat); got != "(1,0)" {
 		t.Errorf("the address on the threat list was seen inside and outside: %s", got)
 	}
-	names, err := w.Store.HostNames(t.Context(), []netip.Addr{netip.MustParseAddr("198.18.3.16"), netip.MustParseAddr("198.19.4.10")})
+	names, err := w.Store.HostNames(t.Context(), []netip.Addr{netip.MustParseAddr("198.18.3.16"), netip.MustParseAddr("198.19.4.10"), netip.MustParseAddr("198.18.12.18"), netip.MustParseAddr("2001:db8:c:1::12")})
 	must(t, err)
+	if four, six := names[netip.MustParseAddr("198.18.12.18")], names[netip.MustParseAddr("2001:db8:c:1::12")]; four != "pc-s12-009.example.com" || six != four { // the page Welcome names it
+		t.Errorf("the host at S12 is called %q and %q", four, six)
+	}
 	if names[netip.MustParseAddr("198.18.3.16")] != "pc-s03-007.example.com" {
 		t.Errorf("the names are %v", names)
 	}
@@ -306,18 +309,20 @@ func TestThePlacesOfTheStory(t *testing.T) {
 	if !slices.ContainsFunc(h.flows, func(f model.Flow) bool { return f.Dst == netip.MustParseAddr("203.0.113.248") }) {
 		t.Error("nobody asks the address that docs/guide/start.md names")
 	}
-	tried := map[netip.Addr]bool{}
+	tried, answered := map[netip.Addr]bool{}, map[netip.Addr]bool{}
 	for i := range 3 { // every third hour
 		h, err := wr.story.play(t.Context(), wr.crew, day.Add(time.Duration(i)*time.Hour))
 		must(t, err)
 		for _, f := range h.flows {
 			if f.Src == netip.MustParseAddr("198.18.12.18") { // docs/guide/start.md names it
 				tried[f.Dst] = true
+			} else if f.Dst == netip.MustParseAddr("198.18.12.18") {
+				answered[f.Src] = true
 			}
 		}
 	}
-	if len(tried) < 240 {
-		t.Errorf("the host at S12 tries %d others", len(tried))
+	if len(tried) < 240 || 10*len(answered) > len(tried) { // the page Welcome says over 200, and that the answers show the scan
+		t.Errorf("the host at S12 tries %d others, and %d answer", len(tried), len(answered))
 	}
 	if got := who(day, threat); got != "S08 to outside" {
 		t.Errorf("the threat range has traffic: %s", got)

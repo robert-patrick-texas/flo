@@ -134,7 +134,7 @@ To see more: flo top --help
 
 $ flo top nothing
 (standard error)
-flo: flo has no ranking of "nothing". It has: apps, hosts, sites, servers, regions, organizations, labels, ranges, conversations, services, protocols, destinations, groups, providers, networks, tags, dscp, routers, interfaces, circuits, carriers, hours, weekdays, data-centers
+flo: flo has no ranking of "nothing". It has: apps, hosts, sites, servers, regions, organizations, labels, ranges, conversations, services, protocols, destinations, groups, providers, networks, tags, dscp, routers, interfaces, circuits, carriers, hours, weekdays, data-centers, gateways
 
 (exit 2)
 

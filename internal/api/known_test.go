@@ -231,7 +231,7 @@ func TestTheUnknownTrafficOfAWatchedAddress(t *testing.T) {
 	w.old()
 	w.carry(append([]flow{{"198.18.200.9", "198.18.3.5", "S01 hosts", 53, 40}}, usual...)...)
 	for name, who := range map[string]person{"a reader": w.reader, "an admin": w.admin} {
-		list := made[listOf[apitypes.UnknownTraffic]](w.bench, who, "GET", "/quality/unknown?last=2h", nil)
+		list := made[apitypes.UnknownTrafficList](w.bench, who, "GET", "/quality/unknown?last=2h", nil)
 		if len(list.Items) != 1 || list.Items[0].Prefix != "198.18.200.0/24" || list.Items[0].Kind != "no-range" || list.Items[0].Bytes != 40 {
 			t.Errorf("%s sees %+v", name, list.Items)
 		}

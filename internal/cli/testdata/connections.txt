@@ -1,0 +1,77 @@
+$ flo connections
+CONNECTION       KIND               OUTSIDE     INSIDE  FIT                   SAYS                                                                                                                                                       ADDRESSES
+VPN West         people on a VPN   174 Mbps   341 Mbps  less outside          47% is missing outside: flo saw 1.88 TB. Good: 3.57 TB to 5.08 TB.                                                                                               987
+VPN South        people on a VPN  -          52.0 Mbps  not to be told apart  That address carries other traffic too, so the outside is not known.                                                                                             140
+Cloud access     zero trust       64.0 Mbps  39.0 Mbps  more outside          More goes through the gateway than comes out inside: flo saw 691 GB. Good: 409 GB to 581 GB. Also comes in at DC4: 20 Mbps that flo does not count there.        214
+Example partner  partner          22.0 Mbps  20.0 Mbps  they fit              Outside 238 GB. Good: 210 GB to 298 GB. The tunnels add 55 bytes to a packet on average: ESP. The backup carries the traffic, since Dec 26, 02:14.                 1
+VPN East         people on a VPN   412 Mbps   381 Mbps  they fit              Outside 4.45 TB. Good: 3.99 TB to 5.68 TB. The tunnel adds 71 bytes to a packet on average: ESP in UDP.                                                        1,204
+
+Outside is the encrypted traffic, and inside is what comes out of it. Never add the two.
+From 2026-12-25 09:58:00 to 2026-12-26 09:58:00 (America/New_York).
+100% covered.
+
+(exit 0)
+
+$ flo connections -o csv
+connection,kind,outside,inside,fit,says,addresses,outside_in,outside_out,inside_in,inside_out,added,next,id
+VPN West,people on a VPN,174000000,341000000,less outside,47% is missing outside: flo saw 1.88 TB. Good: 3.57 TB to 5.08 TB.,987,1315440000000,563760000000,2577960000000,1104840000000,,"Is there a second gateway address, or another port? Or a router outside that does not send?",102
+VPN South,people on a VPN,,52000000,not to be told apart,"That address carries other traffic too, so the outside is not known.",140,,,393120000000,168480000000,,"Type the other end of the tunnel, or its port.",103
+Cloud access,zero trust,64000000,39000000,more outside,More goes through the gateway than comes out inside: flo saw 691 GB. Good: 409 GB to 581 GB. Also comes in at DC4: 20 Mbps that flo does not count there.,214,483840000000,207360000000,294840000000,126360000000,,"What the firewall handles alone crosses no router inside. A provider that ends connections itself sends other packets inside, so the two can differ more.",104
+Example partner,partner,22000000,20000000,they fit,"Outside 238 GB. Good: 210 GB to 298 GB. The tunnels add 55 bytes to a packet on average: ESP. The backup carries the traffic, since Dec 26, 02:14.",1,166320000000,71280000000,151200000000,64800000000,55,,105
+VPN East,people on a VPN,412000000,381000000,they fit,Outside 4.45 TB. Good: 3.99 TB to 5.68 TB. The tunnel adds 71 bytes to a packet on average: ESP in UDP.,1204,3114720000000,1334880000000,2880360000000,1234440000000,71,,101
+(standard error)
+Outside is the encrypted traffic, and inside is what comes out of it. Never add the two.
+From 2026-12-25 09:58:00 to 2026-12-26 09:58:00 (America/New_York).
+100% covered.
+
+(exit 0)
+
+$ flo connections --last 1x
+(standard error)
+flo: The period is not clear. Write a number and m, h or d, such as 90m, 24h or 7d.
+
+(exit 2)
+
+$ flo connections
+(state=empty)
+flo knows no VPN and no partner. An admin adds them on the page VPN and partners.
+From 2026-12-25 09:58:00 to 2026-12-26 09:58:00 (America/New_York).
+100% covered.
+
+(exit 0)
+
+$ flo connections show Example~partner
+(role=read-only)
+ENDS AT  OUTSIDE        OTHER END      USE       BYTES  OF IN  OF OUT  LAST
+DC1      203.0.113.92   198.51.100.44  main    0 bytes     0%      0%  2026-12-25 21:14:00
+DC2      203.0.113.108  198.51.100.44  backup   238 GB   100%    100%  2026-12-26 09:55:00
+
+Example partner, partner. Inside: 192.0.2.40/32.
+They fit. Outside 238 GB. Good: 210 GB to 298 GB. The tunnels add 55 bytes to a packet on average: ESP.
+The backup carries the traffic, since Dec 26, 02:14. Look at the main tunnel.
+It hides the people behind 1 address.
+From 2026-12-25 09:58:00 to 2026-12-26 09:58:00 (America/New_York).
+100% covered.
+
+(exit 0)
+
+$ flo connections show cloud~access -o csv
+tunnel,outside,other_end,use,bytes,share_in,share_out,last,id
+DC1,203.0.113.91,Cloudflare,any,421632000000,0.61,0.61,2026-12-26T14:55:00Z,104
+DC2,203.0.113.107,Cloudflare,any,186624000000,0.27,0.27,2026-12-26T14:55:00Z,105
+DC4,203.0.113.139,Cloudflare,any,82944000000,0.12,0.12,2026-12-26T14:55:00Z,106
+(standard error)
+Cloud access, zero trust. Inside: Cloud access, 100.64.16.0/20.
+More outside. More goes through the gateway than comes out inside: flo saw 691 GB. Good: 409 GB to 581 GB. What the firewall handles alone crosses no router inside. A provider that ends connections itself sends other packets inside, so the two can differ more.
+Also comes in at DC4: 20 Mbps that flo does not count there. Add DC4 to the gateways of the site Cloud access.
+From 2026-12-25 09:58:00 to 2026-12-26 09:58:00 (America/New_York).
+100% covered.
+
+(exit 0)
+
+$ flo connections show none
+(standard error)
+flo: there is no connection none
+
+(exit 2)
+

@@ -18,21 +18,25 @@ func TestTheCSVFiles(t *testing.T) {
 		_, _, err := w.store.Watched.Create(t.Context(), w.actor(w.operator), apitypes.WatchRangeInput{Prefix: p, Class: "threat", Owner: "Example", Reason: "Ticket 1234", Enabled: true}, false)
 		must(t, err)
 	}
-	made[apitypes.Site](w.bench, w.admin, "POST", "/sites", apitypes.SiteInput{Code: "S03", Name: "Example S03", Kind: "field", Latitude: new(33.5), Longitude: new(-84.25), BehindId: new(w.site["DC1"]), Enabled: true})
+	made[apitypes.Site](w.bench, w.admin, "POST", "/sites", apitypes.SiteInput{Code: "S03", Name: "Example S03", Kind: "field", Latitude: new(33.5), Longitude: new(-84.25), BehindIds: []int64{w.site["DC1"]}, Enabled: true})
 	ports := entry("2001:db8:d001::20", 6, 443, "same")
 	ports.Ports = append(ports.Ports, apitypes.PortSpan{From: 8000, To: 8100})
 	w.addServer("Shop", entry("198.18.3.5", 6, 8443, "203.0.113.20"), ports, entry("198.18.3.16/28", 0, 0, ""), entry("198.18.3.6", 47, 0, ""))
 	w.addServer("=1+2", entry("198.18.3.7", 17, 53, ""))
+	_, err := w.db.Exec(t.Context(), `WITH c AS (INSERT INTO connection (name, kind, ranges, hides) VALUES ('Example partner', 'partner', '{192.0.2.40/32}', true) RETURNING id)
+		INSERT INTO tunnel (connection_id, place, outside, other_end, ends_at_id, use, ports) SELECT id, 1, '{203.0.113.92,2001:db8:90::1}'::inet[], '{198.51.100.44/32}'::cidr[], $1::integer, 'main', '{udp/10000}' FROM c`, w.site["DC1"])
+	must(t, err)
 	made[apitypes.Label](w.bench, w.operator, "POST", "/labels", apitypes.LabelInput{Name: "#net", Ranges: []string{"192.0.2.0/27"}, Enabled: true})
 	for kind, want := range map[string][]string{
 		"sites":             {"code,name,region,kind,latitude,longitude,behind", "S01,Example S01,West,field,,,", "S03,Example S03,,field,33.5,-84.25,DC1"},
 		"routers":           {"name,address,site,location,position,interfaces_from", "S01-r01,192.0.2.1,S01,,,router"},
-		"interfaces":        {"router,name,index,description,speed,role,class,addresses,measured", "S01-r01,Gi1,1,users LAN,,hosts,,,"},
+		"interfaces":        {"router,name,index,description,speed,role,class,addresses,measured,only_sites", "S01-r01,Gi1,1,users LAN,,hosts,,,,"},
 		"circuits":          {"name,router,interface,rate_in,rate_out,carrier,backup,internet", "S01 main,S01-r01,Te2,1000000,1000000,Example carrier,no,no"},
 		"organizations":     {"code,name,parent", "ops-field,Field operations,ops", "x,'=HYPERLINK(1),"},
 		"labels":            {"label,range", "Contractors,198.18.1.128/25", "'#net,192.0.2.0/27"},
 		"published-servers": {"application,protocol,public_address,public_port,server_address,server_port,site", "Shop,tcp,203.0.113.20,443,198.18.3.5,8443,"},
 		"servers":           {"server,address,protocol,ports,public,public_address,public_port", "'=1+2,198.18.3.7,udp,53,no,,", "Shop,198.18.3.5,tcp,8443,other,203.0.113.20,443", "Shop,2001:db8:d001::20,tcp,443 8000-8100,same,,", "Shop,198.18.3.16/28,,,no,,", "Shop,198.18.3.6,47,,no,,"},
+		"connections":       {"name,kind,outside,other_end,ends_at,use,site,ranges,hides,ports", "Example partner,partner,203.0.113.92 2001:db8:90::1,198.51.100.44/32,DC1,main,,192.0.2.40/32,yes,udp/10000"},
 		"ranges": {"prefix,site,scope,class,organization,function,tags,overrule,expires,reason", "198.18.1.0/24,S01,,,ops-field,,,,,", "203.0.113.64/27,,internet,extranet;threat,,,owner=a;zone=b,fields,2099-06-30,A partner",
 			"203.0.113.9/32,,,threat,,,,,,Ticket 1234"},
 	} {

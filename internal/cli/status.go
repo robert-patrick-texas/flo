@@ -59,8 +59,9 @@ func statusTable(s apitypes.Status, zone *time.Location) Table {
 		{Name: "coverage_hour", Title: "COVERAGE, PAST HOUR", Show: showShare}, {Name: "records_per_second", Title: "RECORDS A SECOND", Show: showRate},
 		{Name: "routers_reporting"}, {Name: "routers_expected"}, {Name: "senders_waiting", Title: "SENDERS THAT WAIT"},
 		{Name: "spool_records", Title: "FLOWS THAT WAIT", Show: showCount}, {Name: "spool_share", Title: "SPOOL IN USE", Show: showPercent},
-		{Name: "disk_days_left", Title: "SPACE FOR", Show: showSpace}, {Name: "servers_counted", Title: "SERVERS COUNTED", Show: showTime(zone)}, {Name: "alerts_open", Title: "ALERTS TO SHOW"},
-	}, Rows: [][]any{{moment(s.Newest), known(s.AgeSeconds), known(s.CoverageHour), s.RecordsPerSecond, s.RoutersReporting, s.RoutersExpected, s.SendersWaiting, s.SpoolRecords, s.SpoolShare, known(s.DiskDaysLeft), known(s.ServersCounted), s.AlertsOpen}},
+		{Name: "disk_days_left", Title: "SPACE FOR", Show: showSpace}, {Name: "servers_counted", Title: "SERVERS COUNTED", Show: showTime(zone)},
+		{Name: "pairs_counted", Title: "HOST PAIRS COUNTED", Show: showTime(zone)}, {Name: "tunnels_counted", Title: "TUNNELS COUNTED", Show: showTime(zone)}, {Name: "alerts_open", Title: "ALERTS TO SHOW"},
+	}, Rows: [][]any{{moment(s.Newest), known(s.AgeSeconds), known(s.CoverageHour), s.RecordsPerSecond, s.RoutersReporting, s.RoutersExpected, s.SendersWaiting, s.SpoolRecords, s.SpoolShare, known(s.DiskDaysLeft), known(s.ServersCounted), known(s.PairsCounted), known(s.TunnelsCounted), s.AlertsOpen}},
 		Notes: faultNotes(s.Faults, "flo knows of no fault.")}
 }
 

@@ -71,6 +71,32 @@ func TestASilenceInsideThePeriod(t *testing.T) {
 	}
 }
 
+// TestWhenASilenceWas: one that ended has both its times. A router that is still silent has only the first one.
+func TestWhenASilenceWas(t *testing.T) {
+	w := newWorld(t)
+	w.measure(func(code string, ago int, m *model.RouterMinute) {
+		if code == "DC1" && ago >= 20 && ago < 25 || code == "S01" && (ago >= 20 && ago < 25 || ago >= 40 && ago < 42) || code == "S02" && ago < 12 {
+			m.Reporting, m.Packets, m.Records = false, 0, 0
+		}
+	})
+	got := map[string]string{}
+	for _, f := range made[listOf[apitypes.RouterFault]](w.bench, w.reader, "GET", "/quality/routers?last=1h", nil).Items {
+		if f.Fault == "silent" {
+			detail, _, _ := strings.Cut(f.Detail, ".")
+			got[f.Router.Name] = fmt.Sprint(f.Until.IsZero(), " ", f.Until.Sub(f.Since).Minutes(), " ", detail)
+		}
+	}
+	if s := got["DC1-r01"]; s != "false 5 Nothing came for 5 minutes of this period" {
+		t.Errorf("one silence: %s", s)
+	}
+	if s := got["S01-r01"]; s != "false 22 Nothing came for 7 minutes of this period, in several parts" {
+		t.Errorf("two silences: %s", s)
+	}
+	if s := got["S02-r01"]; !strings.HasPrefix(s, "true ") {
+		t.Errorf("it is still silent: %s", s)
+	}
+}
+
 // TestADatabaseThatSaysNothing: a settings database that hangs takes the connection and never answers. The page gets an error.
 func TestADatabaseThatSaysNothing(t *testing.T) {
 	b := newBench(t)

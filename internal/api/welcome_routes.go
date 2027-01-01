@@ -151,6 +151,13 @@ func (s *Server) flowStep(ctx context.Context) apitypes.WelcomeStep {
 	default:
 		x.Count, x.Detail = st.RoutersReporting, format.Plural(st.RoutersReporting, "router")+" sending flows."
 	}
+	if err == nil && x.Page == "/quality" {
+		if young, err := s.anyNew(ctx); err != nil {
+			s.Log.Warn("the page Welcome cannot say whether a router is new", "error", err)
+		} else if young {
+			x.Page = "/admin/first-week" // it checks each new router, and Data quality all of them
+		}
+	}
 	return x
 }
 

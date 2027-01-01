@@ -200,6 +200,23 @@ GET /quality/balance?from=2026-12-26T05%3A00%3A00Z&to=2026-12-26T15%3A00%3A00Z
 $ flo routers balance --from 08:00 --to 09:00
 GET /quality/balance?from=2026-12-26T13%3A00%3A00Z&to=2026-12-26T14%3A00%3A00Z
 
+$ flo routers check
+GET /routers/checks?
+
+$ flo routers check --all
+GET /routers/checks?all=true
+
+$ flo routers check s01-wan-r01
+GET /routers?find=s01-wan-r01&limit=1000&state=all
+GET /routers/checks?router=301
+
+$ flo limits list
+GET /check-limits
+
+$ flo limits set bytes-low 85% bytes-high shipped
+GET /check-limits
+PUT /check-limits?revision=0 {"items":[{"key":"bytes-low","value":85},{"key":"bytes-high","value":null}]}
+
 $ flo routers accept 192.0.2.77 --name s02-wan-r01 --site S02 --position site-edge
 GET /sites?find=S02&limit=1000
 POST /senders/accept {"address":"192.0.2.77","name":"s02-wan-r01","position":"site-edge","site_id":102}
@@ -402,6 +419,30 @@ POST /security/rare-ports {"direction":"in","selection":[{"field":"port","values
 
 $ flo security rare-ports --from 08:00 --to 09:00
 POST /security/rare-ports {"direction":"both","time":{"from":"2026-12-26T13:00:00Z","to":"2026-12-26T14:00:00Z"}}
+
+$ flo connections --last 7d
+POST /connections/compare {"time":{"last":"7d"}}
+
+$ flo connections --period yesterday
+POST /connections/compare {"time":{"preset":"yesterday"}}
+
+$ flo connections --from 08:00 --to 09:00
+POST /connections/compare {"time":{"from":"2026-12-26T13:00:00Z","to":"2026-12-26T14:00:00Z"}}
+
+$ flo connections show VPN~East --last 7d
+GET /connections?find=VPN+East&limit=1000
+POST /connections/compare {"connection":101,"time":{"last":"7d"}}
+
+$ flo connections show VPN~East --period yesterday
+GET /connections?find=VPN+East&limit=1000
+POST /connections/compare {"connection":101,"time":{"preset":"yesterday"}}
+
+$ flo connections show VPN~East --from 08:00 --to 09:00
+GET /connections?find=VPN+East&limit=1000
+POST /connections/compare {"connection":101,"time":{"from":"2026-12-26T13:00:00Z","to":"2026-12-26T14:00:00Z"}}
+
+$ flo import connections testdata/ranges.csv --plan --replace
+POST /imports {"content":"prefix,site\n192.0.2.0/25,S01\n198.51.100.0/24,S02\n","kind":"connections","name":"ranges.csv","replace":true}
 
 $ flo disabled list --kind tag --older-than 30d
 GET /disabled?kind=tag&older_than_days=30

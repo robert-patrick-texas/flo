@@ -21,11 +21,12 @@ import (
 // sheets are the files of contract/csv.md: their columns, and the query that gives them as text. An import takes each one as it
 // is. NULL is an empty field: not said.
 var sheets = map[string]struct{ columns, from string }{
-	"sites": {"code, name, region, kind, latitude, longitude, behind", `SELECT s.code, s.name, r.name, s.kind, s.latitude::text, s.longitude::text, b.code FROM site s LEFT JOIN region r ON r.id = s.region_id AND r.deleted_at IS NULL LEFT JOIN site b ON b.id = s.behind_id WHERE s.deleted_at IS NULL AND s.disabled_at IS NULL ORDER BY s.code`},
+	"sites": {"code, name, region, kind, latitude, longitude, behind", `SELECT s.code, s.name, r.name, s.kind, s.latitude::text, s.longitude::text, (SELECT string_agg(b.code, ' ' ORDER BY g.place) FROM site_gateway g JOIN site b ON b.id = g.gateway_id WHERE g.site_id = s.id) FROM site s LEFT JOIN region r ON r.id = s.region_id AND r.deleted_at IS NULL WHERE s.deleted_at IS NULL AND s.disabled_at IS NULL ORDER BY s.code`},
 	"routers": {"name, address, site, location, position, interfaces_from", `SELECT r.name, host(r.address), s.code, l.name, nullif(r.position, ''), r.interfaces_from FROM router r JOIN site s ON s.id = r.site_id LEFT JOIN location l ON l.id = r.location_id
 		WHERE r.deleted_at IS NULL AND r.state = 'accepted' ORDER BY r.name`},
-	"interfaces": {"router, name, index, description, speed, role, class, addresses, measured", `SELECT r.name, i.name, (SELECT p.index::text FROM interface_index p WHERE p.interface_id = i.id AND upper_inf(p.valid) ORDER BY lower(p.valid) DESC LIMIT 1), nullif(i.description, ''), i.speed::text,
-		nullif(i.role, 'not-set'), nullif(i.class, ''), nullif((SELECT string_agg(host(a), ';') FROM unnest(i.addresses) a), ''), nullif(i.measured, 'arriving') FROM interface i JOIN router r ON r.id = i.router_id WHERE i.deleted_at IS NULL AND r.deleted_at IS NULL AND r.state = 'accepted' ORDER BY r.name, i.name`},
+	"interfaces": {"router, name, index, description, speed, role, class, addresses, measured, only_sites", `SELECT r.name, i.name, (SELECT p.index::text FROM interface_index p WHERE p.interface_id = i.id AND upper_inf(p.valid) ORDER BY lower(p.valid) DESC LIMIT 1), nullif(i.description, ''), i.speed::text,
+		nullif(i.role, 'not-set'), nullif(i.class, ''), nullif((SELECT string_agg(host(a), ';') FROM unnest(i.addresses) a), ''), nullif(i.measured, 'arriving'),
+		(SELECT string_agg(s.code, ' ' ORDER BY u.n) FROM unnest(i.only_sites) WITH ORDINALITY u (id, n) JOIN site s ON s.id = u.id) FROM interface i JOIN router r ON r.id = i.router_id WHERE i.deleted_at IS NULL AND r.deleted_at IS NULL AND r.state = 'accepted' ORDER BY r.name, i.name`},
 	"circuits": {"name, router, interface, rate_in, rate_out, carrier, backup, internet", `SELECT c.name, r.name, i.name, c.rate_in::text, c.rate_out::text, nullif(c.carrier, ''), CASE WHEN c.backup THEN 'yes' ELSE 'no' END, CASE WHEN c.internet THEN 'yes' ELSE 'no' END
 		FROM circuit c LEFT JOIN interface i ON i.id = c.interface_id LEFT JOIN router r ON r.id = i.router_id WHERE c.deleted_at IS NULL AND c.disabled_at IS NULL ORDER BY c.name`},
 	"organizations": {"code, name, parent", `SELECT o.code, o.name, p.code FROM organization o LEFT JOIN organization p ON p.id = o.parent_id WHERE o.deleted_at IS NULL AND o.disabled_at IS NULL ORDER BY o.code`},
@@ -36,6 +37,10 @@ var sheets = map[string]struct{ columns, from string }{
 		CASE p.protocol WHEN 0 THEN NULL WHEN 6 THEN 'tcp' WHEN 17 THEN 'udp' ELSE p.protocol::text END,
 		(SELECT string_agg(lower(r) || CASE WHEN upper(r) - 1 > lower(r) THEN '-' || upper(r) - 1 ELSE '' END, ' ' ORDER BY r) FROM unnest(p.ports) r), p.public, host(p.public_address), nullif(p.public_port, 0)::text
 		FROM server s JOIN server_part p ON p.server_id = s.id WHERE p.shown AND (upper_inf(p.valid) OR upper(p.valid) > now()) ORDER BY s.name, p.range, p.protocol, p.ports, p.public_address, p.public_port`},
+	"connections": {"name, kind, outside, other_end, ends_at, use, site, ranges, hides, ports", `SELECT c.name, c.kind, (SELECT string_agg(host(a), ' ' ORDER BY n) FROM unnest(t.outside) WITH ORDINALITY u (a, n)),
+		nullif(concat_ws(' ', (SELECT string_agg(a::text, ' ' ORDER BY n) FROM unnest(t.other_end) WITH ORDINALITY u (a, n)), 'provider:' || p.slug), ''), e.code, nullif(t.use, 'any'), s.code,
+		(SELECT string_agg(a::text, ' ' ORDER BY n) FROM unnest(c.ranges) WITH ORDINALITY u (a, n)), CASE WHEN c.hides THEN 'yes' ELSE 'no' END, nullif(array_to_string(t.ports, ' '), '')
+		FROM tunnel t JOIN connection c ON c.id = t.connection_id LEFT JOIN site s ON s.id = c.site_id LEFT JOIN site e ON e.id = t.ends_at_id LEFT JOIN provider p ON p.id = t.provider_id ORDER BY c.name, t.place`},
 	"hosts": {"address, name", "SELECT host(address), name FROM given_name ORDER BY address"}, // with a looked-up one, an import would make it a given one
 }
 

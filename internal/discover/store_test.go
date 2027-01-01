@@ -76,7 +76,7 @@ func TestAnInterfaceThatIsGone(t *testing.T) {
 	mark := func() model.Mark {
 		now := time.Now().UnixMilli()
 		r := &model.Record{Router: uint32(r2), InIf: 1, OutIf: 1, NextHop: netip.MustParseAddr("192.0.2.1"), Exported: now, Received: now}
-		return counting.New(b.store.Current()).Mark(r, nil, model.RoleHosts, model.Facts{Scope: model.ScopePrivate})
+		return counting.New(b.store.Current()).Mark(r, nil, model.RoleHosts, model.Facts{Scope: model.ScopePrivate}, model.Facts{})
 	}
 	if got := mark(); got != model.Kept {
 		t.Fatalf("while the first router has the address, the mark is %v", got)

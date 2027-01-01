@@ -67,7 +67,11 @@ func pagesOfRecords(t *testing.T, n int, sizes *[]int64) http.HandlerFunc {
 		if to < n {
 			next = fmt.Sprintf(`"next":"%d",`, to)
 		}
-		fmt.Fprintf(w, `{"items":[%s],%s"info":{"coverage":{"status":"complete","share":1}},"one_way":0}`, strings.TrimSuffix(strings.Repeat(`{"bytes":1,"bytes_in":1},`, to-from), ","), next)
+		var items []string
+		for i := from; i < to; i++ {
+			items = append(items, fmt.Sprintf(`{"bytes":1,"bytes_in":1,"near":{"port":%d}}`, i))
+		}
+		fmt.Fprintf(w, `{"items":[%s],%s"info":{"coverage":{"status":"complete","share":1}},"one_way":0}`, strings.Join(items, ","), next)
 	}
 }
 

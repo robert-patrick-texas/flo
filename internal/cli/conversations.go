@@ -67,7 +67,9 @@ func conversationsOf(ctx context.Context, a *App, q apitypes.ConversationQuery, 
 		}
 		return last.Items, last.Next, err
 	})
-	last.Items, last.AddRouter = items, routers
+	last.Items, last.AddRouter = distinct(items, &last.Info, func(x apitypes.Conversation) [5]any {
+		return [5]any{x.Near.Address, x.Near.Port, x.Far.Address, x.Far.Port, x.Protocol}
+	}), routers
 	return last, err
 }
 

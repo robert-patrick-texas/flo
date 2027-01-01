@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -11,40 +13,95 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/doctor"
 	"github.com/robert-patrick-texas/flo/internal/format"
 	"github.com/robert-patrick-texas/flo/internal/jobs/servercount"
+	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/query"
+	"github.com/robert-patrick-texas/flo/internal/tally"
 )
 
-// serverCount is how far flo-worker has counted by server.
-type serverCount struct {
-	until   map[int64]time.Time // by collector. One that is not there was never counted
-	servers bool                // there are some. Else nobody misses the count
+// kindCount is how far flo-worker has counted one of its kinds.
+type kindCount struct {
+	what   tally.What
+	until  map[int64]time.Time // by collector. One that is not there was never counted
+	missed bool                // somebody would miss it: there is a server, or a tunnel, or Host pairs are on and a flow has come
 }
 
-func (s *Server) serversCounted(ctx context.Context) (out serverCount, err error) {
-	table, _, err := s.Settings.Servers(ctx)
+// howFar gives all kinds, in the order in which a page names them.
+func (s *Server) howFar(ctx context.Context) (out []kindCount, err error) {
+	servers, _, err := s.Settings.Servers(ctx)
 	if err != nil {
+		return nil, err
+	}
+	tunnels := slices.ContainsFunc(s.Settings.Current().Connections, func(c model.Connection) bool { return len(c.Tunnels) > 0 })
+	newest, err := s.Questions.Newest(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out = []kindCount{{what: tally.Servers, missed: len(servers.Servers()) > 0}, {what: tally.Pairs, missed: s.Config().Int("retention.pair_days") > 0 && !newest.IsZero()}, {what: tally.Tunnels, missed: tunnels}}
+	for i := range out {
+		all, err := s.Questions.Counted(ctx, out[i].what)
+		if err != nil {
+			return nil, err
+		}
+		out[i].until = map[int64]time.Time{}
+		if !out[i].missed {
+			s.unmissed.Store(out[i].what, s.Now())
+		}
+		for n, x := range all {
+			if x.Until > 0 && (out[i].missed || out[i].what == tally.Servers) {
+				out[i].until[int64(n)] = unix(int64(x.Until))
+			}
+		}
+	}
+	return out, nil
+}
+
+// countWords names a kind at the begin of a sentence, and its job.
+var countWords = map[tally.What][2]string{
+	tally.Servers: {"The traffic of the enterprise servers is", servercount.Kind},
+	tally.Pairs:   {"The list of Host pairs is", servercount.KindPairs},
+	tally.Tunnels: {"The traffic of VPN and partners is", servercount.KindTunnels},
+}
+
+// tellCount puts the counts into the answer, and says when one is behind. One that never came to an end is behind when somebody misses it for as
+// long, such as since the first tunnel or since Host pairs are on. After an update that is since flo-api runs: flo counts the stored days then.
+func (s *Server) tellCount(c *apitypes.Collector, all []kindCount) {
+	for _, n := range all {
+		words := countWords[n.what]
+		since := s.started
+		if at, ok := s.unmissed.Load(n.what); ok {
+			since = model.Later(since, at.(time.Time))
+		}
+		text := words[0] + " not counted yet. No flow is lost. The page Admin, Jobs shows how far the job " + words[1] + " is. Is there none? Then look on the server at journalctl -u flo-worker."
+		if until, ok := n.until[c.Id]; ok {
+			*map[tally.What]**time.Time{tally.Servers: &c.ServersCounted, tally.Pairs: &c.PairsCounted, tally.Tunnels: &c.TunnelsCounted}[n.what] = &until
+			since = until
+			text = fmt.Sprintf("%s counted only up to %s. No flow is lost. flo-worker counts it, and waits while the spool is more than a quarter full. Look at the spool first, and then on the server at journalctl -u flo-worker.",
+				words[0], until.In(s.Config().Zone()).Format("2006-01-02 15:04"))
+		}
+		if n.missed && s.Now().Sub(since) > query.LateAfter {
+			c.Warnings = append(c.Warnings, text)
+		}
+	}
+}
+
+// pairRoom is what Host pairs take on the disk, and how many whole days of them are there.
+type pairRoom struct{ bytes, days int64 }
+
+func (s *Server) pairRoom(ctx context.Context) (out pairRoom, err error) {
+	size, err := query.Small[struct{ N int64 }](ctx, s.Questions, "SELECT toInt64(sum(total_bytes)) AS N FROM system.tables WHERE database = currentDatabase() AND name = '"+chstore.HostPairs+"'", &query.Args{})
+	if err != nil || len(size) == 0 {
 		return out, err
 	}
-	rows, err := query.Small[struct{ Collector, Until int64 }](ctx, s.Questions, "SELECT collector AS Collector, toUnixTimestamp(until) AS Until FROM server_counted FINAL WHERE until > 0", &query.Args{})
-	out = serverCount{map[int64]time.Time{}, len(table.Servers()) > 0}
-	for _, r := range rows {
-		out.until[r.Collector] = unix(r.Until)
+	// The database knows these days from its parts, without reading a row.
+	days, err := query.Small[struct{ Day, Rows int64 }](ctx, s.Questions, "SELECT toYYYYMMDD(time) AS Day, count() AS Rows FROM "+chstore.HostPairs+" GROUP BY Day", &query.Args{})
+	today, _ := strconv.ParseInt(s.Now().UTC().Format("20060102"), 10, 64)
+	out.bytes = size[0].N
+	for _, d := range days {
+		if d.Day < today {
+			out.days++
+		}
 	}
 	return out, err
-}
-
-// tellCount puts the count into the answer, and says when it is behind. One that never came to an end is behind when flo-api has run for as long: after
-// an update, flo counts the stored days for the first time.
-func (s *Server) tellCount(c *apitypes.Collector, n serverCount) {
-	since, text := s.started, "The traffic of the enterprise servers is not counted yet. No flow is lost. The page Admin, Jobs shows how far the job "+servercount.Kind+" is. Is there none? Then look on the server at journalctl -u flo-worker."
-	if until, ok := n.until[c.Id]; ok {
-		c.ServersCounted, since = &until, until
-		text = fmt.Sprintf("The traffic of the enterprise servers is counted only up to %s. No flow is lost. flo-worker counts it, and waits while the spool is more than a quarter full. Look at the spool first, and then on the server at journalctl -u flo-worker.",
-			until.In(s.Config().Zone()).Format("2006-01-02 15:04"))
-	}
-	if n.servers && s.Now().Sub(since) > query.LateAfter {
-		c.Warnings = append(c.Warnings, text)
-	}
 }
 
 const maxSize = string(apitypes.CollectorLimitByMaxSize)
@@ -65,9 +122,10 @@ type space struct {
 const settles = 10 * time.Minute
 
 // spaceColumns gives the columns of space. now and hour are moments, and hour is an hour ago. The growth counts from the last removal before its
-// time on, because of a limit or because a person asked for it: over a removal it would be too small, or none.
+// time on, because of a limit or because a person asked for it: over a removal it would be too small, or none. Host pairs that go because of their own
+// share do not count: that can be a day of them each day, and then nobody would ever know the growth.
 func spaceColumns(now, hour string) string {
-	grows := fmt.Sprintf(" AND time > (SELECT max(removed) FROM removed_part WHERE removed <= %s) + %d", now, int(settles.Seconds()))
+	grows := fmt.Sprintf(" AND time > (SELECT max(removed) FROM removed_part WHERE removed <= %s AND why IN ('limit', 'person')) + %d", now, int(settles.Seconds()))
 	// first gives a figure in the first minute that has it. One that nobody measured is stored as 0, and from there all of it would be growth.
 	first := func(figure, measured, name string) string {
 		when := measured + grows
@@ -109,6 +167,7 @@ func (s *Server) early(ctx context.Context) (out early, err error) {
 			case !unix(r.Limit).AddDate(0, 0, table.Days).After(now):
 			case table.Table == "flow":
 				out.records = true
+			case table.Table == chstore.HostPairs: // they are the first to go, and that is no fault. The page says how many days are there
 			default:
 				out.shortened = append(out.shortened, apitypes.SummaryGone{Table: table.Name, Before: unix(r.Whole)})
 			}

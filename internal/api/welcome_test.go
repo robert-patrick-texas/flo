@@ -181,7 +181,7 @@ func TestTheDemoSwitch(t *testing.T) {
 	}
 	b.hearsOfItsOwn()
 	b.theAuditIsReal()
-	if sites.Total != 46 {
+	if sites.Total != 49 { // with two VPNs and a zero trust service
 		t.Errorf("the demo has %d sites", sites.Total)
 	}
 	a := made[model.Answer](b, b.reader, "POST", "/query", model.Query{View: apitypes.QueryViewCounted, Kind: apitypes.QueryKindTotal, Time: model.TimeRange{Last: "24h"}})

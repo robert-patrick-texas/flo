@@ -22,6 +22,12 @@ func used(t *testing.T) *world {
 	return w
 }
 
+// since gives flo one hour of traffic so many days ago. Without it, in the first hours of a month in UTC, the coverage of the day before makes each period begin
+// at that midnight.
+func (w *world) since(days int) {
+	w.sql("INSERT INTO interface_1h (time, router, interface, direction, category, dscp, collector, bytes, packets, flows, batch) SELECT %d, %d, 1, 1, 1, 0, 1, 1, 1, 1, 1", w.end.AddDate(0, 0, -days).Truncate(time.Hour).Unix(), w.router["S01"])
+}
+
 func (w *world) lately() apitypes.Focus { return apitypes.Focus{Time: apitypes.TimeRange{Last: "2h"}} }
 
 func names[T any](list []T, name func(T) string) string {
@@ -255,6 +261,7 @@ func TestOneReadingOfAll(t *testing.T) {
 		begin = begin.Add(-time.Minute) // it lies across two steps, whenever the test runs
 	}
 	w.reading(begin, 300, carried)
+	w.since(31)
 	for last, share := range map[string]float64{"2h": 300. / 7200, "24h": 300. / 86400, "30d": 300. / 86400 / 30} {
 		i := w.linePage("S01 wan", apitypes.TimeRange{Last: last})
 		if i.Out.Explained != nil || i.CounterShare == nil || math.Abs(*i.CounterShare-share) > share/10 || !strings.Contains(i.Note, "nobody knows how much the flows explain. The counters cover") {
@@ -293,9 +300,11 @@ func TestCountersOfEachMinute(t *testing.T) {
 	must(t, err)
 	_, err = w.store.Republish(t.Context())
 	must(t, err)
-	from := w.end.Add(-all * time.Minute)
+	from := w.end.Add(-all * time.Minute).Truncate(time.Hour) // a period of summaries begins with a whole hour
+	// flo has traffic since then. Else the coverage of the day before makes the period begin at midnight, in the first hours of a month.
+	w.sql("INSERT INTO interface_1h (time, router, interface, direction, category, dscp, collector, bytes, packets, flows, batch) SELECT %d, %d, 1, 1, 1, 0, 1, 1, 1, 1, 1", from.Unix(), w.router["S01"])
 	w.sql("INSERT INTO interface_counter (time, router, interface, seconds, in_bytes, out_bytes, in_errors, source) SELECT %d + number * 60, %d, 2, 60, if(number >= %d, 60000000, 0), 0, 1, 'snmp' FROM numbers(%d)", from.Unix(), w.router["S01"], all-busy, all)
-	i := w.linePage("S01 wan", apitypes.TimeRange{From: from, To: w.end})
+	i := w.linePage("S01 wan", apitypes.TimeRange{From: from, To: from.Add(all * time.Minute)})
 	want := float64(busy) * 60e6 * 8 / (all * 60)
 	if *i.Errors != all || math.Abs(*i.In.Measured-want) > want/1e6 || *i.CounterShare < 0.9999 || math.Abs(*i.CounterIn[len(i.CounterIn)-1]-8e6) > 1 || i.Drops != nil {
 		t.Errorf("%d errors, measured %v and not %v, %v covered, last step %v", *i.Errors, *i.In.Measured, want, *i.CounterShare, *i.CounterIn[len(i.CounterIn)-1])
@@ -305,6 +314,7 @@ func TestCountersOfEachMinute(t *testing.T) {
 // TestStepsOverAClockChange: a day of 25 hours moves each step after it, and the page says when each one begins, as an answer does.
 func TestStepsOverAClockChange(t *testing.T) {
 	w := used(t)
+	w.since(301)
 	zone, err := time.LoadLocation("America/New_York")
 	must(t, err)
 	questions := query.New(query.Options{Pool: w.flows, Settings: w.store, Clock: w.clock, Limits: func() query.Limits { return query.LimitsFrom(w.config) }, Zone: func() *time.Location { return zone }})

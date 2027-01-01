@@ -25,11 +25,13 @@ func (s *story) play(ctx context.Context, c *crew, from time.Time) (*hour, error
 	if err := r.Prepare(); err != nil {
 		return nil, err
 	}
-	h, leaveOut := &hour{from: from}, spare(r.Network.Settings, s.hasNew(from))
+	r.Network.FailPartner(s.mainDown)
+	h := &hour{from: from}
+	r.Leave = spare(r.Network.Settings, s.hasNew(from))
 	trouble, passed := s.trouble(c.names), 0
 	r.OnFlow = func(plan *model.Flow) error {
 		plan.Router = c.routers[plan.Router]
-		if blocked(plan) || leaveOut(plan) || c.names[plan.Router] == "" {
+		if blocked(plan) || c.names[plan.Router] == "" {
 			return nil
 		}
 		var f model.Flow

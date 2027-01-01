@@ -162,7 +162,7 @@ func planTable(x apitypes.Import, last bool) Table {
 	}
 	t.Notes = append(t.Notes, counts(x))
 	if n := p.Effect.RecordsChanged; n != nil && *n > 0 {
-		t.Notes = append(t.Notes, format.Plural(*n, "stored record")+" would count or show in another way.")
+		t.Notes = append(t.Notes, format.Plural(*n, "stored record")+" of these interfaces would count in another way. Counting the past again can also correct other routers.")
 	}
 	t.Notes = append(t.Notes, effectNotes(p.Effect)...)
 	for _, q := range p.Questions {

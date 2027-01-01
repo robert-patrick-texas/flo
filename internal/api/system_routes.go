@@ -130,7 +130,8 @@ func (s *Server) readStatus(ctx context.Context) (*state, error) {
 	now, st := s.Now(), &state{Status: apitypes.Status{Faults: []string{}}}
 	var all []apitypes.Collector
 	var health map[uint32]*apitypes.RouterHealth
-	var stopped, failed, uncounted string
+	var stopped, failed string
+	var uncounted []string
 	var waiting []apitypes.Sender
 	err := query.Together(ctx,
 		func(ctx context.Context) (err error) { st.Newest, err = s.Questions.Newest(ctx); return err },
@@ -166,7 +167,7 @@ func (s *Server) readStatus(ctx context.Context) (*state, error) {
 	}
 	st.add(all)
 	s.lookAtRouters(health, st)
-	for _, text := range []string{stopped, failed, uncounted} {
+	for _, text := range append([]string{stopped, failed}, uncounted...) {
 		if text != "" {
 			st.Faults = append(st.Faults, text)
 		}
@@ -180,15 +181,17 @@ func (s *Server) readStatus(ctx context.Context) (*state, error) {
 	return st, nil
 }
 
-// add sums up what the collectors measured. The servers are counted up to the moment of the collector that is counted the least.
+// add sums up what the collectors measured. Servers, Host pairs and tunnels are counted up to the moment of the collector that is counted the least.
 func (st *state) add(all []apitypes.Collector) {
-	for i, c := range all {
-		switch {
-		case i == 0, c.ServersCounted == nil:
-			st.ServersCounted = c.ServersCounted
-		case st.ServersCounted != nil && c.ServersCounted.Before(*st.ServersCounted):
-			st.ServersCounted = c.ServersCounted
+	least := func(i int, all **time.Time, one *time.Time) {
+		if i == 0 || one == nil || *all != nil && one.Before(**all) {
+			*all = one
 		}
+	}
+	for i, c := range all {
+		least(i, &st.ServersCounted, c.ServersCounted)
+		least(i, &st.PairsCounted, c.PairsCounted)
+		least(i, &st.TunnelsCounted, c.TunnelsCounted)
 		st.RecordsPerSecond += c.RecordsPerSecond
 		st.SpoolRecords += c.SpoolRecords
 		if c.SpoolLimit > 0 {

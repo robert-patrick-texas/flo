@@ -265,10 +265,8 @@ func (s *Server) routerFaults(c *call) (any, error) {
 	return &listOf[apitypes.RouterFault]{Items: items, Total: int64(len(items))}, err
 }
 
-// faultsIn lists what is wrong with the routers in a period: what the collector measured, what it learned from their
-// templates, and what the settings lack.
 func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, error) {
-	seen, to, end, err := s.measuredIn(c, from, to)
+	seen, until, end, err := s.measuredIn(c, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -276,8 +274,14 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 	if err != nil {
 		return nil, err
 	}
+	return s.faultsOf(seen, learned, from, until, end), nil
+}
+
+// faultsOf lists what is wrong with the routers in a period: what the collector measured, what it learned from their templates, and what the
+// settings lack. The times are those of measuredIn.
+func (s *Server) faultsOf(seen map[uint32]*measured, learned map[uint32]learned, from, until, end time.Time) []apitypes.RouterFault {
 	now, blind := s.Settings.Current(), s.withoutAddresses()
-	out := []apitypes.RouterFault{}
+	ports, out := portsOf(now), []apitypes.RouterFault{}
 	for _, r := range now.Routers {
 		if r.Retired {
 			continue
@@ -289,10 +293,14 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 		}
 		var list []fault
 		if !isNew {
-			list = m.faults(to, end)
+			list = m.faults(until, end)
 		}
-		if m.Quiet > 0 && m.reports(to) {
-			list = append(list, fault{"silent", "Nothing came for " + format.Length(time.Duration(m.Quiet)*time.Minute) + " of this period. At its end the router sends again.", "Look at the router and at the way to flo.", unix(m.QuietFrom)})
+		if m.Quiet > 0 && m.reports(until) {
+			parts := ""
+			if m.QuietTo-m.QuietFrom >= 60*m.Quiet {
+				parts = ", in several parts"
+			}
+			list = append(list, fault{"silent", "Nothing came for " + format.Length(time.Duration(m.Quiet)*time.Minute) + " of this period" + parts + ". At its end the router sends again.", "Look at the router and at the way to flo.", unix(m.QuietFrom)})
 		}
 		fields := learned[r.ID].Missing
 		if m.Undirected { // that is said already, with what it means here
@@ -301,7 +309,7 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 		if f := fields; len(f) > 0 {
 			list = append(list, fault{"missing-field", "It does not send " + strings.Join(f, ", ") + ".", "Add the fields to the flow record of the router. The guide for routers has one to copy.", from})
 		}
-		list = append(list, unlike(now, learned[r.ID].ArrivesToo, learned[r.ID].NotLeaving, from)...)
+		list = append(list, unlike(ports[r.ID], learned[r.ID].ArrivesToo, learned[r.ID].NotLeaving, from)...)
 		if names := blind[r.ID]; len(names) > 0 {
 			list = append(list, fault{"no-addresses", "Two routers of its site face hosts, and flo does not know the addresses of " + format.Some(names, 3) + ". Traffic between them can count twice.", "Give the addresses, link-local and shared ones too: by SNMP, vakr, a CSV or by hand.", from})
 		}
@@ -309,11 +317,15 @@ func (s *Server) faultsIn(c *call, from, to time.Time) ([]apitypes.RouterFault, 
 			if f.since.IsZero() {
 				f.since = from
 			}
-			out = append(out, apitypes.RouterFault{Router: s.Questions.Ref("router", r.ID), Site: s.Questions.Ref("site", r.Site), Fault: f.kind, Since: f.since.UTC(), Detail: f.detail, Next: f.next})
+			x := apitypes.RouterFault{Router: s.Questions.Ref("router", r.ID), Site: s.Questions.Ref("site", r.Site), Fault: f.kind, Since: f.since.UTC(), Detail: f.detail, Next: f.next}
+			if f.kind == "silent" && m.reports(until) {
+				x.Until = unix(m.QuietTo + 60)
+			}
+			out = append(out, x)
 		}
 	}
 	slices.SortStableFunc(out, worst)
-	return out, nil
+	return out
 }
 
 // measuredIn gives what the collector measured of each router in a period, until when flo knows it, and from when a silence is measured.

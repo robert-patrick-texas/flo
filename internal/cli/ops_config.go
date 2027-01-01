@@ -31,7 +31,7 @@ func configValidate(a *App) *cobra.Command {
 	return &cobra.Command{
 		Use:   "validate",
 		Short: "Check the settings files, as each service does at its start",
-		Long: "Checks config.toml and conf.d/*.toml, and names each mistake with its file and its line. It ends with 1 when a service would not start.\n" +
+		Long: "Checks config.toml and conf.d/*.toml, and names each mistake with its file and its line. Its exit status is 1 when a service would not start.\n" +
 			"As root it also looks whether each service can read the files.",
 		Example: "  sudo flo config validate",
 		Args:    cobra.NoArgs,

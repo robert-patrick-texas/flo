@@ -62,6 +62,21 @@ func inPages[T any](limit, page int, ask func(most int, cursor string) ([]T, str
 	}
 }
 
+// distinct leaves out a row that is there already. In a list by size a late flow can move rows to the next page while flo reads, and what moved up then stands on no page.
+func distinct[T any, K comparable](items []T, info *apitypes.Info, about func(T) K) []T {
+	seen := map[K]bool{}
+	out := slices.DeleteFunc(items, func(x T) bool {
+		k := about(x)
+		was := seen[k]
+		seen[k] = true
+		return was
+	})
+	if len(out) < len(items) {
+		info.Coverage.Notes = append(info.Coverage.Notes, "New flows changed the order while flo read the list, so a row can be missing. Ask again.")
+	}
+	return out
+}
+
 // cut says that a list has more than it shows.
 func (l list[T]) cut() []string {
 	if l.Next == "" {
@@ -97,10 +112,10 @@ func (a *App) site(ctx context.Context, code string) (apitypes.Site, error) {
 	return byName(ctx, a, "/sites", nil, "site", code, func(s apitypes.Site) []string { return []string{s.Code} })
 }
 
-// address gives a typed address, or that of a host name. The search box reads the name, so it means the same as with --host.
+// address gives a typed address as the answers of flo have it, or that of a host name. The search box reads the name, so it means the same as with --host.
 func (a *App) address(ctx context.Context, typed string) (string, error) {
-	if _, err := netip.ParseAddr(typed); err == nil {
-		return typed, nil
+	if at, err := netip.ParseAddr(typed); err == nil {
+		return at.Unmap().String(), nil
 	}
 	none := usage("%q is not an address or the name of a host. Write one such as 192.0.2.73, 2001:db8::1 or a name that flo top hosts shows", typed)
 	if typed == "" || strings.HasPrefix(typed, "-") {

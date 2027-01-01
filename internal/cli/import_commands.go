@@ -31,6 +31,7 @@ var importKinds = []struct {
 	{"organizations", "Organizations", true, false},
 	{"labels", "Labels and their ranges", true, false},
 	{"servers", "Servers with their addresses and ports", true, false},
+	{"connections", "VPNs and partners with their tunnels", true, false},
 	{"published-servers", "The addresses that servers have outside the firewall", true, false},
 	{"hosts", "Names of hosts", true, false},
 	{"hirdir", "The exchange file of hirdir, or hirdir itself", true, true},

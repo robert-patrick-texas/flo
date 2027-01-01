@@ -91,6 +91,7 @@ func aboutAddress(x apitypes.AddressExplained, zone *time.Location) Table {
 	}
 	add("address", x.Address)
 	add("name", x.Name)
+	add("same_name", strings.Join(x.Also, ", "))
 	add("site", strings.TrimSpace(x.Site.Name+" "+x.Site.Detail))
 	add("range", x.Range.Name)
 	add("inside", strings.Join(x.Ranges[min(1, len(x.Ranges)):], ", "))
