@@ -2,6 +2,35 @@
 
 What changed for the people who run and use flo. The newest version comes first.
 
+## 0.5.1 - 2027-01-01
+
+Path shows the whole way sooner again, and the way by each gateway a moment later. **`gateways` is no longer in the answer of `POST /path`, which breaks a script that reads it:** see Additional Notes.
+
+### New
+
+- **`POST /path/gateways` gives the way by each gateway,** for everybody who may use `POST /path`. Ask it when `by_gateway` in the answer of `/path` is true.
+- **The way by each gateway can be pinned to an investigation** by itself.
+
+### Changed
+
+- **Path no longer waits for the gateways.** The routers of the whole way come first. When traffic with the outside passed several gateways, the new panel "The way by each gateway" follows, last on the page. When it fails, the rest of the page stays. With 20 million flow records, from a site to all of the outside, the whole way comes in 0.46 seconds with 8 processors and 0.87 with 3. That was 0.89 and 1.68 in 0.5.0, and 0.73 and 0.90 in 0.4.0. The gateways follow 0.6 to 0.8 seconds later.
+- **The table and the file of "The way each direction took" have the whole way only.** Those of the new panel have the routers of each gateway, with its name and its part of the traffic in columns.
+- **`flo path` prints the same rows as before.** When the way by each gateway fails, it prints the whole way, says what is missing, and its exit status is not 0.
+
+### Fixed
+
+- **A page with live data did not finish a question that took longer than 5 seconds.** Each time new flows came, it stopped the question and asked again, so it kept its old numbers. Now the question goes on.
+- **A pin of a path said "Everything", and so did a picture of it.** Those of "The way each direction took" name the two ends now.
+- **Path showed the routers of the old ends under the names of the new ones** until the new answer came.
+
+### Additional Notes
+
+- **`gateways` is gone from `out` and `in` in the answer of `POST /path`. This breaks a script that reads it.** Ask `POST /path/gateways` with the same body, and give the `from` and `to` of `info` in the first answer as its `time`. Both answers are then about the same minutes. In the new answer `out` and `in` are the lists of gateways. Their routers have no `only` and `little`: the first answer has those.
+- **`flo path -o json` has the gateways in another place:** in `gateways.out` and `gateways.in`, and no longer in `out.gateways` and `in.gateways`. CSV and JSON Lines have the same columns as before.
+- **Where you copied `flo` to another computer, copy it again.** The old one shows only the whole way, and does not say so.
+- **To go back to 0.5.0:** `sudo flo self-update --rollback` works. All settings are then those from before the update, and everybody must sign in again. No table changes by this update.
+- TypeScript stays at version 6 for now, because the tools of Svelte do not take version 7 yet.
+
 ## 0.5.0 - 2027-01-01
 
 This release checks each new router for you, keeps who talked to whom for 30 days, sets the encrypted traffic of a VPN beside what comes out of it, and counts each packet once however many ways in there are. Every page has help of its own. **No total changes by the update, and `behind_id` of a site is now `behind_ids`, which breaks a script that writes sites:** see Additional Notes.
