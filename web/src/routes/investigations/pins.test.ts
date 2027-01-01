@@ -97,6 +97,8 @@ test('a look that does not fit is not drawn', () => {
 
 test('words of a pin and of an investigation', () => {
 	expect(captionOf(pin())).toMatch(/^Everything {2}· {2}Dec 26, .* {2}· {2}100% covered$/);
+	const path = pin({ source: 'getPath', ask: { near: '198.18.0.10', far: 'site/1' } });
+	expect(captionOf(path)).toMatch(/^Address 198\.18\.0\.10; Site, other end outside {2}· /);
 	expect(periodOf(pin({ answer: {}, ask: {} }))).toBe('');
 	const x = (expired_pins: number | null, n = 2) =>
 		({ pins: Array.from({ length: n }, () => pin()), expired_pins }) as Investigation;

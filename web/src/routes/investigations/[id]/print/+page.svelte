@@ -7,14 +7,14 @@
 	import { idIn } from '#lib/dashboards/boards.svelte.ts';
 	import Mark from '#lib/frame/Mark.svelte';
 	import Said from '#lib/frame/Said.svelte';
-	import { missing, troubleOf } from '#lib/frame/states.ts';
+	import { aboutOf, missing, troubleOf } from '#lib/frame/states.ts';
 	import Waiting from '#lib/frame/Waiting.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 	import { need } from '#lib/state/names.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import NumbersTable from '#lib/table/NumbersTable.svelte';
 	import { full, at } from '#lib/time.ts';
-	import { captionOf, focusOf, infoOf, lookOfPin } from '../../pins.ts';
+	import { captionOf, infoOf, lookOfPin } from '../../pins.ts';
 	import PinPicture from '../../PinPicture.svelte';
 	import { useOne } from '../../store.svelte.ts';
 	import { tableOf } from '../../tables.ts';
@@ -23,7 +23,7 @@
 	const one = useOne(() => id);
 	const x = $derived(one.data);
 	const opened = Date.now();
-	$effect(() => need(x?.pins.flatMap((p) => focusOf(p).selection ?? []) ?? []));
+	$effect(() => need(x?.pins.flatMap((p) => aboutOf(p.ask)) ?? []));
 </script>
 
 <svelte:head><title>{x?.title ?? 'Investigation'} · flo</title></svelte:head>

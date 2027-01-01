@@ -153,6 +153,10 @@ test('a picture says which traffic it shows, when, and how complete', () => {
 	expect(captionOf({ direction: 'out', selection: [] }, info('incomplete'))).toMatch(
 		/^Everything {2}· {2}Outbound {2}· {2}Dec 26, 2026/
 	);
+	// A path names its two ends beside the selection.
+	expect(
+		captionOf({ ...question, near: 'site/1', far: '198.18.4.10' } as never, info('incomplete'))
+	).toMatch(/^Site outside; Address, other end 198\.18\.4\.10; Port 445 {2}· /);
 	expect(captionOf(undefined, info('incomplete'))).toMatch(/^Dec 26, 2026.* 90.0% covered$/);
 	expect(captionOf(undefined, undefined)).toMatch(/^Copied \w+, /);
 	// What another site sent is missing: the share stays at 1.

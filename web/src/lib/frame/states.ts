@@ -139,14 +139,30 @@ export const selected = (terms: readonly Term[] | undefined): string =>
 		})
 		.join('; ') || 'Everything';
 
+/** What a question says of its traffic. A path names its two ends beside the selection: a site as site/ID, or a host. */
+type About = Partial<
+	Pick<Schema['Query'], 'selection' | 'direction'> & Pick<Schema['PathQuery'], 'near' | 'far'>
+>;
+/** The same as one selection, with the ends first. */
+export function aboutOf({ near, far, selection = [] }: About): Term[] {
+	const end = (before: string, value: string | undefined): Term[] => {
+		if (!value) return [];
+		const site = value.startsWith('site/');
+		return [
+			{
+				field: before + (site ? 'site' : 'address'),
+				values: [site ? value.slice('site/'.length) : value]
+			}
+		];
+	};
+	return [...end('', near), ...end('far.', far), ...selection];
+}
+
 /** What a picture must say to be read later: which traffic, when, and how complete. */
-export const captionOf = (
-	ask: Partial<Pick<Schema['Query'], 'selection' | 'direction'>> | undefined,
-	info: Schema['Info'] | undefined
-): string =>
+export const captionOf = (ask: About | undefined, info: Schema['Info'] | undefined): string =>
 	[
 		...(session.version?.demo ? ['Demo network'] : []),
-		...(ask ? [selected(ask.selection)] : []),
+		...(ask ? [selected(aboutOf(ask))] : []),
 		...(ask?.direction === 'in' ? ['Inbound'] : ask?.direction === 'out' ? ['Outbound'] : []),
 		...(info
 			? [

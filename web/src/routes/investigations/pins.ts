@@ -2,7 +2,7 @@
 import type { Schema } from '#lib/api/client.ts';
 import { look, looksFor, type Look, type LookId } from '#lib/dashboards/looks.ts';
 import { covered, plural } from '#lib/format.ts';
-import { selected } from '#lib/frame/states.ts';
+import { aboutOf, selected } from '#lib/frame/states.ts';
 import { period } from '#lib/time.ts';
 import { PAIRS } from '../insight/relationships/matrix.ts';
 
@@ -98,10 +98,11 @@ export function periodOf(p: Pin): string {
 }
 /** What a printed chart must say to be read alone: which traffic, when, and how complete. */
 export function captionOf(p: Pin): string {
-	const { selection, search } = p.ask as Partial<Query>;
+	const { search } = p.ask as Partial<Query>;
+	const terms = aboutOf(p.ask);
 	const info = infoOf(p);
 	return [
-		[search, selection?.length || !search ? selected(selection) : ''].filter(Boolean).join('; '),
+		[search, terms.length > 0 || !search ? selected(terms) : ''].filter(Boolean).join('; '),
 		periodOf(p),
 		info ? covered(info.coverage) : ''
 	]

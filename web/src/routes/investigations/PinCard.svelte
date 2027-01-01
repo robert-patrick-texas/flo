@@ -6,7 +6,7 @@
 	import { numbersOf } from '#lib/dashboards/numbers.ts';
 	import { covered } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
-	import { missing, selected } from '#lib/frame/states.ts';
+	import { aboutOf, missing, selected } from '#lib/frame/states.ts';
 	import { need } from '#lib/state/names.svelte.ts';
 	import NumbersTable from '#lib/table/NumbersTable.svelte';
 	import { at } from '#lib/time.ts';
@@ -34,7 +34,7 @@
 	});
 	const info = $derived(infoOf(pin));
 	const lacks = $derived(missing(info));
-	const terms = $derived((pin.ask as Partial<Schema['Focus']>).selection ?? []);
+	const terms = $derived(aboutOf(pin.ask));
 	const search = $derived((pin.ask as Partial<Schema['Focus']>).search);
 	$effect(() => need(terms));
 	$effect(() => void pinOf.set(pin.ask, pin));
