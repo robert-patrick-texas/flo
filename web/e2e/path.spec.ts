@@ -1,56 +1,8 @@
 /** Insight, Path: the routers of both ways in their order, what is a guess, and what is not known. */
 import { expect, test, type Page } from '@playwright/test';
-import type { components } from '../src/lib/api/schema.d.ts';
-import { accessible, changes, headline, noSidewaysScroll, open } from './open.ts';
+import { accessible, headline, noSidewaysScroll, open } from './open.ts';
+import { BOTH, hop, hub, paths, r1, r2, twoWays } from './path.ts';
 
-type Schema = components['schemas'];
-type Path = Schema['PathAnswer'];
-const BOTH = '/insight/path?is=site:101&is=far.site:201';
-const ref = (kind: string, id: string, name: string): Schema['Ref'] => ({ kind, id, name });
-const hop = (id: string, router: string, site: string, more: Partial<Schema['Hop']> = {}) => ({
-	router: ref('router', id, router),
-	site: ref('site', '101', site),
-	in_interface: ref('interface', '501', 'Te0/0/1'),
-	out_interface: ref('interface', '502', 'Te0/0/0'),
-	bytes: 6_000_000,
-	share: 1,
-	sure: true,
-	beside: false,
-	only: false,
-	little: false,
-	...more
-});
-const r1 = hop('1', 's01-wan-r01', 'S01');
-const r2 = hop('2', 's02-wan-r01', 'S02', {
-	bytes: 3_000_000,
-	share: 0.5,
-	sure: false,
-	only: true
-});
-const hub = hop('3', 'dc1-hub-r01', 'DC1');
-const twoWays = (p: Path): void => {
-	p.out = { hops: [r1, r2, hub], inferred: 'From next hops and the addresses of interfaces.' };
-	p.in = { hops: [hub, r1], inferred: 'From next hops and the addresses of interfaces.' };
-	p.differ = true;
-	p.settles_seconds = 900;
-	p.changes = [
-		{
-			at: '2026-12-26T14:20:00Z',
-			direction: 'out',
-			from: [r1.router, hub.router],
-			to: [r1.router, r2.router, hub.router]
-		}
-	];
-};
-/** Changes the answers about a path on their way, and gives the questions. */
-async function paths(page: Page, change: (p: Path) => void): Promise<Schema['PathQuery'][]> {
-	const asked: Schema['PathQuery'][] = [];
-	await changes<Path>(page, '/path', (json, r) => {
-		asked.push(r.postDataJSON() as Schema['PathQuery']);
-		change(json);
-	});
-	return asked;
-}
 const hops = (page: Page, way: string) =>
 	page.getByRole('region', { name: new RegExp(`^${way}: `) }).locator('.hop > a');
 
@@ -107,40 +59,6 @@ test('routers that share the traffic stand in one place, with one arrow', async 
 	await expect(page.getByText('Only this way')).toHaveCount(0);
 	await accessible(page);
 	await page.screenshot({ path: 'test-results/path-side-by-side.png', fullPage: true });
-});
-
-test('each gateway is a way of its own, with its share', async ({ page }) => {
-	const far = hop('5', 'dc2-inside-r01', 'DC2');
-	const mute = hop('6', 'dc1-hub-r02', 'DC1');
-	await paths(page, (p) => {
-		twoWays(p);
-		p.out.hops = [r1, hub, far, mute];
-		p.out.gateways = [
-			{ gateway: ref('site', '201', 'DC1'), bytes: 3_000_000, share: 0.5, hops: [r1, hub] },
-			{ gateway: ref('site', '202', 'DC2'), bytes: 2_400_000, share: 0.4, hops: [r1, far] },
-			{ gateway: ref('site', '0', 'Not seen'), bytes: 600_000, share: 0.1, hops: [r1, mute] }
-		];
-	});
-	await open(page, '/insight/path?is=site:101&is=far.site:1');
-	const out = page.getByRole('region', { name: /^Out: / });
-	await expect(out.getByRole('heading', { level: 4 })).toHaveText([
-		/By DC1\s*50%, 3.00 MB/,
-		/By DC2\s*40%, 2.40 MB/,
-		/Not seen at a firewall\s*10%, 600 kB/
-	]);
-	await expect(hops(page, 'Out')).toHaveText([
-		's01-wan-r01',
-		'dc1-hub-r01',
-		's01-wan-r01',
-		'dc2-inside-r01',
-		's01-wan-r01',
-		'dc1-hub-r02'
-	]);
-	await expect(
-		page.getByRole('region', { name: /^In: / }).getByRole('heading', { level: 4 })
-	).toHaveCount(0);
-	await accessible(page);
-	await page.screenshot({ path: 'test-results/path-by-gateway.png', fullPage: true });
 });
 
 test('a router that the other way passes with little traffic is not called one of this way alone', async ({

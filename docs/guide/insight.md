@@ -25,6 +25,8 @@ What to know:
 - **By which gateway does a site reach the Internet?** The panels Ways and Site by gateway on **Internet and cloud** say so. For more than two days,
   press **Show the ways** there first. The page of a host outside has both panels too. The answers can come back by another gateway. That is no fault, but
   a firewall can drop them.
+- **Path shows the whole way first.** When traffic with the outside passed the firewalls of several sites, the panel **The way by each gateway** follows a moment later, last on
+  the page. There each gateway has its share of the traffic and its own routers. `flo path S01 outside` prints them too.
 - **VPN and partners never adds its two sides:** they are the same traffic, encrypted outside and plain inside. An admin says there which gateway
   belongs to which people. When the two do not fit, flo says what to look at.
 - **A forecast says what it assumes.** It needs ten working days of

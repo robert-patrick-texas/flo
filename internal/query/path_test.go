@@ -3,6 +3,7 @@ package query
 import (
 	"fmt"
 	"net/netip"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -383,8 +384,9 @@ func TestPathRefusals(t *testing.T) {
 		"threats, for a reader":   {apitypes.PathQuery{Near: "site/102", Far: "site/101", Time: hour, Selection: []model.Term{is("class", "threat")}}, "refused"},
 		"a period that is no one": {apitypes.PathQuery{Near: "site/102", Far: "site/101"}, "invalid"},
 	} {
-		if _, err := q.Path(t.Context(), reader, c.in); string(problem(err).Code) != c.code {
-			t.Errorf("%s: %v, want %s", name, err, c.code)
+		_, err := q.Path(t.Context(), reader, c.in)
+		if _, second := q.PathGateways(t.Context(), reader, c.in); string(problem(err).Code) != c.code || !reflect.DeepEqual(second, err) {
+			t.Errorf("%s: %v, want %s. By gateway: %v", name, err, c.code, second)
 		}
 	}
 	for name, in := range map[string]model.Focus{"a router": {Time: hour, Selection: []model.Term{is("circuit", "801")}}, "one way": {Time: hour, Direction: "out"}} {

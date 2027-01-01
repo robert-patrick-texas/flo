@@ -61,6 +61,7 @@ func TestWhoSawAThreat(t *testing.T) {
 		{"the page of a host", "POST", "/hosts/203.0.113.9", apitypes.Focus{Time: when}, []string{prefix}},
 		{"the page of a server", "POST", "/servers/203.0.113.9", apitypes.Focus{Time: when}, []string{prefix}},
 		{"the path to a host", "POST", "/path", apitypes.PathQuery{Near: "198.18.1.10", Far: "203.0.113.9", Time: when}, []string{prefix}},
+		{"the path to a host by gateway", "POST", "/path/gateways", apitypes.PathQuery{Near: "198.18.1.10", Far: "203.0.113.9", Time: when}, []string{prefix}},
 		{"the graph of a host", "POST", "/relations/graph", apitypes.GraphQuery{Open: []string{"203.0.113.9"}, Time: when}, []string{prefix}},
 		{"host pairs", "POST", "/relations/pairs", apitypes.HostPairsQuery{Time: when}, []string{prefix}},
 		{"new networks", "POST", "/security/new-destinations", apitypes.Focus{Time: apitypes.TimeRange{From: w.end.Add(-2 * time.Hour), To: w.end}}, []string{prefix}},

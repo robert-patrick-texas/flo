@@ -19,7 +19,7 @@ export const ABOUT: Readonly<Record<string, readonly string[]>> = {
 	'/hosts/[address]': WAYS,
 	'/insight/capacity': ['Circuits against their rate', 'When it will be full', 'Is this usual?'],
 	'/insight/internet': [...WAYS, 'Both sides of the firewall'],
-	'/insight/path': ['The way each direction took'],
+	'/insight/path': ['The way each direction took', 'The way by each gateway'],
 	'/insight/relationships': ['From <site> to <site>', 'Who talks to whom', 'Host pairs'],
 	'/insight/security': ['Contacts', 'Hosts that contact many others'],
 	'/insight/tunnels': ['VPN and partners'],

@@ -1756,6 +1756,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/path/gateways": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Which routers carried this traffic by each gateway?
+         * @description The second question about a path: ask it when by_gateway of the first answer is true. It reads each flow record of the traffic once more, so it takes longer. Give it the same body, with the from and to of the first answer as its time: the two answers are then about the same minutes.
+         */
+        post: operations["getPathGateways"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/providers": {
         parameters: {
             query?: never;
@@ -5405,6 +5425,34 @@ export interface components {
             selection?: components["schemas"]["Term"][];
             time: components["schemas"]["TimeRange"];
         };
+        /** @description One router of a way */
+        GatewayHop: {
+            /**
+             * @description It stands beside the hop before it, and not after it. No packet crossed both, and each has a part of the traffic
+             * @example false
+             */
+            beside: boolean;
+            /**
+             * Format: double
+             * @example 912345678
+             */
+            bytes: number;
+            in_interface: components["schemas"]["Ref"];
+            out_interface: components["schemas"]["Ref"];
+            router: components["schemas"]["Ref"];
+            /**
+             * Format: double
+             * @description Of the busiest hop, 0 to 1
+             * @example 1
+             */
+            share: number;
+            site: components["schemas"]["Ref"];
+            /**
+             * @description false: its place in the order is a guess
+             * @example true
+             */
+            sure: boolean;
+        };
         Graph: {
             info: components["schemas"]["Info"];
             /** @description Each one has an opened host at its end. What two neighbors do with each other is not here */
@@ -5576,18 +5624,8 @@ export interface components {
              */
             status: "ok" | "degraded";
         };
-        Hop: {
-            /**
-             * @description It stands beside the hop before it, and not after it. No packet crossed both, and each has a part of the traffic
-             * @example false
-             */
-            beside: boolean;
-            /**
-             * Format: double
-             * @example 912345678
-             */
-            bytes: number;
-            in_interface: components["schemas"]["Ref"];
+        /** @description A router of the whole way, and whether the other way passed it too */
+        Hop: components["schemas"]["GatewayHop"] & {
             /**
              * @description With only: the other way passed this router too, with little traffic. false: it did not pass it at all
              * @example false
@@ -5598,20 +5636,6 @@ export interface components {
              * @example false
              */
             only: boolean;
-            out_interface: components["schemas"]["Ref"];
-            router: components["schemas"]["Ref"];
-            /**
-             * Format: double
-             * @description Of the busiest hop, 0 to 1
-             * @example 1
-             */
-            share: number;
-            site: components["schemas"]["Ref"];
-            /**
-             * @description false: its place in the order is a guess
-             * @example true
-             */
-            sure: boolean;
         };
         /** @description One host in one hour of the period: its busiest one, or by bytes the one with the most above its usual value. The first hour begins on the hour, before the period. Only conversations that it began count as contacts. */
         HostFanOut: {
@@ -7613,6 +7637,11 @@ export interface components {
             old: string;
         };
         PathAnswer: {
+            /**
+             * @description The traffic passed the firewalls of several sites, so each gateway can be a way of its own: ask /path/gateways. hops has the routers of all of them together. false: there is nothing more to ask
+             * @example true
+             */
+            by_gateway: boolean;
             /** @description When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Two routers that share the load are both on the route, until one stays away for much longer than ever. A change needs a conversation that passed both routes, or 12 different ones on each: fewer can take the same router by chance. Of more than 50, the last ones */
             changes: components["schemas"]["PathChange"][];
             /**
@@ -7678,7 +7707,7 @@ export interface components {
             bytes: number;
             gateway: components["schemas"]["Ref"];
             /** @description The routers that saw this part, in order. The share of a hop is of the busiest one here */
-            hops: components["schemas"]["Hop"][];
+            hops: components["schemas"]["GatewayHop"][];
             /**
              * Format: double
              * @description Of all of these ways, Not seen too, 0 to 1
@@ -7686,22 +7715,15 @@ export interface components {
              */
             share: number;
         };
-        /** @description A conversation, or two sites. The answer has both ways, so direction is not for this question. A path shows every router, so the selection names none. */
-        PathQuery: components["schemas"]["Focus"] & {
+        PathGateways: {
             /**
-             * @description A host, or site/ID. site/1 is all that is outside
-             * @example site/101
+             * @description The same for the way in
+             * @example []
              */
-            far: string;
+            in: components["schemas"]["PathGateway"][];
+            info: components["schemas"]["Info"];
             /**
-             * @description A host, or site/ID
-             * @example site/114
-             */
-            near: string;
-        };
-        PathWay: {
-            /**
-             * @description The same way once for each gateway that the traffic passed, the one with the most of it first. What no router at a firewall saw is one more, with the id 0 and the name Not seen, from 1 percent on. hops above has the routers of all of them. Missing: there is only one such way
+             * @description The way out once for each gateway that the traffic passed, the one with the most of it first. What no router at a firewall saw is one more, with the id 0 and the name Not seen, from 1 percent on. Empty: this way is not divided. hops of the first answer has all of its routers, and is empty too when no router saw this direction
              * @example [
              *       {
              *         "bytes": 612345678,
@@ -7719,8 +7741,6 @@ export interface components {
              *               "kind": "interface",
              *               "name": "Te0/0/0"
              *             },
-             *             "little": false,
-             *             "only": false,
              *             "out_interface": {
              *               "id": "3012",
              *               "kind": "interface",
@@ -7747,8 +7767,6 @@ export interface components {
              *               "kind": "interface",
              *               "name": "Te0/0/0"
              *             },
-             *             "little": false,
-             *             "only": false,
              *             "out_interface": {
              *               "id": "4012",
              *               "kind": "interface",
@@ -7786,8 +7804,6 @@ export interface components {
              *               "kind": "interface",
              *               "name": "Te0/0/0"
              *             },
-             *             "little": false,
-             *             "only": false,
              *             "out_interface": {
              *               "id": "3012",
              *               "kind": "interface",
@@ -7814,8 +7830,6 @@ export interface components {
              *               "kind": "interface",
              *               "name": "Te0/0/0"
              *             },
-             *             "little": false,
-             *             "only": false,
              *             "out_interface": {
              *               "id": "4022",
              *               "kind": "interface",
@@ -7839,7 +7853,22 @@ export interface components {
              *       }
              *     ]
              */
-            gateways?: components["schemas"]["PathGateway"][];
+            out: components["schemas"]["PathGateway"][];
+        };
+        /** @description A conversation, or two sites. The answer has both ways, so direction is not for this question. A path shows every router, so the selection names none. */
+        PathQuery: components["schemas"]["Focus"] & {
+            /**
+             * @description A host, or site/ID. site/1 is all that is outside
+             * @example site/101
+             */
+            far: string;
+            /**
+             * @description A host, or site/ID
+             * @example site/114
+             */
+            near: string;
+        };
+        PathWay: {
             /** @description In order */
             hops: components["schemas"]["Hop"][];
             /**
@@ -7996,7 +8025,7 @@ export interface components {
              * @example query
              * @enum {string}
              */
-            source: "query" | "listConversations" | "listFlows" | "listCircuitUse" | "getUsual" | "getInterfacePage" | "getGraph" | "getPath" | "listPathDifferences" | "getBothSides" | "getServersJoined" | "getSiteExits" | "listContacts" | "listFanOut" | "listNewDestinations" | "listRarePorts" | "getCoverage" | "getLoss";
+            source: "query" | "listConversations" | "listFlows" | "listCircuitUse" | "getUsual" | "getInterfacePage" | "getGraph" | "getPath" | "getPathGateways" | "listPathDifferences" | "getBothSides" | "getServersJoined" | "getSiteExits" | "listContacts" | "listFanOut" | "listNewDestinations" | "listRarePorts" | "getCoverage" | "getLoss";
             /** @example Traffic of S14 by application */
             title: string;
             /**
@@ -16191,6 +16220,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PathDifferences"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+            default: components["responses"]["ErrorOther"];
+        };
+    };
+    getPathGateways: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PathQuery"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathGateways"];
                 };
             };
             400: components["responses"]["Error400"];

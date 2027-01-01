@@ -130,6 +130,22 @@ test('the hops of a path are there, for both ways', () => {
 	expect(cells(path)[0]).toContain('912 MB');
 });
 
+test('a path by gateway is the table of its page, and an older pin with gateways inside is as it was', () => {
+	const end = { kind: 'interface', id: '1', name: 'Te0/0/0' };
+	const hop = { router, site, in_interface: end, out_interface: end, bytes: 5, sure: true };
+	const gateway = { gateway: { ...site, name: 'DC1' }, bytes: 5, share: 0.6, hops: [hop] };
+	const pinned = tableOf(pin('getPathGateways', { out: [gateway], in: [] }));
+	expect(heads(pinned).slice(0, 4)).toEqual(['Way', 'Gateway', 'Its part', 'Router']);
+	expect(cells(pinned)).toEqual([
+		['Out', 'DC1', '60%', 's01-wan-r01', 'S01', 'Te0/0/0', 'Te0/0/0', 5, '1'],
+		['In', 'Not divided, or not seen', '', '', '', '', '', '', '']
+	]);
+	const way = { hops: [hop, hop], inferred: '' };
+	const old = { out: { ...way, gateways: [gateway] }, in: way, changes: [] };
+	expect(tableOf(pin('getPath', old))).toEqual(tableOf(pin('getPath', { ...old, out: way })));
+	expect(heads(tableOf(pin('getPath', old)))).not.toContain('Gateway');
+});
+
 test('a grid says the worst share of each row, and what is not known is no 0', () => {
 	const loss = tableOf(
 		pin('getLoss', {

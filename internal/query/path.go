@@ -59,13 +59,13 @@ func (q *Querier) Path(ctx context.Context, v model.Viewer, in apitypes.PathQuer
 			if err := t.follow(ctx); err != nil {
 				return err
 			}
-			return Together(ctx, t.divide, t.doubt)
+			return t.doubt(ctx)
 		})
 		if err != nil {
 			return err
 		}
 		differ, only := path.Differ(t.steps[model.Out], t.steps[model.In])
-		out.Differ, out.Out, out.In = differ, t.way(model.Out, only), t.way(model.In, only)
+		out.Differ, out.Out, out.In, out.ByGateway = differ, t.way(model.Out, only), t.way(model.In, only), t.severalGates()
 		out.Changes, out.SettlesSeconds = t.changes(), path.Settled*t.cells.step/1000
 		out.Info = q.info(t.qu.ix, t.p, k)
 		return nil
@@ -321,10 +321,16 @@ func (q *Querier) blind(ctx context.Context, qu *question, p *period) ([]uint32,
 
 // way names what one direction crossed. only are the routers that the other one does not have, or hardly.
 func (t *trail) way(d model.Direction, only path.Only) apitypes.PathWay {
-	ix, w := t.qu.ix, t.ways[d]
-	out := apitypes.PathWay{Hops: ix.hops(w, d, only), Inferred: w.Inferred, Gateways: t.gateways(d, only)}
+	ix, w, mine := t.qu.ix, t.ways[d], only.Out
+	if d == model.In {
+		mine = only.In
+	}
+	out := apitypes.PathWay{Hops: []apitypes.Hop{}, Inferred: w.Inferred}
 	firewall := false
 	for _, h := range w.Hops {
+		x, alone := ix.hop(h), slices.Contains(mine, h.Router)
+		out.Hops = append(out.Hops, apitypes.Hop{Router: x.Router, Site: x.Site, InInterface: x.InInterface, OutInterface: x.OutInterface, Bytes: x.Bytes, Share: x.Share, Sure: x.Sure, Beside: x.Beside,
+			Only: alone, Little: alone && slices.Contains(only.Little, h.Router)})
 		for _, p := range []path.Port{h.In, h.Out} {
 			firewall = firewall || ix.interfaces[p.ID] != nil && ix.interfaces[p.ID].Role == model.RoleFirewall
 		}
@@ -335,16 +341,9 @@ func (t *trail) way(d model.Direction, only path.Only) apitypes.PathWay {
 	return out
 }
 
-func (ix *index) hops(w path.Way, d model.Direction, only path.Only) []apitypes.Hop {
-	out, mine := []apitypes.Hop{}, only.Out
-	if d == model.In {
-		mine = only.In
-	}
-	for _, h := range w.Hops {
-		out = append(out, apitypes.Hop{Router: ix.ref("router", h.Router), Site: ix.ref("site", ix.siteOfRouter(h.Router)), InInterface: ix.portOf(h.Router, h.In), OutInterface: ix.portOf(h.Router, h.Out),
-			Bytes: float64(h.Bytes), Share: h.Share, Sure: h.Sure, Beside: h.Beside, Only: slices.Contains(mine, h.Router), Little: slices.Contains(mine, h.Router) && slices.Contains(only.Little, h.Router)})
-	}
-	return out
+func (ix *index) hop(h path.Hop) apitypes.GatewayHop {
+	return apitypes.GatewayHop{Router: ix.ref("router", h.Router), Site: ix.ref("site", ix.siteOfRouter(h.Router)), InInterface: ix.portOf(h.Router, h.In), OutInterface: ix.portOf(h.Router, h.Out),
+		Bytes: float64(h.Bytes), Share: h.Share, Sure: h.Sure, Beside: h.Beside}
 }
 
 func (ix *index) portOf(router uint32, p path.Port) apitypes.Ref {

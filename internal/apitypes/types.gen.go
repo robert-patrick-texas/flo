@@ -1371,6 +1371,7 @@ const (
 	PinSourceGetInterfacePage    PinSource = "getInterfacePage"
 	PinSourceGetLoss             PinSource = "getLoss"
 	PinSourceGetPath             PinSource = "getPath"
+	PinSourceGetPathGateways     PinSource = "getPathGateways"
 	PinSourceGetServersJoined    PinSource = "getServersJoined"
 	PinSourceGetSiteExits        PinSource = "getSiteExits"
 	PinSourceGetUsual            PinSource = "getUsual"
@@ -1399,6 +1400,8 @@ func (e PinSource) Valid() bool {
 	case PinSourceGetLoss:
 		return true
 	case PinSourceGetPath:
+		return true
+	case PinSourceGetPathGateways:
 		return true
 	case PinSourceGetServersJoined:
 		return true
@@ -1437,6 +1440,7 @@ const (
 	PinInputSourceGetInterfacePage    PinInputSource = "getInterfacePage"
 	PinInputSourceGetLoss             PinInputSource = "getLoss"
 	PinInputSourceGetPath             PinInputSource = "getPath"
+	PinInputSourceGetPathGateways     PinInputSource = "getPathGateways"
 	PinInputSourceGetServersJoined    PinInputSource = "getServersJoined"
 	PinInputSourceGetSiteExits        PinInputSource = "getSiteExits"
 	PinInputSourceGetUsual            PinInputSource = "getUsual"
@@ -1465,6 +1469,8 @@ func (e PinInputSource) Valid() bool {
 	case PinInputSourceGetLoss:
 		return true
 	case PinInputSourceGetPath:
+		return true
+	case PinInputSourceGetPathGateways:
 		return true
 	case PinInputSourceGetServersJoined:
 		return true
@@ -6623,6 +6629,39 @@ type Focus struct {
 // Example: both
 type FocusDirection string
 
+// GatewayHop One router of a way
+type GatewayHop struct {
+	// Beside It stands beside the hop before it, and not after it. No packet crossed both, and each has a part of the traffic
+	//
+	// Example: false
+	Beside bool `json:"beside"`
+
+	// Bytes Example: 912345678
+	Bytes float64 `json:"bytes"`
+
+	// InInterface A thing with its name, so that a page can link to it.
+	InInterface Ref `json:"in_interface"`
+
+	// OutInterface A thing with its name, so that a page can link to it.
+	OutInterface Ref `json:"out_interface"`
+
+	// Router A thing with its name, so that a page can link to it.
+	Router Ref `json:"router"`
+
+	// Share Of the busiest hop, 0 to 1
+	//
+	// Example: 1
+	Share float64 `json:"share"`
+
+	// Site A thing with its name, so that a page can link to it.
+	Site Ref `json:"site"`
+
+	// Sure false: its place in the order is a guess
+	//
+	// Example: true
+	Sure bool `json:"sure"`
+}
+
 // Graph defines model for Graph.
 type Graph struct {
 	// Info Stands on every answer that has numbers.
@@ -6878,7 +6917,7 @@ type Health struct {
 // Example: ok
 type HealthStatus string
 
-// Hop defines model for Hop.
+// Hop A router of the whole way, and whether the other way passed it too
 type Hop struct {
 	// Beside It stands beside the hop before it, and not after it. No packet crossed both, and each has a part of the traffic
 	//
@@ -8557,6 +8596,11 @@ type PasswordChange struct {
 
 // PathAnswer defines model for PathAnswer.
 type PathAnswer struct {
+	// ByGateway The traffic passed the firewalls of several sites, so each gateway can be a way of its own: ask /path/gateways. hops has the routers of all of them together. false: there is nothing more to ask
+	//
+	// Example: true
+	ByGateway bool `json:"by_gateway"`
+
 	// Changes When a route changed, in order. A router is on a route with a quarter of what the busiest one saw. A new route counts when it lasts settles_seconds, so a shorter one is not here, and the newest change shows so much later. Two routers that share the load are both on the route, until one stays away for much longer than ever. A change needs a conversation that passed both routes, or 12 different ones on each: fewer can take the same router by chance. Of more than 50, the last ones
 	Changes []PathChange `json:"changes"`
 
@@ -8636,12 +8680,28 @@ type PathGateway struct {
 	Gateway Ref `json:"gateway"`
 
 	// Hops The routers that saw this part, in order. The share of a hop is of the busiest one here
-	Hops []Hop `json:"hops"`
+	Hops []GatewayHop `json:"hops"`
 
 	// Share Of all of these ways, Not seen too, 0 to 1
 	//
 	// Example: 0.6
 	Share float64 `json:"share"`
+}
+
+// PathGateways defines model for PathGateways.
+type PathGateways struct {
+	// In The same for the way in
+	//
+	// Example: []
+	In []PathGateway `json:"in"`
+
+	// Info Stands on every answer that has numbers.
+	Info Info `json:"info"`
+
+	// Out The way out once for each gateway that the traffic passed, the one with the most of it first. What no router at a firewall saw is one more, with the id 0 and the name Not seen, from 1 percent on. Empty: this way is not divided. hops of the first answer has all of its routers, and is empty too when no router saw this direction
+	//
+	// Example: [{"bytes":612345678,"gateway":{"id":"201","kind":"site","name":"DC1"},"hops":[{"beside":false,"bytes":612345678,"in_interface":{"id":"3011","kind":"interface","name":"Te0/0/0"},"out_interface":{"id":"3012","kind":"interface","name":"Te0/0/1"},"router":{"id":"301","kind":"router","name":"s01-wan-r01"},"share":1,"site":{"id":"101","kind":"site","name":"S01"},"sure":true},{"beside":false,"bytes":612345678,"in_interface":{"id":"4011","kind":"interface","name":"Te0/0/0"},"out_interface":{"id":"4012","kind":"interface","name":"Te0/0/1"},"router":{"id":"401","kind":"router","name":"dc1-wan-r01"},"share":1,"site":{"id":"201","kind":"site","name":"DC1"},"sure":true}],"share":0.6},{"bytes":408230452,"gateway":{"id":"202","kind":"site","name":"DC2"},"hops":[{"beside":false,"bytes":408230452,"in_interface":{"id":"3011","kind":"interface","name":"Te0/0/0"},"out_interface":{"id":"3012","kind":"interface","name":"Te0/0/1"},"router":{"id":"301","kind":"router","name":"s01-wan-r01"},"share":1,"site":{"id":"101","kind":"site","name":"S01"},"sure":true},{"beside":false,"bytes":408230452,"in_interface":{"id":"4021","kind":"interface","name":"Te0/0/0"},"out_interface":{"id":"4022","kind":"interface","name":"Te0/0/1"},"router":{"id":"402","kind":"router","name":"dc2-wan-r01"},"share":1,"site":{"id":"202","kind":"site","name":"DC2"},"sure":true}],"share":0.4}]
+	Out []PathGateway `json:"out"`
 }
 
 // PathQuery A conversation, or two sites. The answer has both ways, so direction is not for this question. A path shows every router, so the selection names none.
@@ -8680,11 +8740,6 @@ type PathQueryDirection string
 
 // PathWay defines model for PathWay.
 type PathWay struct {
-	// Gateways The same way once for each gateway that the traffic passed, the one with the most of it first. What no router at a firewall saw is one more, with the id 0 and the name Not seen, from 1 percent on. hops above has the routers of all of them. Missing: there is only one such way
-	//
-	// Example: [{"bytes":612345678,"gateway":{"id":"201","kind":"site","name":"DC1"},"hops":[{"beside":false,"bytes":612345678,"in_interface":{"id":"3011","kind":"interface","name":"Te0/0/0"},"little":false,"only":false,"out_interface":{"id":"3012","kind":"interface","name":"Te0/0/1"},"router":{"id":"301","kind":"router","name":"s01-wan-r01"},"share":1,"site":{"id":"101","kind":"site","name":"S01"},"sure":true},{"beside":false,"bytes":612345678,"in_interface":{"id":"4011","kind":"interface","name":"Te0/0/0"},"little":false,"only":false,"out_interface":{"id":"4012","kind":"interface","name":"Te0/0/1"},"router":{"id":"401","kind":"router","name":"dc1-wan-r01"},"share":1,"site":{"id":"201","kind":"site","name":"DC1"},"sure":true}],"share":0.6},{"bytes":408230452,"gateway":{"id":"202","kind":"site","name":"DC2"},"hops":[{"beside":false,"bytes":408230452,"in_interface":{"id":"3011","kind":"interface","name":"Te0/0/0"},"little":false,"only":false,"out_interface":{"id":"3012","kind":"interface","name":"Te0/0/1"},"router":{"id":"301","kind":"router","name":"s01-wan-r01"},"share":1,"site":{"id":"101","kind":"site","name":"S01"},"sure":true},{"beside":false,"bytes":408230452,"in_interface":{"id":"4021","kind":"interface","name":"Te0/0/0"},"little":false,"only":false,"out_interface":{"id":"4022","kind":"interface","name":"Te0/0/1"},"router":{"id":"402","kind":"router","name":"dc2-wan-r01"},"share":1,"site":{"id":"202","kind":"site","name":"DC2"},"sure":true}],"share":0.4}]
-	Gateways []PathGateway `json:"gateways,omitempty,omitzero"`
-
 	// Hops In order
 	Hops []Hop `json:"hops"`
 
@@ -14027,6 +14082,9 @@ type GetPathJSONRequestBody = PathQuery
 
 // ListPathDifferencesJSONRequestBody defines body for ListPathDifferences for application/json ContentType.
 type ListPathDifferencesJSONRequestBody = Focus
+
+// GetPathGatewaysJSONRequestBody defines body for GetPathGateways for application/json ContentType.
+type GetPathGatewaysJSONRequestBody = PathQuery
 
 // UpdateProviderJSONRequestBody defines body for UpdateProvider for application/json ContentType.
 type UpdateProviderJSONRequestBody = ProviderInput

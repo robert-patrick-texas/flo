@@ -140,6 +140,7 @@ const AT_TIMES: Record<string, string> = {
 	'Its place is a guess': 'routes/insight/path/Way.svelte',
 	'Only this way': 'routes/insight/path/Way.svelte',
 	'Mostly this way': 'routes/insight/path/Way.svelte',
+	'Not seen at a firewall': 'routes/insight/path/Way.svelte',
 	'Show again': 'lib/admin/Senders.svelte',
 	'Pin to an investigation': 'lib/frame/actions.ts',
 	'No fault': 'routes/quality/Unknown.svelte'

@@ -215,6 +215,14 @@ export default [
 				title: 'When a route changed',
 				first: ENDS,
 				line: 'When the traffic moved to other routers. "Closer" shows the time around it.'
+			},
+			{
+				title: 'The way by each gateway',
+				first: ENDS,
+				line: 'Each gateway as a way of its own, where the traffic passed several. It comes a moment later.',
+				shows: 'the traffic that passed the firewall of each site, and its routers.',
+				read: '"Not seen at a firewall" is a part that other routers saw, and none at a firewall.',
+				do: 'compare Out and In. One that is not divided is in "The way each direction took" alone. A firewall that watches connections can drop what comes back by another one.'
 			}
 		],
 		can: ['Look at the last hour. Over a long period a change of route can hide a difference.'],

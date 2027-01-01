@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** Which routers carried this traffic? Both ways between two ends. Without two ends: where the two directions differ. */
-	import { api, type Schema } from '#lib/api/client.ts';
+	import { createQuery } from '@tanstack/svelte-query';
+	import { answer, api, type Schema } from '#lib/api/client.ts';
 	import { useGet } from '#lib/ask/ask.ts';
 	import { count, plural, words } from '#lib/format.ts';
 	import Panel from '#lib/frame/Panel.svelte';
@@ -13,7 +14,7 @@
 	import { HOUR, length, MINUTE, period, when } from '#lib/time.ts';
 	import EndPicker from './EndPicker.svelte';
 	import { endsOf, fit, wire } from './ends.ts';
-	import { headline, names, ofChanges, ofDifferences, ofPath, passed } from './path.ts';
+	import { headline, names, ofChanges, ofDifferences, ofGateways, ofPath, passed } from './path.ts';
 	import Way from './Way.svelte';
 
 	type Difference = Schema['PathDifference'];
@@ -32,10 +33,14 @@
 			: null
 	);
 	const wide = $derived(pair ? null : { selection: fit(focus.terms), time: focus.time });
+	/** With its two ends, because an old answer stays while the next one loads. */
 	const path = useGet(
 		() => ['path', body],
-		(signal) =>
-			api.POST('/path', { body: body ?? { near: '', far: '', time: focus.time }, signal }),
+		async (signal) => {
+			const ask = body ?? { near: '', far: '', time: focus.time };
+			const { data, ...rest } = await api.POST('/path', { body: ask, signal });
+			return { ...rest, data: data && { ...data, near: ask.near, far: ask.far } };
+		},
 		() => body !== null
 	);
 	const differences = useGet(
@@ -50,8 +55,28 @@
 		t && nameOf(t.field, t.values[0] ?? '');
 	const near = $derived(named(pair?.near) ?? '');
 	const far = $derived(named(pair?.far) ?? '');
-	/** An old answer stays while the next one loads. It must not stand under the names of the new ends. */
+	/** The answer to the question of this moment, and not the one before it. */
 	const now = $derived(pair && !path.isPlaceholderData ? path.data : undefined);
+	/** The way that has more to ask. While the answer for other ends is on its way, this is the old one, and the panel below waits. */
+	const first = $derived(pair && path.data?.by_gateway ? path.data : null);
+	/** The second question, about the same minutes as the first answer. */
+	const divided = $derived(
+		body && now?.by_gateway ? { ...body, time: { from: now.info.from, to: now.info.to } } : null
+	);
+	const question = $derived(JSON.stringify(body));
+	const gateways = createQuery(() => ({
+		// Each first answer has its second one, and nothing else asks for it: its minutes are fixed. So it never goes beside a first question.
+		queryKey: ['path', 'gateways', divided, question, path.dataUpdatedAt],
+		staleTime: 'static' as const,
+		// Both read the same records. Side by side they would slow down the first one.
+		enabled: divided !== null && !path.isFetching,
+		// The same question a minute later keeps the old ways until the new ones are here. Those of other ends would stand under wrong names.
+		placeholderData: (old, of) => (of?.queryKey[3] === question ? old : undefined),
+		queryFn: ({ signal }: { signal: AbortSignal }) =>
+			divided
+				? answer(api.POST('/path/gateways', { body: divided, signal }))
+				: Promise.reject(new Error('no question'))
+	}));
 	const list = $derived(!pair && !differences.isPlaceholderData ? differences.data : undefined);
 	const info = $derived(pair ? now?.info : list?.info);
 	/** Both answers compare all routers of the period. The last hour of a longer one can say something else. */
@@ -168,11 +193,22 @@
 				pin={{ source: 'getPath', ask: () => ({ ...body }) }}
 				table={ofPath}
 				height={320}
-				empty={(p) => p.out.hops.length + p.in.hops.length === 0}
+				empty={(p) =>
+					// Routers of other ends would stand under wrong names. For another period they stay, or the page would jump.
+					(path.isPlaceholderData && (p.near !== body?.near || p.far !== body.far)) ||
+					p.out.hops.length + p.in.hops.length === 0}
 			>
 				{#snippet children(p)}
 					<Way way={p.out} from={near} to={far} />
 					<Way way={p.in} from={far} to={near} back />
+					{#if p.by_gateway}
+						<p class="more">
+							These are the routers of several gateways together.
+							<span data-not-in-picture>
+								Where a direction took several, each one stands below.
+							</span>
+						</p>
+					{/if}
 					<p class="more">
 						<a href={focus.href('/explore/conversations')}>Conversations between the two</a>
 					</p>
@@ -198,6 +234,22 @@
 					/>
 				{/snippet}
 			</Panel>
+			<!-- It comes late, so it stands last: nothing below it can move. -->
+			{#if first}
+				<Panel
+					title="The way by each gateway"
+					note="Each with its part of the traffic"
+					ask={gateways}
+					pin={{ source: 'getPathGateways', ask: () => ({ ...(divided ?? body) }) }}
+					table={ofGateways}
+					height={320}
+				>
+					{#snippet children(g)}
+						<Way way={first.out} gateways={g.out} from={near} to={far} />
+						<Way way={first.in} gateways={g.in} from={far} to={near} back />
+					{/snippet}
+				</Panel>
+			{/if}
 		{:else}
 			<Panel
 				title="Where the two directions differ"

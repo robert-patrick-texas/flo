@@ -8,7 +8,7 @@ import type { NumberRow, Numbers } from '#lib/table/numbers.ts';
 import { at } from '#lib/time.ts';
 import { ofPairs, PAIRS, pairs } from '../insight/capacity/use.ts';
 import { ofExits, ofServers, ofSides } from '../insight/internet/internet.ts';
-import { ofDifferences } from '../insight/path/path.ts';
+import { ofDifferences, ofGateways } from '../insight/path/path.ts';
 import * as matrix from '../insight/relationships/matrix.ts';
 import {
 	contactNumbers,
@@ -54,6 +54,7 @@ const hrefOf = (v: unknown): string | undefined =>
 /** Lists whose pages have numbers of their own: a pin has the same ones. */
 function asOnItsPage(p: Pin, answer: Fields): Numbers | undefined {
 	if (p.source === 'getBothSides') return ofSides(answer as Schema['InsideOutside']);
+	if (p.source === 'getPathGateways') return ofGateways(answer as Schema['PathGateways']);
 	if (p.source === 'query') return pairsIn(answer as Schema['Answer'], p.focus?.selection ?? []);
 	const items = answer['items'];
 	if (!Array.isArray(items)) return undefined;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { headline, ofDifferences, ofPath, places, type Path } from './path.ts';
+import { headline, marked, ofDifferences, ofGateways, ofPath, places, type Path } from './path.ts';
 
+type Hop = Path['out']['hops'][number];
 const ref = (kind: string, id: string) => ({ kind, id, name: `${kind}-${id}` });
 const way = (...routers: string[]): Path['out'] => ({
 	inferred: '',
@@ -93,22 +94,43 @@ describe('a path', () => {
 		]);
 	});
 
-	it('has each gateway as a way of its own, where there are several', () => {
+	it('has a row for each router of each gateway', () => {
 		const gate = (id: string, ...routers: string[]) => ({
 			gateway: ref('site', id),
 			bytes: 5,
 			share: 0.5,
 			hops: way(...routers).hops
 		});
-		const out = { ...way('1', '2', '7'), gateways: [gate('201', '1', '2'), gate('202', '1', '7')] };
-		const numbers = ofPath(path(out, way('1'), false));
-		expect(numbers.columns[1]?.name).toBe('Gateway');
-		expect(numbers.rows.map((r) => r.cells.slice(0, 3))).toEqual([
-			['Out', 'site-201', 'router-1'],
-			['Out', 'site-201', 'router-2'],
-			['Out', 'site-202', 'router-1'],
-			['Out', 'site-202', 'router-7'],
-			['In', '', 'router-1']
+		const numbers = ofGateways({
+			out: [gate('201', '1', '2'), gate('202', '1', '7')],
+			in: [],
+			info: path(way(), way(), null).info
+		});
+		expect(numbers.rows.every((r) => r.cells.length === numbers.columns.length)).toBe(true);
+		expect(numbers.columns.map((c) => c.name).slice(0, 4)).toEqual([
+			'Way',
+			'Gateway',
+			'Its part',
+			'Router'
+		]);
+		expect(numbers.rows.map((r) => r.cells.slice(0, 4))).toEqual([
+			['Out', 'site-201', '50%', 'router-1'],
+			['Out', 'site-201', '50%', 'router-2'],
+			['Out', 'site-202', '50%', 'router-1'],
+			['Out', 'site-202', '50%', 'router-7'],
+			['In', 'Not divided, or not seen', '', '']
+		]);
+	});
+
+	it('says of a router of a gateway what the whole way says of it', () => {
+		const [one, two, three] = way('1', '2', '3').hops as [Hop, Hop, Hop];
+		const whole = [one, { ...two, only: true }, { ...three, only: true, little: true }];
+		const said = marked(way('3', '2', '1', '4').hops, whole);
+		expect(said.map((h) => [h.router.id, h.only, h.little])).toEqual([
+			['3', true, true],
+			['2', true, false],
+			['1', false, false],
+			['4', false, false]
 		]);
 	});
 });

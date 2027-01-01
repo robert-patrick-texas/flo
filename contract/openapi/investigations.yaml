@@ -169,6 +169,7 @@ components:
             - getInterfacePage
             - getGraph
             - getPath
+            - getPathGateways
             - listPathDifferences
             - getBothSides
             - getServersJoined

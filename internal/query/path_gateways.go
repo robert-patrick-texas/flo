@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
 
@@ -22,17 +23,57 @@ type byFirewall struct {
 // maxGates is how many gateways a way shows: contract/openapi/path.yaml.
 const maxGates = 20
 
-// divide finds the way by each gateway, where the traffic passed the firewalls of several sites. A record at another router names no gateway. So each
-// conversation goes by those that saw it: a router at one of these sites was on the way to that one, and what the others saw is divided as the
-// gateways shared it. A conversation that none of them saw is a way of its own, "Not seen": else the page hides its routers.
-func (t *trail) divide(ctx context.Context) error {
+// PathGateways gives the way between two ends once for each gateway. It is the second question about a path, for the minutes of the first answer: it reads
+// all records of the traffic once more, and nobody should wait for that to see the way as a whole.
+func (q *Querier) PathGateways(ctx context.Context, v model.Viewer, in apitypes.PathQuery) (*apitypes.PathGateways, error) {
+	begin := time.Now()
+	t, err := q.trail(ctx, v, in)
+	if err != nil {
+		return nil, err
+	}
+	out := &apitypes.PathGateways{}
+	err = q.gated(ctx, v, 0, func(ctx context.Context) error {
+		k, err := q.passing(ctx, t.qu, t.p)
+		if err != nil {
+			return err
+		}
+		if err := t.follow(ctx); err != nil { // the first question asked the same, so the answer is often in the memory
+			return err
+		}
+		err = Together(ctx, t.divide, func(ctx context.Context) error { _, _, err := t.cover(ctx); return err })
+		if err != nil {
+			return err
+		}
+		out.Out, out.In, out.Info = t.gateways(model.Out), t.gateways(model.In), q.info(t.qu.ix, t.p, k)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	out.Info.TookMs = time.Since(begin).Milliseconds()
+	return out, nil
+}
+
+// severalGates says that the traffic passed the firewalls of several sites, so that each can be a way of its own. Only traffic with the outside has a
+// gateway, so between two ends inside there is none. The ends alone say that: t.from and t.to have the sites of the rest of the selection too.
+func (t *trail) severalGates() bool {
+	if qu := t.qu; len(qu.sitesNamed(qu.terms[0])) > 0 && len(qu.sitesNamed(qu.terms[1])) > 0 {
+		return false
+	}
 	facing, sites := t.qu.ix.firewalls().interfaces, map[uint32]bool{}
 	for _, s := range t.sights {
 		if facing[s.In.ID] || facing[s.Out.ID] {
 			sites[t.qu.ix.siteOfRouter(s.Router)] = true
 		}
 	}
-	if len(sites) < 2 {
+	return len(sites) > 1
+}
+
+// divide finds the way by each gateway, where there are several. A record at another router names no gateway. So each
+// conversation goes by those that saw it: a router at one of these sites was on the way to that one, and what the others saw is divided as the
+// gateways shared it. A conversation that none of them saw is a way of its own, "Not seen": else the page hides its routers.
+func (t *trail) divide(ctx context.Context) error {
+	if !t.severalGates() {
 		return nil
 	}
 	a := &args{}
@@ -79,22 +120,25 @@ func (t *trail) divide(ctx context.Context) error {
 	return err
 }
 
-// gateways names them, the one with the most traffic first. One alone is the way itself.
-func (t *trail) gateways(d model.Direction, only path.Only) []apitypes.PathGateway {
-	list, all := t.gates[d], uint64(0)
+// gateways names them, the one with the most traffic first. One alone is the way itself, and then there are none.
+func (t *trail) gateways(d model.Direction) []apitypes.PathGateway {
+	list, all, out := t.gates[d], uint64(0), []apitypes.PathGateway{}
 	for _, g := range list {
 		all += g.bytes
 	}
 	// Two routers cut one transfer at other moments, so a hundredth that no firewall saw says nothing.
 	list = slices.DeleteFunc(list, func(g byFirewall) bool { return g.site == 0 && g.bytes < all/100 })
 	if len(list) < 2 {
-		return nil
+		return out
 	}
 	slices.SortFunc(list, func(a, b byFirewall) int { return cmp.Or(cmp.Compare(b.bytes, a.bytes), cmp.Compare(a.site, b.site)) })
-	var out []apitypes.PathGateway
 	for _, g := range list[:min(len(list), maxGates)] {
 		name, detail := t.qu.ix.name("gateway", g.site)
-		out = append(out, apitypes.PathGateway{Gateway: apitypes.Ref{Kind: "site", Id: itoa(g.site), Name: name, Detail: detail}, Bytes: float64(g.bytes), Share: float64(g.bytes) / float64(max(all, 1)), Hops: t.qu.ix.hops(g.way, d, only)})
+		x := apitypes.PathGateway{Gateway: apitypes.Ref{Kind: "site", Id: itoa(g.site), Name: name, Detail: detail}, Bytes: float64(g.bytes), Share: float64(g.bytes) / float64(max(all, 1)), Hops: []apitypes.GatewayHop{}}
+		for _, h := range g.way.Hops {
+			x.Hops = append(x.Hops, t.qu.ix.hop(h))
+		}
+		out = append(out, x)
 	}
 	return out
 }

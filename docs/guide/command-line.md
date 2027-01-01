@@ -12,6 +12,7 @@ flo servers show Payroll                        # what flo knows of a server
 flo conversations --host 198.18.3.16 --last 1h  # with whom
 flo pairs 198.18.3.16                           # to which hosts it talked, the past 7 days
 flo top sites,gateways --last 24h               # by which gateway each site reaches outside
+flo path S01 outside --last 24h                 # which routers carried the traffic, each way and by each gateway
 flo connections                                 # does each VPN carry what comes out of it
 flo explain 198.18.3.16                         # what flo knows of an address
 ```
@@ -20,6 +21,9 @@ flo explain 198.18.3.16                         # what flo knows of an address
 
 **For a new router:** `sudo flo routers check` says whether each one is measured right, and what to type. Its exit status is 1 while something is to fix, so a script can wait
 for it. `flo limits list` shows the numbers by which flo judges, and `sudo flo limits set NAME VALUE` changes one.
+
+**For several gateways, `flo path` asks twice:** first for the whole way, and then for the way by each gateway, over the same minutes. When the second answer fails, flo
+prints the whole way and says what is missing. Its exit status is then not 0, so a script sees it. With `-o json` the second answer is in the field `gateways`.
 
 **The demo:** `sudo flo demo` shows the made-up network, on the command line too. Each answer then says
 that it is the demo. `sudo flo demo off` ends it.

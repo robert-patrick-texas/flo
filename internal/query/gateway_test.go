@@ -300,14 +300,14 @@ func TestGatewaysAgainstTheTruth(t *testing.T) {
 		if sum := [2]uint64{line[0] + center[0], line[1] + center[1]}; sum != want(site) || len(got[site]) != 2 || line[1] < 400_000 || line[0] < 1_200_000 || center[1] == 0 {
 			t.Errorf("%s: %v, want %v in all", site, got[site], want(site))
 		}
-		for d, way := range pathOf(t, q, run, site, when) { // Path divides the same traffic by the same gateways
-			for _, g := range way.Gateways {
-				if uint64(g.Bytes) != got[site][g.Gateway.Name][d] || len(g.Hops) == 0 || g.Gateway.Name == site && slices.ContainsFunc(g.Hops, func(h apitypes.Hop) bool { return h.Site.Name != site }) {
-					t.Errorf("%s by %s, direction %d: a path of %.0f bytes, want %d\n%q", site, g.Gateway.Name, d, g.Bytes, got[site][g.Gateway.Name][d], hops(apitypes.PathWay{Hops: g.Hops}))
+		for d, list := range gatesOf(t, q, run, site, when) { // Path divides the same traffic by the same gateways
+			for _, g := range list {
+				if uint64(g.Bytes) != got[site][g.Gateway.Name][d] || len(g.Hops) == 0 || g.Gateway.Name == site && slices.ContainsFunc(g.Hops, func(h apitypes.GatewayHop) bool { return h.Site.Name != site }) {
+					t.Errorf("%s by %s, direction %d: a path of %.0f bytes, want %d\n%q", site, g.Gateway.Name, d, g.Bytes, got[site][g.Gateway.Name][d], gateHops(g))
 				}
 			}
-			if len(way.Gateways) != 2 {
-				t.Errorf("%s, direction %d: %d ways", site, d, len(way.Gateways))
+			if len(list) != 2 {
+				t.Errorf("%s, direction %d: %d ways", site, d, len(list))
 			}
 		}
 	}

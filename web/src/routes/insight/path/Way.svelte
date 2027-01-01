@@ -7,56 +7,69 @@
 	import { percent, words } from '#lib/format.ts';
 	import { pageOf } from '#lib/entity/open.ts';
 	import { UNSEEN } from '#lib/explore/ways.ts';
-	import { byGateway, places } from './path.ts';
+	import { marked, places } from './path.ts';
 
 	interface Props {
 		way: Schema['PathWay'];
+		/** The same way by each gateway, to show in its place. Empty: there is only one, or no router at a firewall saw it. */
+		gateways?: readonly Schema['PathGateway'][];
 		/** The names of the ends, as the traffic went. */
 		from: string;
 		to: string;
 		back?: boolean;
 	}
-	let { way, from, to, back = false }: Props = $props();
+	let { way, gateways, from, to, back = false }: Props = $props();
 	const title = $derived(back ? '↑ In' : '↓ Out');
-	/** Several gateways: each is a way of its own. */
-	const ways = $derived(byGateway(way));
 </script>
 
-<section aria-label="{back ? 'In' : 'Out'}: {from} to {to}">
+{#snippet routers(hops: readonly Schema['Hop'][])}
+	<ol class={{ back }}>
+		<li class="end">{from}</li>
+		{#each places(hops) as place, i (i)}
+			<li class="place">
+				{#if place.length > 1}<span class="line">Side by side</span>{/if}
+				{#each place as h, j (j)}
+					<div class={['hop', { guess: !h.sure, only: h.only }]}>
+						<a href={pageOf(h.router)}>{h.router.name}</a>
+						<span class="line">{h.site.name}</span>
+						<span class="line">
+							{h.in_interface.name || 'not known'} to {h.out_interface.name || 'not known'}
+						</span>
+						<span class="amount">{words(h.bytes, 'bytes')}<small>{percent(h.share)}</small></span>
+						<span class="track" aria-hidden="true">
+							<i class={{ stripe: !back }} style:width="{h.share * 100}%"></i>
+						</span>
+						{#if h.only}<b>{h.little ? 'Mostly this way' : 'Only this way'}</b>{/if}
+						{#if !h.sure}<em>Its place is a guess</em>{/if}
+					</div>
+				{/each}
+			</li>
+		{/each}
+		<li class="end">{to}</li>
+	</ol>
+{/snippet}
+
+<section aria-label="{back ? 'In' : 'Out'}: {from} to {to}{gateways ? ', by gateway' : ''}">
 	<h3>{title}<small>{from} to {to}</small></h3>
-	{#each ways as one (one.id)}
-		{#if one.name}
+	{#if gateways}
+		{#each gateways as { gateway, share, bytes, hops } (gateway.id)}
 			<h4>
-				{one.id === UNSEEN ? 'Not seen at a firewall' : `By ${one.name}`}
-				<small>{percent(one.share)}, {words(one.bytes, 'bytes')}</small>
+				{gateway.id === UNSEEN ? 'Not seen at a firewall' : `By ${gateway.name}`}
+				<small>{percent(share)}, {words(bytes, 'bytes')}</small>
 			</h4>
-		{/if}
-		<ol class={{ back }}>
-			<li class="end">{from}</li>
-			{#each places(one.hops) as place, i (i)}
-				<li class="place">
-					{#if place.length > 1}<span class="line">Side by side</span>{/if}
-					{#each place as h, j (j)}
-						<div class={['hop', { guess: !h.sure, only: h.only }]}>
-							<a href={pageOf(h.router)}>{h.router.name}</a>
-							<span class="line">{h.site.name}</span>
-							<span class="line">
-								{h.in_interface.name || 'not known'} to {h.out_interface.name || 'not known'}
-							</span>
-							<span class="amount">{words(h.bytes, 'bytes')}<small>{percent(h.share)}</small></span>
-							<span class="track" aria-hidden="true">
-								<i class={{ stripe: !back }} style:width="{h.share * 100}%"></i>
-							</span>
-							{#if h.only}<b>{h.little ? 'Mostly this way' : 'Only this way'}</b>{/if}
-							{#if !h.sure}<em>Its place is a guess</em>{/if}
-						</div>
-					{/each}
-				</li>
-			{/each}
-			<li class="end">{to}</li>
-		</ol>
-	{/each}
-	<p>{way.inferred}</p>
+			{@render routers(marked(hops, way.hops))}
+		{:else}
+			<p>
+				{#if way.hops.length > 0}
+					Not divided by gateway.
+					<span data-not-in-picture>"The way each direction took" has its routers.</span>
+				{:else}{way.inferred}{/if}
+			</p>
+		{/each}
+	{:else}
+		{#if way.hops.length > 0}{@render routers(way.hops)}{/if}
+		<p>{way.inferred}</p>
+	{/if}
 </section>
 
 <style>

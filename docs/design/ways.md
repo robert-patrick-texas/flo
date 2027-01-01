@@ -75,9 +75,10 @@ data center. A field site with a line of its own is one too.
 - **Site by gateway** stands below it. It says where the answers of a site come in by a gateway that the site sent almost nothing by (from 10 percent on), where two
   gateways share the traffic, and when a site changed its gateway. Where two thirds of one direction go by one gateway, and two thirds of the other by another one,
   it says "Mostly out by DC1, in by DC2". That has no mark: one large upload and one large download do the same.
-- **Path** has each gateway as a way of its own, with its share.
+- **Path** shows the whole way first. Where traffic with the outside passed the firewalls of several sites, the way by each gateway follows, with its share. That is a second
+  question (D-89), because it reads each flow record once more. It is asked after the first answer and about the same minutes, so the numbers belong together.
 
-**Both panels read each flow record.** For a period longer than today and yesterday they wait for a click, unless the selection is about single addresses.
+**Ways and Site by gateway read each flow record.** For a period longer than today and yesterday they wait for a click, unless the selection is about single addresses.
 
 ## Known limits
 
@@ -86,5 +87,5 @@ data center. A field site with a line of its own is one too.
 - Which of two firewalls came first goes by the start of the records. When the clocks of two routers differ by more than the time between them, the wrong one gets the
   traffic. This matters only for packets that pass two firewalls.
 - When a gateway saw only a part of a conversation, Path does not show the rest as Not seen. The field Gateway does.
-- Path from a site to all of the outside takes longer than before: 1.2 times with 8 processors, and about twice with 3.
+- A router can report a flow of these minutes between the two answers of Path. Then only the second one has it, and the gateways add up to a little more than the way.
 - With NAT the answer comes back to the gateway that translated. So two ways for one conversation show mostly with IPv6, and with addresses that pass without NAT.

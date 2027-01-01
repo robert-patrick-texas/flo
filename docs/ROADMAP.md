@@ -67,13 +67,15 @@ From the maintainer, 2026-12-28. Each needs its design first. "Middle" touches t
 - While somebody loads more of a long list, a row can move to a page that is loaded already. It is then missing until the list loads again.
 - The page Interfaces begins with the traffic of the past day. With more than 5,000 interfaces it says each time that these are too many, and shows the usual order.
 - **VPN and partners:** when a tunnel gets another address, its older days stay as they were counted with the old one, and the page does not say so. flo would have to keep since when a tunnel is as it is.
-- **Path to all of the outside** takes longer since it shows each gateway. A second question that comes after the first one would make it as fast as before.
 - When two hosts' records of the oldest hour begin at different minutes, "kept since" can be some minutes late.
 - **VPN and partners with about 100 partners:** flo asks for each one by itself, and after 15 seconds it says "Not measured" for the rest. One question for all of them would mend it.
 - When all lists of sites are taken away, a count of the past by one role can make a packet count nowhere or twice. The [guide](operations/routers.md) says what to do. flo would have to keep which
   interface had a list.
 - **After `retention.minute_days` or `hour_days` is raised,** a late batch can make an old day look whole that is there only in part.
 - The ways by gateway can add up to a few bytes less than the record, because each part is rounded down.
+- **Path with a label or an organization for the other end:** when that one has addresses at a site and outside, flo takes the site for the end. Routers that stand side by side then follow each other, each
+  marked as a guess. The amounts are right.
+- A picture of "When a route changed" on Path does not say between which ends.
 - **Servers:** when `flo-worker` is away for longer than the flow records are kept, what went in that time is missing by server. When it is back, the servers are counted from the oldest whole day of flow records on. Pages say so, and no longer show the older amounts, although the tables still have them. `server_counted` could keep the time that is missing.
 - In the list of servers by site, a server at two sites shows its whole traffic under both.
 - A public address from the file `published-servers` or from a firewall holds from its import on. So its server shows less than its address had, or 0 bytes, for the time before, and the list does not say why. The file `servers` has no such limit.

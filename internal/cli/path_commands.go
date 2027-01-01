@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -59,13 +60,37 @@ func newPath(a *App) *cobra.Command {
 		if q.Far, err = pathEnd(c.Context(), a, args[1]); err != nil {
 			return err
 		}
-		p, err := do[apitypes.PathAnswer](c.Context(), a, http.MethodPost, "/path", q)
-		if err != nil {
+		var p pathAnswers
+		if p.PathAnswer, err = do[apitypes.PathAnswer](c.Context(), a, http.MethodPost, "/path", q); err != nil {
 			return err
 		}
-		return a.Print(p, pathTable(p, in, args[0], args[1]))
+		p.Gateways, err = byGateway(c.Context(), a, q, p.PathAnswer)
+		return cmp.Or(a.Print(p, pathTable(p, in, args[0], args[1])), err) // the whole way is worth reading without the second answer
 	}
 	return c
+}
+
+// pathAnswers are both answers about a path, as --output json prints them.
+type pathAnswers struct {
+	apitypes.PathAnswer
+	Gateways *apitypes.PathGateways `json:"gateways,omitempty"` // nil: there is nothing more to ask, or no answer came
+}
+
+// byGateway asks for the same way once for each gateway, where there can be several. It names the minutes of the first answer: "the last hour"
+// is another one by now, and the gateways would not add up to the way.
+func byGateway(ctx context.Context, a *App, q apitypes.PathQuery, p apitypes.PathAnswer) (*apitypes.PathGateways, error) {
+	if !p.ByGateway {
+		return nil, nil
+	}
+	q.Time = apitypes.TimeRange{From: p.Info.From, To: p.Info.To}
+	g, err := do[apitypes.PathGateways](ctx, a, http.MethodPost, "/path/gateways", q)
+	switch {
+	case err == nil:
+		return &g, nil
+	case ctx.Err() != nil: // who stopped it knows what is missing
+		return nil, err
+	}
+	return nil, fmt.Errorf("the way by each gateway is missing: %w", err)
 }
 
 // pathEnd turns a typed end into the form of the API: a host as it is, or site/ID.
@@ -95,17 +120,22 @@ func pathEnd(ctx context.Context, a *App, typed string) (string, error) {
 }
 
 // pathTable gives hops that stand beside each other the same place.
-func pathTable(p apitypes.PathAnswer, in asked, near, far string) Table {
+func pathTable(p pathAnswers, in asked, near, far string) Table {
 	bytes := showAs(apitypes.MeasureBytes)
-	t := Table{Columns: []Column{{Name: "way"}, {Name: "gateway", Data: len(p.Out.Gateways)+len(p.In.Gateways) == 0}, {Name: "place"}, {Name: "router"}, {Name: "site"}, {Name: "in_interface", Title: "FROM"}, {Name: "out_interface", Title: "TO"},
+	var gates apitypes.PathGateways
+	if p.Gateways != nil {
+		gates = *p.Gateways
+	}
+	t := Table{Columns: []Column{{Name: "way"}, {Name: "gateway", Data: len(gates.Out)+len(gates.In) == 0}, {Name: "place"}, {Name: "router"}, {Name: "site"}, {Name: "in_interface", Title: "FROM"}, {Name: "out_interface", Title: "TO"},
 		{Name: "bytes", Show: bytes}, {Name: "share", Show: showPercent}, {Name: "sure", Show: showYesNo}}}
 	for _, w := range []struct {
 		name, title string
 		way         apitypes.PathWay
-	}{{"out", "Way out, " + near + " to " + far, p.Out}, {"in", "Way in, " + far + " to " + near, p.In}} {
-		by := w.way.Gateways
+		by          []apitypes.PathGateway
+	}{{"out", "Way out, " + near + " to " + far, p.Out, gates.Out}, {"in", "Way in, " + far + " to " + near, p.In, gates.In}} {
+		by := w.by
 		if len(by) == 0 {
-			by = []apitypes.PathGateway{{Hops: w.way.Hops}}
+			by = []apitypes.PathGateway{{Hops: plainHops(w.way.Hops)}}
 		}
 		var shares []string
 		for _, g := range by {
@@ -140,6 +170,14 @@ func pathTable(p apitypes.PathAnswer, in asked, near, far string) Table {
 	}
 	t.Notes = append(t.Notes, "This is what each router saw. Never add up the amounts of several routers.")
 	return withNotes(t, in, p.Info)
+}
+
+// plainHops are the routers of the whole way in the form of those of a gateway.
+func plainHops(list []apitypes.Hop) (out []apitypes.GatewayHop) {
+	for _, h := range list {
+		out = append(out, apitypes.GatewayHop{Router: h.Router, Site: h.Site, InInterface: h.InInterface, OutInterface: h.OutInterface, Bytes: h.Bytes, Share: h.Share, Sure: h.Sure, Beside: h.Beside})
+	}
+	return out
 }
 
 // onlyThere names the routers that the other way does not pass, and then those of which it has little.

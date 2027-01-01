@@ -58,6 +58,8 @@ var questions = []question{
 		"path", "", "items", map[string]string{"near": "near.name", "far": "far.name", "bytes": "bytes"}},
 	{"By which gateway does each site reach the Internet?", ranking, `{"view":"counted","kind":"ranking","group_by":["near.site","gateway"],"limit":500,"measure":"bytes","selection":[{"field":"far.scope","values":["internet"]}]}`,
 		"top sites,gateways --search far.scope:internet --limit 500", "", "rows", ranked("near.site", "gateway")},
+	{"By which gateway does each site reach the Internet?", "/path/gateways", `{"near":"site/{S05}","far":"site/1"}`, // it has a line of its own too
+		"path S05 outside", "", "out.0.hops", map[string]string{"router": "router.name", "bytes": "bytes", "share": "share"}},
 	{"Does each VPN carry what comes out of it?", "/connections/compare", `{}`,
 		"connections", "", "items", map[string]string{"id": "=connection.id", "addresses": "addresses", "outside_in": "outside.in", "outside_out": "outside.out", "inside_in": "inside.in", "inside_out": "inside.out"}},
 
@@ -124,10 +126,7 @@ func TestPT12Questions(t *testing.T) {
 			from, to := f.period(q.when)
 			web := f.ask(t, q.path, f.named(t, q.body), from, to)
 			rows, _ := at(web, q.list).([]any)
-			typed := f.flo(t, q.flo, from, to)
-			if q.list == "out.hops" { // one table has both ways
-				typed = slices.DeleteFunc(typed, func(r map[string]string) bool { return r["way"] != "out" })
-			}
+			typed := q.ofList(web, f.flo(t, q.flo, from, to))
 			if len(typed) == 0 || len(rows) == 0 {
 				t.Fatalf("no answer: the page has %d rows, and flo %s prints %d", len(rows), q.flo, len(typed))
 			}
@@ -158,6 +157,15 @@ func TestPT12Questions(t *testing.T) {
 			t.Logf("flo %s: %d lines, %d numbers. The first: %v", q.flo, len(typed), numbers, typed[0])
 		})
 	}
+}
+
+// ofList leaves out the lines of flo path for another way or gateway than that of the list: one table has all of them.
+func (q question) ofList(web any, typed []map[string]string) []map[string]string {
+	if !strings.HasPrefix(q.list, "out.") {
+		return typed
+	}
+	gateway := at(web, "out.0.gateway.name") // nil: the answer about the whole way names none
+	return slices.DeleteFunc(typed, func(r map[string]string) bool { return r["way"] != "out" || !equal(r["gateway"], gateway) })
 }
 
 // row finds the row of the page for a line of the command line.

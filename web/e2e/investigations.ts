@@ -43,7 +43,11 @@ export const investigation = (more: Partial<Investigation> = {}): Investigation 
 
 /** Asks the mock API for the answer, as flo-api asks itself. */
 async function answered(page: Page, input: Schemas['PinInput'], n: number): Promise<Pin> {
-	const path = { query: '/query', listConversations: '/conversations' }[input.source as string];
+	const path = {
+		query: '/query',
+		listConversations: '/conversations',
+		getPathGateways: '/path/gateways'
+	}[input.source as string];
 	const response = await page.request.post(`/api/v1${path ?? '/query'}`, { data: input.ask });
 	return {
 		...input,
