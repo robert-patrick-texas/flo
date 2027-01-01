@@ -9,6 +9,7 @@
 	import AddressCard from '#lib/explore/AddressCard.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import Said from '#lib/frame/Said.svelte';
+	import { rooted } from '#lib/root.ts';
 	import { focus } from '#lib/state/focus.svelte.ts';
 
 	const address = $derived(hostIn(focus.terms));
@@ -34,7 +35,11 @@
 		<Said
 			height={320}
 			nothing="Type an address in the search box, such as 192.0.2.77, or click a server on any page."
-		/>
+		>
+			<p>
+				Your servers are under <a href={rooted('/enterprise-servers')}>Definitions, Servers</a>.
+			</p>
+		</Said>
 	{:else}
 		<Thing
 			kind="Server"
@@ -57,3 +62,10 @@
 		</ServerView>
 	{/if}
 </main>
+
+<style>
+	p {
+		margin: 0;
+		color: var(--ink-secondary);
+	}
+</style>

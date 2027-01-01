@@ -1,11 +1,12 @@
 <script lang="ts">
-	/** Changes one interface: its role, where it is measured, its own addresses, and the class of what arrives. */
+	/** Changes one interface: its role, where it is measured, whose traffic enters there, its own addresses, and the class of what arrives. */
 	import { untrack } from 'svelte';
 	import { api, type Schema } from '../api/client.ts';
 	import Field from '../forms/Field.svelte';
 	import { day } from '../time.ts';
 	import Editor from './Editor.svelte';
 	import { MEASURED, measuredHelp } from './measured.ts';
+	import SitesPick from './SitesPick.svelte';
 	import { listOf, roleChoices } from './words.ts';
 
 	let { interface: old, onclose }: { interface: Schema['Interface']; onclose: () => void } =
@@ -16,6 +17,11 @@
 	let description = $state(first.description);
 	let extranet = $state(first.class === '' ? 'none' : first.class);
 	let addresses = $state((first.addresses ?? []).join('\n'));
+	const before = first.only_sites ?? [];
+	let only = $state.raw<number[]>(before);
+	/** With another role any source enters. */
+	const facing = $derived(role === 'hosts' || role === 'cloud');
+	const chosen = $derived(facing ? only : []);
 	/** The API takes an empty description for one that nobody gave, so it cannot be cleared. */
 	const cleared = $derived(first.description !== '' && description.trim() === '');
 	/** Only what differs is sent. An empty field changes nothing (contract/openapi/routers.yaml). */
@@ -24,6 +30,7 @@
 		...(measured === first.measured ? {} : { measured: measured as Schema['Measured'] }),
 		...(description === first.description ? {} : { description: description.trim() }),
 		...(extranet === (first.class || 'none') ? {} : { class: extranet }),
+		...(chosen.toSorted().join() === before.toSorted().join() ? {} : { only_sites: chosen }),
 		...(addresses === (first.addresses ?? []).join('\n') ? {} : { addresses: listOf(addresses) })
 	});
 </script>
@@ -54,6 +61,17 @@
 			error={wrong.of('measured')}
 			help={measuredHelp}
 		/>
+		{#if facing}
+			<SitesPick
+				label="Traffic enters here from"
+				bind:ids={only}
+				now={first.only}
+				field="only_sites"
+				none="Any source"
+				error={wrong.of('only_sites')}
+				help="Name sites only where traffic crosses that has counted already, such as between data centers. Another source then does not count here: it must count where it entered."
+			/>
+		{/if}
 		{#if first.source === 'csv'}<Field
 				label="Description"
 				maxlength={500}

@@ -8,7 +8,7 @@
 	import { at } from '../time.ts';
 	import { pageOf } from './open.ts';
 
-	/** gateway: the site whose firewall this one lies behind, and the routers there that count what it sends. */
+	/** gateway: the sites whose firewalls this one lies behind, and the routers there that count what it sends. */
 	let {
 		rows,
 		gateway

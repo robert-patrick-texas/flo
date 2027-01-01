@@ -11,6 +11,7 @@ export const everybody: readonly string[] = [
 	'/insight/security',
 	'/insight/capacity',
 	'/insight/path',
+	'/insight/tunnels',
 	'/investigations',
 	'/alerts',
 	'/labels',
@@ -20,6 +21,7 @@ export const everybody: readonly string[] = [
 	'/organizations',
 	'/enterprise-servers',
 	'/host-names',
-	'/quality'
+	'/quality',
+	'/help'
 ];
 export const admin: readonly string[] = SECTIONS.flatMap((s) => s.pages.map((p) => p.href));

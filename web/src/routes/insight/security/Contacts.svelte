@@ -85,7 +85,7 @@
 {/if}
 <div class="grid">
 	<Panel
-		title={chosen?.name ?? 'Contacts'}
+		title={chosen ? `Contacts: ${chosen.name}` : 'Contacts'}
 		note="From which routers saw them: a sign, and no proof. A row for each direction"
 		{ask}
 		pin={{ ...pin, visual: chosen?.id }}

@@ -57,6 +57,7 @@ test('the Sankey by keyboard: a name, its streams, and Enter narrows', async ({ 
 	await open(page, '/parts');
 	const sankey = page.getByRole('group', { name: 'Who talks to what' });
 	const voice = sankey.getByRole('button', { name: /^Voice and video/ });
+	await expect(sankey.getByRole('button', { name: /^West/ })).toBeVisible(); // on a slow machine the two columns of a phone come first
 	await voice.focus();
 	await page.keyboard.press('ArrowRight');
 	await expect(block(page, 'Who talks to what').getByRole('status')).toHaveText(

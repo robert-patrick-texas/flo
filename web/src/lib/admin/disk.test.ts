@@ -14,7 +14,10 @@ const collector = (change: Partial<Schema['Collector']>): Schema['Collector'] =>
 		record_days: 6,
 		record_days_wanted: 10,
 		shortened: [],
-		disk_days_left: 4
+		disk_days_left: 4,
+		pairs_counted: null,
+		pair_bytes: 0,
+		pair_days: 0
 	} as unknown as Schema['Collector']),
 	...change
 });
@@ -26,7 +29,9 @@ const none = {
 	record_bytes: null,
 	summary_bytes: null,
 	record_days: null,
-	disk_days_left: null
+	disk_days_left: null,
+	pair_bytes: null,
+	pair_days: null
 };
 
 test('two sizes have one unit where they can', () => {
@@ -53,6 +58,18 @@ test('the tiles say how near the limit is, and what takes the space', () => {
 		undefined
 	]);
 	expect(say(collector(none)).map((t) => t[0])).toEqual(Array(4).fill('Not known'));
+});
+
+test('Host pairs have a tile while there are some, or while they are counted', () => {
+	const pairs = (change: Partial<Schema['Collector']>) =>
+		diskTiles(collector(change)).find((t) => t.name === 'Host pairs');
+	expect(pairs({})).toBeUndefined();
+	expect(pairs({ pair_bytes: 40 * GB, pair_days: 9 })).toMatchObject({
+		value: '40 GB',
+		note: '9 days, still being counted'
+	});
+	const full = { pair_bytes: 40 * GB, pair_days: 30, pairs_counted: '2026-12-26T14:58:00Z' };
+	expect(pairs(full)?.note).toMatch(/^30 days, counted up to .*:58/);
 });
 
 test('the line in the graph of the disk is at the limit, or is not there', () => {

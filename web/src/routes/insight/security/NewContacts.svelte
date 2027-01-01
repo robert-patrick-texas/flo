@@ -54,11 +54,13 @@
 			minor: true
 		}
 	];
-	const since = $derived(
-		ask.data && ask.data.compared_from !== ask.data.info.from
-			? `Compared with everything since ${when(Date.parse(ask.data.compared_from))}`
-			: 'There is nothing older to compare with'
-	);
+	const since = $derived.by(() => {
+		if (!ask.data || ask.data.compared_from === ask.data.info.from)
+			return 'There is nothing older to compare with';
+		const from = Date.parse(ask.data.compared_from);
+		const days = Math.round((Date.parse(ask.data.info.from) - from) / 86_400_000);
+		return `Compared with everything since ${when(from)}${days > 1 ? `, ${days} days` : ''}`;
+	});
 </script>
 
 {#snippet host(r: Row)}<EndCell end={r.host} />{#if r.new_host}<small>

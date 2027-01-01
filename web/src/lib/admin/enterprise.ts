@@ -40,6 +40,17 @@ export const countedUpTo = (time: string | null): Tile => ({
 	value: time ? when(Date.parse(time)) : 'Not yet',
 	note: time ? 'Traffic by server is complete up to then' : undefined
 });
+/** The same for VPN and partners. Nobody misses it where there is no connection. */
+export const tunnelsUpTo = (time: string | null): Tile[] =>
+	time
+		? [
+				{
+					name: 'Tunnels counted',
+					value: when(Date.parse(time)),
+					note: 'VPN and partners are complete up to then'
+				}
+			]
+		: [];
 
 /** What flo knows of an address, in one line. A site that is no place says nothing. */
 export const knownOf = (

@@ -146,10 +146,12 @@
 		{#if page.one_way > 0 || oneWay}
 			<div class="oneway">
 				<p>
-					{count(page.one_way)} show one direction only, as multicast always does.
+					{count(page.one_way)}
+					{page.one_way === 1 ? 'shows' : 'show'} one direction only.
 					{others.length === 0
-						? 'No router reported the other one of those listed first.'
-						: `These routers reported the other one of some: ${others.map((r) => r.name).join(', ')}.`}
+						? 'Maybe nobody answered, or no router reported the other direction.'
+						: `These routers reported the other direction of some: ${others.map((r) => r.name).join(', ')}.`}
+					Multicast never has an answer.
 				</p>
 				<button class="quiet" aria-pressed={oneWay} onclick={() => (oneWay = !oneWay)}>
 					{oneWay ? 'Show all again' : 'Show only these'}

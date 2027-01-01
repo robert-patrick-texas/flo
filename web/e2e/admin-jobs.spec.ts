@@ -52,9 +52,9 @@ test('a kind of routine work shows its runs, and there is a way back', async ({ 
 	const routine = panel(page, 'Routine work').first();
 	await expect(routine.getByRole('row')).toHaveText([
 		/Kind\s*Runs\s*Failed\s*Last run\s*Last good run/,
-		/clean\s*4,320\s*1\s*.*Never/,
+		/clean\s*Removes old rows, such as of the audit\s*4,320\s*1\s*.*Never/,
 		'▲ No space is left.',
-		/host-names\s*4,320\s*0\s*Runs now/
+		/host-names\s*Looks up the names of hosts\s*4,320\s*0\s*Runs now/
 	]);
 	const jobs = panel(page, 'Jobs').first();
 	await expect(jobs.getByText('rebuild, by Example admin')).toHaveCount(2);

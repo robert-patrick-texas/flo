@@ -15,7 +15,7 @@ export const WAYS: readonly { id: With; name: string }[] = [
 
 const UNIT: Record<string, number> = { m: 60_000, h: 3_600_000, d: DAY };
 /** How long a period is. Today can be shorter. */
-function lengthOf(t: TimeRange): number {
+export function lengthOf(t: TimeRange): number {
 	const part = partOf(t);
 	if (part) return part.to - part.from;
 	if (t.last) return Number(t.last.slice(0, -1)) * (UNIT[t.last.slice(-1)] ?? 0);

@@ -131,7 +131,8 @@ export function absent(
 		const kind = SITE.test(field) ? 'site' : field;
 		return silent.has(`${kind} ${key.id.replace(field + ':', '')}`);
 	};
-	return (...keys) => (nothing(...keys) ? 0 : keys.some(was) ? null : undefined);
+	// One look for all without traffic: beside "none seen", a 0 for the cells of which flo is sure would only raise a question.
+	return (...keys) => (!nothing(...keys) && keys.some(was) ? null : undefined);
 }
 /** The same for a site in a ranking of all sites. A row that was cut had traffic. */
 export function absentSite({ info, rest }: Schema['Answer']): (id: string) => Absent {

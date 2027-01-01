@@ -9,3 +9,8 @@ export const MEASURED: readonly (Choice & { value: Schema['Measured'] })[] = [
 ];
 export const measuredHelp =
 	'As it arrives, as a rule. Where it leaves: only for a tunnel or a line without a monitor. Then each LAN of the router needs a monitor with input and output.';
+/** The same in a list, where no help stands beside it. */
+export const measuredName = (how: Schema['Measured']): string =>
+	how === 'leaving' ? 'Where it leaves' : 'As it arrives';
+/** The most interfaces in one request to confirm a proposal. */
+export const MOST_MEASURED = 200;

@@ -1,6 +1,7 @@
 /** The space that the flows take, as Collector health shows it. To reach the limit is no fault: flo holds what its disk allows (D-43). */
 import type { Schema } from '../api/client.ts';
 import { plural } from '../format.ts';
+import { when } from '../time.ts';
 import type { Tile } from './Tiles.svelte';
 import { spaceFor, size } from './words.ts';
 
@@ -38,7 +39,27 @@ export function diskTiles(c: Collector): Tile[] {
 					? `${plural(c.shortened.length, 'summary', 'summaries')} shortened`
 					: undefined
 		},
+		...pairTile(c),
 		spaceFor(c.disk_days_left)
+	];
+}
+
+/** Host pairs have a limit of their own. No tile: they are turned off, or there is none yet. */
+function pairTile(c: Collector): Tile[] {
+	if (c.pairs_counted === null && !c.pair_bytes) return [];
+	return [
+		{
+			name: 'Host pairs',
+			value: c.pair_bytes === null ? 'Not known' : size(c.pair_bytes),
+			note: [
+				c.pair_days === null ? '' : plural(c.pair_days, 'day'),
+				c.pairs_counted === null
+					? 'still being counted'
+					: `counted up to ${when(Date.parse(c.pairs_counted))}`
+			]
+				.filter(Boolean)
+				.join(', ')
+		}
 	];
 }
 

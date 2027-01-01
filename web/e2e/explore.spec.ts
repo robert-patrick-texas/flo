@@ -111,8 +111,10 @@ test('conversations say how many show one direction only, and another router can
 	});
 	await open(page, '/explore/conversations?is=router:301');
 	const list = panel(page, 'Conversations');
-	await expect(list).toContainText('13 show one direction only, as multicast always does.');
-	await expect(list).toContainText('These routers reported the other one of some: s02-wan-r01.');
+	await expect(list).toContainText('13 show one direction only.');
+	await expect(list).toContainText(
+		'These routers reported the other direction of some: s02-wan-r01.'
+	);
 	await expect(list).toContainText('not seen');
 	expect(asked.at(-1)).toMatchObject({ view: 'interface', order: 'largest' });
 	await list.getByRole('button', { name: 'Show only these' }).click();

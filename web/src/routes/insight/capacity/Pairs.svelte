@@ -43,6 +43,10 @@
 {/snippet}
 
 <DataTable caption="Main and backup" {cols} {rows} key={(p) => p.key} height={380} order="-share" />
+<p>
+	Beside each circuit: its usual high load against its rate, in the direction that is fuller. On the
+	backup: its part of the traffic of both.
+</p>
 
 <style>
 	button {
@@ -63,6 +67,11 @@
 	}
 	b {
 		color: var(--ink-attention);
+	}
+	p {
+		margin: 10px 0 0;
+		color: var(--ink-secondary);
+		font-size: 12.5px;
 	}
 	.none {
 		color: var(--ink-muted);

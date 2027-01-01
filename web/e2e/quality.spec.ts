@@ -124,8 +124,9 @@ test('the period of the page goes to each question, and yesterday ends at midnig
 	page.on('request', (r) => asked.push(new URL(r.url())));
 	await open(page, '/quality?t=yesterday');
 	await expect(block(page, 'Coverage').locator('.name').first()).toBeVisible();
+	// The last run of an import and the last look at the sample have no period.
 	const blocks = asked.filter(
-		(u) => /\/quality(\/|$)/.test(u.pathname) && !u.pathname.endsWith('imports')
+		(u) => /\/quality(\/|$)/.test(u.pathname) && !/(imports|counted-once)$/.test(u.pathname)
 	);
 	const api = blocks.filter((u) => u.pathname.startsWith('/api/'));
 	expect(api.length).toBe(6);
@@ -213,6 +214,44 @@ test('a list that is cut says so, and the last cell ends with the period', async
 	await page.mouse.move((box?.x ?? 0) + ((box?.width ?? 0) * 24.5) / 25, (box?.y ?? 0) + 12);
 	await expect(block(page, 'Coverage')).not.toContainText('11:00 EST');
 	await expect(block(page, 'Coverage')).toContainText('10:00 to 10:02 EST: in 100%, out silent');
+});
+
+test('what is no fault stands below, and the number on top leaves it out', async ({ page }) => {
+	await changes<Schema['UnknownTrafficList']>(page, '/quality/unknown*', (l) => {
+		const [one] = l.items;
+		if (!one) throw new Error('the mock has no unknown traffic');
+		const fine = {
+			...one,
+			kind: 'from-firewall',
+			no_fault: true,
+			prefix: '198.51.100.0/24'
+		} as const;
+		Object.assign(l, { items: [fine, fine, one], total: 198, no_fault: 196 });
+	});
+	await open(page, '/quality');
+	const box = block(page, 'Unknown traffic');
+	await expect(box.locator('header')).toContainText(/Unknown traffic\s*2/);
+	const wrong = box.getByRole('table', { name: 'Unknown traffic', exact: true });
+	await expect(wrong).toContainText('What is wrong');
+	await expect(wrong.locator('tbody tr')).toHaveCount(1);
+	await expect(wrong).toContainText('192.0.2.0/24');
+	await expect(box.getByRole('heading', { name: 'No fault: 196' })).toBeVisible();
+	await expect(box).toContainText('The 2 largest of 196.');
+	const fine = box.getByRole('table', { name: 'Unknown traffic that is no fault' });
+	await expect(fine.getByRole('row').first()).toHaveText(/Addresses\s*Why\s*Entered at/);
+	await accessible(page);
+});
+
+test('a silence that ended says when it was, and not since when', async ({ page }) => {
+	await changes<Schema['RouterFaultList']>(page, '/quality/routers*', (list) => {
+		const [one] = list.items;
+		if (one) list.items = [{ ...one, until: '2026-12-26T15:19:00Z' }, one];
+	});
+	await open(page, '/quality');
+	const rows = block(page, 'Routers that need attention').locator('tbody tr');
+	await expect(rows.nth(0)).toContainText(/Was silent.*Dec 26, 09:47 to 10:19 EST/);
+	await expect(rows.nth(1)).toContainText(/Silent.*Since Sat, Dec 26, 09:47 EST/);
+	await expect(rows.nth(1)).not.toContainText('Was silent');
 });
 
 test('two faults that are the same in every field are two rows', async ({ page }) => {

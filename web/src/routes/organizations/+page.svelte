@@ -3,7 +3,7 @@
 	import type { Schema } from '#lib/api/client.ts';
 	import { useAnswer, useGet } from '#lib/ask/ask.ts';
 	import RankBars from '#lib/charts/RankBars.svelte';
-	import { UNKNOWN, pastDay, shareOf, shareWords, shownWith } from '#lib/define/day.ts';
+	import { UNKNOWN, elsewhere, pastDay, shareOf, shareWords, shownWith } from '#lib/define/day.ts';
 	import Assign from '#lib/define/Assign.svelte';
 	import Define from '#lib/define/Define.svelte';
 	import Files from '#lib/define/Files.svelte';
@@ -175,7 +175,14 @@
 					measure="bytes"
 					href={(id) => linkOf('organization', id)}
 				/>
+				{const away = $derived(elsewhere(a, items))}
 				<p>Each has its own ranges only, so they add up to all traffic.</p>
+				{#if away.length > 0}<p>
+						Each conversation stands once, at one of its two ends. Not here, because always at the
+						other end: {away.slice(0, 5).join(', ')}{away.length > 5
+							? ` and ${away.length - 5} more`
+							: ''}.
+					</p>{/if}
 			{/snippet}
 		</Panel>
 		<section class="t-panel gap">

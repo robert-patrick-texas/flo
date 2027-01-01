@@ -98,8 +98,10 @@ test('a direction that a router did report is not called unreported', async ({ p
 	});
 	await open(page, '/explore/conversations');
 	const list = panel(page, 'Conversations');
-	await expect(list).toContainText('9,638 show one direction only, as multicast always does.');
-	await expect(list).toContainText('These routers reported the other one of some: s22-wan-r01.');
+	await expect(list).toContainText('9,638 show one direction only.');
+	await expect(list).toContainText(
+		'These routers reported the other direction of some: s22-wan-r01.'
+	);
 	await list.getByRole('button', { name: 'Show what s22-wan-r01 saw' }).click();
 	await expect(page).toHaveURL(/is=router(:|%3A)322/);
 });

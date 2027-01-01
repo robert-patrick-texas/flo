@@ -3,7 +3,7 @@ import type { Schema } from '../api/client.ts';
 import { inside } from '../inside.ts';
 import { linkTo } from '../links.ts';
 import { focus } from '../state/focus.svelte.ts';
-import { clock, day, HOUR, length, MINUTE } from '../time.ts';
+import { clock, day, length, MINUTE, ofToday } from '../time.ts';
 
 export type Alert = Schema['Alert'];
 
@@ -36,7 +36,7 @@ export function lasted(a: Alert, now: number): string {
 /** "10:50", with the day when it is not today. */
 export function at(time: string, now: number): string {
 	const t = Date.parse(time);
-	return day(t) === day(now) && Math.abs(now - t) < 24 * HOUR ? clock(t) : `${day(t)}, ${clock(t)}`;
+	return ofToday(t, 0, now) ? clock(t) : `${day(t)}, ${clock(t)}`;
 }
 
 /**

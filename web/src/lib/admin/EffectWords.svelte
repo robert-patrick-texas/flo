@@ -1,7 +1,7 @@
 <script lang="ts">
 	/** What a change would do, before it is saved. */
 	import type { Schema } from '../api/client.ts';
-	import { plural } from '../format.ts';
+	import { recounts } from './again.svelte.ts';
 	import UsedBy from './UsedBy.svelte';
 	import { touches } from './words.ts';
 	let { effect }: { effect: Schema['Effect'] } = $props();
@@ -10,9 +10,7 @@
 <section aria-label="What it would do">
 	<p><b>{effect.summary}</b></p>
 	<p>{touches(effect)}</p>
-	{#if effect.records_changed}<p>
-			{plural(effect.records_changed, 'stored record')} would be counted or named in another way.
-		</p>{/if}
+	{#if effect.records_changed}<p>{recounts(effect.records_changed)}</p>{/if}
 	{#if effect.warnings.length > 0}
 		<ul>
 			{#each effect.warnings as w, i (i)}<li><span aria-hidden="true">◆</span> {w}</li>{/each}

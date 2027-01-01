@@ -42,7 +42,7 @@
 		{
 			href: '/insight/security?view=patterns',
 			name: 'Security',
-			about: 'A host at S12 that tries hundreds of others'
+			about: 'pc-s12-009 tries over 200 hosts in an hour. The column Answered shows a scan'
 		}
 	];
 

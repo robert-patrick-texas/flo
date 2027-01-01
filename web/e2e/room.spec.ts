@@ -171,17 +171,22 @@ test('a name of a host is never cut to the name of another one', async ({ page }
 test('short panels do not stand beside long ones', async ({ page }) => {
 	for (const path of ['/insight/internet', '/sites/101', '/routers/301']) {
 		await open(page, path);
+		// It asks after the gateways are there, so the page is quiet once before.
+		if (path === '/insight/internet')
+			await expect(panel(page, 'Site by gateway').locator('tbody tr')).not.toHaveCount(0);
 		await quiet(page);
-		const empty = await page.locator('section.panel').evaluateAll((all) =>
-			all.flatMap((p) => {
-				const last = p.querySelector('.body')?.lastElementChild;
-				const free = last
-					? p.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom
-					: 0;
-				return free > 150 ? [`${p.getAttribute('aria-label')}: ${Math.round(free)}`] : [];
-			})
-		);
-		expect(empty, path).toEqual([]);
+		const empty = () =>
+			page.locator('section.panel').evaluateAll((all) =>
+				all.flatMap((p) => {
+					const last = p.querySelector('.body')?.lastElementChild;
+					const free = last
+						? p.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom
+						: 0;
+					return free > 150 ? [`${p.getAttribute('aria-label')}: ${Math.round(free)}`] : [];
+				})
+			);
+		// Ways asks one question after the other, and between two of them nothing loads.
+		await expect.poll(empty, path).toEqual([]);
 	}
 });
 

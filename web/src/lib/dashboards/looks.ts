@@ -112,7 +112,7 @@ const FIELDS: readonly string[] = [
  * should have none. A group alone is about the far end, so near.group keeps its end. undefined: nobody can narrow to it.
  */
 export function pickField(field: string): string | undefined {
-	if (field === 'data_center' || field === 'conversation') return undefined;
+	if (['data_center', 'gateway', 'conversation'].includes(field)) return undefined;
 	return field.startsWith('near.') && field !== 'near.group' ? field.slice(5) : field;
 }
 /** The name of the chip that a click makes, so that one thing has one name on the page. */

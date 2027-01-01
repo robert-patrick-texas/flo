@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** The overview: what the traffic is, what changed, where it is, and who talks to what. */
+	import AddressWays from '#lib/explore/AddressWays.svelte';
 	import ChangePanel from '#lib/explore/ChangePanel.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import MapPanel from '#lib/explore/MapPanel.svelte';
@@ -7,9 +8,13 @@
 	import OtherEndPanel from '#lib/explore/OtherEndPanel.svelte';
 	import RankPanel from '#lib/explore/RankPanel.svelte';
 	import SankeyPanel from '#lib/explore/SankeyPanel.svelte';
+	import { subjectOf } from '#lib/explore/subject.ts';
 	import TrafficPanel from '#lib/explore/TrafficPanel.svelte';
+	import { hasOutside } from '#lib/explore/ways.ts';
+	import WaysPanel from '#lib/explore/WaysPanel.svelte';
 	import { focus } from '#lib/state/focus.svelte.ts';
 
+	const subject = $derived(subjectOf(focus.terms));
 	/** A server that only answers sends to many hosts too, and contacts none. */
 	const BEGAN = { field: 'initiator', op: 'is' as const, values: ['near'] };
 </script>
@@ -58,4 +63,12 @@
 		)}
 	/>
 	<NetworksPanel full={explore('/heatmap')} />
+	{#if subject.kind === 'pair'}
+		<AddressWays address={subject.near} />
+		<AddressWays address={subject.far} />
+	{:else if hasOutside(focus.terms)}
+		<WaysPanel perhaps />
+	{:else if subject.kind === 'address'}
+		<AddressWays address={subject.address} />
+	{/if}
 </div>

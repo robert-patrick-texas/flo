@@ -49,8 +49,8 @@
 		{
 			id: 'behind',
 			name: 'DMZ or VPN at',
-			text: (r) => r.behind?.name ?? '',
-			sort: (r) => r.behind?.name,
+			text: (r) => (r.behind ?? []).map((g) => g.name).join(', '),
+			sort: (r) => r.behind?.[0]?.name,
 			minor: true
 		},
 		{

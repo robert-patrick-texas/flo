@@ -27,14 +27,16 @@
 		},
 		{
 			list: 'clients',
-			title: 'Clients',
-			note: 'Hosts that began a connection',
+			title: 'Most clients',
+			note: 'Hosts that contacted it',
+			ofApp: 'Hosts that began to use it',
 			measure: 'hosts'
 		},
 		{
 			list: 'destinations',
-			title: 'Destinations',
-			note: 'Hosts contacted',
+			title: 'Most destinations',
+			note: 'Hosts it contacted',
+			ofApp: 'Hosts contacted with it',
 			measure: 'hosts'
 		},
 		{ list: 'grew', title: 'Grew most', note: 'More than the period before', measure: 'bytes' }
@@ -54,6 +56,8 @@
 		() => ['top-talkers', question],
 		(signal) => api.POST('/top-talkers', { body: question, signal })
 	);
+	/** The choice of the kind that the rows are of is left out of the question. */
+	const chosen = $derived(focus.picked(rows.field.id).length > 0);
 	const note = $derived(
 		talkers.data?.both_ends
 			? 'Each with all of its own traffic. What two of them exchange is in both rows, so the rows add up to more than the total.'
@@ -69,12 +73,21 @@
 		onchoose={(r) => focus.setOption('rows', r === 'host' ? null : r)}
 	/>
 </Choices>
+{#if chosen}
+	<p>
+		These are not only your choice, so that you can choose another one.
+		{#if rows.id !== 'app'}
+			For the other end of your choice, open
+			<a href={focus.href('/explore/conversations')}>Conversations</a>.
+		{/if}
+	</p>
+{/if}
 <div class="lists">
-	{#each LISTS as { list, title, note: about, measure } (list)}
+	{#each LISTS as { list, title, note: about, measure, ...more } (list)}
 		<div>
 			<TalkersPanel
 				{title}
-				note={about}
+				note={rows.id === 'app' && 'ofApp' in more ? more.ofApp : about}
 				{list}
 				{measure}
 				ask={talkers}
@@ -87,6 +100,11 @@
 </div>
 
 <style>
+	p {
+		margin: 0 0 12px;
+		color: var(--ink-secondary);
+		font-size: 13px;
+	}
 	.lists {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));

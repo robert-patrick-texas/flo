@@ -84,7 +84,8 @@ test('a silent router leaves no zero in the row of its site', async ({ page }) =
 		((await own.locator(`path[data-look="${look}"]`).getAttribute('d')) ?? '').split('z').length -
 		1;
 	expect(await cells('void')).toBe(30);
-	expect(await cells('zero')).toBeGreaterThan(50);
+	await expect(own.locator('path[data-look="zero"]')).toHaveCount(0);
+	await expect(own).toContainText('Empty: none seen');
 	await expect(own).toContainText('A row sends, and a column receives');
 	await own.getByRole('button', { name: 'Table: From site to site' }).click();
 	await expect(own.getByRole('row', { name: /^S005 / })).toContainText('no data');

@@ -33,7 +33,7 @@ test('the columns that the page names are those of the contract', () => {
 		})
 	);
 	const named = KINDS.filter((k) => k.columns !== '');
-	expect(named).toHaveLength(10);
+	expect(named).toHaveLength(11);
 	for (const k of named) expect(k.columns, k.value).toBe(files.get(k.value));
 });
 

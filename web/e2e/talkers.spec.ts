@@ -20,8 +20,8 @@ const LISTS = [
 	'Sent',
 	'Packets',
 	'Connections',
-	'Clients',
-	'Destinations',
+	'Most clients',
+	'Most destinations',
 	'Grew most'
 ];
 const rowsOf = (page: Page, list: string) => panel(page, list).getByRole('listitem');
@@ -46,7 +46,8 @@ for (const { theme, width, columns } of [
 		await quiet(page);
 		for (const list of LISTS) await expect(rowsOf(page, list)).toHaveCount(10);
 		await expect(rowsOf(page, 'Grew most').first()).toContainText('new');
-		await expect(panel(page, 'Clients')).toContainText('Hosts that began a connection');
+		await expect(panel(page, 'Most clients')).toContainText('Hosts that contacted it');
+		await expect(panel(page, 'Most destinations')).toContainText('Hosts it contacted');
 		expect(await beside(page)).toBe(columns);
 		expect(questions).toHaveLength(1);
 		expect(questions[0]).toMatchObject({ by: 'host', direction: 'both' });
@@ -54,6 +55,29 @@ for (const { theme, width, columns } of [
 		await noSidewaysScroll(page);
 		await accessible(page);
 	});
+
+test('with a host chosen, a list of hosts says that it still has others', async ({ page }) => {
+	const all = page.getByText('so that you can choose another one');
+	await open(page, '/explore/talkers');
+	await quiet(page);
+	await expect(all).toHaveCount(0);
+	await open(page, '/explore/talkers?is=host:198.18.3.16');
+	await expect(all).toContainText('These are not only your choice');
+	await all.getByRole('link', { name: 'Conversations' }).click();
+	await expect(page).toHaveURL(/\/explore\/conversations\?/);
+	await expect(headline(page)).toContainText('198.18.3.16');
+	// With a site beside it, the others are of that site alone.
+	await open(page, '/explore/talkers?is=host:198.18.3.16&is=site:103');
+	await expect(all).toContainText('These are not only your choice');
+	// A site narrows a list of hosts, and not one of sites.
+	await open(page, '/explore/talkers?is=site:101');
+	await quiet(page);
+	await expect(all).toHaveCount(0);
+	await open(page, '/explore?is=host:198.18.3.16');
+	for (const title of ['Busiest hosts', 'Hosts contacting the most hosts'])
+		await expect(panel(page, title)).toContainText('Not only your choice');
+	await expect(panel(page, 'Busiest sites')).not.toContainText('Not only your choice');
+});
 
 test('it stands after Overview, and the rows can be sites or applications', async ({ page }) => {
 	const questions = asked(page);
@@ -67,6 +91,9 @@ test('it stands after Overview, and the rows can be sites or applications', asyn
 	await expect(page).toHaveURL(/rows=site/);
 	await page.getByLabel('Rows').selectOption('Applications');
 	await expect(rowsOf(page, 'Volume').filter({ hasText: 'Backup' })).toHaveCount(1);
+	// Nobody begins a connection to an application.
+	await expect(panel(page, 'Most clients')).toContainText('Hosts that began to use it');
+	await expect(panel(page, 'Most destinations')).toContainText('Hosts contacted with it');
 	await expect(page.getByText('Each with all of its own traffic.')).toHaveCount(0);
 	expect(questions.map((q) => q.by)).toEqual(['host', 'site', 'app']);
 });
@@ -74,11 +101,11 @@ test('it stands after Overview, and the rows can be sites or applications', asyn
 test('a click narrows the selection, and the list keeps its rows', async ({ page }) => {
 	const questions = asked(page);
 	await open(page, '/explore/talkers?rows=site');
-	await rowsOf(page, 'Clients').getByRole('button').first().click();
+	await rowsOf(page, 'Most clients').getByRole('button').first().click();
 	await expect(page).toHaveURL(/is=site%3A\d+/);
 	await quiet(page);
-	await expect(rowsOf(page, 'Clients')).toHaveCount(10);
-	await expect(rowsOf(page, 'Clients').getByRole('button').first()).toHaveAttribute(
+	await expect(rowsOf(page, 'Most clients')).toHaveCount(10);
+	await expect(rowsOf(page, 'Most clients').getByRole('button').first()).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
@@ -93,15 +120,15 @@ test('All makes one list 50 rows long without a new question, and the others kee
 }) => {
 	const questions = asked(page);
 	await open(page, '/explore/talkers?rows=site');
-	const all = panel(page, 'Clients').getByRole('button', { name: 'All: Clients' });
+	const all = panel(page, 'Most clients').getByRole('button', { name: 'All: Most clients' });
 	await all.click();
-	await expect(rowsOf(page, 'Clients')).toHaveCount(50);
+	await expect(rowsOf(page, 'Most clients')).toHaveCount(50);
 	await expect(rowsOf(page, 'Volume')).toHaveCount(10);
 	await expect(all).toHaveAttribute('aria-pressed', 'true');
 	await quiet(page);
 	await noSidewaysScroll(page);
 	await all.click();
-	await expect(rowsOf(page, 'Clients')).toHaveCount(10);
+	await expect(rowsOf(page, 'Most clients')).toHaveCount(10);
 	expect(questions).toHaveLength(1);
 	expect(questions[0]?.limit).toBe(50);
 });
@@ -122,8 +149,8 @@ test('what a list lacks stands in it, with what to choose, and the others stay',
 	});
 	await open(page, '/explore/talkers');
 	await expect(panel(page, 'Connections')).toContainText(note);
-	await expect(panel(page, 'Destinations')).toContainText(note);
-	await expect(panel(page, 'Clients')).toContainText(
+	await expect(panel(page, 'Most destinations')).toContainText(note);
+	await expect(panel(page, 'Most clients')).toContainText(
 		'These numbers are estimates: there are too many records to count one by one. Nobody knows who began 13% of the traffic.'
 	);
 	await expect(rowsOf(page, 'Volume').first()).toContainText('Payroll');

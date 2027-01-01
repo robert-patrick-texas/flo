@@ -7,6 +7,7 @@
 	import Thing from '#lib/entity/Thing.svelte';
 	import Uses from '#lib/entity/Uses.svelte';
 	import AddressCard from '#lib/explore/AddressCard.svelte';
+	import AddressWays from '#lib/explore/AddressWays.svelte';
 	import { explore } from '#lib/explore/choices.ts';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
 	import Hero from '#lib/explore/Hero.svelte';
@@ -60,6 +61,7 @@
 		<Hero />
 		<Partial info={h?.info} />
 		<div class="grid">
+			<AddressWays {address} />
 			<TrafficPanel span={8} full={explore('/time')} />
 			<div class="stack">
 				<AddressCard {address} />

@@ -40,6 +40,7 @@ const FIELDS: Record<string, string> = {
 	circuit: 'Circuit',
 	carrier: 'Carrier',
 	data_center: 'Data center on the way',
+	gateway: 'Gateway',
 	conversation: 'Conversation',
 	hour: 'Hour',
 	weekday: 'Weekday',

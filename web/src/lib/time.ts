@@ -68,6 +68,9 @@ const year = (at: number): string => format('year', { year: 'numeric' }).format(
 const dated = (at: number, withYear = year(at) !== year(Date.now())): string =>
 	withYear ? `${day(at)}, ${year(at)}` : day(at);
 
+/** Whether a time can stand without its day: it is one of today, beside a period of a day at most. Else a person takes it for another day. */
+export const ofToday = (at: number, span = 0, now = Date.now()): boolean =>
+	span <= DAY && day(at) === day(now) && Math.abs(now - at) < DAY;
 /** "Wed, Dec 16, 10:10", beside a period that says the year. */
 export const when = (at: number): string => `${weekday(at)}, ${day(at)}, ${clock(at)}`;
 /** "Wed, Dec 16, 10:10 EST": it stands alone, and the hour that comes twice in autumn can be told apart. */

@@ -12,6 +12,7 @@
 	import { headlineOf } from './headline.ts';
 	import { narrow } from './pick.ts';
 	import { ALL, scopeOf, startsAt, subjectOf } from './subject.ts';
+	import { ownsPage } from './ways.ts';
 
 	const apps = useAnswer(byApp);
 	const starters = useAnswer(() =>
@@ -49,6 +50,15 @@
 	const zero = $derived(said?.kind === 'nothing' || said?.kind === 'none');
 	const complete = $derived(apps.data?.info.coverage.status === 'complete');
 	const none = $derived(apps.data?.info.coverage.status === 'none');
+	/** The in and out that the lead writes. */
+	const counted = $derived(!none && said && !zero ? apps.data : undefined);
+	/** Whether its In is what the address received. What a router saw goes in and out of its interfaces. */
+	const owns = $derived(
+		counted?.total.in !== undefined &&
+			counted.asked.view !== 'interface' &&
+			subject.kind === 'address' &&
+			ownsPage(terms, subject.address)
+	);
 	const where = $derived(startsAt(starters.data?.asked.selection ?? focus.terms));
 </script>
 
@@ -73,17 +83,17 @@
 			{/if}
 		</h1>
 		<p class="lead">
-			{#if apps.data && !none && said && !zero}
+			{#if counted}
 				{const own = $derived(said?.kind === 'lead' && said.lead.chosen ? said.lead : null)}
-				{inAndOut(own ?? apps.data.total, apps.data.measure)}{isRate(apps.data.measure)
+				{inAndOut(own ?? counted.total, counted.measure)}{isRate(counted.measure)
 					? ' on average'
-					: ' in all'}{own ? `, of ${words(whole(apps.data.total), apps.data.measure)}` : ''}.
+					: ' in all'}{own ? `, of ${words(whole(counted.total), counted.measure)}` : ''}.
 				<span class={{ wide: owner === BETWEEN }}>{owner}</span>
 			{:else if zero && !complete}
 				A part of the period is not covered, so there can be more.
 			{/if}
 			{#if subject.kind === 'address'}
-				<AddressLine address={subject.address} />
+				<AddressLine address={subject.address} {owns} />
 			{:else if apps.data && !none}<span class="wide">Click anything in a chart to narrow it.</span>
 			{/if}
 		</p>

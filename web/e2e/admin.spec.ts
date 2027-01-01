@@ -45,7 +45,7 @@ test('a change is checked first, and a new letter asks again', async ({ page }) 
 		name: 'Example 2',
 		kind: 'field',
 		region_id: null,
-		behind_id: null,
+		behind_ids: [],
 		latitude: null,
 		longitude: null,
 		enabled: true

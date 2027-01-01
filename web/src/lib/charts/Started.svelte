@@ -14,7 +14,7 @@
 	interface Props {
 		rows: readonly Starter[];
 		measure?: Measure;
-		/** "at the site", or "here" where the selection is no site. */
+		/** "at the site", or "by this address" or "here" where the selection is no site. */
 		where?: string;
 		picked?: readonly string[];
 		onpick?: (id: string, dir: 'in' | 'out') => void;

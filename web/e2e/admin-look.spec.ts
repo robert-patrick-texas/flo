@@ -7,6 +7,7 @@ const PAGES: readonly [path: string, words: string | RegExp, operation: string][
 	['/admin', 's01-wan-r01', 'listRouters'],
 	['/admin/routers', '192.0.2.77', 'listRouters'],
 	['/admin/routers/301', 'NetFlow 9', 'getRouterReport'],
+	['/admin/first-week', 's05-wan-r01', 'listRouterChecks'],
 	['/admin/interfaces', 'Te0/0/0', 'listInterfaces'],
 	['/admin/circuits', 'S01 main', 'listCircuits'],
 	['/admin/snmp', 'v3', 'listSnmpCredentials'],
@@ -24,6 +25,7 @@ const PAGES: readonly [path: string, words: string | RegExp, operation: string][
 	['/admin/audit', 'Contractors', 'listAudit'],
 	['/admin/settings', 'Published settings', 'listSettingsVersions'],
 	['/admin/settings?show=options', 'retention.flow_days', 'listOptions'],
+	['/admin/settings?show=limits', 'VPN: TLS, lowest', 'getCheckLimits'],
 	['/admin/settings?show=links', 'A router in hirdir', 'getToolLinks'],
 	['/admin/jobs', 'Asked for', 'listJobs'],
 	['/admin/disabled', 'What it still does', 'listDisabled'],
@@ -100,7 +102,7 @@ test('the menu leads to every page, also on a phone', async ({ page }) => {
 	await open(page, '/admin', { width: 390 });
 	await page.getByRole('button', { name: 'Admin: Collector health' }).click();
 	const menu = page.getByRole('navigation', { name: 'Admin' });
-	await expect(menu.getByRole('link')).toHaveCount(17);
+	await expect(menu.getByRole('link')).toHaveCount(18);
 	await menu.getByRole('link', { name: 'Users' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Admin: Users' })).toBeVisible();

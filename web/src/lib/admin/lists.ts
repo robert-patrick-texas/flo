@@ -42,6 +42,8 @@ export type OrderOf<P extends keyof paths> = paths[P] extends {
 const AT_ONCE = 500;
 /** The most that the API gives in one answer, and takes in one change. */
 export const MOST = 1000;
+/** The most sites that the API takes in these fields. */
+export const MOST_SITES = { behind_ids: 8, only_sites: 50 };
 
 /**
  * A list in pages. `first` is the order that it begins with, where the server sorts it: '' is the usual one of the list.

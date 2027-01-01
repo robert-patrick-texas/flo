@@ -12,6 +12,7 @@ export const SECTIONS: readonly Section[] = [
 		pages: [
 			{ name: 'Collector health', href: '/admin' },
 			{ name: 'Routers', href: '/admin/routers' },
+			{ name: 'First week', href: '/admin/first-week' },
 			{ name: 'Interfaces', href: '/admin/interfaces' },
 			{ name: 'Circuits', href: '/admin/circuits' },
 			{ name: 'SNMP credentials', href: '/admin/snmp' }

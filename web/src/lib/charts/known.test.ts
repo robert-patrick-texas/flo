@@ -183,6 +183,11 @@ test('where little is missing, a cell without a row is none seen, but for what w
 	const networks = { columns: ['app', 'far.site'], share: 0.999 };
 	expect(cell(networks, '106', 'far.site:102')).toBeUndefined();
 	expect(cell(networks, '106', 'far.provider:1301')).toBeUndefined();
+	// Of these flo is sure. They look as the others do, and a heatmap has no two signs for one thing.
+	const sure = { columns: ['src.site', 'dst.site'], share: 0.999 };
+	expect(cell(sure, '102', '103')).toBeUndefined();
+	expect(cell(sure, '1', '103')).toBeUndefined();
+	expect(cell(sure, '101', '103')).toBeNull();
 	expect(cell(networks, '106', 'far.site:101')).toBeNull();
 	// The number of an application can be that of the silent site.
 	expect(cell(networks, '101', 'far.site:102')).toBeUndefined();

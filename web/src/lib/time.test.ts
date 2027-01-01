@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
 	clock,
+	DAY,
 	day,
 	fromInput,
 	full,
 	length,
+	ofToday,
 	period,
 	points,
 	setZone,
@@ -31,6 +33,14 @@ test('times are in the zone of flo', () => {
 	expect(period(at('2026-12-16T15:00:00Z'), at('2026-12-16T16:00:00Z'))).toBe(
 		'Dec 16, 10:00 to 11:00 EST'
 	);
+});
+
+test('a time stands without its day only today, beside a day at most', () => {
+	expect(ofToday(at('2026-12-26T07:20:00Z'), DAY)).toBe(true);
+	expect(ofToday(at('2026-12-26T07:20:00Z'), DAY + 1)).toBe(false);
+	// In the zone of flo that is yesterday, 23:30, and the same day a year ago.
+	expect(ofToday(at('2026-12-26T04:30:00Z'))).toBe(false);
+	expect(ofToday(at('2025-12-26T07:20:00Z'))).toBe(false);
 });
 
 test('a period in which the clock changes says the zone of both times', () => {

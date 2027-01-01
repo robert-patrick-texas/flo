@@ -54,9 +54,10 @@
 		kind={s ? KINDS[s.kind] : 'Site'}
 		facts={[
 			{ text: s?.region?.name ?? '' },
-			...(s?.behind
-				? [{ text: `DMZ or VPN at the firewall of ${s.behind.name}`, href: pageOf(s.behind) }]
-				: []),
+			...(s?.behind ?? []).map((g) => ({
+				text: `DMZ or VPN at the firewall of ${g.name}`,
+				href: pageOf(g)
+			})),
 			...(site.data?.facts ?? []).map((text) => ({ text }))
 		]}
 		links={[
@@ -104,7 +105,12 @@
 		<Panel title="Its routers" height={120} ask={routers}>
 			{#snippet children(a)}<Routers
 					rows={a.items}
-					gateway={s?.behind && { name: s.behind.name, counted_by: site.data?.counted_by ?? [] }}
+					gateway={s?.behind?.length
+						? {
+								name: s.behind.map((g) => g.name).join(' or '),
+								counted_by: site.data?.counted_by ?? []
+							}
+						: undefined}
 				/>{/snippet}
 		</Panel>
 		<ConversationsPanel height={480} />

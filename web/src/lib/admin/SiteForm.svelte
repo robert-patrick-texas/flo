@@ -8,7 +8,8 @@
 	import { Again } from './again.svelte.ts';
 	import CountAgain from './CountAgain.svelte';
 	import Editor from './Editor.svelte';
-	import { choices, idOf, siteName, useSites } from './lists.ts';
+	import { choices, idOf } from './lists.ts';
+	import SitesPick from './SitesPick.svelte';
 	import Supplied from './Supplied.svelte';
 	import { SITE_KINDS } from './words.ts';
 
@@ -22,16 +23,14 @@
 	let name = $state(old?.name ?? '');
 	let kind = $state<string>(old?.kind ?? 'field');
 	let region = $state(old?.region_id == null ? '' : String(old.region_id));
-	const sites = useSites();
-	const lies = old?.behind_id == null ? '' : String(old.behind_id);
-	let behind = $state(lies);
+	let behind = $state<number[]>(old?.behind_ids ?? []);
 	const again = new Again();
 	/** Its addresses can come after its gateway, so the past can be counted again later too. */
-	const walled = $derived(old !== undefined && (behind !== '' || lies !== ''));
-	/** A site that lies behind another one, or behind itself, is no choice. */
-	const gateways = $derived({
-		items: sites.data?.items.filter((s) => s.id !== old?.id && s.behind_id == null) ?? []
-	});
+	const walled = $derived(
+		old !== undefined && (behind.length > 0 || (old.behind_ids?.length ?? 0) > 0)
+	);
+	const noGateway = (s: Schema['Site']): string | undefined =>
+		s.id === old?.id ? 'this site' : s.behind_ids?.length ? 'behind a firewall itself' : undefined;
 	let latitude = $state(old?.latitude == null ? '' : String(old.latitude));
 	let longitude = $state(old?.longitude == null ? '' : String(old.longitude));
 	let enabled = $state(old?.enabled ?? true);
@@ -62,7 +61,7 @@
 			name: name.trim(),
 			kind: kind as Schema['SiteInput']['kind'],
 			region_id: idOf(region),
-			behind_id: idOf(behind),
+			behind_ids: behind,
 			latitude: number(latitude),
 			longitude: number(longitude),
 			enabled
@@ -103,17 +102,15 @@
 			error={wrong.of('region_id')}
 			help={old ? 'The past traffic of the site moves with it.' : ''}
 		/>
-		<Field
+		<SitesPick
 			label="DMZ or VPN at the firewall of"
-			bind:value={behind}
-			options={choices(
-				gateways,
-				siteName,
-				'None: an ordinary site',
-				old?.behind && { id: Number(old.behind.id), name: old.behind.name }
-			)}
-			error={wrong.of('behind_id')}
-			help="Only for a DMZ, or for people on a VPN, on the far side of a firewall. What they send then counts only as it arrives from there. It does not say how a site reaches the Internet."
+			bind:ids={behind}
+			now={old?.behind}
+			field="behind_ids"
+			none="None: an ordinary site"
+			not={noGateway}
+			error={wrong.of('behind_ids')}
+			help="Only for a DMZ, or for people on a VPN, on the far side of a firewall. Name each firewall that they can come in by. What they send counts only as it arrives from there. It does not say how a site reaches the Internet."
 		/>
 		{#if walled}<CountAgain {again} error={wrong.of('rebuild_from')} />{/if}
 		<Field

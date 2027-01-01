@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** One address, or two and what went between them. The addresses come from the selection, never from this page's own. */
 	import AddressCard from '#lib/explore/AddressCard.svelte';
+	import AddressWays from '#lib/explore/AddressWays.svelte';
 	import ConversationsPanel from '#lib/explore/ConversationsPanel.svelte';
 	import { some } from '#lib/explore/fields.ts';
 	import OtherEndPanel from '#lib/explore/OtherEndPanel.svelte';
@@ -16,6 +17,8 @@
 
 {#if subject.kind === 'pair'}
 	<div class="grid">
+		<AddressWays address={subject.near} />
+		<AddressWays address={subject.far} />
 		<TrafficPanel span={8} />
 		<div class="stack">
 			<AddressCard address={subject.near} />
@@ -25,6 +28,7 @@
 	</div>
 {:else if subject.kind === 'address'}
 	<div class="grid">
+		<AddressWays address={subject.address} />
 		<TrafficPanel span={8} />
 		<div class="stack">
 			<AddressCard address={subject.address} />

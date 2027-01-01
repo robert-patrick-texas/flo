@@ -14,6 +14,7 @@ const PAGES = [
 	'/insight/capacity',
 	'/insight/relationships',
 	'/insight/path',
+	'/insight/tunnels',
 	'/investigations',
 	'/investigations/100',
 	'/labels',

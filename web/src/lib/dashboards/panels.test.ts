@@ -84,6 +84,7 @@ test('a click makes a term without the near end, but a group keeps its end', () 
 	expect(pickField('far.site')).toBe('far.site');
 	expect(pickField('near.group')).toBe('near.group');
 	expect(pickField('data_center')).toBeUndefined();
+	expect(pickField('gateway')).toBeUndefined();
 });
 
 const row = (...ids: [string, string, number?][]) => ({

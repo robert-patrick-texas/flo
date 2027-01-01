@@ -2,6 +2,7 @@
 import type { Schema } from '../api/client.ts';
 import { chipText } from '../state/names.svelte.ts';
 import { endOf, plain } from '../state/terms.ts';
+import { SITES } from './ways.ts';
 
 type Term = Schema['Term'];
 export type Subject =
@@ -84,7 +85,6 @@ export function scopeOf(terms: readonly Term[]): string {
 	return other ? `${ALL} with ${chipText(other).value}` : ALL;
 }
 
-const SITES = ['site', 'region', 'site_kind'];
 const OTHERS = [
 	'host',
 	'address',
@@ -98,10 +98,16 @@ const OTHERS = [
 ];
 /**
  * Where the near end is, for "Started at the site". It is a site unless something else is chosen: then "at the site" would
- * say more than anybody knows.
+ * say more than anybody knows. An address can be outside, and then "here" would read as your own network. src. and dst. say of no end
+ * that it is near.
  */
-export function startsAt(terms: readonly Term[]): 'at the site' | 'here' {
-	const has = (fields: string[]): boolean =>
-		terms.some((t) => !/^(far|dst)\./.test(t.field) && fields.includes(plain(t.field)));
-	return has(SITES) || !has(OTHERS) ? 'at the site' : 'here';
+export function startsAt(terms: readonly Term[]): 'at the site' | 'by this address' | 'here' {
+	const near = (fields: string[]): boolean =>
+		terms.some(
+			(t) => (t.op ?? 'is') === 'is' && endOf(t.field) === 'near' && fields.includes(plain(t.field))
+		);
+	if (near(SITES) || !near(OTHERS)) return 'at the site';
+	return subjectOf(terms).kind === 'address' && near(['host', 'address'])
+		? 'by this address'
+		: 'here';
 }

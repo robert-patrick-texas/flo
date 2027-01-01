@@ -72,7 +72,7 @@ test('a chosen circuit shows its time, its forecast and what uses it, and the li
 	const when = block(page, 'When it will be full');
 	await expect(when).toContainText('Full on Jan 20, 2027, inbound.');
 	await expect(when).toContainText('Straight line through the busy hour of 43 working days');
-	await when.getByRole('button', { name: 'Out' }).click();
+	await when.getByRole('button', { name: 'Out', exact: true }).click();
 	await expect(when).toContainText('No clear change, outbound.');
 	await expect(when).not.toContainText('Straight line');
 	await expect(block(page, 'Circuits of the same site')).toContainText('S01 backup');

@@ -45,7 +45,14 @@ test('each question is about the Internet, and a click goes to all of them', asy
 	await ready(page);
 	const online = queries.filter((q) => q.selection?.some((t) => t.field === 'far.scope'));
 	expect(new Set(online.map((q) => q.group_by?.join() ?? q.kind))).toEqual(
-		new Set(['far.provider', 'near.site,far.provider', 'far.as', 'total'])
+		new Set([
+			'far.provider',
+			'near.site,far.provider',
+			'far.as',
+			'total',
+			'gateway',
+			'near.site,gateway'
+		])
 	);
 	const partners = online.find((q) => q.kind === 'total');
 	expect(partners?.selection?.at(-1)).toMatchObject({ field: 'far.class', values: ['extranet'] });

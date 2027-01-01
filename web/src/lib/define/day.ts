@@ -33,6 +33,26 @@ export function shareOf(answer: Answer | undefined, id: string): number | null {
 	return value === null ? null : value / total;
 }
 
+interface Owner {
+	id: number;
+	name: string;
+	enabled: boolean;
+	bytes_day: number | null;
+	parent_id?: number | null;
+}
+/**
+ * Who had traffic, and has no row of its own: a conversation stands at one of its two ends, such as yours and not the partner's. The traffic of one
+ * with others below it can be all theirs, so nobody knows that of it. Nor of any while rows are cut off.
+ */
+export function elsewhere(answer: Answer, all: readonly Owner[]): string[] {
+	if (answer.info.coverage.status === 'none' || restOf(answer) !== null) return [];
+	const there = new Set(ranked(answer).map((r) => r.id));
+	return all
+		.filter((o) => o.enabled && o.bytes_day && !there.has(String(o.id)))
+		.filter((o) => !all.some((below) => below.parent_id === o.id && below.bytes_day !== 0))
+		.map((o) => o.name);
+}
+
 /** The largest rows, and one that must be there whatever its size. */
 export function shownWith(answer: Answer, id: string, most = 12): Ranked[] {
 	const all = ranked(answer);

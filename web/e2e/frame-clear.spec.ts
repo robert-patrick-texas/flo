@@ -147,7 +147,9 @@ test('the matrix says what an empty cell is, and its hatch leans as in the key',
 	await expect(matrix.getByRole('application')).toBeVisible();
 	await expect(matrix.locator('pattern')).toHaveAttribute('patternTransform', 'rotate(-45)');
 	await expect(matrix.getByText('no data')).toBeVisible();
-	await expect(matrix.getByText('nothing', { exact: true })).toBeVisible();
+	await expect(matrix.getByText('Empty: none seen')).toBeVisible();
+	// A second look for a cell without traffic would raise a question that nobody can answer.
+	await expect(matrix.getByText('nothing', { exact: true })).toHaveCount(0);
 });
 
 test('a copied picture says when, and which way, and nothing of how to use the page', async ({

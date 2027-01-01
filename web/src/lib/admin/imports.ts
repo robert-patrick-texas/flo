@@ -18,7 +18,7 @@ export const KINDS: readonly { value: Kind; name: string; columns: string }[] = 
 	{
 		value: 'interfaces',
 		name: 'Interfaces and roles',
-		columns: 'router, name, index, description, speed, role, class, addresses, measured'
+		columns: 'router, name, index, description, speed, role, class, addresses, measured, only_sites'
 	},
 	{
 		value: 'circuits',
@@ -41,6 +41,11 @@ export const KINDS: readonly { value: Kind; name: string; columns: string }[] = 
 		value: 'servers',
 		name: 'Servers',
 		columns: 'server, address, protocol, ports, public, public_address, public_port'
+	},
+	{
+		value: 'connections',
+		name: 'VPN and partners',
+		columns: 'name, kind, outside, other_end, ends_at, use, site, ranges, hides, ports'
 	},
 	{ value: 'hosts', name: 'Host names', columns: 'address, name' },
 	{ value: 'hirdir', name: 'Exchange file of hirdir', columns: '' },

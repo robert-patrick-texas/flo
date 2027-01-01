@@ -60,8 +60,17 @@ test('the words before the headline name the closest thing that is chosen', () =
 	expect(scopeOf([is('role', 'wan')])).toBe('WAN interfaces');
 	expect(startsAt([is('app', '106')])).toBe('at the site');
 	expect(startsAt([is('host', '192.0.2.77'), is('site', '1')])).toBe('at the site');
-	expect(startsAt([is('host', '192.0.2.77')])).toBe('here');
+	expect(startsAt([is('host', '192.0.2.77')])).toBe('by this address');
+	expect(startsAt([is('host', '192.0.2.77'), is('far.host', '198.51.100.14')])).toBe('here');
+	expect(startsAt([is('label', '701')])).toBe('here');
 	expect(startsAt([is('far.host', '192.0.2.77')])).toBe('at the site');
+	// These two say of no end that it is near, so the site is.
+	expect(startsAt([is('src.host', '192.0.2.77')])).toBe('at the site');
+	expect(startsAt([is('dst.host', '192.0.2.77')])).toBe('at the site');
+	// The address is the other end, or no place is chosen.
+	expect(startsAt([is('label', '701'), is('far.host', '192.0.2.77')])).toBe('here');
+	const not = { field: 'site', op: 'not' as const, values: ['114'] };
+	expect(startsAt([is('host', '192.0.2.77'), not])).toBe('by this address');
 });
 
 test('a view has a title of its own, and no address stands in it', () => {

@@ -275,6 +275,7 @@ export const KINDS_AUDIT: readonly Choice[] = [
 	{ value: 'csv', name: 'Saved files' },
 	{ value: 'settings', name: 'Settings' },
 	{ value: 'tool-links', name: 'Links to other tools' },
+	{ value: 'check-limit', name: 'Limits of checks' },
 	{ value: 'alert', name: 'Alerts, marked as seen' },
 	{ value: 'alert-channels', name: 'Where alerts go' },
 	{ value: 'demo', name: 'Demo network' },

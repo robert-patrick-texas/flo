@@ -82,12 +82,14 @@
 			name: isHost ? shorter(r.name) : r.name,
 			...(a.measure === 'hosts' ? { in: r.in === undefined ? r.out : r.in, out: undefined } : {})
 		}));
+	/** What was chosen of its own field is left out of the question. So the rows are no answer about that choice. */
+	const about = $derived(focus.picked(field).length > 0 ? 'Not only your choice' : undefined);
 	const href = (id: string): string | undefined => (isHost ? undefined : pageAt(field, id));
 </script>
 
 <ChartPanel
 	{title}
-	{note}
+	note={[note, about].filter(Boolean).join('. ') || undefined}
 	{span}
 	{...height ? { height } : {}}
 	ask={answer}

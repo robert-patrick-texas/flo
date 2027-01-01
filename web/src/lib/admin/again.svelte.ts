@@ -1,4 +1,5 @@
 /** Whether a change counts stored flows again, and from when. CountAgain.svelte asks for it. */
+import { plural } from '../format.ts';
 import { DAY, toInput } from '../time.ts';
 import { moment } from './words.ts';
 
@@ -12,3 +13,7 @@ export class Again {
 		this.on && this.since === undefined ? 'Give a day and a time.' : undefined
 	);
 }
+
+/** What counting the past again would change. The number is that of the chosen interfaces alone: others come along, and nobody has counted those. */
+export const recounts = (records: number): string =>
+	`${plural(records, 'stored record')} of these interfaces would count in another way. Counting the past again also corrects the other routers of the site. It can also correct earlier changes elsewhere that nobody counted.`;

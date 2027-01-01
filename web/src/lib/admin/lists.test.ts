@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { sorted } from '../table/sort.ts';
-import { addressOrder, choices, chosenWords } from './lists.ts';
+import { addressOrder, choices, chosenWords, MOST_SITES } from './lists.ts';
 
 test('what is stored stays a choice, also when only its ID is known', () => {
 	const list = { items: [{ id: 1, name: 'One' }] };
@@ -12,6 +13,22 @@ test('what is stored stays a choice, also when only its ID is known', () => {
 	expect(choices(undefined, () => '', undefined, { id: 9 })).toEqual([
 		{ value: '9', name: 'The one that it has now' }
 	]);
+});
+
+test('a form takes as many sites as the contract', () => {
+	const contract = JSON.parse(
+		readFileSync(new URL('../../../../contract/openapi.json', import.meta.url), 'utf8')
+	) as {
+		components: {
+			schemas: Record<string, { properties?: Record<string, { maxItems?: number }> }>;
+		};
+	};
+	const most = (schema: string, field: string): number | undefined =>
+		contract.components.schemas[schema]?.properties?.[field]?.maxItems;
+	expect(MOST_SITES).toEqual({
+		behind_ids: most('SiteInput', 'behind_ids'),
+		only_sites: most('RoleChange', 'only_sites')
+	});
 });
 
 test('one change takes 1,000 rows', () => {

@@ -73,7 +73,9 @@ test('each list is kept in an investigation, or in a file', async ({ page }) => 
 test('a pin of one tile has the contacts of that tile', async ({ page }) => {
 	const store = await remember(page, investigation());
 	await open(page, `${HERE}?t=24h&verdict=blocked`);
-	await page.getByRole('button', { name: 'Menu: Stopped on its way in', exact: true }).click();
+	await page
+		.getByRole('button', { name: 'Menu: Contacts: Stopped on its way in', exact: true })
+		.click();
 	await page.getByRole('button', { name: 'Pin to an investigation' }).click();
 	await page.getByRole('button', { name: 'Pin it' }).click();
 	await expect(page.getByRole('dialog')).toHaveCount(0);

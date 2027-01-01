@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, expect, test } from 'vitest';
 import { at, setZone } from '../time.ts';
+import { recounts } from './again.svelte.ts';
 import {
 	spaceFor,
 	listOf,
@@ -45,6 +46,13 @@ test('traffic that is not known is not called none', () => {
 	expect(touches({ bytes_day: 1.2e12, share_day: null })).toBe(
 		'It touches 1.20 TB of the past day.'
 	);
+});
+
+test('the number of records is that of the chosen interfaces, and the words say that others can change too', () => {
+	expect(recounts(1200)).toMatch(
+		/^1,200 stored records of these interfaces would count in another way\. .*other routers .*elsewhere/
+	);
+	expect(recounts(1)).toMatch(/^1 stored record of these/);
 });
 
 test('name=value lines come back as they were, and a bad line has its number', () => {

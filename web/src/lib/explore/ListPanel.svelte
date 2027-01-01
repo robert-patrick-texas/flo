@@ -3,13 +3,13 @@
 	import type { Snippet } from 'svelte';
 	import type { Schema } from '../api/client.ts';
 	import { exportAll } from '../ask/exports.ts';
-	import { count } from '../format.ts';
 	import type { PanelPin } from '../frame/actions.ts';
 	import DataTable, { type Col } from '../table/DataTable.svelte';
 	import { period } from '../time.ts';
 	import ChartPanel from './ChartPanel.svelte';
 	import { distinct } from './distinct.ts';
-	import { MOST_PAGES, type usePages } from './pages.svelte.ts';
+	import More from './More.svelte';
+	import type { usePages } from './pages.svelte.ts';
 
 	interface Props {
 		title: string;
@@ -74,38 +74,18 @@
 		{height}
 		{...nothing ? { nothing } : {}}
 	/>
-	<p>
-		{count(rows.length)} shown{#if first}, of {period(
-				Date.parse(first.info.from),
-				Date.parse(first.info.to)
-			)}{/if}.
-		{#if pages.hasNextPage}
-			<button
-				class="quiet"
-				aria-disabled={pages.isFetchingNextPage}
-				onclick={() => pages.isFetchingNextPage || void pages.fetchNextPage()}
-			>
-				{pages.isFetchingNextPage ? 'Loading more' : 'Show more'}
-			</button>
-		{:else if (pages.data?.pages.length ?? 0) >= MOST_PAGES}
-			The list ends here. Select less, or save all of them.
-		{/if}
-	</p>
+	<More
+		{pages}
+		rows={rows.length}
+		of={first ? `, of ${period(Date.parse(first.info.from), Date.parse(first.info.to))}` : ''}
+		else="save all of them"
+	/>
 </ChartPanel>
 
 <style>
-	p {
-		margin: 0;
-		padding-top: 8px;
-		color: var(--ink-muted);
-		font-size: 12.5px;
-	}
 	.small {
 		height: max(28px, var(--touch));
 		font-size: 13px;
-	}
-	.quiet {
-		white-space: nowrap;
 	}
 	@media (max-width: 760px) {
 		.crowded {

@@ -1,7 +1,7 @@
-/** The groups of the list of servers: their order, what is open, and lists of any length. */
+/** The groups of the list of servers: their order, what is open, and lists of any length. And the way to that list from the page of one server. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { accessible, changes, open } from './open.ts';
+import { accessible, changes, open, panel } from './open.ts';
 import { group, LIST, rows } from './servers.ts';
 
 type Schema = components['schemas'];
@@ -134,4 +134,13 @@ test('a search shows what it found, also at a site that somebody opened or close
 	await expect(page.getByText('5,000 at 40 sites')).toBeVisible();
 	await expect(rows(page)).toHaveCount(125);
 	await expect(group(page, 'S08')).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the page Server without a server leads to those that have a name', async ({ page }) => {
+	await open(page, '/servers', { scene: 'role=read-only' });
+	await expect(page.getByText('Type an address in the search box')).toBeVisible();
+	await accessible(page);
+	await page.getByRole('link', { name: 'Definitions, Servers' }).click();
+	await expect(page).toHaveURL(/\/enterprise-servers$/);
+	await expect(panel(page, 'Servers')).toBeVisible();
 });

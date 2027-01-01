@@ -1,7 +1,7 @@
 /** The page of each kind of thing: a host, a server, an application, a router, an interface and a site. */
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema.d.ts';
-import { accessible, changes, noSidewaysScroll, open, panel } from './open.ts';
+import { accessible, bodies, changes, facts, noSidewaysScroll, open, panel } from './open.ts';
 
 type Schema = components['schemas'];
 const address = (page: Page): string => decodeURIComponent(page.url().replace(/^.*?:\d+/, ''));
@@ -199,6 +199,24 @@ test('without counters the page says so, and shows no 0 for them', async ({ page
 	await expect(five).toContainText('Nobody reads its counters of errors and lost packets');
 	await expect(five).toContainText('The 95th percentile is from the flows');
 	await expect(panel(page, 'What the flows say')).toBeVisible();
+});
+
+test('the page of one address names the others of its host, and shows all of them in Explore', async ({
+	page
+}) => {
+	const asked = bodies<Schema['Query']>(page, '/query');
+	await facts(page, '/explain/address/*', { also: ['2001:db8:c:1::12'] });
+	await open(page, '/hosts/192.0.2.77?t=1h');
+	const lead = page.locator('.lead');
+	await expect(lead).toContainText(
+		'The same name has 2001:db8:c:1::12 too. This page shows 192.0.2.77 alone.'
+	);
+	await lead.getByRole('link', { name: 'Show both in Explore' }).click();
+	await expect(page).toHaveURL(/\/explore\?own=\w+&t=1h$/);
+	await expect
+		.poll(() => asked.map((q) => q.selection?.[0]?.values?.join(' ')))
+		.toContain('192.0.2.77 2001:db8:c:1::12');
+	await expect(page.getByText('This page shows')).toHaveCount(0);
 });
 
 test('nothing is new where flo has nothing older', async ({ page }) => {

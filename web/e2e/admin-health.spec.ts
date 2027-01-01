@@ -264,3 +264,22 @@ test('each collector says up to when the servers are counted', async ({ page }) 
 	await open(page, '/admin');
 	await expect(figure).toContainText('Not yet');
 });
+
+test('each collector says what Host pairs take, and nothing of them when they are off', async ({
+	page
+}) => {
+	let [bytes, counted] = [40 * 1024 ** 3, '2026-12-26T14:58:00Z' as string | null];
+	await changes<Schema['CollectorList']>(page, '/collectors', (list) => {
+		for (const c of list.items)
+			Object.assign(c, { pair_bytes: bytes, pair_days: 9, pairs_counted: counted });
+	});
+	await open(page, '/admin');
+	const collector = page.getByRole('region', { name: /^Collector / }).first();
+	const figure = collector.locator('dl > div').filter({ hasText: 'Host pairs' });
+	await expect(figure).toContainText('40 GB');
+	await expect(figure).toContainText('9 days, counted up to');
+	[bytes, counted] = [0, null];
+	await page.reload();
+	await expect(collector.getByText('Servers counted')).toBeVisible();
+	await expect(figure).toHaveCount(0);
+});
