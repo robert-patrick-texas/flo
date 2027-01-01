@@ -1,6 +1,6 @@
 # Screenshots
 
-**These pictures show flo 0.5.0 with its demo network.** The network is made up: `sudo flo demo` puts such a network on your
+**These pictures show flo 0.5.0 with its demo network, and Path shows 0.5.1.** The network is made up: `sudo flo demo` puts such a network on your
 own server. Click a picture to see it in full size.
 
 flo has nine themes. Most pictures here use Dark, and some use Energy or Federal. [One dashboard in three themes](#themes)
@@ -77,6 +77,12 @@ Choose a host, and see each host that it talked to, by the hour. flo keeps this 
 See by which gateway each site reaches an address on the Internet, and by which one the answers come back. This picture uses the theme Energy.
 
 [![The gateways to one outside address, and the sites that use them, in the theme Energy](ways.png)](ways.png)
+
+### Path
+
+See which routers carried the traffic between two ends, each way. This site has an Internet line of its own. So below the whole way stands the way by each gateway, with its part of the traffic.
+
+[![The routers between a site and the outside, and the way by each gateway, in the theme Dark](path.png)](path.png)
 
 ### VPN and partners
 
