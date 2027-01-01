@@ -30,7 +30,11 @@ export function listen(client: QueryClient): () => void {
 	}
 	function fresh(): void {
 		if (newest === 0 || document.hidden) return;
-		void client.invalidateQueries({ predicate: (q) => due(q.queryKey, q.state.data, newest) });
+		// This comes every few seconds. A question that is on its way goes on: a slow one, stopped each time, would never have an answer.
+		void client.invalidateQueries(
+			{ predicate: (q) => due(q.queryKey, q.state.data, newest) },
+			{ cancelRefetch: false }
+		);
 	}
 	const shown = (): void => (again(), fresh());
 	function heard(event: string, data: string): void {

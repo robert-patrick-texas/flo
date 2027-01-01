@@ -70,3 +70,30 @@ test('when listening is refused, the status is asked anew, also while an older q
 	stop();
 	leave();
 });
+
+test('new data does not stop a question that is on its way: a slow one would never have an answer', async () => {
+	let line: ReadableStreamDefaultController | undefined;
+	const body = new ReadableStream({ start: (c) => void (line = c) });
+	vi.stubGlobal('fetch', () => Promise.resolve(new Response(body)));
+	const client = new QueryClient();
+	let stopped = 0;
+	const asked = vi.fn(({ signal }: { signal: AbortSignal }) => {
+		signal.addEventListener('abort', () => stopped++);
+		return new Promise((done) => setTimeout(() => done({ n: asked.mock.calls.length }), 12_000));
+	});
+	const key = ['path', { time: { last: '1h' } }];
+	client.setQueryData(key, { n: 0 }); // the answer on the page, which is old by now
+	const leave = new QueryObserver(client, { queryKey: key, queryFn: asked }).subscribe(vi.fn());
+	const stop = listen(client);
+	for (let n = 0; n < 3; n++) {
+		await vi.advanceTimersByTimeAsync(5000); // as often as flo-api says it
+		const newest = new Date(Date.parse('2026-12-26T15:00:00Z') + n * 5000).toISOString();
+		line?.enqueue(new TextEncoder().encode(`event: newest\ndata: {"newest":"${newest}"}\n\n`));
+	}
+	await vi.advanceTimersByTimeAsync(100);
+	expect(stopped).toBe(0);
+	expect(client.getQueryData(key)).toEqual({ n: 1 });
+	expect(asked).toHaveBeenCalledTimes(2); // the event after the answer asks for the newer one
+	stop();
+	leave();
+});
