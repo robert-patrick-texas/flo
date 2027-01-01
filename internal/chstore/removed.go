@@ -10,10 +10,13 @@ import (
 	"github.com/ClickHouse/ch-go/proto"
 )
 
-// Why a part went before its time, in the table removed_part.
+// Why a part went, in the table removed_part.
 const (
 	byLimit  = "limit"
 	byPerson = "person"
+	byShare  = "share" // Host pairs took more than retention.pair_percent. That is no fault, and no page warns of it
+	byAge    = "age"   // Host pairs older than retention.pair_days: see dropOld. No other table writes that down
+	byCount  = "count" // nothing went: flo-worker never counted the time before that moment. See Begins
 )
 
 // olderDays takes over the days that a version without removed_part removed, each one once: before the update, and after one that failed.

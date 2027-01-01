@@ -45,8 +45,8 @@ func TestTheLastBatchOfACollector(t *testing.T) {
 	measure()
 	w.tick()
 	w.right("a day after it", w.plain(w.servers.table, nil))
-	if s := w.states()[1]; int64(s.until) != w.clock.Now().Unix() {
-		t.Errorf("the old collector is counted up to %d, want now: %d", s.until, w.clock.Now().Unix())
+	if s := w.states()[1]; int64(s.Until) != w.clock.Now().Unix() {
+		t.Errorf("the old collector is counted up to %d, want now: %d", s.Until, w.clock.Now().Unix())
 	}
 }
 
@@ -106,8 +106,8 @@ func TestAJobThatWaitsIsNamed(t *testing.T) {
 	} {
 		_, err := w.pg.Exec(t.Context(), "INSERT INTO job (kind, unique_key, state, error) VALUES (@kind, @kind, @state, nullif(@error, ''))", pgx.NamedArgs{"kind": Kind, "state": x.state, "error": x.fault})
 		must(t, err)
-		if got, err := Failed(t.Context(), w.pg); err != nil || (got == "") != (x.says == "") || !strings.Contains(got, x.says) {
-			t.Errorf("%s with the error %q: %q, want %q (%v)", x.state, x.fault, got, x.says, err)
+		if all, err := Failed(t.Context(), w.pg); err != nil || (len(all) == 0) != (x.says == "") || !strings.Contains(strings.Join(all, " "), x.says) {
+			t.Errorf("%s with the error %q: %q, want %q (%v)", x.state, x.fault, all, x.says, err)
 		}
 		if x.state == "waiting" {
 			_, err := w.pg.Exec(t.Context(), "DELETE FROM job WHERE state = 'waiting'")
@@ -216,8 +216,8 @@ func TestManyServersInSmallTakes(t *testing.T) {
 	}
 	w.tick()
 	w.right("5,000 servers", w.plain(w.servers.table, nil))
-	if s := w.states()[1]; s.batch != next+4 {
-		t.Errorf("counted up to %d, want %d", s.batch, next+4)
+	if s := w.states()[1]; s.Batch != next+4 {
+		t.Errorf("counted up to %d, want %d", s.Batch, next+4)
 	}
 }
 
@@ -289,8 +289,8 @@ func TestMoreBatchesThanOneLookSees(t *testing.T) {
 		until time.Time
 	}{{1 + mostBatches, newYear.Add((1 + mostBatches) * time.Second)}, {last, w.clock.Now()}} {
 		w.tick()
-		if s := w.states()[1]; s.batch != want.batch || int64(s.until) != want.until.Unix() {
-			t.Errorf("counted to batch %d and up to %s, want %d and %s", s.batch, time.Unix(int64(s.until), 0).UTC(), want.batch, want.until)
+		if s := w.states()[1]; s.Batch != want.batch || int64(s.Until) != want.until.Unix() {
+			t.Errorf("counted to batch %d and up to %s, want %d and %s", s.Batch, time.Unix(int64(s.Until), 0).UTC(), want.batch, want.until)
 		}
 	}
 	if n, err := chdb.Number(t.Context(), w.db, "SELECT sum(bytes) AS n FROM server_5m WHERE far_server = 0 AND site = 0"); err != nil || n < (last-1)*1000 {

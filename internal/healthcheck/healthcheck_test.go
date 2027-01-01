@@ -39,17 +39,17 @@ func TestLine(t *testing.T) {
 func TestMetrics(t *testing.T) {
 	var b strings.Builder
 	left := 41.5
-	s := &apitypes.Status{Newest: time.Unix(1, 0), AgeSeconds: new(int64(42)), RecordsPerSecond: 8120, DiskDaysLeft: &left, ServersCounted: new(time.Unix(60, 0))}
+	s := &apitypes.Status{Newest: time.Unix(1, 0), AgeSeconds: new(int64(42)), RecordsPerSecond: 8120, DiskDaysLeft: &left, ServersCounted: new(time.Unix(60, 0)), PairsCounted: new(time.Unix(120, 0))}
 	if err := Metrics(&b, Figures{Version: "1.2.3", Commit: "abc1234", Status: s, Collector: &model.CollectorMinute{Records: 1 << 40, CPUPercent: 25}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"flo_info{version=\"1.2.3\",commit=\"abc1234\"} 1\n", "\nflo_flow_database_up 1\n", "\nflo_newest_age_seconds 42\n", "\nflo_disk_days_left 41.5\n", "\nflo_servers_counted_timestamp_seconds 60\n", "until flo begins to remove data before its time. 0: the limit of the disk is reached.\n", "\nflo_collector_records 1.099511627776e+12\n", "\nflo_host_cpu_ratio 0.25\n"} {
+	for _, want := range []string{"flo_info{version=\"1.2.3\",commit=\"abc1234\"} 1\n", "\nflo_flow_database_up 1\n", "\nflo_newest_age_seconds 42\n", "\nflo_disk_days_left 41.5\n", "\nflo_servers_counted_timestamp_seconds 60\n", "\nflo_pairs_counted_timestamp_seconds 120\n", "until flo begins to remove data before its time. 0: the limit of the disk is reached.\n", "\nflo_collector_records 1.099511627776e+12\n", "\nflo_host_cpu_ratio 0.25\n"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("%q is not in\n%s", want, b.String())
 		}
 	}
-	if strings.Contains(b.String(), "flow_limit") || strings.Contains(b.String(), "record_days") {
-		t.Error("flod has not measured the limit, and there is a figure for it")
+	if strings.Contains(b.String(), "flow_limit") || strings.Contains(b.String(), "record_days") || strings.Contains(b.String(), "tunnels_counted") {
+		t.Error("the limit is not measured and no tunnel is counted, and there is a figure for one of them")
 	}
 	if strings.Contains(b.String(), "coverage") {
 		t.Error("the coverage is not known, and there is a figure for it")

@@ -5,9 +5,11 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -122,6 +124,26 @@ func TestTheWorkerAtWork(t *testing.T) {
 	theFirewall(t, api, db)
 	theServers(t, c, db)
 	stop()
+}
+
+// TestThePageSaysWhatEachKindDoes: a kind of job without a phrase would stand on the page Jobs as a bare name.
+func TestThePageSaysWhatEachKindDoes(t *testing.T) {
+	c, db := options(t, t.TempDir(), os.Getenv("FLO_TEST_CLICKHOUSE"))
+	env := &service.Env{Config: func() *config.Config { return c }, Log: slog.New(slog.DiscardHandler)}
+	w := &worker{env: env, db: db, store: settings.New(db, settings.Options{Directory: t.TempDir()}), flows: &flows{env: env}}
+	o, _, done, err := w.parts(t.Context())
+	must(t, err)
+	defer done()
+	page, err := os.ReadFile("../../web/src/routes/admin/jobs/kinds.ts")
+	must(t, err)
+	said := []string{}
+	for _, m := range regexp.MustCompile(`(?m)^\t'?([a-z-]+)'?: '.+',?$`).FindAllStringSubmatch(string(page), -1) {
+		said = append(said, m[1])
+	}
+	kinds := append(slices.Collect(maps.Keys(o.Kinds)), "export") // flo-api does this one itself
+	if slices.Sort(kinds); !slices.Equal(said, kinds) {
+		t.Errorf("the page explains %q, and the kinds are %q", said, kinds)
+	}
 }
 
 // A flo-worker that was killed during a rebuild left its hold, and no flow is stored until it is gone. The next start ends it, also while

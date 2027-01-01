@@ -54,13 +54,14 @@ func (w *worker) parts(ctx context.Context) (o jobs.Options, routers *discover.S
 	if err != nil {
 		return o, nil, nil, err
 	}
-	counters := chstore.New(chstore.Options{Options: where, Name: "counters", Keep: func() chstore.Keep { return chstore.KeepFrom(c()) }, Clock: clock, WithoutTables: true})
+	keep := func() chstore.Keep { return chstore.KeepFrom(c()) }
+	counters := chstore.New(chstore.Options{Options: where, Name: "counters", Keep: keep, Clock: clock, WithoutTables: true})
 
 	files := imports.New(imports.Options{DB: w.db, Store: w.store, Folder: c().Text("settings.directory"), Stop: func() int { return c().Int("worker.stop_percent") },
 		Opener: w.opener, OpenErr: w.keyless, CAFile: c().Text("network.ca_file"), Files: connect.Files, Sources: w.connectors(), Flows: w.flows.open})
-	byServer := servercount.New(servercount.Options{Flows: w.flows.open, DB: w.db, Servers: w.store, Collector: w.collector, Clock: clock})
+	counts := servercount.New(servercount.Options{Flows: w.flows.open, DB: w.db, Servers: w.store, Tunnels: servercount.TunnelsOf(w.store), Keep: keep, Collector: w.collector, Clock: clock})
 	flows := rebuild.New(rebuild.Options{Flows: w.flows.open, DB: w.db, Store: w.store, Folder: c().Text("settings.directory"), Collector: w.collector,
-		Servers: byServer.Again, Search: query.New(query.Options{Settings: w.store, Directory: w.store})}) // it reads a search text, and asks no question
+		Counts: counts.Again, Search: query.New(query.Options{Settings: w.store, Directory: w.store})}) // it reads a search text, and asks no question
 	small := chores.New(chores.Options{DB: w.db, Flows: w.flows.open, Store: w.store, Imports: files, Clock: clock, Zone: func() *time.Location { return c().Zone() },
 		ByName: func() bool { return c().Bool("worker.reverse_dns") }, Servers: func() []string { return c().List("worker.dns_servers") }, Kept: func() time.Duration { return c().Duration("worker.names_kept") }})
 	old := &jobs.Clean{DB: w.db, Audit: func() time.Duration { return time.Duration(c().Int("retention.audit_days")) * day }}
@@ -69,15 +70,19 @@ func (w *worker) parts(ctx context.Context) (o jobs.Options, routers *discover.S
 	routers = w.discovery(counters)
 
 	kinds := map[string]model.JobFunc{}
-	for _, part := range []map[string]model.JobFunc{files.Kinds(), flows.Kinds(), small.Kinds(), old.Kinds(), rules.Kinds(), routers.Kinds(), byServer.Kinds(), jobs.Remover(counters.Remove).Kinds(w.db)} {
+	for _, part := range []map[string]model.JobFunc{files.Kinds(), flows.Kinds(), small.Kinds(), old.Kinds(), rules.Kinds(), routers.Kinds(), counts.Kinds(), jobs.Remover(counters.Remove).Kinds(w.db)} {
 		maps.Copy(kinds, part)
 	}
+	limits := map[string]time.Duration{rebuild.Kind: rebuild.Longest}
+	for kind := range counts.Kinds() {
+		limits[kind] = servercount.Longest
+	}
 	return jobs.Options{DB: w.db, Log: w.env.Log, Kinds: kinds,
-		Limits:  map[string]time.Duration{rebuild.Kind: rebuild.Longest, servercount.Kind: servercount.Longest},
+		Limits:  limits,
 		Repeats: append(small.Repeats(), jobs.Repeat{Kind: jobs.CleanJob, Every: func() time.Duration { return day }}),
 		Ticks: append(small.Ticks(),
 			jobs.Tick{Name: "corrections that the flow database lost", Every: time.Minute, Do: flows.Again},
-			jobs.Tick{Name: "the traffic of the enterprise servers", Every: servercount.Every, Do: byServer.Tick},
+			jobs.Tick{Name: "the traffic of the servers, Host pairs and the tunnels", Every: servercount.Every, Do: counts.Tick},
 			jobs.Tick{Name: "the published settings", Every: time.Minute, Do: w.finish},
 			jobs.Tick{Name: "ranges that expire", Every: time.Hour, Do: func(ctx context.Context) error { _, err := w.store.Republish(ctx); return err }},
 			jobs.Tick{Name: "files and sources to import", Every: imports.BeginEvery, Do: files.Begin},

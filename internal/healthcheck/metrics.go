@@ -5,6 +5,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/robert-patrick-texas/flo/internal/apitypes"
 	"github.com/robert-patrick-texas/flo/internal/model"
@@ -53,8 +54,17 @@ func Metrics(w io.Writer, f Figures) error {
 		add("spool_records", "Flow records that wait for the flow database.", float64(s.SpoolRecords))
 		add("spool_ratio", "How full the spool is.", s.SpoolShare)
 		known("disk_days_left", "Days until flo begins to remove data before its time. 0: the limit of the disk is reached.", s.DiskDaysLeft)
-		if s.ServersCounted != nil {
-			add("servers_counted_timestamp_seconds", "The traffic of the enterprise servers is counted for all that was stored before this moment.", float64(s.ServersCounted.Unix()))
+		for _, x := range []struct {
+			name, help string
+			until      *time.Time
+		}{
+			{"servers", "The traffic of the enterprise servers is counted", s.ServersCounted},
+			{"pairs", "Host pairs are counted", s.PairsCounted},
+			{"tunnels", "The traffic of VPN and partners is counted", s.TunnelsCounted},
+		} {
+			if x.until != nil {
+				add(x.name+"_counted_timestamp_seconds", x.help+" for all that was stored before this moment.", float64(x.until.Unix()))
+			}
 		}
 		add("senders_waiting", "Senders that are not registered.", float64(s.SendersWaiting))
 		add("faults", "Faults that flo status names.", float64(len(s.Faults)))

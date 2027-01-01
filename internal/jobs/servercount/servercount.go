@@ -1,13 +1,14 @@
-// Package servercount counts the traffic of the enterprise servers (docs/DECISIONS.md, D-72). It reads the stored flow records, finds the server of
-// each end with internal/servers, spreads the amounts with internal/spread, and writes server_5m and server_1h. flod knows nothing of it.
-// contract/clickhouse/0505_servers.sql has the tables, and says how a question joins them with the records.
+// Package servercount counts what flod does not know, from the stored flow records: the traffic of the enterprise servers (docs/DECISIONS.md, D-72),
+// who talked to whom by the hour (D-80), and the outside of VPNs and partners (D-81). Each of the three is a kind (kinds.go): it has a rule that says
+// which rows a record gives, tables of its own, and a state that says how far it is (internal/tally). contract/clickhouse/0505_servers.sql and
+// 0506_pairs.sql have the tables, and say how a question joins them with the records. All else is here once, for all kinds.
 //
 // There are two ways, and a batch counts once in both:
-//   - Tick counts the new batches, each minute (take.go). It writes down which ones it takes before the first insert. After a stop it takes the very
-//     same ones, and asks each partition whether it has them;
-//   - a day again, from its records (day.go): the job count-servers when a server changed, and a correction of stored flows. It fills tables beside
-//     the real ones with the batches that Tick has counted, and puts each in place in one step: server_5m after each day, and server_1h once, after
-//     the last day.
+//   - Tick counts the new batches, each minute (take.go). It reads each one once, for all kinds. It writes down which ones it takes before the first
+//     insert. After a stop it takes the very same ones, and asks each partition whether it has them;
+//   - a day again, from its records (day.go): the job of a kind when its rule changed, and a correction of stored flows. It fills tables beside
+//     the real ones with the batches that Tick has counted, and puts each in place in one step: the fine table after each day, and the one by the
+//     hour once, after the last day.
 //
 // Two locks keep them apart. batches is for whoever changes the real tables, and days for whoever fills the tables beside them. Who needs both
 // takes days first. Nothing long runs with batches: no new batch counts in that time.
@@ -31,6 +32,7 @@ import (
 	"github.com/robert-patrick-texas/flo/internal/control"
 	"github.com/robert-patrick-texas/flo/internal/model"
 	"github.com/robert-patrick-texas/flo/internal/servers"
+	"github.com/robert-patrick-texas/flo/internal/tunnels"
 )
 
 // Options say what a Counter works with.
@@ -38,7 +40,9 @@ type Options struct {
 	Flows     func(context.Context) (*chpool.Pool, error)
 	DB        *pgxpool.Pool // where the jobs are
 	Servers   Servers
-	Collector control.Collector // nil: no flod is at work, and each batch is stored whole, as in the demo
+	Tunnels   func(context.Context) (*tunnels.Table, error) // by the newest settings. TunnelsOf has it
+	Keep      func() chstore.Keep                           // Pairs and PairPercent of it: 0 days turn Host pairs off
+	Collector control.Collector                             // nil: no flod is at work, and each batch is stored whole, as in the demo
 	Clock     model.Clock
 
 	poll time.Duration // between two looks at a flod that has much to do. 0: 10 seconds
@@ -53,16 +57,28 @@ type Servers interface {
 	ServersCountedFrom(ctx context.Context, since time.Time) error
 }
 
+// TunnelsOf gives Options.Tunnels of a settings store. It asks for the newest settings: right after a start there are none yet, and that is not the same
+// as no tunnel.
+func TunnelsOf(s interface {
+	Refresh(context.Context) error
+	Current() *model.Settings
+}) func(context.Context) (*tunnels.Table, error) {
+	return func(ctx context.Context) (*tunnels.Table, error) {
+		if err := s.Refresh(ctx); err != nil {
+			return nil, err
+		}
+		return s.Current().Tunnels()
+	}
+}
+
 // Every is how often flo-worker calls Tick.
 const Every = time.Minute
 
 // Counter counts for one flow database.
 type Counter struct {
 	o             Options
+	kinds         []*kind
 	batches, days *lock
-
-	job   *rule // by which count-servers counts now, with the lock batches. New batches follow it too: else some would stay by others when a change is taken back
-	noted bool  // the settings know that the stored days are counted. With the lock batches
 }
 
 // New makes a Counter.
@@ -73,7 +89,7 @@ func New(o Options) *Counter {
 	if o.take == 0 {
 		o.take = mostRecords
 	}
-	return &Counter{o: o, batches: newLock("batches", o.step), days: newLock("days", o.step)}
+	return &Counter{o: o, kinds: kindsOf(&o), batches: newLock("batches", o.step), days: newLock("days", o.step)}
 }
 
 // lock is a mutex that a stop does not wait for, with what its owner has at work in the flow database.
@@ -144,27 +160,6 @@ func (l *lock) done(err error) error {
 // exec runs a statement that writes.
 func (l *lock) exec(ctx context.Context, db *chpool.Pool, sql string) error {
 	return db.Do(ctx, ch.Query{Body: sql, QueryID: l.id(sql), Settings: quiet})
-}
-
-// rule is a table of the servers with its mark.
-type rule struct {
-	*servers.Table
-	mark uint64
-	none bool // there is no server, so no record needs to be read
-}
-
-func newRule(t *servers.Table) *rule { return &rule{t, t.Mark(), len(t.Servers()) == 0} }
-
-// rule gives the servers to count by. The caller has the lock batches.
-func (c *Counter) rule(ctx context.Context) (*rule, error) {
-	if c.job != nil {
-		return c.job, nil
-	}
-	t, _, err := c.o.Servers.Servers(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return newRule(t), nil
 }
 
 // quiet lets the collector and the questions of people go first.

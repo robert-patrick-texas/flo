@@ -10,39 +10,44 @@ import (
 	"github.com/ClickHouse/ch-go/chpool"
 
 	"github.com/robert-patrick-texas/flo/internal/chdb"
-	"github.com/robert-patrick-texas/flo/internal/chstore"
 	"github.com/robert-patrick-texas/flo/internal/jobs/rebuild"
 	"github.com/robert-patrick-texas/flo/internal/model"
-	"github.com/robert-patrick-texas/flo/internal/spread"
+	"github.com/robert-patrick-texas/flo/internal/tally"
 )
 
 // aside is how the names of the tables begin that are filled beside the real ones.
 const aside = "count_"
 
-const keys = "server, direction, site, far_server, far_site, category, initiator, collector"
-
-// Again makes the totals of some whole hours again from their records, by the servers of now. A correction of stored flows calls it (rebuild.Options).
+// Again makes the totals of some whole hours again from their records, for each kind by its rule of now. A correction of stored flows calls it
+// (rebuild.Options).
 func (c *Counter) Again(ctx context.Context, begin, end time.Time) error {
 	db, err := c.o.Flows(ctx)
 	if err != nil {
 		return err
 	}
 	return c.alone(ctx, db, func() error {
-		by, all, err := c.begin(ctx, db, false)
-		if err != nil || len(all) == 0 {
-			return err // without a state the first count is still to come
+		for _, k := range c.kinds {
+			by, all, err := c.begin(ctx, db, k, false)
+			if err != nil {
+				return err
+			}
+			if by == nil || len(all) == 0 {
+				continue // it is turned off, or the first count is still to come
+			}
+			list, err := rebuild.Days(ctx, db, begin, end)
+			if err != nil {
+				return err
+			}
+			if _, err = c.again(ctx, db, k, by, list, func(int, rebuild.Day) (bool, error) { return true, nil }); err != nil {
+				return err
+			}
 		}
-		list, err := rebuild.Days(ctx, db, begin, end)
-		if err != nil {
-			return err
-		}
-		_, err = c.again(ctx, db, by, list, func(int) error { return nil })
-		return err
+		return nil
 	})
 }
 
-// alone does something with the lock days, from the look at the servers to the end. So a correction and the job wait for each other, and neither puts
-// back what the other one has made by newer servers or newer records.
+// alone does something with the lock days, from the look at the rule to the end. So a correction and the jobs wait for each other, and none puts
+// back what another one has made by a newer rule or newer records. Only the job of Host pairs looks before: their rule never changes.
 func (c *Counter) alone(ctx context.Context, db *chpool.Pool, do func() error) error {
 	// An exchange whose answer was lost must not come after the tables beside are new.
 	if err := c.batches.take(ctx, db); err != nil {
@@ -56,51 +61,62 @@ func (c *Counter) alone(ctx context.Context, db *chpool.Pool, do func() error) e
 	return c.days.done(do())
 }
 
-// begin gives the servers to count by, and the collectors that are counted. From now on the tables are not by the servers of before alone. With job
-// the new batches follow the same servers until the end of the job.
-func (c *Counter) begin(ctx context.Context, db *chpool.Pool, job bool) (*rule, map[uint16]*state, error) {
+// begin gives the rule to count by, and the collectors that are counted. From now on the tables are not by the rule of before alone. With job
+// the new batches follow the same rule until the end of the job. No rule: the kind is turned off.
+func (c *Counter) begin(ctx context.Context, db *chpool.Pool, k *kind, job bool) (*rule, map[uint16]*tally.State, error) {
 	if err := c.batches.take(ctx, db); err != nil {
 		return nil, nil, err
 	}
 	defer c.batches.free()
-	by, err := c.rule(ctx)
-	if err != nil {
+	by, err := k.now(ctx)
+	if err != nil || by == nil {
 		return nil, nil, err
 	}
-	all, err := states(ctx, db)
+	all, err := states(ctx, db, k)
 	for _, s := range all {
-		if err == nil && s.countedBy(by) {
-			err = c.batches.done(c.write(ctx, db, s))
+		if err == nil && countedBy(s, by) {
+			err = c.batches.done(c.write(ctx, db, k, s))
 		}
 	}
 	if job && err == nil {
-		c.job = by
+		k.running = by
 	}
 	return by, all, err
 }
 
-// again makes the totals of some days again, the newest first, and gives those that it made. next runs before each one, and gets how many are done. The
-// caller has the lock days. That takes long, and flow records go in the meantime, as in each night: a day without all of its records stays as it was.
-func (c *Counter) again(ctx context.Context, db *chpool.Pool, by *rule, list []rebuild.Day, next func(int) error) (made []rebuild.Day, err error) {
+// again makes the totals of some days again, the newest first, and gives those that it made. next runs before each one, gets how many are done, and says
+// whether to go on. The caller has the lock days. That takes long, and flow records go in the meantime, as in each night: a day without all of its
+// records stays as it was.
+func (c *Counter) again(ctx context.Context, db *chpool.Pool, k *kind, by *rule, list []rebuild.Day, next func(int, rebuild.Day) (bool, error)) (made []rebuild.Day, err error) {
+	if k.wants != nil {
+		if list, err = k.wants(ctx, db, list); err != nil {
+			return nil, err
+		}
+	}
 	if len(list) == 0 {
 		return nil, nil
 	}
-	defer func() { _ = c.clear(context.WithoutCancel(ctx), db, by5m, by1h) }() // the next one clears them too
-	if err := c.empty(ctx, db, by1h); err != nil {
-		return nil, err
+	defer func() { _ = c.clear(context.WithoutCancel(ctx), db, k.tables()...) }() // the next one clears them too
+	if k.byHour != "" {
+		if err := c.empty(ctx, db, k.byHour); err != nil {
+			return nil, err
+		}
 	}
 	for all := len(list); len(list) > 0; {
 		last := len(list) - 1
-		d, whole := list[last], false
-		if err = next(all - len(list)); err == nil {
-			whole, err = c.day(ctx, db, by, d)
+		d, more, whole := list[last], false, false
+		if more, err = next(all-len(list), d); err == nil && !more {
+			break
+		}
+		if err == nil {
+			whole, err = c.day(ctx, db, k, by, d)
 		}
 		switch {
 		case err != nil:
 		case whole:
 			made, list = append(made, d), list[:last]
-			if len(made) > 1 { // the newest one changes until the end
-				err = c.hoursOf(ctx, db, by5m, within(d))
+			if k.byHour != "" && len(made) > 1 { // the newest one changes until the end
+				err = c.hoursOf(ctx, db, k, k.fine, within(d))
 			}
 		default:
 			list, err = left(ctx, db, list)
@@ -109,7 +125,10 @@ func (c *Counter) again(ctx context.Context, db *chpool.Pool, by *rule, list []r
 			return made, fmt.Errorf("%s: %w", d.From.Format(time.DateOnly), err)
 		}
 	}
-	return made, c.hours(ctx, db, by, made)
+	if k.byHour == "" {
+		return made, nil
+	}
+	return made, c.hours(ctx, db, k, by, made)
 }
 
 // left looks again which of some days have all of their records.
@@ -122,40 +141,38 @@ func left(ctx context.Context, db *chpool.Pool, list []rebuild.Day) ([]rebuild.D
 	return out, err
 }
 
-// counted has the last batch of each collector that is counted.
-type counted map[uint16]uint64
-
-// counted ends what was stopped in the middle, and says how far the real tables are. The caller has the lock batches.
-func (c *Counter) counted(ctx context.Context, db *chpool.Pool, by *rule) (counted, error) {
-	all, err := states(ctx, db)
-	out := counted{}
+// counted ends what was stopped in the middle, and says up to which batch of each collector the real tables of a kind are. The caller has the lock
+// batches.
+func (c *Counter) counted(ctx context.Context, db *chpool.Pool, k *kind, by *rule) (map[uint16]uint64, error) {
+	all, err := states(ctx, db, k)
+	out := map[uint16]uint64{}
 	for n, s := range all {
 		if err == nil {
-			err = c.batches.done(c.finish(ctx, db, s, by))
+			err = c.batches.done(c.finish(ctx, db, &line{&look{k, by, all}, s}))
 		}
-		out[n] = s.batch
+		out[n] = s.Batch
 	}
 	return out, err
 }
 
-// day makes server_5m of one day again. Most of its records are read while new batches are counted, and the rest when nothing else writes. It says no
+// day makes the fine table of one day again. Most of its records are read while new batches are counted, and the rest when nothing else writes. It says no
 // when the day does not have all of its records any more, and changes nothing then.
-func (c *Counter) day(ctx context.Context, db *chpool.Pool, by *rule, d rebuild.Day) (bool, error) {
+func (c *Counter) day(ctx context.Context, db *chpool.Pool, k *kind, by *rule, d rebuild.Day) (bool, error) {
 	if whole, err := d.Still(ctx); !whole || err != nil {
 		return false, err
 	}
-	if err := c.empty(ctx, db, by5m); err != nil {
+	if err := c.empty(ctx, db, k.fine); err != nil {
 		return false, err
 	}
-	if err := room(ctx, db, d); err != nil {
+	if err := k.room(ctx, db, d); err != nil {
 		return false, err
 	}
-	before, err := states(ctx, db)
+	before, err := states(ctx, db, k)
 	if err != nil {
 		return false, err
 	}
 	for _, s := range before {
-		if err := c.fill(ctx, db, by, d, s.collector, 0, s.batch); err != nil {
+		if err := c.fill(ctx, db, by, d, s.Collector, 0, s.Batch); err != nil {
 			return false, err
 		}
 	}
@@ -163,33 +180,33 @@ func (c *Counter) day(ctx context.Context, db *chpool.Pool, by *rule, d rebuild.
 		return false, err
 	}
 	defer c.batches.free()
-	now, err := c.counted(ctx, db, by)
+	now, err := c.counted(ctx, db, k, by)
 	if err != nil {
 		return false, err
 	}
 	for n, batch := range now {
 		above := uint64(0)
 		if was := before[n]; was != nil {
-			above = was.batch
+			above = was.Batch
 		}
 		if err := c.fill(ctx, db, by, d, n, above, batch); err != nil {
 			return false, err
 		}
 	}
 	mine := rebuild.PartitionsOf(true, d.From, d.To)
-	if err := c.copy(ctx, db, by5m, fmt.Sprintf("toYYYYMMDD(time) IN (%s) AND NOT (%s)", listed(mine), within(d))); err != nil {
+	if err := c.copy(ctx, db, k.fine, fmt.Sprintf("toYYYYMMDD(time) IN (%s) AND NOT (%s)", listed(mine), within(d))); err != nil {
 		return false, err
 	}
 	if whole, err := d.Still(ctx); !whole || err != nil {
 		return false, err
 	}
-	return true, c.exchange(ctx, db, by5m, mine)
+	return true, c.exchange(ctx, db, k.fine, mine)
 }
 
-// hours puts server_1h in place, when server_5m has all days: the newest one is the first. Their hours come from server_5m, which gets each new batch
+// hours puts the table by the hour in place, when the fine one has all days: the newest one is the first. Their hours come from there: it gets each new batch
 // too, and the other hours of these months are copied. Both are long, so new batches are counted in that time. They change nearly always the last hours
 // only: what is older comes before, and is then compared.
-func (c *Counter) hours(ctx context.Context, db *chpool.Pool, by *rule, made []rebuild.Day) error {
+func (c *Counter) hours(ctx context.Context, db *chpool.Pool, k *kind, by *rule, made []rebuild.Day) error {
 	if len(made) == 0 {
 		return nil
 	}
@@ -203,53 +220,53 @@ func (c *Counter) hours(ctx context.Context, db *chpool.Pool, by *rule, made []r
 	yesterday, lastHour := now.Truncate(24*time.Hour).AddDate(0, 0, -1).Unix(), now.Truncate(time.Hour).Add(-time.Hour).Unix()
 	others := fmt.Sprintf("toYYYYMM(time) IN (%s) AND NOT (%s)", listed(months), within(made...))
 	type part struct{ from, where string }
-	old := []part{{by1h, fmt.Sprintf("%s AND time < %d", others, yesterday)}, {by5m, fmt.Sprintf("%s AND time < %d", within(made[0]), lastHour)}}
-	fresh := []part{{by1h, fmt.Sprintf("%s AND time >= %d", others, yesterday)}, {by5m, fmt.Sprintf("%s AND time >= %d", within(made[0]), lastHour)}}
+	old := []part{{k.byHour, fmt.Sprintf("%s AND time < %d", others, yesterday)}, {k.fine, fmt.Sprintf("%s AND time < %d", within(made[0]), lastHour)}}
+	fresh := []part{{k.byHour, fmt.Sprintf("%s AND time >= %d", others, yesterday)}, {k.fine, fmt.Sprintf("%s AND time >= %d", within(made[0]), lastHour)}}
 	for _, x := range old {
-		if err := c.hoursOf(ctx, db, x.from, x.where); err != nil {
+		if err := c.hoursOf(ctx, db, k, x.from, x.where); err != nil {
 			return err
 		}
 	}
 	for _, d := range made[1:] { // they are there since each day was made
-		old = append(old, part{by5m, within(d)})
+		old = append(old, part{k.fine, within(d)})
 	}
 	if err := c.batches.take(ctx, db); err != nil {
 		return err
 	}
 	defer c.batches.free()
-	if _, err := c.counted(ctx, db, by); err != nil {
+	if _, err := c.counted(ctx, db, k, by); err != nil {
 		return err
 	}
 	for _, x := range old {
-		if err := c.compare(ctx, db, x.from, x.where); err != nil {
+		if err := c.compare(ctx, db, k, x.from, x.where); err != nil {
 			return err
 		}
 	}
 	for _, x := range fresh {
-		if err := c.hoursOf(ctx, db, x.from, x.where); err != nil {
+		if err := c.hoursOf(ctx, db, k, x.from, x.where); err != nil {
 			return err
 		}
 	}
-	return c.exchange(ctx, db, by1h, months)
+	return c.exchange(ctx, db, k.byHour, months)
 }
 
-// hoursOf puts some hours of a table beside server_1h.
-func (c *Counter) hoursOf(ctx context.Context, db *chpool.Pool, from, where string) error {
-	if from == by1h {
-		return c.copy(ctx, db, by1h, where)
+// hoursOf puts some hours of a table beside the one by the hour.
+func (c *Counter) hoursOf(ctx context.Context, db *chpool.Pool, k *kind, from, where string) error {
+	if from == k.byHour {
+		return c.copy(ctx, db, from, where)
 	}
-	err := c.days.exec(ctx, db, fmt.Sprintf("INSERT INTO %s (time, %s, bytes, packets, flows, batch) SELECT toStartOfHour(time) AS hour, %s, sum(bytes), sum(packets), sum(flows), max(batch) FROM %s WHERE %s GROUP BY ALL", aside+by1h, keys, keys, from, where))
+	err := c.days.exec(ctx, db, fmt.Sprintf("INSERT INTO %s (time, %s, bytes, packets, flows, batch) SELECT toStartOfHour(time) AS hour, %s, sum(bytes), sum(packets), sum(flows), max(batch) FROM %s WHERE %s GROUP BY ALL", aside+k.byHour, k.keys, k.keys, from, where))
 	if err != nil {
-		return fmt.Errorf("the hours by server cannot be added up: %w", err)
+		return fmt.Errorf("the hours of the %s cannot be added up: %w", k.words, err)
 	}
 	return nil
 }
 
-// compare puts some hours beside server_1h again when a late batch has changed them since. Amounts only grow: a table that has less has lost rows by
+// compare puts some hours beside the table by the hour again when a late batch has changed them since. Amounts only grow: a table that has less has lost rows by
 // their age, and what was taken from it before stays.
-func (c *Counter) compare(ctx context.Context, db *chpool.Pool, from, where string) error {
+func (c *Counter) compare(ctx context.Context, db *chpool.Pool, k *kind, from, where string) error {
 	var sums [2]uint64
-	for i, t := range []string{from, aside + by1h} {
+	for i, t := range []string{from, aside + k.byHour} {
 		n, err := chdb.Number(ctx, db, "SELECT sum(bytes) + sum(packets) + sum(flows) AS n FROM "+t+" WHERE "+where)
 		if err != nil {
 			return err
@@ -259,14 +276,19 @@ func (c *Counter) compare(ctx context.Context, db *chpool.Pool, from, where stri
 	if sums[0] <= sums[1] {
 		return nil
 	}
-	if err := c.days.exec(ctx, db, fmt.Sprintf("ALTER TABLE %s DELETE WHERE %s SETTINGS mutations_sync = 1", aside+by1h, where)); err != nil {
+	if err := c.days.exec(ctx, db, fmt.Sprintf("ALTER TABLE %s DELETE WHERE %s SETTINGS mutations_sync = 1", aside+k.byHour, where)); err != nil {
 		return err
 	}
-	return c.hoursOf(ctx, db, from, where)
+	return c.hoursOf(ctx, db, k, from, where)
 }
 
-// The tables by server. Package chstore says when their rows go.
-const by5m, by1h = "server_5m", "server_1h"
+// tables are those of a kind. Package chstore says when their rows go.
+func (k *kind) tables() []string {
+	if k.byHour == "" {
+		return []string{k.fine}
+	}
+	return []string{k.fine, k.byHour}
+}
 
 func (c *Counter) clear(ctx context.Context, db *chpool.Pool, tables ...string) error {
 	for _, t := range tables {
@@ -294,15 +316,15 @@ func within(list ...rebuild.Day) string {
 	return strings.Join(out, " OR ")
 }
 
-// fill counts some batches into the table beside server_5m. One hour before the day is read too: the end of its records is in the day.
+// fill counts some batches into the table beside the fine one. One hour before the day is read too: the end of its records is in the day.
 func (c *Counter) fill(ctx context.Context, db *chpool.Pool, by *rule, d rebuild.Day, collector uint16, above, upTo uint64) error {
 	if above >= upTo {
 		return nil
 	}
 	mine := fmt.Sprintf("time >= %d AND time < %d AND %s", d.From.Add(-time.Hour).Unix(), d.To.Unix(), where(collector, above, upTo))
-	_, err := read(ctx, db, by, mine, d.From.UnixMilli(), d.To.UnixMilli(), func(sum *spread.Servers) error {
-		for _, p := range chstore.ServerPieces(by5m, sum.Rows(), collector, upTo) {
-			if err := p.Store(ctx, db, aside+by5m, c.days.id(aside+by5m), false); err != nil {
+	_, err := read(ctx, db, []reader{{by: by}}, mine, d.From.UnixMilli(), d.To.UnixMilli(), func(sum sum) error {
+		for _, p := range sum.pieces(collector, upTo) {
+			if err := p.Store(ctx, db, aside+p.Table(), c.days.id(aside+p.Table()), false); err != nil {
 				return err
 			}
 		}
@@ -344,13 +366,24 @@ func listed(list []uint32) string {
 }
 
 // room refuses a day when its copy would not leave space for new flows.
-func room(ctx context.Context, db *chpool.Pool, d rebuild.Day) error {
-	parts := fmt.Sprintf("table = '%s' AND toUInt32OrZero(partition) IN (%s) OR table = '%s' AND toUInt32OrZero(partition) IN (%s)",
-		by5m, listed(rebuild.PartitionsOf(true, d.From, d.To)), by1h, listed(rebuild.PartitionsOf(false, d.From, d.To)))
-	return rebuild.Room(ctx, db, parts, copies, least, "to count the servers again", "retention.minute_days, retention.hour_days")
+func (k *kind) room(ctx context.Context, db *chpool.Pool, d rebuild.Day) error {
+	parts, times := k.copied(d)
+	options := k.options
+	if k.byHour == "" {
+		options = "retention.flow_days" // its own option helps little: what a day needs goes by the flow records
+	}
+	return rebuild.Room(ctx, db, parts, times, k.least, "to count the "+k.words+" again", options)
 }
 
-const (
-	copies = 3         // how much space a day needs, in times of its rows: what is new, what is copied, and as much again for new flows
-	least  = 256 << 20 // for a day that has no rows yet
-)
+// copied says in SQL by what the space for a day goes, and how many times that size. Host pairs can be nearly as many as the flow records, and before the
+// first count no day of them says how large the others will be.
+func (k *kind) copied(d rebuild.Day) (parts string, times uint64) {
+	days := listed(rebuild.PartitionsOf(true, d.From, d.To))
+	if k.byHour == "" {
+		return "table = 'flow' AND toUInt32OrZero(partition) IN (" + days + ")", 1
+	}
+	return fmt.Sprintf("table = '%s' AND toUInt32OrZero(partition) IN (%s) OR table = '%s' AND toUInt32OrZero(partition) IN (%s)", k.fine, days, k.byHour, listed(rebuild.PartitionsOf(false, d.From, d.To))), copies
+}
+
+// copies is how much space a day needs, in times of its rows: what is new, what is copied, and as much again for new flows.
+const copies = 3

@@ -25,7 +25,7 @@ var units = []struct{ name, lost string }{
 	{"flo-listen.socket", "No flow is received."},
 	{"flod.service", "No flow is received."},
 	{"flo-api.service", "There are no web pages, and no answers on the command line."},
-	{"flo-worker.service", "Imports, discovery and alerts stand still, and the traffic of the enterprise servers is not counted."},
+	{"flo-worker.service", "Imports, discovery and alerts stand still. Servers, Host pairs and tunnels are not counted."},
 	{"clickhouse-server.service", "Flows wait in the spool, and no page has numbers."},
 	{"postgresql@" + setup.Postgres + "-main.service", "Nobody can sign in or change anything."},
 }

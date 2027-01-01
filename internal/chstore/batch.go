@@ -23,7 +23,7 @@ type table struct {
 	name string
 	day  bool // one partition for each day, else for each month
 	days func(Keep) int
-	// apart: flo-worker writes it, some minutes behind (servers.go). Nobody may ask it which batches flod has stored: flod would wait for ever for
+	// apart: flo-worker writes it, some minutes behind (counts.go). Nobody may ask it which batches flod has stored: flod would wait for ever for
 	// one that it never sent there.
 	apart bool
 }
@@ -33,6 +33,10 @@ func minuteDays(k Keep) int    { return k.Minutes }
 func hourDays(k Keep) int      { return k.Hours }
 func rangeHourDays(k Keep) int { return k.RangeHours }
 func healthDays(k Keep) int    { return k.Health }
+func pairDays(k Keep) int      { return k.Pairs }
+
+// HostPairs is the table that has a limit of its own, and that a person can turn off.
+const HostPairs = "host_pair_1h"
 
 // tables have a batch number in each row.
 var tables = []table{
@@ -43,6 +47,8 @@ var tables = []table{
 	{name: "outside_5m", day: true, days: minuteDays}, {name: "outside_1h", days: hourDays},
 	{name: "host_5m", day: true, days: minuteDays},
 	{name: "server_5m", day: true, days: minuteDays, apart: true}, {name: "server_1h", days: hourDays, apart: true},
+	{name: "tunnel_5m", day: true, days: minuteDays, apart: true}, {name: "tunnel_1h", days: hourDays, apart: true},
+	{name: HostPairs, day: true, days: pairDays, apart: true},
 }
 
 // partition gives the partition of a time in seconds, and where the condition that names it in a query.

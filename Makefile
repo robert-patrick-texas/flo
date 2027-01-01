@@ -67,7 +67,7 @@ test-db: ## The same with PostgreSQL and a ClickHouse of its own. For two runs a
 e2e: build ## The whole of flo with generated flows: PT-01, PT-02, PT-04, PT-05, PT-11, PT-12. FLO_TEST_SLOW=1 adds the case that takes 9 minutes
 	FLO_TEST_CONTAINER=flo-$(LANE)-e2e-ch $(WITH_CLICKHOUSE) $(LANE)-e2e $(PORT) 32g 16 $(GOTEST) -tags e2e -timeout 60m -count 1 -v ./tests/e2e/
 
-outage: ## PT-05 for the store alone: ClickHouse is killed 20 times, and then stops for FLO_TEST_OUTAGE (10m). And it is killed in each step of a rebuild, and 20 times while flo counts the servers. Then the clean-up on a real disk of 500 MB that fills
+outage: ## PT-05 for the store alone: ClickHouse is killed 20 times, and then stops for FLO_TEST_OUTAGE (10m). And it is killed in each step of a rebuild, and 20 times while flo counts servers, Host pairs and tunnels. Then the clean-up on a real disk of 500 MB that fills
 	FLO_TEST_CONTAINER=flo-$(LANE)-outage-ch CGO_ENABLED=1 $(WITH_CLICKHOUSE) $(LANE)-outage $(PORT) 8g 8 \
 		go test -race -timeout 60m -count 1 -p 1 -v -run 'TestAServerThatIsKilled' ./internal/chstore ./internal/jobs/rebuild ./internal/jobs/servercount
 	FLO_TEST_SMALL_DISK=$$(( $(PORT) + 1 )) CGO_ENABLED=1 go test -race -count 1 -v -run TestASmallDisk ./internal/chstore

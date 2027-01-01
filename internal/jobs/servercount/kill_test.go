@@ -16,24 +16,30 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/model"
+	"github.com/robert-patrick-texas/flo/internal/tunnels"
 )
 
 // The work is stopped before each statement that writes, one after the other, and a new flo-worker goes on. In the first round only the count of new
-// batches runs then, and in the second one a day is made again first. No batch counts twice, and none is missing.
+// batches runs then, and in the second one a day is made again first. No batch counts twice, and none is missing. The statements are shared out over
+// some databases: each one takes a while.
 func TestAStopBeforeEachStatement(t *testing.T) {
+	t.Parallel()
+	const shares = 4
 	for _, first := range []string{"new batches", "a day again"} {
-		t.Run(first, func(t *testing.T) {
-			t.Parallel()
-			w := newWorld(t)
-			w.fill(1, 1, 200)
-			w.tick()
-			w.count()
-			for nth := 1; w.stopBefore(nth, first); nth++ {
-				if nth > 200 {
-					t.Fatal("the work never comes to its end")
+		for share := 1; share <= shares; share++ {
+			t.Run(fmt.Sprintf("%s, from statement %d on", first, share), func(t *testing.T) {
+				t.Parallel()
+				w := newWorld(t)
+				w.fill(1, 1, 200)
+				w.tick()
+				w.count()
+				for nth := share; w.stopBefore(nth, first); nth += shares {
+					if nth > 400 {
+						t.Fatal("the work never comes to its end")
+					}
 				}
-			}
-		})
+			})
+		}
 	}
 }
 
@@ -71,7 +77,7 @@ func (w *world) stopBefore(nth int, first string) bool {
 	}
 	w.tick()
 	w.right(fmt.Sprintf("%s after a stop before statement %d", first, nth), w.plain(w.servers.table, nil))
-	if !stopped && nth < 20 {
+	if !stopped && nth < 50 {
 		t.Errorf("%d statements: the test proves little", nth)
 	}
 	return stopped
@@ -90,7 +96,8 @@ func TestWorkerProcess(t *testing.T) {
 	must(t, err)
 	clock := new(model.TestClock)
 	clock.Set(newYear.Add(time.Hour))
-	c := New(Options{Flows: func(context.Context) (*chpool.Pool, error) { return db, nil }, DB: pg, Servers: &settings{table: network(t)},
+	c := New(Options{Flows: func(context.Context) (*chpool.Pool, error) { return db, nil }, DB: pg, Servers: &settings{table: network(t)}, Keep: keep,
+		Tunnels:   func(context.Context) (*tunnels.Table, error) { return gateways(t), nil },
 		Collector: &collector{away: true}, Clock: clock}) // so the newest batch does not count: it may be there in part
 	go func() {
 		for t.Context().Err() == nil {
@@ -100,8 +107,8 @@ func TestWorkerProcess(t *testing.T) {
 			}
 		}
 	}()
-	for t.Context().Err() == nil {
-		if _, err := c.stored(t.Context(), func(float64) {}); err != nil {
+	for n := 0; t.Context().Err() == nil; n++ {
+		if _, err := c.stored(t.Context(), c.kinds[n%3], func(float64) {}); err != nil {
 			t.Error(err)
 			return
 		}

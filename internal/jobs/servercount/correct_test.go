@@ -25,8 +25,8 @@ type rebuilt struct{ fake.Settings }
 func (rebuilt) Refresh(context.Context) error                        { return nil }
 func (rebuilt) NoteRebuilt(context.Context, uint32, time.Time) error { return nil }
 
-// A router had no role, so nothing that it saw counted. After the correction every server has the traffic that it would have had with the right role
-// from the start, also from batches that came while flo corrected the day.
+// A router had no role, so nothing that it saw counted. After the correction every server and every host pair has the traffic that it would have had with
+// the right role from the start, also from batches that came while flo corrected the day.
 func TestACorrectionOfStoredFlows(t *testing.T) {
 	t.Parallel()
 	var table *servers.Table // the same for both: the order of the flows in a batch is another one each time
@@ -67,13 +67,13 @@ func TestACorrectionOfStoredFlows(t *testing.T) {
 	}
 	good, _, _ := play(true)
 	bad, run, ids := play(false)
-	want := rows{"server_5m": good.stored("server_5m"), "server_1h": good.stored("server_1h")}
+	want := good.everything()
 	good.right("with the right role", good.plain(good.servers.table, nil))
-	if len(want["server_5m"]) == len(bad.stored("server_5m")) {
+	if before := bad.everything(); len(want["server_5m"]) == len(before["server_5m"]) || len(want["host_pair_1h"]) == len(before["host_pair_1h"]) {
 		t.Fatal("the role makes no difference")
 	}
 	bad.flod.status.Settings = run.Network.Settings.Version
-	r := rebuild.New(rebuild.Options{Flows: bad.options().Flows, DB: bad.pg, Store: rebuilt{fake.Settings{S: run.Network.Settings}}, Collector: bad.flod, Servers: bad.c.Again})
+	r := rebuild.New(rebuild.Options{Flows: bad.options().Flows, DB: bad.pg, Store: rebuilt{fake.Settings{S: run.Network.Settings}}, Collector: bad.flod, Counts: bad.c.Again})
 	from := run.Scenario.From
 	raw, err := json.Marshal(flosettings.RoleRebuild{Interfaces: ids, Rebuild: apitypes.Rebuild{Kind: "role", From: from.Add(-time.Hour), To: from.Add(2 * time.Hour)}})
 	must(t, err)
@@ -85,6 +85,17 @@ func TestACorrectionOfStoredFlows(t *testing.T) {
 		t.Error("the totals are right, and there is a job")
 	}
 	bad.right("a tick later", want)
+}
+
+// everything reads all tables.
+func (w *world) everything() rows {
+	out := rows{}
+	for _, k := range w.c.kinds {
+		for _, table := range k.tables() {
+			out[table] = w.stored(table)
+		}
+	}
+	return out
 }
 
 // firstHosts makes servers of the first hosts of a batch, and one of all the others.

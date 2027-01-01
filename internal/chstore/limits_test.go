@@ -38,7 +38,7 @@ func TestTheNearestLimit(t *testing.T) {
 // What may go early, by the clock: 7 whole days of the summaries by minutes stay, and two months of those by the hour. Of the records the newest
 // day stays, and what is still to come by the clock.
 func TestWhatMayGo(t *testing.T) {
-	flow, minutes, hours := named("flow"), named("host_5m"), named("range_pair_1h")
+	flow, minutes, hours, pairs := named("flow"), named("host_5m"), named("range_pair_1h"), named(HostPairs)
 	days := []uint32{20261201, 20261218, 20261219, 20261225, 20261226}
 	for name, c := range map[string]struct {
 		table table
@@ -53,6 +53,11 @@ func TestWhatMayGo(t *testing.T) {
 		"records of a clock that was ahead":    {flow, append(days, 20271226), ten, 4},
 		"records, the clock is a year behind":  {flow, days, ten.AddDate(-1, 0, 0), 0},
 		"records, behind, and flows go on":     {flow, append([]uint32{20251226}, days...), ten.AddDate(-1, 0, 0), 0},
+		"pairs":                                {pairs, days, ten, 3},
+		"pairs, one day":                       {pairs, days[4:], ten, 0},
+		"pairs, no router sends any more":      {pairs, days, ten.AddDate(0, 0, 9), 3},
+		"pairs of a clock that was ahead":      {pairs, append(days, 20271226), ten, 3},
+		"pairs, the clock is a year behind":    {pairs, days, ten.AddDate(-1, 0, 0), 0},
 		"minutes":                              {minutes, days, ten, 2},
 		"minutes, just before midnight":        {minutes, days, time.Date(2026, 12, 26, 23, 59, 59, 0, time.UTC), 2},
 		"minutes, just after midnight":         {minutes, days, time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC), 3},

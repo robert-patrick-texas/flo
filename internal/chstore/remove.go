@@ -147,4 +147,6 @@ var summaryNames = map[string]string{
 	"outside_5m": "Outside networks by 5 minutes", "outside_1h": "Outside networks by the hour",
 	"host_5m":   "Hosts by 5 minutes",
 	"server_5m": "Servers by 5 minutes", "server_1h": "Servers by the hour",
+	"tunnel_5m": "VPN and partners by 5 minutes", "tunnel_1h": "VPN and partners by the hour",
+	HostPairs: "Host pairs",
 }

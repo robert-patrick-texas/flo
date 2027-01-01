@@ -113,6 +113,7 @@ func TestAnInsertIsOnePart(t *testing.T) {
 		t.Fatal(err)
 	}
 	byServer(t, s, &spool.Batch{Number: 1, Collector: 1, Flows: flows})
+	byPair(t, s, &spool.Batch{Number: 1, Collector: 1, Flows: flows})
 	if err := execute(t, db, "SYSTEM FLUSH LOGS part_log"); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,7 @@ func TestAnInsertIsOnePart(t *testing.T) {
 			t.Errorf("an insert into %s made %d parts", table.name, n)
 		}
 	}
-	for _, table := range []string{"host_5m", "server_5m"} {
+	for _, table := range []string{"host_5m", "server_5m", HostPairs} {
 		if n := count(t, db, fmt.Sprintf("SELECT max(r) AS n"+parts, table)); n <= 1_048_449 {
 			t.Errorf("the largest insert into %s has %d rows: the test proves too little", table, n)
 		}

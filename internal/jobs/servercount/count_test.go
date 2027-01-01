@@ -34,7 +34,7 @@ func TestServersAreAPlainCountOfTheRecords(t *testing.T) {
 	}
 	next := w.fill(1, 1, 10)
 	w.tick()
-	if s := w.states()[1]; s == nil || s.batch != next-1 || s.until != 0 || w.jobs() != 1 {
+	if s := w.states()[1]; s.Batch != next-1 || s.Until != 0 || w.jobs() != 1 {
 		t.Fatalf("the first start: %+v with %d jobs, want batch %d, nothing counted yet, and a job", s, w.jobs(), next-1)
 	}
 	w.right("before the first count", rows{"server_5m": {}, "server_1h": {}})
@@ -44,7 +44,7 @@ func TestServersAreAPlainCountOfTheRecords(t *testing.T) {
 		t.Fatalf("only %d rows: the test proves little", len(want["server_5m"]))
 	}
 	w.right("the first count", want)
-	if s := w.states()[1]; int64(s.until) != w.clock.Now().Unix() || s.servers != w.servers.table.Mark() || w.jobs() != 0 {
+	if s := w.states()[1]; int64(s.Until) != w.clock.Now().Unix() || s.Rule != w.servers.table.Mark() || w.jobs() != 0 {
 		t.Errorf("after the first count: %+v", s)
 	}
 	if first := newYear.AddDate(0, 0, -2); len(w.servers.since) != 1 || !w.servers.since[0].Equal(first) {
@@ -167,7 +167,7 @@ func TestAChangeOfAServerWhileFloCounts(t *testing.T) {
 	}
 	// The job begins, and then the servers change, and new flows come after each day.
 	days := 0
-	if _, err := w.c.stored(t.Context(), func(float64) { days++; w.servers.table = two; more() }); err != nil {
+	if _, err := w.c.stored(t.Context(), w.c.kinds[0], func(float64) { days++; w.servers.table = two; more() }); err != nil {
 		t.Fatal(err)
 	}
 	if days < 3 {
@@ -216,8 +216,8 @@ func TestABatchThatIsThereInPart(t *testing.T) {
 	w.clock.Add(time.Minute)
 	w.tick()
 	w.right("half a batch", want)
-	if s := w.states()[1]; int64(s.until) != w.clock.Now().Add(-time.Minute).Unix() {
-		t.Errorf("counted up to %d, and the batch that is not counted came a minute ago", s.until)
+	if s := w.states()[1]; int64(s.Until) != w.clock.Now().Add(-time.Minute).Unix() {
+		t.Errorf("counted up to %d, and the batch that is not counted came a minute ago", s.Until)
 	}
 	w.count()
 	w.right("half a batch, and a day again", want)
@@ -249,7 +249,7 @@ func TestTheCountWaitsForFlod(t *testing.T) {
 				stop()
 			}
 		}
-		if _, err := w.c.stored(ctx, func(float64) {}); err == nil || len(w.servers.since) != jobs || asked < 3 {
+		if _, err := w.c.stored(ctx, w.c.kinds[0], func(float64) {}); err == nil || len(w.servers.since) != jobs || asked < 3 {
 			t.Errorf("%s, and the job does not wait: it asked %d times, and ended with %v", what, asked, err)
 		}
 		w.flod.asked = nil

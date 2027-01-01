@@ -1,6 +1,7 @@
 package chstore
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -18,19 +19,36 @@ import (
 // old stores flows of some days, each so many days before the day of now, and the measures of a minute. The oldest one comes first.
 func old(t *testing.T, s *Store, ago ...int) {
 	t.Helper()
+	for _, b := range stored(t, s, ago...) {
+		byServer(t, s, b)
+	}
+}
+
+// oldPairs is old with Host pairs too. A limit takes them before the flow records.
+func oldPairs(t *testing.T, s *Store, ago ...int) {
+	t.Helper()
+	for _, b := range stored(t, s, ago...) {
+		byServer(t, s, b)
+		byPair(t, s, b)
+	}
+}
+
+func stored(t *testing.T, s *Store, ago ...int) (out []*spool.Batch) {
+	t.Helper()
 	slices.Sort(ago)
 	for i, day := range slices.Backward(ago) {
 		b := batch(uint64(len(ago)-i), 1_000, ten.AddDate(0, 0, -day))
 		b.Health = []model.Health{health(0)}
 		b.Health[0].Collector.Time = ten.AddDate(0, 0, -day).Unix()
 		testdb.Must(t, s.Prepare(b)(t.Context(), false))
-		byServer(t, s, b)
+		out = append(out, b)
 	}
+	return out
 }
 
 // long keeps all for years, so that only a limit removes anything.
 func long() Keep {
-	return Keep{Flows: 3000, Minutes: 3000, Hours: 3000, RangeHours: 3000, Health: 3000, DiskPercent: 100}
+	return Keep{Flows: 3000, Minutes: 3000, Hours: 3000, RangeHours: 3000, Health: 3000, Pairs: 3000, PairPercent: 100, DiskPercent: 100}
 }
 
 // everything gives the partitions of each table of the flow database.
@@ -103,25 +121,32 @@ func TestEachLimitRemovesTheOldestDay(t *testing.T) {
 	}
 }
 
-// The order of removal: the records, the oldest day first, but for the newest one. Then the oldest part of the largest summary. One each ten
-// minutes, and each is written down. In the end what always stays is there, and nothing else ever went.
+// The order of removal: the records, the oldest day first, but for the newest one. After each one its Host pairs, but for the newest 2 days. Then the
+// oldest part of the largest summary. One each ten minutes, and each is written down. In the end what always stays is there, and nothing else ever went.
 func TestTheOrderOfRemoval(t *testing.T) {
 	db, o := database(t)
 	keep, clock := long(), o.Clock.(*model.TestClock)
 	keep.MaxSize = 1
 	o.Keep = func() Keep { return keep }
 	s := newStore(t, o)
-	old(t, s, 100, 70, 40, 9, 8, 7, 6, 2, 1, 0)
+	oldPairs(t, s, 100, 70, 40, 9, 8, 7, 6, 2, 1, 0)
 	records := count(t, db, "SELECT count() AS n FROM flow WHERE toYYYYMMDD(time) = 20261226")
 	took := untilTheEnd(t, db, s, clock)
-	if got := strings.Join(took[:9], ", "); got != "flow 20260917, flow 20261017, flow 20261116, flow 20261217, flow 20261218, flow 20261219, flow 20261220, flow 20261224, flow 20261225" {
-		t.Errorf("first these went: %s", got)
+	var first []string
+	for _, day := range []string{"20260917", "20261017", "20261116", "20261217", "20261218", "20261219", "20261220", "20261224", "20261225"} {
+		first = append(first, "flow "+day, HostPairs+" "+day)
+	}
+	if first = first[:len(first)-1]; !slices.Equal(took[:len(first)], first) {
+		t.Errorf("first these went: %s", took[:len(first)])
 	}
 	left := everything(t, db)
 	for _, x := range tables[1:] {
 		want := "202611 202612"
 		if x.day {
 			want = "20261219 20261220 20261224 20261225 20261226"
+		}
+		if x.name == HostPairs {
+			want = "20261225 20261226"
 		}
 		if left[x.name] != want {
 			t.Errorf("%s keeps %q, want %q", x.name, left[x.name], want)
@@ -162,11 +187,11 @@ func untilTheEnd(t *testing.T, db *chpool.Pool, s *Store, clock *model.TestClock
 		}
 		name, _, _ := strings.Cut(now[0], " ")
 		for _, x := range tables[1:] {
-			if name != "flow" && sizes.bytes(x.name) > sizes.bytes(name) && len(x.mayGo(sizes[x.name], ten)) > 0 {
+			if name != "flow" && name != HostPairs && sizes.bytes(x.name) > sizes.bytes(name) && len(x.mayGo(sizes[x.name], ten)) > 0 {
 				t.Errorf("%s went, and %s is larger", now[0], x.name)
 			}
 		}
-		if name != "flow" && !strings.Contains(d.Notes[0], SummaryName(name)) {
+		if says := map[string]string{"flow": "the flow records of", HostPairs: "the Host pairs of"}[name]; !strings.Contains(d.Notes[0], cmp.Or(says, SummaryName(name))) {
 			t.Errorf("%s went, and it says %q", now[0], d.Notes)
 		}
 		took = append(took, now[0])
@@ -275,11 +300,15 @@ func TestALimitAndADemoThatIsOff(t *testing.T) {
 	keep.MaxSize, keep.Apart = 1, 2
 	o.Keep = func() Keep { return keep }
 	s := newStore(t, o)
-	old(t, s, 70, 9, 8, 7)
+	oldPairs(t, s, 70, 9, 8, 7)
 	untilTheEnd(t, db, s, o.Clock.(*model.TestClock))
 	left := everything(t, db)
 	for _, x := range tables {
-		if want := map[bool]string{true: "20261219", false: "202612"}[x.day]; left[x.name] != want {
+		want := map[bool]string{true: "20261219", false: "202612"}[x.day]
+		if x.name == HostPairs {
+			want = "20261218 20261219"
+		}
+		if left[x.name] != want {
 			t.Errorf("%s keeps %q, want %q", x.name, left[x.name], want)
 		}
 	}
@@ -347,8 +376,8 @@ func TestWhatTidyMeasures(t *testing.T) {
 	keep.MaxSize, keep.Beside = 1<<40, other.Database
 	o.Keep = func() Keep { return keep }
 	s := newStore(t, o)
-	old(t, s, 3, 1, 0, -1)
-	old(t, newStore(t, other), 5)
+	oldPairs(t, s, 3, 1, 0, -1)
+	oldPairs(t, newStore(t, other), 5)
 	d, err := s.Tidy(t.Context())
 	testdb.Must(t, err)
 	bytes := func(where string) (sum uint64) {

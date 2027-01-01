@@ -43,6 +43,8 @@ var Rights = []string{"SELECT ON system.parts", "SELECT ON system.disks", "SELEC
 // Keep says how many days each kind of data stays, and how much space the flow data may take: see Limit.
 type Keep struct {
 	Flows, Minutes, Hours, RangeHours, Health int
+	Pairs                                     int // 0: Host pairs are turned off, and none stay
+	PairPercent                               int // the most that Host pairs take of the disk
 	DiskPercent                               int
 	DiskFree, MaxSize                         uint64 // in bytes. 0: no such limit
 	Beside                                    string // the other flow database of flo, whose data counts against MaxSize too
@@ -52,7 +54,7 @@ type Keep struct {
 // KeepFrom reads the options retention.*.
 func KeepFrom(c *config.Config) Keep {
 	return Keep{Flows: c.Int("retention.flow_days"), Minutes: c.Int("retention.minute_days"), Hours: c.Int("retention.hour_days"),
-		RangeHours: c.Int("retention.range_hour_days"), Health: c.Int("retention.health_days"), DiskPercent: c.Int("retention.disk_percent"),
+		RangeHours: c.Int("retention.range_hour_days"), Health: c.Int("retention.health_days"), Pairs: c.Int("retention.pair_days"), PairPercent: c.Int("retention.pair_percent"), DiskPercent: c.Int("retention.disk_percent"),
 		DiskFree: uint64(c.Size("retention.disk_free")), MaxSize: uint64(c.Size("retention.max_size")), Beside: c.Text("clickhouse.demo_database")}
 }
 
@@ -113,8 +115,8 @@ func number(name string, n uint64) proto.Parameter {
 	return proto.Parameter{Key: name, Value: "'" + strconv.FormatUint(n, 10) + "'"}
 }
 
-// counted holds how far flo-worker has counted a collector by server. A batch below that is never counted, so no new one may take such a number.
-const counted = "server_counted"
+// counts hold how far flo-worker has counted a collector. A batch below that is never counted, so no new one may take such a number.
+var counts = []string{"server_counted", "counted"}
 
 // Highest gives the highest batch number of a collector in any table, if it is from or higher, else 0.
 func (s *Store) Highest(ctx context.Context, collector uint16, from uint64) (uint64, error) {
@@ -122,16 +124,19 @@ func (s *Store) Highest(ctx context.Context, collector uint16, from uint64) (uin
 	if err != nil {
 		return 0, err
 	}
-	most, err := highest(ctx, db, counted, collector, from)
+	names := slices.Clone(counts)
 	for _, t := range tables {
+		names = append(names, t.name)
+	}
+	most := uint64(0)
+	for _, name := range names {
+		n, err := highest(ctx, db, name, collector, from)
 		if err != nil {
 			return 0, err
 		}
-		var n uint64
-		n, err = highest(ctx, db, t.name, collector, from)
 		most = max(most, n)
 	}
-	return most, err
+	return most, nil
 }
 
 // Has says whether the table of flow records has this batch or a later one.

@@ -15,6 +15,7 @@ import (
 
 	"github.com/robert-patrick-texas/flo/internal/chdb"
 	"github.com/robert-patrick-texas/flo/internal/spool"
+	"github.com/robert-patrick-texas/flo/internal/tally"
 )
 
 // healthTables have a partition for each month. router_state and router_interface have none: they hold the newest row only.
@@ -61,6 +62,8 @@ func (s *Store) Tidy(ctx context.Context) (out spool.Disk, err error) {
 	if x.used, x.all, err = disk(ctx, db); err != nil || x.all == 0 {
 		return out, errors.Join(append(errs, err)...)
 	}
+	share, err := s.holdPairs(ctx, db, own, gone, x.all)
+	freed, errs = freed || share, append(errs, err)
 	limit := keep.nearest(x)
 	out.Used, out.All, out.LimitBy, out.LimitBytes, out.LimitUsed = x.used, x.all, limit.By, limit.Allows, limit.Counts
 	out.Records, out.Summaries = x.records, x.summaries
@@ -95,13 +98,25 @@ func (s *Store) dropOld(ctx context.Context, db *chpool.Pool, own parts, gone re
 	}
 	var errs []error
 	for _, t := range all {
+		off := t.days(keep) == 0 // no day of it stays, also not the one of now, by any clock. Only Host pairs can be off
+		if off && len(own[t.name]) > 0 {
+			if err := s.makeRoom(ctx, db, func() error { return chdb.Exec(ctx, db, tally.Forget(tally.Pairs)) }); err != nil {
+				errs = append(errs, fmt.Errorf("flo cannot turn Host pairs off: %w", err))
+				continue // their days stay until then: an empty table would count as counted
+			}
+		}
 		for _, p := range slices.Sorted(maps.Keys(own[t.name])) {
 			end := t.end(p)
-			old := !end.AddDate(0, 0, t.days(keep)).After(now)
+			old := off || !end.AddDate(0, 0, t.days(keep)).After(now)
 			late := gone.parts[t.name][p] && !end.After(now) // the part of now stays, also when it went while the clock was ahead
-			spared = spared || old && !sure
-			if old && sure || late {
-				err := s.makeRoom(ctx, db, func() error { return drop(ctx, db, t.name, p) })
+			spared = spared || old && !sure && !off
+			if old && sure || off || late {
+				var err error
+				if t.name == HostPairs && !off { // nobody counts such a day again. When the option is longer later on, what comes late must not pass for all of it
+					err = s.take(ctx, db, gone, t, p, byAge)
+				} else {
+					err = s.makeRoom(ctx, db, func() error { return drop(ctx, db, t.name, p) })
+				}
 				freed = freed || old && err == nil
 				errs = append(errs, err)
 				delete(own[t.name], p)

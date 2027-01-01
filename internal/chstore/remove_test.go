@@ -59,7 +59,7 @@ func TestRemove(t *testing.T) {
 			db, o := database(t)
 			o.Keep = long
 			s := newStore(t, o)
-			old(t, s, 100, 40, 4, 3)
+			oldPairs(t, s, 100, 40, 4, 3)
 			before := everything(t, db)
 			var share float64
 			got, err := s.Remove(t.Context(), c.before, c.summaries, func(x float64) {
@@ -110,7 +110,7 @@ func TestRemoveGoesOnAfterAStop(t *testing.T) {
 	db, o := database(t)
 	o.Keep = long
 	s := newStore(t, o)
-	old(t, s, 40, 12, 11, 10, 0)
+	oldPairs(t, s, 40, 12, 11, 10, 0)
 	ctx, stop := context.WithCancel(t.Context())
 	first, err := s.Remove(ctx, midnightOf(-9), true, func(x float64) {
 		if x > 2.0/40 {

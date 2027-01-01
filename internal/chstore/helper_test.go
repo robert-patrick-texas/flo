@@ -175,30 +175,48 @@ func contents(t *testing.T, db *chpool.Pool, table string) string {
 	return testdb.Text(t, db, "SELECT concat(toString(count()), ' rows, ', toString(groupBitXor(cityHash64(*)))) AS n FROM "+table)
 }
 
-// byServer stores the rows of a batch by server, as flo-worker does. Each address is a server here.
+// byServer stores the rows of a batch by server and by tunnel, as flo-worker does. Each address is a server here, and each source port a tunnel.
 func byServer(t testing.TB, s *Store, b *spool.Batch) {
 	t.Helper()
-	db, err := s.db(t.Context())
-	testdb.Must(t, err)
-	sum := spread.NewServers(0, 0)
+	sum, tunnels := spread.NewServers(0, 0), spread.NewTunnels(0, 0)
 	for i := range b.Flows {
 		f := &b.Flows[i]
 		from, to := f.Span()
 		src, dst := f.Src.As16(), f.Dst.As16()
 		sum.Add(from, to, model.Amount{Bytes: f.Bytes, Packets: f.Packets, Flows: 1}, spread.Ends{SrcServer: 1 + binary.BigEndian.Uint32(src[12:]), DstServer: 1 + binary.BigEndian.Uint32(dst[12:]),
 			SrcSite: f.SrcFacts.Site, DstSite: f.DstFacts.Site, Category: f.Category, Initiator: f.Initiator})
+		tunnels.Add(from, to, model.Amount{Bytes: f.Bytes, Packets: f.Packets, Flows: 1}, spread.Tunnel{Tunnel: uint32(f.SrcPort), Direction: model.Out, Wrap: 1, IPVersion: 4})
 	}
-	fine, byHour := spread.ServerRows(sum)
-	for table, rows := range map[string][]spread.Row[spread.Server]{"server_5m": fine, "server_1h": byHour} {
-		for _, p := range ServerPieces(table, rows, b.Collector, b.Number) {
-			testdb.Must(t, p.Store(t.Context(), db, p.Table(), "test-"+rand.Text(), false))
-		}
+	fine, byHour := spread.Together(true, sum.Sum)
+	tunnelFine, tunnelHours := spread.Together(true, tunnels.Sum)
+	putPieces(t, s, ServerPieces("server_5m", fine, b.Collector, b.Number), ServerPieces("server_1h", byHour, b.Collector, b.Number),
+		TunnelPieces("tunnel_5m", tunnelFine, b.Collector, b.Number), TunnelPieces("tunnel_1h", tunnelHours, b.Collector, b.Number))
+}
+
+// byPair does the same for Host pairs.
+func byPair(t testing.TB, s *Store, b *spool.Batch) {
+	t.Helper()
+	pairs := spread.NewPairs(0, 0)
+	for i := range b.Flows {
+		f := &b.Flows[i]
+		from, to := f.Span()
+		pairs.Add(from, to, model.Amount{Bytes: f.Bytes}, spread.PairEnd{Host: f.Src.As16(), Site: f.SrcFacts.Site}, spread.PairEnd{Host: f.Dst.As16(), Site: f.DstFacts.Site}, f.Category, f.Initiator)
+	}
+	putPieces(t, s, PairPieces(HostPairs, pairs.Rows(), b.Collector, b.Number))
+}
+
+func putPieces(t testing.TB, s *Store, lists ...[]Piece) {
+	t.Helper()
+	db, err := s.db(t.Context())
+	testdb.Must(t, err)
+	for _, p := range slices.Concat(lists...) {
+		testdb.Must(t, p.Store(t.Context(), db, p.Table(), "test-"+rand.Text(), false))
 	}
 }
 
-// flod never sent anything to the tables by server. It must not wait for a batch there, and not send one again for it. But a new number is above what
+// flod never sent anything to the tables that flo-worker fills. It must not wait for a batch there, and not send one again for it. But a new number is above what
 // is counted.
-func TestFlodDoesNotWaitForTheServers(t *testing.T) {
+func TestFlodDoesNotWaitForTheCounts(t *testing.T) {
 	db, o := database(t)
 	s := newStore(t, o)
 	b := batch(7, 1_000, ten)
@@ -208,8 +226,8 @@ func TestFlodDoesNotWaitForTheServers(t *testing.T) {
 	}
 	ends, err := s.Ends(t.Context(), 1, 1)
 	testdb.Must(t, err)
-	if len(ends) != len(tables)-2 || slices.Min(ends) != 7 {
-		t.Errorf("the tables end at %v, want 7 in each of %d", ends, len(tables)-2)
+	if len(ends) != len(tables)-5 || slices.Min(ends) != 7 {
+		t.Errorf("the tables end at %v, want 7 in each of %d", ends, len(tables)-5)
 	}
 	for _, list := range pieces(b) {
 		for _, p := range list {
@@ -221,5 +239,9 @@ func TestFlodDoesNotWaitForTheServers(t *testing.T) {
 	testdb.Must(t, execute(t, db, "INSERT INTO server_counted (collector, batch, taken, version) SELECT 1, 9, 9, 1"))
 	if n, err := s.Highest(t.Context(), 1, 1); n != 9 || err != nil {
 		t.Errorf("the highest number is %d, want 9 (%v)", n, err)
+	}
+	testdb.Must(t, execute(t, db, "INSERT INTO counted (what, collector, batch, taken, version) SELECT 'pairs', 1, 11, 11, 1"))
+	if n, err := s.Highest(t.Context(), 1, 1); n != 11 || err != nil {
+		t.Errorf("the highest number is %d, want 11 (%v)", n, err)
 	}
 }
