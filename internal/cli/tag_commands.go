@@ -105,7 +105,7 @@ func (a *App) rebuild(o correction) *cobra.Command {
 	f := c.Flags()
 	f.StringVar(&o.from, "from", "", "start `time`, such as "+timeForm)
 	f.StringVar(&o.to, "to", "", "end `time`, not included. A date is the start of that day")
-	f.StringVar(&o.reason, "reason", "", "`text` for the log: why you do it")
+	f.StringVar(&o.reason, "reason", "", "`text` for the audit: why you do it")
 	f.BoolVar(&o.dry, "dry-run", false, "only check the command, and show the period")
 	yesFlag(c, &o.yes)
 	f.BoolVar(&o.quick, "no-wait", false, "do not wait for the end of the work")
@@ -130,7 +130,7 @@ func (o *correction) question(c *cobra.Command, a *App, args []string) (apitypes
 	case o.kind == apitypes.RebuildKindTagAdd && strings.TrimSpace(o.match) == "":
 		return q, usage("give --match, or the tag would go on every flow")
 	case o.reason == "" && !o.dry:
-		return q, usage("give --reason: the log keeps it. To look first, give --dry-run")
+		return q, usage("give --reason: the audit keeps it. To look first, give --dry-run")
 	}
 	if err := a.canAsk(o.yes || o.dry, "--dry-run or "); err != nil {
 		return q, err

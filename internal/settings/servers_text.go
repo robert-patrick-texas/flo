@@ -78,7 +78,7 @@ func ReadEntry(text string) (e apitypes.ServerEntryInput, err error) {
 	case len(outside) == 0:
 		return e, nil
 	case outside[0] != "at" || len(outside) < 2 || len(outside) > 3:
-		return e, fmt.Errorf("after public stands nothing, or the address outside, such as: public at 203.0.113.80 443")
+		return e, fmt.Errorf("after public comes nothing, or the address outside, such as: public at 203.0.113.80 443")
 	}
 	e.Public, e.PublicAddress = "other", outside[1]
 	if len(outside) == 3 {

@@ -115,7 +115,7 @@ export function sizeOf(n: number, bytes: number | null | undefined, why: string)
 /** Why the list is empty, and what this person can do about it. */
 export function nothing(find: string, show: Show, role: Schema['AccountRole'] | undefined): string {
 	if (find)
-		return `No server fits "${find}".${show === 'ended' ? '' : ' One that has ended stands under Show, Ended.'}`;
+		return `No server fits "${find}".${show === 'ended' ? '' : ' One that has ended is under Show, Ended.'}`;
 	if (show === 'finding')
 		return 'The Internet reached no server in the past day that is not marked as public.';
 	if (show !== 'all')

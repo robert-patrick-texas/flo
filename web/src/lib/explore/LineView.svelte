@@ -137,8 +137,8 @@
 						{#if l.circuit}{l.circuit.name}, {l.circuit.carrier || 'carrier not known'}{l.circuit
 								.backup
 								? ', backup'
-								: ''}{:else if l.rate}None. The speed of the port stands for it.{:else}None. Nobody
-							has said how fast this line is, so there are no percentages.{/if}
+								: ''}{:else if l.rate}None. flo uses the speed of the port instead.{:else}None.
+							Nobody has said how fast this line is, so there are no percentages.{/if}
 					</dd>
 				</dl>
 			{/snippet}

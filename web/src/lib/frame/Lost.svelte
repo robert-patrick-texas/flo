@@ -6,7 +6,7 @@
 
 {#if focus.view.lost}
 	<p role="alert">
-		<span aria-hidden="true">●</span> A part of this selection is not here: an address or a host
+		<span aria-hidden="true">●</span> A part of this selection is not here. An address or a host
 		stays in the tab where it was chosen. Type it again, or ask for a shared link.
 		<button class="quiet" onclick={() => focus.forget()}>Go on without it</button>
 	</p>

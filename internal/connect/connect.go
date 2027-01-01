@@ -58,7 +58,7 @@ func New(s Source, web *http.Client) (model.Importer, error) {
 		read, err = newFile(s, web, ReadAS)
 	case "palo-alto":
 		// A run on a schedule can publish with nobody looking, and a wrong scope changes what counts as outside.
-		err = errors.New("a person approves what the rules of a firewall suggest, so flo does not read them on a schedule: import the file with flo import palo-alto FILE")
+		err = errors.New("a person approves what the rules of a firewall suggest, so flo does not read them on a schedule. Import the file with flo import palo-alto FILE")
 	default:
 		err = fmt.Errorf("flo has no connector of the kind %q", s.Kind)
 	}
@@ -89,7 +89,7 @@ func options(s Source, into any) error {
 	if err := json.Unmarshal(text, into, json.RejectUnknownMembers(true)); err != nil {
 		var wrong *json.SemanticError
 		if errors.As(err, &wrong) && wrong.JSONPointer != "" {
-			return fmt.Errorf("the option %s is not one that a source of the kind %s has, or its value has the wrong form", strings.TrimPrefix(string(wrong.JSONPointer), "/"), s.Kind)
+			return fmt.Errorf("the option %s does not belong to a source of the kind %s, or its value has the wrong form", strings.TrimPrefix(string(wrong.JSONPointer), "/"), s.Kind)
 		}
 		return fmt.Errorf("the options cannot be read: %w", err)
 	}

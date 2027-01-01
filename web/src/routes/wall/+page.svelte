@@ -31,7 +31,7 @@
 		<h1>Show on this screen</h1>
 		<p class="lead">
 			The dashboard fills the window and turns its pages. A screen where nobody signs in needs a
-			token: an admin makes one under Admin, Tokens, and types it at this address on the screen.
+			token. An admin makes one under Admin, Tokens, and types it at this address on the screen.
 			<a href={focus.href('/dashboards')}>Back to the dashboards</a>
 		</p>
 		{#if boards.error}

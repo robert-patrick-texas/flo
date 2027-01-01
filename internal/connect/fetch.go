@@ -73,7 +73,7 @@ func open(ctx context.Context, web *http.Client, s Source, address string, most 
 	if strings.HasPrefix(address, "/") {
 		in, err = OpenFile(address)
 	} else if u, bad := url.Parse(address); bad == nil && s.Secret != "" && Exposed(u) {
-		err = errors.New("the address of the source begins with http, so everybody on the way could read its secret: give an https address")
+		err = errors.New("the address of the source begins with http, so everybody on the way could read its secret. Give an https address")
 	} else {
 		in, err = get(ctx, careful(web, s.Secret != ""), address, s.signIn)
 	}
@@ -157,7 +157,7 @@ func careful(web *http.Client, secret bool) *http.Client {
 	c.CheckRedirect = func(next *http.Request, before []*http.Request) error {
 		switch {
 		case secret:
-			return errors.New("it sends flo to another address, and flo gives the password to no other: use that address, if it is right")
+			return errors.New("it sends flo to another address, and flo gives the password to no other. Use that address, if it is right")
 		case len(before) > 5:
 			return errors.New("it sends flo from one address to the next without an end")
 		case before[0].URL.Scheme == "https" && next.URL.Scheme != "https":

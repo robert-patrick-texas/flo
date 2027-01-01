@@ -117,7 +117,7 @@ func (r *Router) compare(p *plan, now int64) {
 		r.onceWith(last, now, arrivesToo, namesOf(too)+": what arrives there is measured where it leaves, and the router also reports it as it arrives. flo leaves those records out. Take the monitor with input off the interface, or say in flo that it is measured as traffic arrives.")
 	}
 	if len(mute) > 0 && !slices.Equal(is.Mute, was.Mute) {
-		r.onceWith(last, now, muteLAN, namesOf(mute)+": the router reports what arrives there, and nothing that leaves by it. What comes in by the interfaces that are measured where it leaves, and goes there, is in no total: give this LAN a monitor with output too.")
+		r.onceWith(last, now, muteLAN, namesOf(mute)+": the router reports what arrives there, and nothing that leaves by it. What comes in by the interfaces that are measured where it leaves, and goes there, is in no total. Give this LAN a monitor with output too.")
 	}
 }
 

@@ -39,8 +39,8 @@ func (s *Store) dropEarly(ctx context.Context, db *chpool.Pool, own parts, gone 
 	}
 	switch {
 	case next.name == "":
-		return keep.excess("is", limit) + ", and flo can remove nothing more before its time. The newest day of flow records always stays, " +
-			"and so do 7 days of the summaries by minutes, and this month and the last one of those by the hour. Make space on the disk, give flo a larger one, or raise the limit. A person can remove more: flo flows remove", nil
+		return keep.excess("is", limit) + ", and flo can remove nothing more before its time. flo always keeps the newest day of flow records, " +
+			"and 7 days of the summaries by minutes. Of those by the hour it keeps this month and the last one. Make space on the disk, give flo a larger one, or raise the limit. A person can remove more: flo flows remove", nil
 	case others:
 		return fmt.Sprintf("%s, and what flo may remove early takes less than %d%% of what is used. "+
 			"That would not help, so flo removes nothing early. Make space on that disk, or give flo a larger one of its own.", keep.excess("is", limit), s.least), nil

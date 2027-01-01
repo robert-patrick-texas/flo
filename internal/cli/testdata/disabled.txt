@@ -57,7 +57,7 @@ $ flo disabled delete --all --older-than 30d --reason Yearly~cleanup --yes -o js
 
 $ flo disabled delete --all
 (standard error)
-flo: give --reason: the log keeps it. To look first, give --dry-run
+flo: give --reason: the audit keeps it. To look first, give --dry-run
 
 (exit 2)
 

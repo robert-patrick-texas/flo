@@ -15,9 +15,7 @@ test('in and out of the sites never stand under the name of the other end', asyn
 	await expect(head(page)).toContainText('WAN interfaces:');
 	await expect(page.locator('.lead')).toContainText('It is no total of the enterprise.');
 	await open(page, '/explore/rankings?by=near.region');
-	await expect(panel(page, 'Region: in and out together')).toContainText(
-		'stands at the field site'
-	);
+	await expect(panel(page, 'Region: in and out together')).toContainText('shows at the field site');
 });
 
 test('a complete answer keeps its notes', async ({ page }) => {

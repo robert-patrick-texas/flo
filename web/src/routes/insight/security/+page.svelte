@@ -53,7 +53,7 @@
 		contacts:
 			'flo sees the traffic on both sides of the firewall. What only one side saw was stopped there.',
 		ranges:
-			'A threat should be blocked, and flo checks that it is. A watched range is allowed, and of interest. Each look at this list is logged.',
+			'A threat should be blocked, and flo checks that it is. A watched range is allowed, and of interest. The audit keeps each look at this list.',
 		patterns:
 			'What a host does now, against what it usually does. A port or a network that is new is no fault by itself.'
 	};

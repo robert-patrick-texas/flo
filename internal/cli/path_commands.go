@@ -20,7 +20,7 @@ func newPath(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "path [NEAR FAR]",
 		Short: "Show which routers carried the traffic between two ends, each way",
-		Long: "Show the routers that saw the traffic between two sites or two hosts, each way in its order, and when a route changed.\n" +
+		Long: "Show the routers that saw the traffic between two sites or two hosts, each way in its order. It also shows when a route changed.\n" +
 			"The word outside stands for all that is outside the enterprise. Without two ends, flo lists the pairs of sites whose two\n" +
 			"directions took different routers.",
 		Example: "  flo path S01 DC1 --last 24h\n  flo path 192.0.2.111 198.51.100.14 --port 443\n  flo path S01 outside --search app:backup\n  flo path --last 1h",

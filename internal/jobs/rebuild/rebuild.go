@@ -295,7 +295,7 @@ func (w *work) day(ctx context.Context, o Options, d span) (read uint64, err err
 			return err
 		}
 		if err := w.totals(ctx, h, begin, end); err != nil {
-			return fmt.Errorf("the records of this day are corrected, and a part of its totals is not, until this job has run to its end: %w", err)
+			return fmt.Errorf("the records of this day are corrected. A part of its totals is not, until this job has run to its end: %w", err)
 		}
 		if err := w.byServer(ctx, o, h, begin, end); err != nil {
 			return err
@@ -313,7 +313,7 @@ func (w *work) byServer(ctx context.Context, o Options, h *held, begin, end time
 		return err
 	}
 	if err := o.Servers(ctx, begin, end); err != nil {
-		return fmt.Errorf("the records of this day are corrected, and its totals by server are not, until this job has run to its end: %w", err)
+		return fmt.Errorf("the records of this day are corrected. Its totals by server are not, until this job has run to its end: %w", err)
 	}
 	return nil
 }

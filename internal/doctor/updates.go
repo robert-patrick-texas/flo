@@ -158,7 +158,7 @@ func heldBack(ctx context.Context, s *Server) (out []Finding) {
 		if _, path, ok := strings.Cut(line, " c "); ok {
 			path = strings.TrimSpace(path)
 			out = append(out, Finding{name, Fault, "Somebody edited " + path + ". So ClickHouse takes no patch that changes this file too, and nothing says so.",
-				"Put the change in a file of its own in config.d or users.d, and take the file of the package back: sudo apt-get install --reinstall -o Dpkg::Options::=--force-confnew clickhouse-server"})
+				"Put the change in a file of its own in config.d or users.d. Then take the file of the package back: sudo apt-get install --reinstall -o Dpkg::Options::=--force-confnew clickhouse-server"})
 		}
 	}
 	held, err := s.Host.Run(ctx, "apt-mark", "showhold")

@@ -106,9 +106,9 @@
 					(u) => !u.from_counters
 				)
 					? '. Where it comes from flows, the line carries more'
-					: ''}
+					: ''}.
 			</span>{/if}
-		{#if seen?.both_ends}<span>The line below a site is all of its own traffic</span>{/if}
+		{#if seen?.both_ends}<span>The line below a site is all of its own traffic.</span>{/if}
 		{#if traffic.error && cells.length > 0}<span class="bad">▲ The traffic is not known.</span>{/if}
 		{#if sheet.pages > 1}<span>
 				Page {(turn % sheet.pages) + 1} of {sheet.pages} of all sites, worst first

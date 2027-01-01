@@ -89,7 +89,7 @@ func TestAHalfDayIsNotComplete(t *testing.T) {
 	must(t, chdb.Exec(t.Context(), a.db, "ALTER TABLE interface_1m ADD CONSTRAINT refuses CHECK 0"))
 	r := a.rebuilder(testdb.Postgres(t), right, &flod{world: a, version: right.Version})
 	for range 2 {
-		if _, err := r.run(t.Context(), raw, func(float64) {}); err == nil || !strings.Contains(err.Error(), "a part of its totals is not") {
+		if _, err := r.run(t.Context(), raw, func(float64) {}); err == nil || !strings.Contains(err.Error(), "A part of its totals is not") {
 			t.Fatalf("got %v", err)
 		}
 	}

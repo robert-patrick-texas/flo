@@ -213,7 +213,7 @@ test('lists of hosts and sites count each with all of its own traffic, and parts
 	await expect(page.getByText(SAYS)).toHaveCount(0);
 	await open(page, '/explore/rankings');
 	const list = panel(page, 'Site: in and out together');
-	await expect(list).not.toContainText('stands at the field site');
+	await expect(list).not.toContainText('shows at the field site');
 	await list.getByRole('button', { name: /^Menu/ }).click();
 	await page.getByRole('button', { name: 'Explain these numbers' }).click();
 	await expect(page.getByRole('dialog')).toContainText('each row has all of its own traffic');

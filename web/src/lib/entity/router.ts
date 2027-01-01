@@ -47,7 +47,7 @@ const EVENTS: Record<Event['kind'], string> = {
 	silent: 'Went silent',
 	back: 'Sends again',
 	sampled: 'Began to sample',
-	'egress-metering': 'Metered when leaving too',
+	'egress-metering': 'Measured when leaving too',
 	clock: 'Clock changed',
 	'unknown-interface': 'Unknown interface',
 	'domain-gone': 'A part of it is silent',

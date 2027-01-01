@@ -15,7 +15,7 @@
 	let { title, question, info, onclose }: Props = $props();
 	/** Where a place is chosen, a list of hosts or sites is as any other chart, so these words hold for both. */
 	const LIST =
-		'Each flow once in the total, at the router where it entered the network. While no place is chosen, each row has all of its own traffic, and what two of them exchange is in both rows.';
+		'Each flow once in the total, at the router where it entered the network. While no place is chosen, each row has all of its own traffic. What two of them exchange is in both rows.';
 
 	const VIEWS: Record<Schema['Query']['view'], string> = {
 		counted: `Each flow once, at the router where it entered the network. While no place is chosen: ${BETWEEN}`,

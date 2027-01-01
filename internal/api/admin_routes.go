@@ -148,7 +148,7 @@ const knownLater = "How many records change is known only when the job is done."
 
 func (s *Server) rebuildEffect(c *call, in apitypes.Rebuild) (any, error) {
 	zone := s.Config().Zone()
-	e := &apitypes.Effect{Summary: fmt.Sprintf("Stored flows from %s to %s are looked at again.", in.From.In(zone).Format("2006-01-02 15:04"), in.To.In(zone).Format("2006-01-02 15:04 MST")), Warnings: []string{}, UsedBy: []apitypes.Ref{}}
+	e := &apitypes.Effect{Summary: fmt.Sprintf("flo looks again at the stored flows from %s to %s.", in.From.In(zone).Format("2006-01-02 15:04"), in.To.In(zone).Format("2006-01-02 15:04 MST")), Warnings: []string{}, UsedBy: []apitypes.Ref{}}
 	if in.Kind == "site" && !slices.ContainsFunc(s.Settings.Current().Sites, func(x model.Site) bool { return int64(x.ID) == in.Id }) {
 		return nil, apitypes.NotFound("site")
 	}

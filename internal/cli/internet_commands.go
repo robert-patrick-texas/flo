@@ -16,7 +16,7 @@ func init() { register(groupAsk, newInternet) }
 
 func newInternet(a *App) *cobra.Command {
 	c := &cobra.Command{Use: "internet", Short: "Internet exits, published servers, and both sides of the firewall",
-		Long: "See which sites would gain from an Internet exit of their own, which published servers the Internet reaches, and what flo sees on each side of the firewall. For providers and AS numbers: flo top providers, flo top networks."}
+		Long: "See which sites would gain from an Internet exit of their own, and which published servers the Internet reaches. Also see what flo sees on each side of the firewall. For providers and AS numbers: flo top providers, flo top networks."}
 	c.AddCommand(internetExits(a), internetServers(a), internetSides(a))
 	return c
 }

@@ -193,7 +193,7 @@ func (q *question) lines(named map[uint32]bool) {
 	for id := range named {
 		if best[id] == 0 {
 			q.chosen.whole = append(q.chosen.whole, id)
-			q.notes = append(q.notes, "No interface of "+q.ix.routers[id].Name+" has the role wan, firewall, outside or router. So this counts all of its interfaces, and what passes through it stands in both directions.")
+			q.notes = append(q.notes, "No interface of "+q.ix.routers[id].Name+" has the role wan, firewall, outside or router. So this counts all of its interfaces, and what passes through it is in both directions.")
 		}
 	}
 	slices.Sort(q.chosen.whole)
@@ -211,7 +211,7 @@ func (q *question) join() {
 	}
 	for _, field := range []string{"router", "interface", "role", "circuit", "carrier"} {
 		if q.has(field) {
-			q.notes = append(q.notes, "Traffic that crosses two of these routers stands in the row of each. So the total is the sum of the rows.")
+			q.notes = append(q.notes, "Traffic that crosses two of these routers is in the row of each. So the total is the sum of the rows.")
 			return
 		}
 	}

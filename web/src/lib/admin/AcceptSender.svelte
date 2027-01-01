@@ -45,7 +45,7 @@
 			bind:value={position}
 			options={POSITIONS}
 			error={wrong.of('position')}
-			help="Where it stands in the network. It helps to suggest the roles of its interfaces."
+			help="Where it is in the network. It helps to suggest the roles of its interfaces."
 		/>
 		<p>An address is no proof: let a firewall rule say who may send to flo.</p>
 	{/snippet}

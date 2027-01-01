@@ -101,7 +101,7 @@
 				onchoose={(o) => focus.setOption('order', o === 'newest' ? null : o)}
 			/>
 			{#if view === 'all'}
-				<p>One flow can stand here several times, once for each router. Never add these rows up.</p>
+				<p>One flow can be here several times, once for each router. Never add these rows up.</p>
 			{/if}
 		</div>
 	{/snippet}

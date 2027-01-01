@@ -113,8 +113,8 @@ func (s *Store) dropOld(ctx context.Context, db *chpool.Pool, own parts, gone re
 
 // unsure are the words for a clock that nothing confirms.
 func unsure(now time.Time) string {
-	return fmt.Sprintf("There are no flow records of the two days before %s: no router sent any, or the clock of this server may be wrong. "+
-		"flo removes no old data until there are, also when it is older than the options retention.* say. If the date is wrong, look at the time service (NTP).", now.Format(time.DateOnly))
+	return fmt.Sprintf("There are no flow records of the two days before %s. No router sent any, or the clock of this server may be wrong. "+
+		"Until there are, flo removes no old data, also when it is older than the options retention.* say. If the date is wrong, look at the time service (NTP).", now.Format(time.DateOnly))
 }
 
 // forgetFuture takes back what a clock that was ahead said. Of the routers: it would win over every later row. flod writes the state of a router

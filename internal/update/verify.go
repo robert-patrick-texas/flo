@@ -61,7 +61,7 @@ func onList(list, name string) (string, error) {
 			continue
 		}
 		if found != "" {
-			return "", fmt.Errorf("%s stands twice in %s", name, listFile)
+			return "", fmt.Errorf("%s is twice in %s", name, listFile)
 		}
 		found = strings.ToLower(sum)
 	}

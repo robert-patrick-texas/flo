@@ -159,6 +159,6 @@ func healthTable(routers []apitypes.Router, zone *time.Location, trouble bool) T
 		unknown = " What " + format.Plural(n, "router") + " sent is not known now."
 	}
 	t.Notes = []string{format.Plural(int64(len(routers)), "router") + ": " + format.Count(float64(states[apitypes.RouterHealthStateReporting])) + " reporting, " + format.Count(float64(states[apitypes.RouterHealthStateSilent])) + " silent, " +
-		format.Count(float64(states[apitypes.RouterHealthStateNever])) + " never heard." + unknown, "RECORDS/S is of the past 5 minutes, DAY the mean and PEAK the busiest 10 seconds of the past day, LOST of the past hour."}
+		format.Count(float64(states[apitypes.RouterHealthStateNever])) + " never heard." + unknown, "RECORDS/S is of the past 5 minutes, and LOST of the past hour. DAY is the mean of the past day, and PEAK its busiest 10 seconds."}
 	return t
 }

@@ -75,7 +75,7 @@ func readCSV(kind string, content []byte) *data {
 			break
 		}
 		if len(cells) != len(columns) {
-			bad(line, "", "has %d fields, and the first line has %d. A field with a comma in it stands in quotes", len(cells), len(columns))
+			bad(line, "", "has %d fields, and the first line has %d. A field with a comma in it needs quotes", len(cells), len(columns))
 			continue
 		}
 		readers[kind](d, &row{d: d, line: line, columns: columns, cells: cells, seen: seen})
@@ -165,7 +165,7 @@ func (r *row) needed(column string) string {
 func (r *row) once(column string, parts ...string) bool {
 	key := column + "\x00" + strings.ToLower(strings.Join(parts, "\x00")) // a router may have its address as its name
 	if first, twice := r.seen[key]; twice {
-		r.bad(column, "%s stands in line %d too: keep one of the two", strings.Join(parts, " "), first)
+		r.bad(column, "%s is in line %d too: keep one of the two", strings.Join(parts, " "), first)
 		return false
 	}
 	r.seen[key] = r.line

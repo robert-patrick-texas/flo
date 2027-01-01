@@ -50,7 +50,7 @@ func (p *Page) Exits(ctx context.Context, v model.Viewer, f apitypes.Focus) (*ap
 	if err != nil {
 		return nil, err
 	}
-	if err := only(terms, "This is about all traffic of a site, so only a site, a region or a kind of site can be selected", "site", "region", "site_kind"); err != nil {
+	if err := only(terms, "This is about all traffic of a site, so select only a site, a region or a kind of site", "site", "region", "site_kind"); err != nil {
 		return nil, err
 	}
 	x := &exits{p: p, v: v, focus: f, selected: terms, when: f.Time, online: []model.Term{fromOutside, ofFields}}
@@ -212,7 +212,7 @@ func (x *exits) answer() *apitypes.SiteExits {
 		out.Info.Coverage.Notes = append([]string{text}, out.Info.Coverage.Notes...)
 	}
 	if n := x.series.Rest.Count; n > 0 {
-		note(format.Plural(n, "site") + " with less Internet traffic stand in no row.")
+		note(format.Plural(n, "site") + " with less Internet traffic have no row.")
 	}
 	lines, rates := lines(now), rates(now)
 	rows := map[string]model.Row{}

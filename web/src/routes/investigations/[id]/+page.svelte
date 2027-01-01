@@ -104,7 +104,7 @@
 		{:else if x.expired_pins === null}
 			<p class="banner t-attention" role="status">
 				<b>The flow database does not answer.</b>
-				The charts show what was kept. It is not known whether the detail behind them is still there.
+				The charts show what was kept. flo cannot tell whether the detail behind them is still there.
 			</p>
 		{/if}
 		<div class={{ sides: x.note }}>
@@ -136,8 +136,8 @@
 							>
 								Change
 							</button>
-							<button class="quiet" aria-label="Take away: {p.title}" onclick={() => (gone = p)}>
-								Take away
+							<button class="quiet" aria-label="Remove: {p.title}" onclick={() => (gone = p)}>
+								Remove
 							</button>
 						{/if}
 					</PinCard>
@@ -167,8 +167,8 @@
 {/if}
 {#if gone && x}
 	<Sure
-		title="Take away {gone.title}?"
-		main="Take away"
+		title="Remove {gone.title}?"
+		main="Remove"
 		danger
 		run={async () => {
 			const keep_pins = x.pins.filter((p) => p.id !== gone?.id).map(changeOf);

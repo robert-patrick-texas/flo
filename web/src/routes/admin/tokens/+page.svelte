@@ -62,7 +62,7 @@
 
 <Title
 	title="Tokens"
-	lead="A program or a wall screen signs in with a token. A token works on when the person who made it is gone."
+	lead="A program or a wall screen signs in with a token. A token still works when the person who made it is gone."
 >
 	<button class="control" onclick={() => (making = true)}>Make a token</button>
 </Title>

@@ -61,7 +61,7 @@ func (m *mistakes) checkGateway(ctx context.Context, tx *Tx, old *apitypes.Site,
 		tx.Warn("%s", counting.OnlyFrom(in.Code, gateway))
 	}
 	if moves && old.BehindId != nil {
-		tx.Warn("%s goes from the firewall of %s to that of %s, and flo keeps no date of that. If it really moved, make a new site for the new place, and do not count the past again: its older flows would be in no total.", in.Code, old.Behind.Name, gateway)
+		tx.Warn("%s goes from the firewall of %s to that of %s, and flo keeps no date of that. If it really moved, make a new site for the new place, and do not count the past again. Else its older flows are in no total.", in.Code, old.Behind.Name, gateway)
 	}
 	return err
 }

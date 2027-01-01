@@ -129,7 +129,7 @@ export class Draft {
 		const twin = { ...panel, id: freshId(this.panels) };
 		this.#set(this.content.panels.toSpliced(at + 1, 0, twin));
 		this.chosen = twin.id;
-		this.said = `A copy of ${panel.title} stands behind it.`;
+		this.said = `A copy of ${panel.title} comes right after it.`;
 	}
 
 	remove(id: string): void {

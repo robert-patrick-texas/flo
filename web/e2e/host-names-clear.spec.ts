@@ -29,7 +29,7 @@ test('Clear says first how many names go, and asks again for another range', asy
 	await check.click();
 	// flo names clear does so too: the answers "no name" go, and flo asks again.
 	await expect(form).toContainText(
-		'No looked-up name is there. While lookups are on, you can clear'
+		'There is no looked-up name. While lookups are on, you can clear'
 	);
 	await expect(form.getByRole('button', { name: 'Clear', exact: true })).toBeEnabled();
 	await range.fill('192.0.2.0/24');

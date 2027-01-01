@@ -31,7 +31,7 @@ func (g *Group) clockStepped(ahead int64) {
 	if ahead < 0 {
 		word = "back"
 	}
-	g.fault(faultClock, fmt.Sprintf("the clock of this server went %s by %s, so flows from before have a wrong time: look at its time service (NTP)", word, time.Duration(max(ahead, -ahead))*time.Minute))
+	g.fault(faultClock, fmt.Sprintf("the clock of this server went %s by %s, so flows from before have a wrong time. Look at its time service (NTP)", word, time.Duration(max(ahead, -ahead))*time.Minute))
 }
 
 // step moves every time that a later one is measured against. After a step back it forgets the minutes that come again. What the

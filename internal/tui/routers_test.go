@@ -42,15 +42,15 @@ func TestWhatARouterSends(t *testing.T) {
 	r.wants("<1 records/s", "does not say if it samples").lacks("SAMPLED")
 	d.Sampling, d.Egress, d.Missing = 100, true, []string{"the input interface", "the TCP flags"}
 	text := strings.Join(strings.Fields(r.text()), " ")
-	for _, want := range []string{"! SAMPLED 1 in 100: totals are wrong", "! also meters what leaves", "! misses the input interface, the TCP flags"} {
+	for _, want := range []string{"! SAMPLED 1 in 100: totals are wrong", "! also measures what leaves", "! misses the input interface, the TCP flags"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("it does not say %q:\n%s", want, text)
 		}
 	}
 	page.Report.MeasuredLeaving = []apitypes.Ref{{Kind: "interface", Id: "1"}} // the settings ask for it
-	r.lacks("also meters what leaves")
+	r.lacks("also measures what leaves")
 	d.Egress = false
-	r.wants("! does not meter what leaves")
+	r.wants("! does not measure what leaves")
 	page.Router.Health.Faults = []string{"One.", "Two.", "Three.", "Four."}
 	r.wants("! One.", "! Two.", "! 2 more").lacks("Three.")
 }

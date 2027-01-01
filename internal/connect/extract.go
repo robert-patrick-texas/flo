@@ -70,9 +70,9 @@ func ReadFirewall(ctx context.Context, in io.Reader, now time.Time) (*model.Impo
 	}
 	switch {
 	case x.Made.IsZero():
-		return nil, errors.New("the file does not say when it was made, and older flows would get its servers: write the file again with flo firewall extract")
+		return nil, errors.New("the file does not say when it was made, and older flows would get its servers. Write the file again with flo firewall extract")
 	case x.Made.After(now.Add(maxAhead)):
-		return nil, fmt.Errorf("the file was made at %s, which is still to come: correct the clock of that computer, and write the file again", x.Made.UTC().Format(time.DateTime))
+		return nil, fmt.Errorf("the file was made at %s, which is still to come. Correct the clock of that computer, and write the file again", x.Made.UTC().Format(time.DateTime))
 	case x.Made.After(now):
 		x.Made = now
 	}
@@ -98,7 +98,7 @@ func readExtract(ctx context.Context, in io.Reader) (*Extract, error) {
 		return nil, errRules
 	}
 	if err != nil || x.Format != extractFormat { // the cause can quote the file
-		return nil, errors.New("this is not the output of flo firewall extract. flo takes no whole configuration, because it holds passwords and keys: run flo firewall extract CONFIG.xml -o json, and give that file")
+		return nil, errors.New("this is not the output of flo firewall extract. flo takes no whole configuration, because it holds passwords and keys. Run flo firewall extract CONFIG.xml -o json, and give that file")
 	}
 	for i, r := range x.Rules {
 		if ctx.Err() != nil {

@@ -42,7 +42,7 @@ func Check(in *apitypes.PinInput) error {
 	if raw, err := json.Marshal(in); err != nil || strings.Contains(string(raw), `\u0000`) { // PostgreSQL takes none
 		bad("ask", "holds a control character")
 	} else if len(raw)-len(in.Note) > MostQuestion {
-		bad("ask", fmt.Sprintf("has more than %d KB with the selection of the page: select a site or a label in place of many addresses", MostQuestion/1000))
+		bad("ask", fmt.Sprintf("has more than %d KB with the selection of the page. Select a site or a label in place of many addresses", MostQuestion/1000))
 	}
 	return apitypes.Mistakes(wrong)
 }

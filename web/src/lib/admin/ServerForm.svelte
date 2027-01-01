@@ -146,8 +146,7 @@
 		</div>
 		<Field label="Note" maxlength={500} bind:value={note} error={wrong.of('note')} />
 		{#if again}<p class="again">
-				flo then counts the days again that still have flow records. Older days stay as they were
-				counted.
+				flo then counts again the days that still have flow records. Older days stay as they are.
 			</p>{/if}
 	{/snippet}
 </Editor>

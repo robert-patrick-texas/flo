@@ -58,13 +58,13 @@ test('the headline is an answer', () => {
 test('no alert is good news only when somebody looks at everything', () => {
 	for (const rules of [undefined, { on: 0, blind: 0 }, { on: 3, blind: 1 }, { on: 3, blind: 3 }]) {
 		expect(alerts.headline([], 0, rules, true)).toBe('No alert is open');
-		expect(alerts.calm(rules, true)).not.toMatch(/Every rule was looked at/);
+		expect(alerts.calm(rules, true)).not.toMatch(/flo looked at every rule/);
 	}
 	expect(alerts.calm({ on: 3, blind: 1 }, true)).toMatch(/^flo cannot judge 1 of 3 rules now/);
 	expect(alerts.calm({ on: 3, blind: 3 }, true)).toMatch(
 		/does not know whether something is wrong/
 	);
-	expect(alerts.calm({ on: 3, blind: 0 }, true)).toMatch(/^Every rule was looked at/);
+	expect(alerts.calm({ on: 3, blind: 0 }, true)).toMatch(/^flo looked at every rule/);
 });
 
 test('after 10 minutes without a look at the rules nobody checks, and without a rule there is nothing to check', () => {

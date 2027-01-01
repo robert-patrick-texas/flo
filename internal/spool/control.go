@@ -46,7 +46,7 @@ func (s *Spool) Hold(ctx context.Context, limit time.Duration) (*control.Hold, e
 	})
 	if err != nil || ctx.Err() != nil { // nobody would release it
 		s.drop(h)
-		return nil, errors.New("the flow database does not take flows now, and may have the last batch only in part: look at flo spool status, and try again later")
+		return nil, errors.New("the flow database does not take flows now, and may have the last batch only in part. Look at flo spool status, and try again later")
 	}
 	time.AfterFunc(time.Until(h.Ends), func() { s.drop(h) })
 	out := h.Hold

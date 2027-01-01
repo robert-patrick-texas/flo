@@ -383,7 +383,7 @@ func (i *Imports) RollBack(ctx context.Context, who audit.Actor, id int64) (*api
 	}
 	if later != nil {
 		return nil, apitypes.Problem{Code: "changed_since", Status: http.StatusConflict, Title: fmt.Sprintf("Something else has changed since then, with version %d of the settings, and would go too.", *later),
-			Next: "Correct single things on their pages. Or go back to an older version in the list Versions of the page Settings, under Admin: that takes everything since then back."}
+			Next: "Correct single things on their pages. Or go back to an older version under Admin, Settings, Versions. That takes back everything since then."}
 	}
 	if before == nil {
 		return nil, apitypes.Problem{Code: "not_possible", Status: http.StatusConflict, Title: "The version before this import is not stored any more.", Next: "Correct what it changed on the page of each thing."}

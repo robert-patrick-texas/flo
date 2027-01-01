@@ -95,7 +95,7 @@ To see how: flo servers add --help
 
 $ flo servers add Backup --address 192.0.2.20~public~203.0.113.80
 (standard error)
-flo: invalid argument "192.0.2.20 public 203.0.113.80" for "--address" flag: after public stands nothing, or the address outside, such as: public at 203.0.113.80 443
+flo: invalid argument "192.0.2.20 public 203.0.113.80" for "--address" flag: after public comes nothing, or the address outside, such as: public at 203.0.113.80 443
 To see how: flo servers add --help
 
 (exit 2)

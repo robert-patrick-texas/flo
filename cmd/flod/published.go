@@ -68,7 +68,7 @@ func (p *published) look(use func(*model.Settings) error) {
 		p.seen = info
 		text := ""
 		if s.Version < now { // such as after a copy of the settings database that was put back by hand
-			text = fmt.Sprintf("the published settings have version %d, and flod keeps its newer version %d. So no change reaches flod before version %d: put the copy of the settings database back with flo restore, which raises the number", s.Version, now, now+1)
+			text = fmt.Sprintf("the published settings have version %d, and flod keeps its newer version %d. So no change reaches flod before version %d. Put back the copy of the settings database with flo restore, which raises the number", s.Version, now, now+1)
 		}
 		p.report(text)
 		return

@@ -129,7 +129,7 @@ func (r *ranking) draw(m *Model, w, h int) []string {
 	}
 	var note []string
 	if r.by.field == "router" && m.selection.counted() {
-		note = wrap("Each flow stands in the row of the router that counted it. Traffic into a site is counted where it enters, often in a data center.", w)
+		note = wrap("Each flow is in the row of the router that counted it. Traffic into a site is counted where it enters, often in a data center.", w)
 	}
 	if a.BothEnds {
 		note = wrap(BothEnds, w)

@@ -120,7 +120,7 @@ func conditionsOf(p *servers.Piece) int {
 	return 1 + len(p.Not)
 }
 
-var tooWide = apitypes.NotPossible("The servers in this question have more than "+strconv.Itoa(maxPieces)+" addresses and exceptions together, which is too many for the flow records.",
+var tooWide = apitypes.NotPossible("The servers in this question have more than "+strconv.Itoa(maxPieces)+" addresses and exceptions together. That is too many for the flow records.",
 	"Select fewer servers. For a server with a large range, select one address or a smaller range.")
 
 // atServer is the condition that an end of a record belongs to a server, by the pieces of internal/servers. It stands in a SELECT once, and here

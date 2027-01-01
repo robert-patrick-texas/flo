@@ -97,7 +97,7 @@ func collector(ctx context.Context, s *Server) (out []Finding) {
 		out = append(out, Finding{name, OK, "flod has started less than a minute ago.", ""})
 	case st.Last.Packets+st.Last.Unknown == 0: // Packets has only those of registered routers
 		out = append(out, Finding{name, Warning, fmt.Sprintf("No packet came in the last minute on %s.", strings.Join(st.Listen, " and ")),
-			"Look at the export of a router, and at every firewall on the way (UDP). sudo tcpdump -ni any udp port 2055 or udp port 4739 shows what reaches this server."})
+			"Look at the export of a router, and at every firewall on the way (UDP). To see what reaches this server: sudo tcpdump -ni any udp port 2055 or udp port 4739"})
 	case st.Last.Packets == 0:
 		out = append(out, Finding{name, Warning, "Packets come, but only from senders that are not registered: their flows are not kept.", "Accept them on the page Routers."})
 	default:

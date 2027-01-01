@@ -44,8 +44,8 @@ func TestWhyARecordOfTheOtherEndCounts(t *testing.T) {
 		mark    model.Mark
 		want    string
 	}{
-		{3, true, "198.18.5.9", model.Counted, "It arrived from the firewall, and its source is outside the enterprise. The router metered it as it left, as the settings ask"},
-		{1, true, "198.18.5.9", model.Kept, "It arrived through a tunnel. The router where it entered counts it. The router metered it as it left"},
+		{3, true, "198.18.5.9", model.Counted, "It arrived from the firewall, and its source is outside the enterprise. The router measured it as it left, as the settings ask"},
+		{1, true, "198.18.5.9", model.Kept, "It arrived through a tunnel. The router where it entered counts it. The router measured it as it left"},
 		{2, true, "198.18.5.9", model.Extra, "The record of its arrival decides"},
 		{3, false, "198.18.5.9", model.Extra, "measured where it leaves the router. The record of that decides"},
 		{3, true, "239.1.1.1", model.Extra, "It is multicast"},

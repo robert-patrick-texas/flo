@@ -17,7 +17,7 @@ import (
 // maxNamed is how many prefixes all rules together may name.
 const maxNamed = 1_000_000
 
-var errNamed = fmt.Errorf("the NAT rules name more than %d ranges, which is the most that flo takes: give the configuration of one firewall", maxNamed)
+var errNamed = fmt.Errorf("the NAT rules name more than %d ranges, which is the most that flo takes. Give the configuration of one firewall", maxNamed)
 
 // match has the addresses of a rule, read once. every is true for any address of IPv4 or IPv6, and where flo could not read the
 // address.

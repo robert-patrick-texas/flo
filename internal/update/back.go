@@ -24,9 +24,9 @@ func (u *Updater) noWayBack(last State, to Version) string {
 	if u.Current.Compare(newForm) < 0 || to.Compare(newForm) >= 0 || last.Unfinished || slices.Contains(last.Failed, u.Current.String()) {
 		return ""
 	}
-	return fmt.Sprintf("There is no way back from flo %s to %s: versions before %s do not know how flo keeps its data now. Nothing was changed.\n"+
+	return fmt.Sprintf("There is no way back from flo %s to %s. Versions before %s do not know how flo keeps its data now. Nothing was changed.\n"+
 		"Stay with %[1]s. When something is wrong with it, the next release can mend that.\n"+
-		"To run %[2]s all the same, install it on a new server, and restore a backup there that flo backup made before the update. It has the settings, and no flows.", u.Current, to, newForm)
+		"To run %[2]s anyway, install it on a new server. Restore a backup there that flo backup made before the update. It has the settings, and no flows.", u.Current, to, newForm)
 }
 
 // Rollback goes back to the version before the last update, with its settings. It also ends an update that did not end.

@@ -114,7 +114,7 @@ func capacityTable(answer apitypes.CircuitUses, in asked, order string, limit in
 	}
 	over := func(w apitypes.UseOneWay) bool { return w.Rate > 0 && w.Peak != nil && *w.Peak > float64(w.Rate) }
 	if slices.ContainsFunc(shown, func(u apitypes.CircuitUse) bool { return over(u.In) || over(u.Out) }) {
-		t.Notes = append(t.Notes, "A peak is a mean of 5 minutes, and no line carries more than 100% for so long. Where it stands above, the rate that flo has is too low: correct it on the page Admin, Circuits.")
+		t.Notes = append(t.Notes, "A peak is a mean of 5 minutes, and no line carries more than 100% for so long. Where it is above, the rate that flo has is too low: correct it on the page Admin, Circuits.")
 	}
 	switch {
 	case len(list) == 0 && len(in.Selection) == 0 && in.Search == "":
@@ -152,7 +152,7 @@ func newUsual(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use:     "usual",
 		Short:   "Hold each hour against the same hour of the last weeks",
-		Long:    "Show the traffic of each hour beside its usual value: the median of the same hour and weekday in the 4 weeks before. Choose the traffic as for flo top.",
+		Long:    "Show the traffic of each hour beside its usual value. That is the median of the same hour and weekday in the 4 weeks before. Choose the traffic as for flo top.",
 		Example: "  flo usual --site S01\n  flo usual --app backup --last 12h --direction out\n  flo usual --circuit \"S01 main\" --measure flows --period yesterday",
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {

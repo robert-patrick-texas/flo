@@ -30,7 +30,7 @@
 	<Dialog title="Take the shipped rules of {category.name}?" onclose={() => (open = false)}>
 		<form onsubmit={reset}>
 			<p>
-				The rules of now stay under Versions, so you can restore them. New flows follow the shipped
+				The current rules stay under Versions, so you can restore them. New flows follow the shipped
 				rules at once.
 			</p>
 			<Buttons main="Take them" {wrong} oncancel={() => (open = false)} />

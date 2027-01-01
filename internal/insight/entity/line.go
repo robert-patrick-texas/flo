@@ -187,7 +187,7 @@ const (
 // note says in words what the gap between the flows and the counters means.
 func note(p *apitypes.InterfacePage) string {
 	if len(p.CounterIn) == 0 {
-		return "flo has no counters of this interface in this period, so nobody knows how much of its traffic the flows explain. flo reads the counters of each interface with a circuit, from vakr or by SNMP."
+		return "flo has no counters of this interface in this period. So nobody knows how much of its traffic the flows explain. flo reads the counters of each interface with a circuit, from vakr or by SNMP."
 	}
 	covered := ""
 	if s := p.CounterShare; s != nil && *s < 0.995 {
@@ -214,14 +214,14 @@ func note(p *apitypes.InterfacePage) string {
 		}
 	}
 	if len(said) == 0 {
-		return "No step of the chart has all of its counters and all of its flows, so nobody knows how much the flows explain." + covered
+		return "No step of the chart has all of its counters and flows, so nobody knows how much the flows explain." + covered
 	}
 	text := "Of what the interface counted, the flows explain " + strings.Join(said, " and ") + ", with framing added."
 	switch {
 	case len(high) > 0:
-		return text + " More than all: look for a router that meters twice, or for a number that belongs to another interface." + covered
+		return text + " More than all: look for a router that measures twice, or for a number that belongs to another interface." + covered
 	case len(low) > 0:
-		return text + fmt.Sprintf(" A part of what goes %s is not in the flows: traffic that is no IP, or that the router does not meter.", strings.Join(low, " and ")) + covered
+		return text + fmt.Sprintf(" The flows miss a part of what goes %s: what is no IP, or what the router does not measure.", strings.Join(low, " and ")) + covered
 	}
 	return text + " The rest is usual: traffic that is no IP, and what the router sends itself." + covered
 }

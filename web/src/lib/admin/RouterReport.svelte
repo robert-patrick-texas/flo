@@ -34,7 +34,7 @@
 		['Active timeout', time(d.active_seconds)],
 		['Idle timeout', time(d.idle_seconds)],
 		['Sends its templates every', time(d.template_seconds)],
-		['Metered when leaving too', ...leaving(d.egress)],
+		['Measured when leaving too', ...leaving(d.egress)],
 		[
 			'Needed fields missing',
 			d.missing.join(', ') || 'None',

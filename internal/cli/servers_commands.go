@@ -20,7 +20,7 @@ import (
 
 func init() { register(groupDefine, newServers) }
 
-const entryForm = "Write an address as on the page Servers, and after it a protocol and ports if you want: \"192.0.2.20 tcp 443 8000-8100\". For one that the Internet may reach at the same address, add \"public\". " +
+const entryForm = "Write an address as on the page Servers. A protocol and ports can follow it: \"192.0.2.20 tcp 443 8000-8100\". For one that the Internet may reach at the same address, add \"public\". " +
 	"For one with another address outside, add that: \"192.0.2.20 tcp 8443 public at 203.0.113.80 443\"."
 
 func newServers(a *App) *cobra.Command {
@@ -102,12 +102,12 @@ func serversList(a *App) *cobra.Command {
 	c.Flags().StringVar(&find, "find", "", "only those with this `text` in a name, or in what flo knows of an address")
 	c.Flags().StringVar(&site, "site", "", "only those with an address at this `site`, by code")
 	offer(c, "site", suggestions(a, "site"))
-	oneOf(c, &public, "public", "only those that the Internet may reach (`yes`), may not (no), or reached all the same (finding)", "yes", "no", "finding")
+	oneOf(c, &public, "public", "only those that the Internet may reach (`yes`), may not (no), or reached anyway (finding)", "yes", "no", "finding")
 	c.Flags().BoolVar(&ended, "ended", false, "those that have ended")
 	return c
 }
 
-const recounts = "A server changed, and flo counts the stored days again. Until then an amount can be that of before."
+const recounts = "A server changed, and flo counts the stored days again. Until then an amount can be old."
 
 // serverRow is a server in one line.
 func serverRow(x apitypes.EnterpriseServer) []any {
@@ -134,7 +134,7 @@ func serverRow(x apitypes.EnterpriseServer) []any {
 
 func serversShow(a *App) *cobra.Command {
 	return &cobra.Command{
-		Use: "show SERVER", Short: "Show a server with its addresses", Long: "Show each address of a server, and what flo knows of it: that comes from the address ranges and the names of hosts.",
+		Use: "show SERVER", Short: "Show a server with its addresses", Long: "Show each address of a server, and what flo knows of it. That comes from the address ranges and the names of hosts.",
 		Example: "  flo servers show Payroll", Args: cobra.ExactArgs(1), ValidArgsFunction: suggestions(a, "server"),
 		RunE: func(c *cobra.Command, args []string) error {
 			x, err := a.namedServer(c, args[0])
@@ -249,7 +249,7 @@ func serversAdd(a *App) *cobra.Command {
 	var since string
 	var dry bool
 	c := &cobra.Command{
-		Use: "add NAME", Short: "Add a server", Long: "Add a server with its addresses. " + entryForm + "\n\nflo then counts the days again that still have flow records, so the server has them too.",
+		Use: "add NAME", Short: "Add a server", Long: "Add a server with its addresses. " + entryForm + "\n\nflo then counts again the days that still have flow records, so the server has them too.",
 		Example: "  flo servers add Payroll --address \"192.0.2.20 tcp 443\" --address \"2001:db8:1::20 tcp 443 public\"\n  flo servers add \"Partner portal\" --address \"192.0.2.215 tcp 8443 public at 203.0.113.80 443\" --dry-run",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
@@ -264,7 +264,7 @@ func serversAdd(a *App) *cobra.Command {
 			return a.saveServer(c, http.MethodPost, "/enterprise-servers", in, dry)
 		},
 	}
-	c.Flags().Func("address", "an `address` or a range, with ports if you want. It can stand several times", readsEntry(&in.Entries))
+	c.Flags().Func("address", "an `address` or a range, with ports if you want. You can give it several times", readsEntry(&in.Entries))
 	c.Flags().StringVar(&in.Note, "note", "", "a `text` about it")
 	c.Flags().StringVar(&since, "since", "", "the `time` from which on it has these addresses (default always)")
 	c.Flags().BoolVar(&dry, "dry-run", false, "only show what would happen")
@@ -322,8 +322,8 @@ func serversChange(a *App) *cobra.Command {
 			return a.saveServer(c, http.MethodPut, serverPath(x)+"?revision="+strconv.FormatInt(x.Revision, 10), in, dry)
 		},
 	}
-	c.Flags().Func("add", "one more `address` or range, with ports if you want. It can stand several times", readsEntry(&more))
-	c.Flags().Func("remove", "an `address` that goes, as flo servers show writes it, or without its ports for all of them. It can stand several times", func(text string) error {
+	c.Flags().Func("add", "one more `address` or range, with ports if you want. You can give it several times", readsEntry(&more))
+	c.Flags().Func("remove", "an `address` that goes, as flo servers show writes it, or without its ports for all of them. You can give it several times", func(text string) error {
 		if text = strings.Join(strings.Fields(text), " "); text == "" {
 			return errors.New("is empty: write an address, such as 192.0.2.20")
 		}

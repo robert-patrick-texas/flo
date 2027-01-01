@@ -113,7 +113,7 @@ func (r *report) remarks(counted map[string]int) []string {
 	note(string(apitypes.CoverageStatusNone), "was not measured. Look at its interface, and at Data quality.", "were not measured. Look at their interfaces, and at Data quality.")
 	note("flows", "is measured by its flows. Its counters are not known, or only for a part of this period. The line carries a little more.", "are measured by their flows. Their counters are not known, or only for a part of this period. The lines carry a little more.")
 	if n := counted["no mean"]; n > 0 && n+counted[string(apitypes.CoverageStatusNone)] == len(r.measured) {
-		notes = append(notes, "The 95th percentile goes by means of 15 minutes, from one quarter of an hour to the next, and needs 10 known minutes of one. This period has none.")
+		notes = append(notes, "The 95th percentile goes by means of 15 minutes, from one quarter of an hour to the next. Each needs 10 known minutes. This period has none.")
 	}
 	return notes
 }

@@ -101,13 +101,13 @@ func disabledChange(a *App, action apitypes.DisabledActionAction, short, example
 	c.Flags().BoolVar(&o.all, "all", false, "all that --kind and --older-than leave. It must be there")
 	c.Flags().BoolVar(&o.dry, "dry-run", false, "only show what would happen")
 	yesFlag(c, &o.yes)
-	c.Flags().StringVar(&o.reason, "reason", "", "`text` for the log: why you do it")
+	c.Flags().StringVar(&o.reason, "reason", "", "`text` for the audit: why you do it")
 	c.RunE = func(c *cobra.Command, _ []string) error {
 		switch {
 		case !o.all:
 			return usage("give --all. To see what that is: flo disabled list")
 		case action == apitypes.DisabledActionActionDelete && o.reason == "" && !o.dry:
-			return usage("give --reason: the log keeps it. To look first, give --dry-run")
+			return usage("give --reason: the audit keeps it. To look first, give --dry-run")
 		}
 		if err := a.canAsk(o.yes || o.dry, "--dry-run or "); err != nil {
 			return err

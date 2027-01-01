@@ -118,7 +118,7 @@ func pages(_ context.Context, s *Server) []Finding {
 // secret is an option that names a file with a password or a key, and what to do when the file is gone.
 type secret struct{ option, lost string }
 
-const lostKey = "Put it back with flo restore. Without a backup, remove the other file of the pair too: sudo flo setup then makes a new pair, and people must type each stored password again."
+const lostKey = "Put it back with flo restore. Without a backup, remove the other file of the pair too, and run sudo flo setup. It makes a new pair, and people must type each stored password again."
 
 var secretFiles = []secret{
 	{"clickhouse.password_file", "sudo flo setup makes a new one."},

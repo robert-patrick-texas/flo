@@ -121,7 +121,7 @@ func (x *exports) run(ctx context.Context) {
 		failing[what] = err != nil
 	}
 	for ctx.Err() == nil {
-		warn("the exports of before cannot be read", errors.Join(x.again(ctx), x.count(ctx)))
+		warn("the earlier exports cannot be read", errors.Join(x.again(ctx), x.count(ctx)))
 		for x.busy.Load() < exportsAtOnce {
 			more, err := x.next(ctx)
 			warn("the exports that wait cannot be read", err)

@@ -37,7 +37,7 @@ func (r *Rebuilder) loaded(ctx context.Context, version uint32) error {
 			return nil
 		}
 		if time.Now().After(end) {
-			return jobs.Away(errors.New("flows from before the change still wait in the spool of flod, and must be stored first: look at flo spool status"), time.Minute)
+			return jobs.Away(errors.New("flows from before the change still wait in the spool of flod, and must be stored first. Look at flo spool status"), time.Minute)
 		}
 		select {
 		case <-ctx.Done():

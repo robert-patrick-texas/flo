@@ -117,7 +117,7 @@ func (u *Updater) lastUpdateTo(v Version) (folder string, a about, err error) {
 			return folder, a, nil
 		}
 	}
-	return "", a, fmt.Errorf("there is no backup from before the update to %s, so flo cannot go back. flo self-update --version installs an older release, but that may not know the settings of now", v)
+	return "", a, fmt.Errorf("there is no backup from before the update to %s, so flo cannot go back. flo self-update --version installs an older release, but that may not know the current settings", v)
 }
 
 // listBackups gives the whole backups of a kind, the oldest first.

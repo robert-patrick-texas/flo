@@ -120,7 +120,7 @@ func (m *mistakes) said(in *apitypes.RangeEntryInput) {
 	}
 	for _, k := range slices.Sorted(maps.Keys(in.Tags)) {
 		if v := in.Tags[k]; strings.ContainsAny(k, ";=") || strings.Contains(v, ";") {
-			m.add("tags", "has %q: a key holds no \";\" and no \"=\", and a value no \";\". In a CSV file they stand between the tags", k)
+			m.add("tags", "has %q: a key holds no \";\" and no \"=\", and a value no \";\". In a CSV file they separate the tags", k)
 			break
 		} else if strings.TrimSpace(k) == "" || len(k) > 64 || len(v) > 200 || !plain(k+v) {
 			m.add("tags", "%.80q=%.80q: a key has 1 to 64 characters, a value 200 at most, and neither has control characters", k, v)

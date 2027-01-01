@@ -73,7 +73,7 @@ test('a rule that cannot be judged does not look like calm', async ({ page }) =>
 	await expect(page.getByText('One rule cannot be judged now: look under Rules.')).toBeVisible();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('No alert is open');
 	await expect(page.getByText('flo cannot judge any rule now')).toBeVisible();
-	await expect(page.getByText('Every rule was looked at')).toHaveCount(0);
+	await expect(page.getByText('flo looked at every rule')).toHaveCount(0);
 	await expect(page.getByText('flo looks each minute')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Rules' }).click();
 	await expect(page.getByRole('region', { name: 'Rules', exact: true })).toContainText(

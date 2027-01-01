@@ -139,7 +139,7 @@ func (w *work) has(ctx context.Context, d span) (bool, error) {
 func (w *work) still(ctx context.Context, d span) error {
 	ok, err := w.has(ctx, d)
 	if err == nil && !ok {
-		return jobs.Away(errors.New("flow records of this day or the one before went while they were corrected, so their totals stay as they are"), time.Minute)
+		return jobs.Away(errors.New("flow records of this day or the day before went during the correction, so their totals stay as they are"), time.Minute)
 	}
 	return err
 }

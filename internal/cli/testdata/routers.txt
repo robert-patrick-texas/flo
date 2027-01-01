@@ -27,7 +27,7 @@ ROUTER       SITE  STATE      LAST PACKET          RECORDS/S  DAY  PEAK  LOST  C
 s01-wan-r01  S01   reporting  2026-12-26 09:59:40         82   61   410    0%       120
 
 1 router: 1 reporting, 0 silent, 0 never heard.
-RECORDS/S is of the past 5 minutes, DAY the mean and PEAK the busiest 10 seconds of the past day, LOST of the past hour.
+RECORDS/S is of the past 5 minutes, and LOST of the past hour. DAY is the mean of the past day, and PEAK its busiest 10 seconds.
 Times are in America/New_York.
 
 (exit 0)
@@ -37,7 +37,7 @@ router,site,state,last,records_per_second,average,peak,low,peak_at,lost,clock_ms
 s01-wan-r01,S01,reporting,2026-12-26T14:59:40Z,82,61,410,12,2026-12-26T14:10:00Z,0,120,
 (standard error)
 1 router: 1 reporting, 0 silent, 0 never heard.
-RECORDS/S is of the past 5 minutes, DAY the mean and PEAK the busiest 10 seconds of the past day, LOST of the past hour.
+RECORDS/S is of the past 5 minutes, and LOST of the past hour. DAY is the mean of the past day, and PEAK its busiest 10 seconds.
 
 (exit 0)
 
@@ -67,7 +67,7 @@ ACTIVE TIMEOUT, SECONDS    60
 INACTIVE TIMEOUT, SECONDS  15
 SECONDS BETWEEN TEMPLATES  60
 SAMPLING                   off
-METERS LEAVING TRAFFIC     no
+MEASURES LEAVING TRAFFIC   no
 MISSING FIELDS
 FIELDS NOT KNOWN TO FLO    9/12242
 OPTION DATA                interfaces, sampling

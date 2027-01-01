@@ -165,7 +165,7 @@ func Restore(ctx context.Context, h *setup.Host, dir, path string) (m *Manifest,
 	if r.c, err = h.Fit(ctx, work, r.m.Files); err != nil {
 		return nil, "", fmt.Errorf("nothing was changed: %w", err)
 	}
-	h.Out("saves the state of now")
+	h.Out("saves the current state")
 	if saved, err = Create(ctx, h, dir, before, Directory, BeforeRestore); err != nil {
 		return nil, "", fmt.Errorf("nothing was changed: %w", err)
 	}
@@ -177,10 +177,10 @@ func Restore(ctx context.Context, h *setup.Host, dir, path string) (m *Manifest,
 		return nil, saved, fmt.Errorf("the restore stopped half way. %s stand still until a restore ends well: %w", strings.Join(stopped, " and "), err)
 	}
 	if len(r.back) > 0 {
-		h.Out("NOTE: these accounts get back what was taken from them after the backup: the right to sign in, a higher role, or an older password: " + strings.Join(r.back, ", ") + ". Look at each one on the page Users of Admin. To stop one: flo user disable NAME")
+		h.Out("NOTE: these accounts have back what somebody took from them after the backup. It is the right to sign in, a higher role or an older password: " + strings.Join(r.back, ", ") + ". Look at each one under Admin, Users. To stop one: flo user disable NAME")
 	}
 	if err := h.Nights(ctx, r.c); err != nil {
-		h.Out("NOTE: the nightly updates keep the time of before. sudo flo setup gives them that of the backup: " + err.Error())
+		h.Out("NOTE: the nightly updates keep their old time. sudo flo setup gives them the one of the backup: " + err.Error())
 	}
 	if r.sockets != nil {
 		return nil, saved, fmt.Errorf("the backup is in place and flo runs, but not on the addresses for flows that are in it: %w", r.sockets)

@@ -46,7 +46,7 @@ func (s *Store) namesIn(table string) *Set[apitypes.HostNameInput, apitypes.Host
 }
 
 // NoHostName says what is wrong with a name that HostName refuses.
-const NoHostName = "is not a name of a host, such as s01-ph-073.example.com: it has letters or digits, also hyphens, underscores and single dots between its parts, 253 at most, and does not end in .arpa"
+const NoHostName = "is not a name of a host, such as s01-ph-073.example.com. It has 253 characters at most: letters, digits, and between them hyphens, underscores and single dots. It does not end in .arpa"
 
 // HostName brings the name of a host into the form that flo stores and a search looks for: in small letters, without the dot at its end. What a
 // name server says of an address can be anything, so what is no name is refused.

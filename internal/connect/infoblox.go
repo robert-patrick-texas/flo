@@ -116,7 +116,7 @@ func (x *infoblox) read(ctx context.Context) (*model.Import, error) {
 		}
 	}
 	if len(out.Ranges)+len(out.Mistakes) == 0 { // an empty answer would take every range of this source away
-		return nil, fmt.Errorf("the account sees no network in the view %s of Infoblox: look at the option view, and at the rights of the account", x.View)
+		return nil, fmt.Errorf("the account sees no network in the view %s of Infoblox. Look at the option view, and at the rights of the account", x.View)
 	}
 	out.Mistakes = append(x.unused(used), out.Mistakes...)
 	out.Mistakes = out.Mistakes[:min(len(out.Mistakes), maxMistakes)]
@@ -128,7 +128,7 @@ func (x *infoblox) read(ctx context.Context) (*model.Import, error) {
 func (x *infoblox) unused(used map[string]bool) (mistakes []apitypes.FieldProblem) {
 	for _, field := range slices.Sorted(maps.Keys(x.Fields)) {
 		if attribute := x.Fields[field]; !used[attribute] {
-			mistakes = append(mistakes, apitypes.FieldProblem{Field: field, Message: fmt.Sprintf("comes from the attribute %s, and no network in Infoblox has it: correct the option fields, or take %s out of it", attribute, field)})
+			mistakes = append(mistakes, apitypes.FieldProblem{Field: field, Message: fmt.Sprintf("comes from the attribute %s, and no network in Infoblox has it. Correct the option fields, or take %s out of it", attribute, field)})
 		}
 	}
 	return mistakes

@@ -44,7 +44,7 @@ func TestTheTotalsByServerFollowACorrection(t *testing.T) {
 		}
 		return nil
 	}
-	if _, err := r.run(t.Context(), raw, func(float64) {}); err == nil || !strings.Contains(err.Error(), "its totals by server are not") {
+	if _, err := r.run(t.Context(), raw, func(float64) {}); err == nil || !strings.Contains(err.Error(), "Its totals by server are not") {
 		t.Errorf("the job says %v", err)
 	}
 	if a.count(half) == 0 {

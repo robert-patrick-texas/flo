@@ -25,7 +25,7 @@
 
 <Editor title="{main} {name}?" plain danger {main} {said} {onclose} {send} {onsaved}>
 	{#if children}{@render children()}{:else}<p>
-			This cannot be undone. To try it first, disable it: then you can take it back.
+			You cannot undo this. To try it first, disable it: that you can undo.
 		</p>{/if}
 </Editor>
 

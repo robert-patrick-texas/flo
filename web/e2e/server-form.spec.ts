@@ -69,7 +69,7 @@ test('Add, with each kind of Public, asks what it does and then saves', async ({
 	await open(page, '/enterprise-servers');
 	await page.getByRole('button', { name: 'Add a server' }).click();
 	const form = dialog(page);
-	await expect(form).toContainText('counts the days again that still have flow records');
+	await expect(form).toContainText('counts again the days that still have flow records');
 	await form.getByLabel('Name').fill(' Citizen portal ');
 	// A server begins with all ports, and only a protocol that has ports offers some.
 	const ports = row(page, 1).getByLabel('Ports');

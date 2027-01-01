@@ -68,9 +68,9 @@ func (h *Host) OpenSockets(ctx context.Context, c *config.Config) (changed bool,
 		_, back = h.restartSockets(ctx)
 	}
 	if back != nil {
-		return false, errors.Join(err, fmt.Errorf("NO FLOW IS RECEIVED, because the sockets of before do not open either: %w", back))
+		return false, errors.Join(err, fmt.Errorf("NO FLOW IS RECEIVED, because the old sockets do not open either: %w", back))
 	}
-	return false, fmt.Errorf("%w\nThe addresses of before are open again, and flows arrive there. Correct collector.listen with flo config edit", err)
+	return false, fmt.Errorf("%w\nThe old addresses are open again, and flows arrive there. Correct collector.listen with flo config edit", err)
 }
 
 func (h *Host) socketUnit(ctx context.Context, f file, wanted bool) error {

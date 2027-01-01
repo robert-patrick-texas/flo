@@ -114,7 +114,7 @@ func (q *question) plan(k *kept, from, to time.Time) *period {
 		switch {
 		case have <= a:
 		case q.family[0] == hosts5m[0]: // the summary does not have this host
-			p.notes = append(p.notes, "This host is in a range that is newer than the start of this period, and its older records have expired. The period begins at "+pl.day(have)+".")
+			p.notes = append(p.notes, "This host is in a range that is newer than the start of this period. Its older records have expired. The period begins at "+pl.day(have)+".")
 			p.from = have
 		default:
 			p.notes = append(p.notes, "Flows from before "+pl.day(have)+" are counted in the range around each new range: their records have expired.")

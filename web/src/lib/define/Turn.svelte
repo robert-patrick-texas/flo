@@ -59,7 +59,7 @@
 	{:else}
 		<form onsubmit={go}>
 			{#if step === 'delete'}
-				<p><b>Nobody can take this back.</b> {kind.deleted}</p>
+				<p><b>You cannot undo this.</b> {kind.deleted}</p>
 				{#if thing.enabled}<p>To try it first, disable it for a day or more.</p>{/if}
 			{:else}
 				{#if step === 'disable'}<p>{kind.disabled}</p>{/if}

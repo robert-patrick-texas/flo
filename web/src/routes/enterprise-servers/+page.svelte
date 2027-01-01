@@ -179,8 +179,8 @@
 			</button>{/if}
 	</Head>
 	{#if counting}<p class="banner" role="status">
-			flo is counting the stored days by server. Until that is done, an amount can be missing, or be
-			that of before a change.
+			flo is counting the stored days by server. Until that is done, an amount can be missing or
+			old.
 		</p>{/if}
 	<div class="filters">
 		<Find label="Find a name, an address, a tag" bind:value={find} />
@@ -219,8 +219,8 @@
 			})}
 	>
 		<p>
-			This cannot be undone, and its name goes from the traffic of the past too. To keep that,
-			change it and give it an end instead.
+			You cannot undo this. Its name goes from past traffic too. To keep the name there, change the
+			server and give it an end instead.
 		</p>
 	</Remove>
 {/if}

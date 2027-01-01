@@ -7,7 +7,7 @@
 
 <Title
 	title="Interfaces"
-	lead="Traffic counts once, by the role of the interface that it enters by. An interface without a role is in no total."
+	lead="Traffic counts once, by the role of the interface where it enters. An interface without a role is in no total."
 >
 	<a class="control" href={rooted('/admin/imports?kind=interfaces')}>Import a file</a>
 </Title>

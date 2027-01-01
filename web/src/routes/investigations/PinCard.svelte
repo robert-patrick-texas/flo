@@ -70,7 +70,7 @@
 	<footer>
 		<p>
 			Pinned by {pin.by}, {at(pin.at)}.
-			{#if pin.expired}<b>The detail behind it has expired.</b> These are the numbers of then.{/if}
+			{#if pin.expired}<b>The detail behind it has expired.</b> These are the numbers from that time.{/if}
 		</p>
 		<div class="acts">
 			<button

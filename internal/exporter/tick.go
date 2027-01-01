@@ -101,7 +101,7 @@ func (g *Group) minute(m, begin int64) {
 	}
 	if len(g.unsent) == maxUnsent {
 		g.unsent = g.unsent[1:]
-		g.fault(faultUnsent, "the spool has taken no measures for 2 hours, and the oldest are given up: the time before that shows as a time without a collector")
+		g.fault(faultUnsent, "the spool has taken no measures for 2 hours, and flod gives up the oldest. That time shows as a time without a collector")
 	}
 	g.unsent = append(g.unsent, t.health)
 }

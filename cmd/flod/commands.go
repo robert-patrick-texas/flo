@@ -53,7 +53,7 @@ func (f *collector) faults() []string {
 		out = append(out, fmt.Sprintf("the kernel dropped %d packets in the last minute: flod did not read them in time", last.KernelDrops))
 	}
 	if asked, got := f.sockets.Buffer(); got < 2*asked {
-		out = append(out, fmt.Sprintf("the kernel granted a receive buffer of %d MB and not %d MB: run sysctl -w net.core.rmem_max=%d, and restart flo-listen.socket and flod", got/2>>20, asked>>20, asked))
+		out = append(out, fmt.Sprintf("the kernel granted a receive buffer of %d MB and not %d MB. Run sysctl -w net.core.rmem_max=%d, and restart flo-listen.socket and flod", got/2>>20, asked>>20, asked))
 	}
 	if want := f.env.Config().List("collector.listen"); !samePorts(want, f.sockets.Addresses()) {
 		out = append(out, fmt.Sprintf("flod listens on %v, and collector.listen names %v: change flo-listen.socket too", f.sockets.Addresses(), want))

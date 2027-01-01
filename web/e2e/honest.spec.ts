@@ -32,7 +32,7 @@ test('circuits are ranked by what their routers saw, and never by counted traffi
 	await expect(panel(page, 'Circuit: in and out together')).toBeVisible();
 	expect(asked.filter(ofLines).map((q) => q.view)).toContain('interface');
 	await open(page, '/explore/rankings?by=router');
-	await expect(page.getByText('Each flow stands at the router that counted it.')).toBeVisible();
+	await expect(page.getByText('Each flow shows at the router that counted it.')).toBeVisible();
 });
 /** The panel "Two periods" of Compare draws only totals. */
 const path = (q: Schema['Query']): boolean => q.compare !== undefined;
@@ -48,7 +48,7 @@ test('out is explained, and the totals of all sites never stand under another na
 	await open(page, '/explore');
 	const head = page.getByRole('heading', { level: 1 });
 	await expect(head).toContainText('All sites:');
-	await expect(page.getByText('Traffic between two sites stands at the field site')).toBeVisible();
+	await expect(page.getByText('Traffic between two sites shows at the field site')).toBeVisible();
 	const totals = await page.locator('.lead').textContent();
 	let go = (): void => undefined;
 	hold = new Promise((done) => (go = done));

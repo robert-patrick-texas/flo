@@ -8,4 +8,4 @@ export const MEASURED: readonly (Choice & { value: Schema['Measured'] })[] = [
 	{ value: 'leaving', name: 'Where it leaves, on the LANs' }
 ];
 export const measuredHelp =
-	'As it arrives, as a rule. Where it leaves: only for a tunnel or a line without a monitor, on a router that has one with input and output on each LAN.';
+	'As it arrives, as a rule. Where it leaves: only for a tunnel or a line without a monitor. Then each LAN of the router needs a monitor with input and output.';

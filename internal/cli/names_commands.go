@@ -23,8 +23,8 @@ func namesClear(a *App) *cobra.Command {
 	var dry, yes bool
 	c := &cobra.Command{
 		Use: "clear", Short: "Forget looked-up names, so that flo asks again", Args: cobra.NoArgs,
-		Long: "Forget the names that flo looked up, all or those in a range, and for which hosts there was no name. Only an admin can. Given names stay.\n\n" +
-			"With reverse_dns on, flo asks the name servers again for hosts with traffic, also for those that had no name: up to 5,000 every ten minutes. Until then the pages show their addresses.",
+		Long: "Forget the names that flo looked up: all, or those in a range. flo also forgets which hosts had no name. Only an admin can. Given names stay.\n\n" +
+			"With reverse_dns on, flo then asks the name servers again for hosts with traffic, up to 5,000 every ten minutes. It also asks for those that had no name. Until then the pages show their addresses.",
 		Example: "  flo names clear --dry-run\n  flo names clear --range 192.0.2.0/24",
 		RunE:    func(c *cobra.Command, _ []string) error { return a.clearNames(c, inside, dry, yes) },
 	}

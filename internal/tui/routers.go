@@ -247,9 +247,9 @@ func sends(d apitypes.RouterDomain, leaving bool) string {
 	}
 	switch {
 	case d.Egress && !leaving:
-		parts = append(parts, "! also meters what leaves")
+		parts = append(parts, "! also measures what leaves")
 	case leaving && !d.Egress:
-		parts = append(parts, "! does not meter what leaves")
+		parts = append(parts, "! does not measure what leaves")
 	}
 	if len(d.Missing) > 0 {
 		parts = append(parts, "! misses "+strings.Join(d.Missing, ", "))

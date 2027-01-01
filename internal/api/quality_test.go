@@ -157,7 +157,7 @@ func TestTheDryRunOfARebuild(t *testing.T) {
 	b := newBench(t, `time.zone = "America/New_York"`)
 	from := time.Date(2026, 12, 26, 5, 0, 0, 0, time.UTC)
 	e := made[apitypes.Effect](b, b.admin, "POST", "/rebuilds?dry_run=true", apitypes.Rebuild{Kind: "category", From: from, To: from.AddDate(0, 0, 1)})
-	if e.Summary != "Stored flows from 2026-12-26 00:00 to 2026-12-27 00:00 EST are looked at again." {
+	if e.Summary != "flo looks again at the stored flows from 2026-12-26 00:00 to 2026-12-27 00:00 EST." {
 		t.Error(e.Summary)
 	}
 }

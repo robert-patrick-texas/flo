@@ -357,7 +357,7 @@ func shown(d *data) string {
 	if len(out) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("Everybody sees these ranges, but not that they are watched or a threat, because the file gives them a site, a scope or another fact: %s. "+
+	return fmt.Sprintf("Everybody sees these ranges, because the file gives them a site, a scope or another fact. Only operators and admins see that they are watched or a threat: %s. "+
 		"To hide a range, give only its prefix, class, reason and expires.", names(out))
 }
 

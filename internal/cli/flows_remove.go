@@ -18,8 +18,8 @@ func flowsRemove(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use: "remove", Short: "Remove the older flow records for good", Args: cobra.NoArgs,
 		Long: "Remove the flow records of the days before a day, for good, to make space on the disk. Only an admin can.\n\n" +
-			"flo shows first what would go, and asks. Only whole days go, by UTC, and the day of now always stays. The summaries stay too, so totals of sites, ranges and applications reach back as before: --summaries removes their older part as well. " +
-			"A summary by the hour goes by whole months.\n\nflo removes old data by itself after the days in retention.*, and earlier when a limit of the disk is reached. The audit says who removed what, and why.",
+			"flo shows first what would go, and asks. Only whole days go, by UTC, and today always stays. The summaries stay too, so totals of sites, ranges and applications reach back as before. With --summaries, their older part goes too. " +
+			"A summary by the hour goes by whole months.\n\nflo removes old data by itself after the days in retention.*. It does so earlier when the disk reaches a limit. The audit says who removed what, and why.",
 		Example: "  flo flows remove --before 2026-12-20 --dry-run\n  flo flows remove --before 2026-12-20 --reason \"The disk is needed for something else\"",
 		RunE:    func(c *cobra.Command, _ []string) error { return a.removeFlows(c, o, summaries) },
 	}

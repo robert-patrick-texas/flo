@@ -125,7 +125,9 @@
 				body: { name: r.name, shared: r.shared, content: r.content, enabled: !r.enabled }
 			})}
 	>
-		{#if r.enabled}<p>Readers do not see it any more. People who can change it still do.</p>{/if}
+		{#if r.enabled}<p>
+				Read-only accounts do not see it any more. People who can change it still do.
+			</p>{/if}
 	</Editor>
 {/if}
 {#if removing}

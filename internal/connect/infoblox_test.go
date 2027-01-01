@@ -341,7 +341,7 @@ func TestInfobloxSaysWhatFailed(t *testing.T) {
 		{"a view that is not there", func(s *Source) { s.Options = map[string]any{"view": "nowhere"} }, "no network in the view nowhere"},
 		{"no https", func(s *Source) { s.Address = "http://infoblox.example.com" }, "must begin with https://"},
 		{"no password", func(s *Source) { s.Secret = "" }, "needs a user and a password"},
-		{"a wrong option", func(s *Source) { s.Options = map[string]any{"veiw": "default"} }, "the option veiw is not one"},
+		{"a wrong option", func(s *Source) { s.Options = map[string]any{"veiw": "default"} }, "the option veiw does not belong"},
 		{"a wrong field", func(s *Source) { s.Options = map[string]any{"fields": map[string]any{"owner": "Owner"}} }, `the option fields has "owner"`},
 		{"another address", func(s *Source) { s.Address = away.URL }, "gives the password to no other"},
 	} {

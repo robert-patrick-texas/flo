@@ -34,7 +34,7 @@ All others (103): 47.9 TB in, 20.5 TB out, 68.5 TB both
 Total: 59.7 TB in, 25.6 TB out, 85.2 TB both
 From 2026-12-26 00:00:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
 100% covered.
-Traffic between two sites stands at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.
+Traffic between two sites shows at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.
 
 (exit 0)
 
@@ -73,7 +73,7 @@ These are different hosts at the other end. Never add two of these numbers.
 
 $ flo top hosts --measure hosts --with yesterday
 (standard error)
-flo: give --direction in or --direction out to compare numbers of hosts: a host can be in both, so they are never added
+flo: give --direction in or --direction out to compare numbers of hosts. A host can be in both, so flo never adds them
 
 (exit 2)
 
@@ -198,7 +198,7 @@ Total             5.99 TB  2.56 TB  8.55 TB
 
 From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
 100% covered.
-Each flow stands in the row of the router that counted it. Traffic into a site is counted where it enters, often in a data center.
+Each flow is in the row of the router that counted it. Traffic into a site is counted where it enters, often in a data center.
 
 (exit 0)
 
@@ -211,7 +211,7 @@ Total                                                           5.99 TB  2.56 TB
 From 2026-12-26 08:58:00 to 2026-12-26 09:58:00 (America/New_York). Read from the summary by the minute. The newest data is 40s old.
 This is what the routers saw, counted or not. Never add it to a total of the enterprise.
 100% covered.
-Traffic that crosses two data centers stands in both rows, so the total is that of the rows.
+Traffic that crosses two data centers is in both rows, so the total is that of the rows.
 
 (exit 0)
 

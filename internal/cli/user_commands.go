@@ -22,7 +22,7 @@ func newUser(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "user",
 		Short: "Accounts of people, and tokens of programs",
-		Long: "Add, change and delete accounts. Only an admin can. flo makes each new password itself and shows it once, so none stands in the history of a shell.\n" +
+		Long: "Add, change and delete accounts. Only an admin can. flo makes each new password itself and shows it once, so none is in the history of a shell.\n" +
 			"Roles: read-only sees the traffic. operator also changes labels, groups, tags, dashboards and alerts. admin does everything.",
 	}
 	c.AddCommand(userList(a), userAdd(a), userPassword(a), userRole(a), userEnabled(a, true), userEnabled(a, false), userDelete(a), newTokens(a))

@@ -102,13 +102,13 @@ test('disable says what it does first, and what is in use is not deleted', async
 	expect(sent).toHaveLength(2);
 });
 
-test('delete asks once more, and says that nobody can take it back', async ({ page }) => {
+test('delete asks once more, and says that nobody can undo it', async ({ page }) => {
 	await facts(page, '/tags/101', { used_by: [] });
 	const gone = page.waitForRequest((r) => r.method() === 'DELETE');
 	await open(page, '/tags#101');
 	await button(page, 'Delete').click();
 	const dialog = page.getByRole('dialog');
-	await expect(dialog).toContainText('Nobody can take this back.');
+	await expect(dialog).toContainText('You cannot undo this.');
 	await dialog.getByRole('button', { name: 'Delete' }).click();
 	expect((await gone).url()).toMatch(/\/tags\/101\?revision=3$/);
 	await expect(page.getByText('Teams unmarked is deleted.')).toBeVisible();
@@ -243,7 +243,7 @@ test('organizations stand in their tree, and ranges go to one', async ({ page })
 	// One cannot belong to itself or to what is below it.
 	await page.locator('main a[href="#101"]').first().click();
 	await expect(form(page).getByLabel('Belongs to').locator('option')).toHaveText([
-		'Nothing: it stands at the top',
+		'Nothing: it is at the top',
 		'Example partner (partner-a)'
 	]);
 });

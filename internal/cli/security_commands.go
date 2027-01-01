@@ -55,7 +55,7 @@ func fanOut(a *App) *cobra.Command {
 	var s scope
 	order := "hosts"
 	c := &cobra.Command{Use: "fan-out", Short: "List hosts that contact many others, or send unusually much",
-		Long:    "Each host stands there with one hour: the one with the most other hosts, or the one in which it sent the most above its usual value. A low share of answers is the sign of a scan.",
+		Long:    "Each host shows one hour. It is the one with the most other hosts, or the one when it sent the most above usual. A low share of answers is the sign of a scan.",
 		Example: "  flo security fan-out --last 24h\n  flo security fan-out --site S01 --order bytes", Args: cobra.NoArgs}
 	s.flags(a, c)
 	_ = c.Flags().MarkHidden("view") // securityScope refuses it

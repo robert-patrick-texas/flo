@@ -147,7 +147,7 @@ func (j *job) check() error {
 	case len(j.qu.sizes) > 0 && (in.Kind != apitypes.QueryKindRanking || len(in.GroupBy) != 1):
 		return apitypes.NotPossible("A size or a duration belongs to one conversation, so each row must be one.", "Ask for a ranking by conversation alone, or open Conversations.")
 	case in.Kind == apitypes.QueryKindTotal && j.qu.has("data_center"):
-		return apitypes.NotPossible("The data center on the way has no total: traffic that crosses two of them stands in both rows.", "Ask for a ranking. Its total is the sum of the rows.")
+		return apitypes.NotPossible("The data center on the way has no total: traffic that crosses two of them is in both rows.", "Ask for a ranking. Its total is the sum of the rows.")
 	}
 	if in.Kind == apitypes.QueryKindTotal {
 		j.qu.by = nil

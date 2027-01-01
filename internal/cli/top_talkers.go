@@ -22,7 +22,7 @@ func newTopTalkers(a *App) *cobra.Command {
 	var s scope
 	by, limit := "hosts", 0
 	c := &cobra.Command{Use: "talkers", Short: "Show who talks the most, in eight short lists", Args: cobra.NoArgs,
-		Long: "Show who has the most traffic, received and sent the most, has the most packets, connections, clients and destinations, and grew the most.\n\n" +
+		Long: "Show who has the most traffic, who received and who sent the most, and who grew the most. Also show who has the most packets, connections, clients and destinations.\n\n" +
 			"A connection is one pair of addresses and ports with its protocol. Clients are hosts that began one, and destinations are hosts to which one was begun.",
 		Example: "  flo top talkers --last 1h\n  flo top talkers --site S01 --last 24h\n  flo top talkers --by sites --period today --limit 20"}
 	s.flags(a, c)

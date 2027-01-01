@@ -17,7 +17,7 @@ func (e *Engine) reached(ctx context.Context, r *rule, f *found) error {
 		return err
 	}
 	if clients == nil {
-		f.cannot("flo does not know now which servers the Internet reached: it has not counted them yet, or the flow database reads too much. Look at Collector health.")
+		f.cannot("flo does not know now which servers the Internet reached. It has not counted them yet, or the flow database reads too much. Look at Collector health.")
 		for key := range r.open {
 			f.hold[key] = true
 		}

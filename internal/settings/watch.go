@@ -55,7 +55,7 @@ func (s *Store) watch() *Set[apitypes.WatchRangeInput, apitypes.WatchRange] {
 			if within := enterprise(tx.s.Current(), p[0]); within != "" && !in.Confirm && (old == nil || old.Prefix != in.Prefix || old.Class != apitypes.WatchRangeClass(in.Class)) {
 				tx.NeedsApproval(within)
 				if !tx.dry {
-					return apitypes.Problem{Code: "needs_confirm", Status: 422, Title: within, Next: "This is almost always a mistake. To add it all the same, send confirm: true."}
+					return apitypes.Problem{Code: "needs_confirm", Status: 422, Title: within, Next: "This is almost always a mistake. To add it anyway, send confirm: true."}
 				}
 			}
 			in.Confirm = false // it is asked for each time, and never stored

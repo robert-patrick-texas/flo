@@ -116,7 +116,7 @@ func TestNote(t *testing.T) {
 	for _, x := range []struct {
 		page *apitypes.InterfacePage
 		want string
-	}{{short, "sends itself. The counters cover 8.0% of this period"}, {page(new(0.97), new(0.99)), "97% in and 99% out, with framing added. The rest is usual"}, {page(new(0.5), nil), "50% in, with framing added. A part of what goes in is not in the flows"},
+	}{{short, "sends itself. The counters cover 8.0% of this period"}, {page(new(0.97), new(0.99)), "97% in and 99% out, with framing added. The rest is usual"}, {page(new(0.5), nil), "50% in, with framing added. The flows miss a part of what goes in"},
 		{page(new(1.4), new(0.5)), "More than all"}, {page(nil, nil), "nobody knows"}, {&apitypes.InterfacePage{}, "no counters"}} {
 		if got := note(x.page); !strings.Contains(got, x.want) {
 			t.Errorf("%q lacks %q", got, x.want)

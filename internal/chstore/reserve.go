@@ -26,7 +26,7 @@ func (s *Store) makeRoom(ctx context.Context, db *chpool.Pool, step func() error
 		return errors.Join(err, gone)
 	}
 	if err = step(); ch.IsErr(err, proto.ErrNotEnoughSpace) {
-		return fmt.Errorf("the disk of the flow database is full, and flo can remove nothing: remove other files from it, or give it more space: %w", err)
+		return fmt.Errorf("the disk of the flow database is full, and flo can remove nothing. Remove other files from it, or give it more space: %w", err)
 	}
 	return err
 }

@@ -132,10 +132,10 @@ func (m *measured) faults(to, now time.Time) []fault {
 	put(!m.reports(to), fault{"silent", silent, "Look at the router and at the way to flo.", unix(cmp.Or(m.Last, m.QuietFrom))})
 	put(m.Undirected, fault{"missing-field", "It measures both directions, and its records do not say which one they are of. So its totals are wrong.", "Add match flow direction to the flow record of the router.", time.Time{}})
 	put(m.Unmetered && !m.Undirected, fault{"arrival-not-metered", "The router does not measure all that comes in as the settings say. What it leaves out counts nowhere.",
-		"Turn on metering for arriving traffic on that interface. Or say of it that it is measured where its traffic leaves, and give each LAN a monitor with output.", unix(m.UnmeteredFrom)})
-	put(m.Sampling > 1, fault{"sampled", fmt.Sprintf("It meters one packet in %d. Totals are too low by that much.", m.Sampling), "Turn sampling off.", unix(m.SampledFrom)})
+		"Give that interface a monitor with input. Or say in flo that it is measured where its traffic leaves, and give each LAN a monitor with output.", unix(m.UnmeteredFrom)})
+	put(m.Sampling > 1, fault{"sampled", fmt.Sprintf("It measures one packet in %d. Totals are too low by that much.", m.Sampling), "Turn sampling off.", unix(m.SampledFrom)})
 	put(m.LostAll >= lossFault, fault{"losing", fmt.Sprintf("%.1f%% of its records did not arrive, or could not be read.", 100*m.LostAll), "Look at the way to flo, and at the load of the router.", unix(m.LostFrom)})
-	put(m.Extra && !m.Leaves, fault{"egress-metering", "It also meters traffic that leaves. flo leaves those records out of totals.", "Turn off metering for leaving traffic. Or say of the interface that the traffic comes in by that it is measured where it leaves.", unix(m.ExtraFrom)})
+	put(m.Extra && !m.Leaves, fault{"egress-metering", "It also measures traffic that leaves. flo leaves those records out of totals.", "Take the monitor with output away. Or say in flo that the interface where the traffic comes in is measured where it leaves.", unix(m.ExtraFrom)})
 	put(m.Copies > 0, fault{"copies", fmt.Sprintf("%.0f packets came twice, or held flows that another exporter of the router had sent. flo counted each flow once.", m.Copies),
 		"A router sends each packet once. Look for a second exporter in its settings, a mirror port, a device that copies flow packets, or a loop.", unix(m.CopiesFrom)})
 	off := time.Duration(m.ClockMs) * time.Millisecond

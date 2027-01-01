@@ -27,7 +27,7 @@ func newServer(a *App) *cobra.Command {
 		Args:    cobra.ExactArgs(1),
 	}
 	p.flags(c, "24h")
-	oneOf(c, &by, "list", "what to `list` (default sites): who uses it by site, the services that it offers, or the servers that it needs", "sites", "services", "needs")
+	oneOf(c, &by, "list", "what to `list` (default sites): sites that use it, services that it offers, or servers that it needs", "sites", "services", "needs")
 	c.RunE = func(c *cobra.Command, args []string) error {
 		address, err := a.address(c.Context(), args[0])
 		if err != nil {

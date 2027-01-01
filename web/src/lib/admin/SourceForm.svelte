@@ -116,7 +116,7 @@
 				error={bad === null
 					? wrong.of('options.fields')
 					: `Line ${bad} is not a field, = and an attribute.`}
-				help="One on each line, such as site=Site code. The fields are site, scope, class, organization, function, and tag: with a name, such as tag:vlan=VLAN. Without any, the attribute Site holds the site."
+				help="One on each line, such as site=Site code. The fields are site, scope, class, organization, function and tag. A tag has a name too, such as tag:vlan=VLAN. Without any line, the attribute Site holds the site."
 			/>
 		{:else if kind === 'provider'}
 			<Field

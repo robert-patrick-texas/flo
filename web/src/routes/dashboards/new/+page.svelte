@@ -77,7 +77,7 @@
 		{#if from === 'file' && hasNumbers(start.content)}
 			<p class="banner t-attention" role="status">
 				<b>Look at each selection before you save.</b> The file names sites, applications and other things
-				by number, and in another flo the same number is another thing.
+				by number. In another flo, the same number is another thing.
 			</p>
 		{/if}
 		{#key `${from} ${copied}`}<Editor from={start} />{/key}

@@ -22,7 +22,7 @@ func auditClear(a *App) *cobra.Command {
 	var o older
 	c := &cobra.Command{
 		Use: "clear", Short: "Remove old entries for good", Args: cobra.NoArgs,
-		Long: "Remove what is older than a day or a time from the audit and from the log of searches, for good. Only an admin can.\n\n" +
+		Long: "Remove for good what is older than a day or a time. It goes from the audit and from the log of searches. Only an admin can.\n\n" +
 			"The audit gets an entry that says who cleared it, when, how much and why. No clearing removes that one. flo removes all entries by itself after the time in retention.audit_days.",
 		Example: "  flo audit clear --before 2026-06-01 --dry-run\n  flo audit clear --before 2026-06-01 --reason \"Yearly cleanup\"",
 		RunE:    func(c *cobra.Command, _ []string) error { return a.clearAudit(c, o) },

@@ -28,7 +28,7 @@ func (c change) action() string {
 func (c change) question() string {
 	switch {
 	case c.sockets:
-		return "Saved. Restart the services now? Flows that arrive in the next second or two are lost: they go to other addresses, or to a new buffer."
+		return "Saved. Restart the services now? That loses the flows of a second or two, because the addresses or the buffer are new."
 	case len(c.restart) > 0:
 		return "Saved. A restart is needed for " + strings.Join(c.restart, ", ") + ". Restart the services now? No flow is lost."
 	}

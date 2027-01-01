@@ -175,7 +175,7 @@ func TestNoFlowsRemoveNothing(t *testing.T) {
 	}
 	o.Clock.(*model.TestClock).Set(ten.AddDate(0, 0, 40))
 	disk, err := s.Tidy(t.Context())
-	if got := partitionsOf(t, db, "flow"); err != nil || got != "20261224 20261225 20261226" || len(disk.Notes) != 1 || !strings.Contains(disk.Notes[0], "no router sent any, or the clock") {
+	if got := partitionsOf(t, db, "flow"); err != nil || got != "20261224 20261225 20261226" || len(disk.Notes) != 1 || !strings.Contains(disk.Notes[0], "No router sent any, or the clock") {
 		t.Errorf("without new flows %s stays, and flo says %q (%v)", got, disk.Notes, err)
 	}
 }
@@ -202,7 +202,7 @@ func TestTheReserveGoesFirst(t *testing.T) {
 	}
 	tidy()
 	err = s.makeRoom(t.Context(), db, func() error { again := true; return fullOnce(&again) })
-	if err == nil || !strings.Contains(err.Error(), "remove other files from it") {
+	if err == nil || !strings.Contains(err.Error(), "Remove other files from it") {
 		t.Errorf("a disk that stays full says %v", err)
 	}
 }

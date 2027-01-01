@@ -137,7 +137,7 @@
 					/>
 				{/if}
 				<Check
-					label="Keeps the selection and period of now"
+					label="Keeps the current selection and period"
 					help="Else it follows the selection of the dashboard."
 					bind:checked={own}
 				/>

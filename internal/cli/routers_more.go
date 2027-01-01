@@ -103,7 +103,7 @@ func reportTable(x apitypes.RouterReport, zone *time.Location) Table {
 	}
 	t := Table{Upright: true, Columns: []Column{{Name: "router"}, {Name: "domain"}, {Name: "format"}, {Name: "first", Show: at}, {Name: "last", Show: at}, {Name: "records_per_second", Show: showRate}, {Name: "packets_per_second", Show: showRate},
 		{Name: "active_seconds", Title: "ACTIVE TIMEOUT, SECONDS"}, {Name: "idle_seconds", Title: "INACTIVE TIMEOUT, SECONDS"}, {Name: "template_seconds", Title: "SECONDS BETWEEN TEMPLATES"}, {Name: "sampling", Show: sampling},
-		{Name: "egress", Title: "METERS LEAVING TRAFFIC", Show: leaving}, {Name: "missing", Title: "MISSING FIELDS"}, {Name: "unknown", Title: "FIELDS NOT KNOWN TO FLO"}, {Name: "options", Title: "OPTION DATA"}, {Name: "templates"}}}
+		{Name: "egress", Title: "MEASURES LEAVING TRAFFIC", Show: leaving}, {Name: "missing", Title: "MISSING FIELDS"}, {Name: "unknown", Title: "FIELDS NOT KNOWN TO FLO"}, {Name: "options", Title: "OPTION DATA"}, {Name: "templates"}}}
 	for _, d := range x.Domains {
 		var templates []string
 		for _, m := range d.Templates {

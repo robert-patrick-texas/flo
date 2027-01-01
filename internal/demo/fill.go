@@ -63,7 +63,7 @@ func Fill(ctx context.Context, p Place, h How) error {
 		return err
 	}
 	if full {
-		return errors.New("the settings database of the demo is not empty, so nothing was changed: run sudo flo demo, which makes it new")
+		return errors.New("the settings database of the demo is not empty, so nothing was changed. Run sudo flo demo, which makes it new")
 	}
 	if err := db.AcquireFunc(ctx, func(conn *pgxpool.Conn) error {
 		_, err := migrate.Postgres(ctx, conn.Conn(), contract.Postgres)
@@ -155,7 +155,7 @@ func Clear(ctx context.Context, p Place) error {
 		return err
 	}
 	if all > 0 && ours == 0 {
-		return fmt.Errorf("the flow database %s holds something that flo demo did not write, so nothing was changed: name another one in clickhouse.demo_database", p.Flows.Database)
+		return fmt.Errorf("the flow database %s holds something that flo demo did not write, so nothing was changed. Name another one in clickhouse.demo_database", p.Flows.Database)
 	}
 	if err := chdb.Exec(ctx, pool, "DROP DATABASE "+p.Flows.Database+" SYNC"); err != nil {
 		return err
@@ -206,8 +206,8 @@ func room(ctx context.Context, flows *chpool.Pool, keep chstore.Keep, more uint6
 	if err != nil || limit.Counts+more <= limit.Allows {
 		return err
 	}
-	return apitypes.NotPossible("The disk of the flow database has too little space for the demo network.", fmt.Sprintf("flo demo needs %d GB there, and stops a little before the limit retention.%s: "+
-		"soon after, flo would remove real flow records early. Make space on that disk, or raise the limit. If a demo is there, sudo flo demo remove takes it away.", needs>>30, limit.By))
+	return apitypes.NotPossible("The disk of the flow database has too little space for the demo network.", fmt.Sprintf("flo demo needs %d GB there, and stops a little before the limit retention.%s. "+
+		"Soon after that, flo would remove real flow records early. Make space on that disk, or raise the limit. If a demo is there, sudo flo demo remove takes it away.", needs>>30, limit.By))
 }
 
 // writer stores the hours of the story, one batch after the other, as flod does.

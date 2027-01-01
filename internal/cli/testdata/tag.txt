@@ -64,7 +64,7 @@ flo: give --match, or the tag would go on every flow
 
 $ flo tag rebuild teams-unmarked --from 2026-12-14 --to 2026-12-15
 (standard error)
-flo: give --reason: the log keeps it. To look first, give --dry-run
+flo: give --reason: the audit keeps it. To look first, give --dry-run
 
 (exit 2)
 

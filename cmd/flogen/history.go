@@ -19,7 +19,7 @@ func newHistory() *cobra.Command {
 	s, h := new(setup), new(flogen.History)
 	db := chdb.Options{}
 	c := &cobra.Command{Use: "history <scenario>", Short: "Write days of flows into an empty flow database",
-		Long: `Play an hour, and let the flow database repeat it for days: a billion records in minutes, with totals that are known.
+		Long: `Play an hour, and let the flow database repeat it for days. That gives a billion records in minutes, with totals that are known.
 For tests of the pages. The database must be empty: never name the one that flo uses. The password comes from FLOGEN_PASSWORD.`,
 		RunE: func(c *cobra.Command, args []string) error {
 			ctx := c.Context()

@@ -17,7 +17,7 @@
 	let {
 		rows,
 		total,
-		nothing = 'Every enterprise address stands in a known range, at its own site.'
+		nothing = 'Every enterprise address is in a known range, at its own site.'
 	}: Props = $props();
 	type Row = Schema['UnknownTraffic'] & { n: number };
 	const cols: Col<Row>[] = $derived([

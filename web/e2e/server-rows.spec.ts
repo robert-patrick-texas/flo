@@ -22,7 +22,7 @@ test('a pasted list becomes rows, with the ports of the row', async ({ page }) =
 	].entries())
 		await expect(address(row(page, i + 1))).toHaveValue(range);
 	await expect(row(page, 4).getByLabel('Ports')).toHaveValue('443 8000-8100');
-	await expect(dialog(page)).toContainText('counts the days again');
+	await expect(dialog(page)).toContainText('counts again the days');
 	// One address, and a text that is no list, go in as always: the browser puts them there.
 	await paste(address(row(page, 1)), '198.18.100.99');
 	await paste(address(row(page, 1)), 'see the ticket');

@@ -184,7 +184,7 @@ func (e *Engine) moved(ctx context.Context, silent, to time.Time) (string, error
 	if err != nil || count == 0 {
 		return "", err
 	}
-	return "A sender that flo does not know began at about the same time: the router may send from another address now. An admin sees it in the list of waiting senders.", nil
+	return "A sender that flo does not know began at about the same time. The router may send from another address now. An admin sees it in the list of waiting senders.", nil
 }
 
 // read runs one SELECT with the limits and the line of every question. each is called for every row.

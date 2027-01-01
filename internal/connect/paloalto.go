@@ -104,7 +104,7 @@ func ExtractPaloAlto(in io.Reader, now time.Time) (*Extract, error) {
 		}
 	}
 	if total > maxRules {
-		return nil, fmt.Errorf("the configuration gives %d NAT rules, and flo takes %d. Each virtual system and device group gets the rules that it shares with others too: give the effective configuration of one firewall", total, maxRules)
+		return nil, fmt.Errorf("the configuration gives %d NAT rules, and flo takes %d. Each virtual system and device group also gets the rules that it shares with others. Give the effective configuration of one firewall", total, maxRules)
 	}
 	out := &Extract{Format: extractFormat, Made: now.UTC().Truncate(time.Second), Rules: []NATRule{}}
 	for _, stack := range stacks {
@@ -326,7 +326,7 @@ func (r *NATRule) source(s *paSource, n *names, addresses func(...string) []stri
 			r.SourceTo = append(r.SourceTo, addresses(pool.Addresses...)...)
 		}
 	case len(s.Others) > 0:
-		r.LeftOut = append(r.LeftOut, fmt.Sprintf("it changes the source in a way that flo does not know, %.50q: add the addresses that it gives to your ranges with the scope firewall-nat", s.Others[0].XMLName.Local))
+		r.LeftOut = append(r.LeftOut, fmt.Sprintf("it changes the source in a way that flo does not know, %.50q. Add the addresses that it gives to your ranges with the scope firewall-nat", s.Others[0].XMLName.Local))
 	}
 }
 
@@ -352,6 +352,6 @@ func interfaceAddress(r *NATRule, pool *paPool, n *names) []string {
 	if text, ok := literalAddress(text); ok && text != anything {
 		return []string{text}
 	}
-	r.LeftOut = append(r.LeftOut, "it uses the address of the interface "+pool.Interface+", and the rule does not say which: add that address to your ranges with the scope firewall-nat")
+	r.LeftOut = append(r.LeftOut, "it uses the address of the interface "+pool.Interface+", and the rule does not say which. Add that address to your ranges with the scope firewall-nat")
 	return nil
 }

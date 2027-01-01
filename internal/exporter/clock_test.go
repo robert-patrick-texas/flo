@@ -136,7 +136,7 @@ func TestMeasuresThatWaitLiveThroughARestart(t *testing.T) {
 	}
 	r.group.Health = refusing{r.sink}
 	r.run(42, 42+maxUnsent+1, 0)
-	if f := strings.Join(r.group.Faults(), " "); !strings.Contains(f, "the oldest are given up") {
+	if f := strings.Join(r.group.Faults(), " "); !strings.Contains(f, "flod gives up the oldest") {
 		t.Errorf("the faults are %q", f)
 	}
 }

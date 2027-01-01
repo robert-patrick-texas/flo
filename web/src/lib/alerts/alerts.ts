@@ -67,12 +67,12 @@ export const looks = (rules: Looks): boolean =>
 
 /** What stands in place of the alerts when none is open. all: this account sees every alert. */
 export function calm(rules: Looks, all: boolean): string {
-	if (!rules) return 'flo does not know yet whether every rule was looked at.';
+	if (!rules) return 'flo does not know yet whether it looked at every rule.';
 	const { on, blind } = rules;
 	if (on === 0)
 		return 'No rule is on, so flo would not tell you when something breaks. Add one under Rules.';
 	if (blind === 0)
-		return `${all ? 'Every rule was looked at, and none has a cause.' : 'Some alerts are for operators and admins only.'} New alerts show here by themselves.`;
+		return `${all ? 'flo looked at every rule, and none has a cause.' : 'Some alerts are for operators and admins only.'} New alerts show here by themselves.`;
 	const why = 'Look under Rules for the reason.';
 	return blind >= on
 		? `flo cannot judge any rule now, so it does not know whether something is wrong. ${why}`

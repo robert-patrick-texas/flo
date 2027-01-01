@@ -73,7 +73,7 @@ func (s *Server) touched(ctx context.Context, v model.Viewer, p *settings.Previe
 		return nil, nil
 	}
 	if len(c.fresh) > maxFresh {
-		p.Warnings = append(p.Warnings, "The traffic is not worked out: the change adds too many ranges.")
+		p.Warnings = append(p.Warnings, "flo cannot say how much traffic it touches: the change adds too many ranges.")
 		return nil, nil
 	}
 	unknown := func() (*float64, *float64) {

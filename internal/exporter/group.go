@@ -198,7 +198,7 @@ func (g *Group) Receive(d capture.Datagram) {
 func (g *Group) unknown(from netip.Addr, b []byte, at int64, hidden bool) {
 	switch version, full := g.senders.see(from, b, at, hidden); {
 	case full:
-		g.fault(faultSenders, "the list of senders that wait is full, so new routers are missing from it: raise collector.waiting_senders, or ignore the senders that do not belong here")
+		g.fault(faultSenders, "the list of senders that wait is full, so new routers are missing from it. Raise collector.waiting_senders, or ignore the senders that do not belong here")
 	case version != 0:
 		g.strange(from.String(), version)
 	}

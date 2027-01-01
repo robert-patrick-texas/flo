@@ -340,7 +340,7 @@ func TestTheSecretOfAListIsSent(t *testing.T) {
 		{Source{Kind: "provider", Address: server.URL + "/list", User: "flo", Options: option("plain")}, "", ""},
 		{Source{Kind: "as-data", Address: server.URL + "/as", User: "flo", Secret: "made-up"}, "Basic ZmxvOm1hZGUtdXA=", ""},
 		{Source{Kind: "as-data", Address: server.URL + "/moved", Secret: "made-up"}, "Bearer made-up", "gives the password to no other"},
-		{Source{Kind: "as-data", Address: "http://as.example.net/file", Secret: "made-up"}, "", "give an https address"},
+		{Source{Kind: "as-data", Address: "http://as.example.net/file", Secret: "made-up"}, "", "Give an https address"},
 	} {
 		got = ""
 		x.s.Name = "x"

@@ -171,7 +171,7 @@ func (e *Engine) unusual(ctx context.Context, r *rule, f *found) error {
 	}
 	f.settle(key, v, missing && !young)
 	if young {
-		f.cannot("flo does not know yet what is usual at this hour: it needs the flows of the same hour in 2 of the last 4 weeks.")
+		f.cannot("flo does not know yet what is usual at this hour. It needs the flows of the same hour in 2 of the last 4 weeks.")
 	}
 	return nil
 }

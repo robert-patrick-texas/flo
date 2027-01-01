@@ -107,7 +107,7 @@
 			{#if !d.enabled}<p class="off">
 					Disabled{d.disabled_by ? ` by ${d.disabled_by}` : ''}
 				</p>{/if}
-			{#if !d.shared && !d.mine && !d.builtin}<p>flo logs that you open it.</p>{/if}
+			{#if !d.shared && !d.mine && !d.builtin}<p>The audit keeps that you open it.</p>{/if}
 			{#snippet menu()}<Actions of={d} />{/snippet}
 		</Card>
 	{/snippet}

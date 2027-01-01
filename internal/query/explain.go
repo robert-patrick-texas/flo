@@ -124,9 +124,9 @@ func (q *Querier) sighted(ctx context.Context, a netip.Addr, out *model.AddressE
 
 var countsWords = map[model.Role]string{
 	model.RoleNotSet:   "Nobody has set its role. So nothing that arrives here is counted, and Data quality lists it.",
-	model.RoleHosts:    "Every record that arrives here is counted, but those whose next hop faces the hosts at another router of this site, and those from a site behind a firewall.",
-	model.RoleCloud:    "Every record that arrives here is counted, but those whose next hop faces the hosts at another router of this site, and those from a site behind a firewall.",
-	model.RoleFirewall: "A record that arrives here is counted when its source is outside the enterprise, or at a site that lies behind this firewall, but not one whose next hop faces the hosts at another router of this site.",
+	model.RoleHosts:    "Every record that arrives here counts, with two exceptions. One is a record whose next hop faces the hosts at another router of this site. The other is a record from a site behind a firewall.",
+	model.RoleCloud:    "Every record that arrives here counts, with two exceptions. One is a record whose next hop faces the hosts at another router of this site. The other is a record from a site behind a firewall.",
+	model.RoleFirewall: "A record that arrives here counts when its source is outside the enterprise, or at a site behind this firewall. One whose next hop faces the hosts at another router of this site does not.",
 	model.RoleWAN:      "Nothing that arrives here is counted. The router where it entered the network counts it.",
 	model.RoleRouter:   "Nothing that arrives here is counted. The router where it entered the network counts it.",
 	model.RoleTunnel:   "Nothing that arrives here is counted. The router where it entered the network counts it.",
@@ -168,7 +168,7 @@ func (q *Querier) ExplainInterface(ctx context.Context, v model.Viewer, id int64
 	}
 	out := &model.InterfaceExplained{Interface: ix.ref("interface", x.ID), Router: ix.ref("router", x.Router), At: at.UTC(), Role: x.Role.String(), Source: x.Source, Counts: countsWords[x.Role]}
 	if out.Counts += ix.aboutFirewall(x); x.Leaving() {
-		out.Counts += " It is measured where the traffic leaves the router: the records of that count so, and those of its arrival do not."
+		out.Counts += " It is measured where the traffic leaves the router. The records of that count so, and those of its arrival do not."
 	}
 	i := slices.IndexFunc(x.Indexes, func(p model.IndexPeriod) bool { return !at.Before(p.From) && (p.To == nil || at.Before(*p.To)) })
 	if i < 0 {

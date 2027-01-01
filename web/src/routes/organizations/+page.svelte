@@ -39,7 +39,7 @@
 	const parents = $derived((of: Organization | undefined) => {
 		const not = of ? below(items, of.id) : new Set<number>();
 		return [
-			{ value: '', name: 'Nothing: it stands at the top' },
+			{ value: '', name: 'Nothing: it is at the top' },
 			...items
 				.filter((o) => !not.has(o.id))
 				.map((o) => ({ value: String(o.id), name: `${o.name} (${o.code})` }))

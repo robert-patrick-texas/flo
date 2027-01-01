@@ -166,8 +166,8 @@ test('the words, the order and the state change, and the numbers never do', asyn
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(card(page, 'Hosts of S14')).toContainText('The first one is the file server.');
 
-	await page.getByRole('button', { name: 'Take away: What changed' }).click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Take away' }).click();
+	await page.getByRole('button', { name: 'Remove: What changed' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
 	await expect.poll(order).toEqual(['Hosts of S14', 'Traffic of S14']);
 	expect(store.all[0]?.pins.map((p) => p.answer)).toEqual([pins[1]?.answer, pins[0]?.answer]);
 
@@ -204,7 +204,7 @@ test('a read-only account reads, prints and opens, and changes nothing', async (
 		'Change',
 		'Close it',
 		'Delete',
-		'Take away: Traffic of S14',
+		'Remove: Traffic of S14',
 		'Up: Traffic of S14'
 	])
 		await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);

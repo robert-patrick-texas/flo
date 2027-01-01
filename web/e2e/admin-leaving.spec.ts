@@ -133,7 +133,7 @@ test('Data quality names a monitor that is missing or too many', async ({ page }
 		for (const [i, f] of list.items.entries()) f.fault = kinds[i % 2] ?? 'silent';
 	});
 	await open(page, '/quality');
-	await expect(page.getByText('Not metered when leaving').first()).toBeVisible();
+	await expect(page.getByText('Not measured when leaving').first()).toBeVisible();
 	await page.setViewportSize({ width: 390, height: 844 });
 	await noSidewaysScroll(page);
 });

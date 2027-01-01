@@ -55,8 +55,8 @@
 		/>
 		<div role="status" tabindex="-1" bind:this={said}>
 			{#if would === 0}
-				No looked-up name is there. While lookups are on, you can clear all the same: flo then asks
-				again where a name server had no name. Else it waits up to a day.
+				There is no looked-up name. While lookups are on, you can clear anyway: flo then asks again
+				where a name server had no name. Else it waits up to a day.
 			{:else if would !== null}
 				<b>{plural(would, 'looked-up name goes', 'looked-up names go')}.</b> Given names stay. While lookups
 				are on, flo asks again for hosts with traffic.

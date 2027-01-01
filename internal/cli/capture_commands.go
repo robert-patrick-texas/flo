@@ -19,7 +19,7 @@ func newCapture(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "capture",
 		Short: "Write what the routers send to a file",
-		Long: "Write the packets that arrive to a pcap file, to look into a fault or to compare flo with another tool. Run these commands as root on the server of flo.\n" +
+		Long: "Write the packets that arrive to a pcap file. Use it to look into a fault, or to compare flo with another tool. Run these commands as root on the server of flo.\n" +
 			"A capture holds real addresses: treat it like the flows. To read one: /opt/flo/bin/flod read FILE",
 	}
 	collector := a.collector(c, &socket)

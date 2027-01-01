@@ -96,7 +96,7 @@ func ofCollector(c *model.CollectorMinute, daysWanted int) []figure {
 	if c.LimitBy != "" {
 		out = append(out, figure{"flow_limit_bytes", "How much the nearest of the options retention.disk_percent, disk_free and max_size allows.", float64(c.LimitBytes)},
 			figure{"flow_limit_used_bytes", "How much counts against that option.", float64(c.LimitUsed)},
-			figure{"flow_record_days", "Whole days of flow records that are there, without the day of now.", float64(c.RecordDays)},
+			figure{"flow_record_days", "Whole days of flow records that are there, without today.", float64(c.RecordDays)},
 			figure{"flow_record_days_wanted", "Days of flow records that flo keeps when there is space: retention.flow_days.", float64(daysWanted)})
 	}
 	return out

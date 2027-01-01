@@ -54,7 +54,7 @@
 				bind:value={site}
 				options={choices(sites.data, siteName, 'Choose a site', { id: stored })}
 				error={wrong.of('site_id')}
-				help="It only says where a router stands. No report uses it."
+				help="It only says where a router is. No report uses it."
 			/>{/if}
 		{#if old}<Check label="In use" bind:checked={enabled} />{/if}
 	{/snippet}

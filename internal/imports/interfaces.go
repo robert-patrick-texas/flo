@@ -125,7 +125,7 @@ func (c *change) interfaces(ctx context.Context, list []model.ImportedInterface)
 	var since time.Time
 	for _, l := range order {
 		if c.from.file && l.router.InterfacesFrom != "csv" {
-			c.note("These routers name their interfaces themselves or by another source, so an index, a description and a speed from the file last until the next look: %s.", l.router.Name)
+			c.note("These routers name their interfaces themselves or by another source. The next look replaces an index, a description and a speed from the file: %s.", l.router.Name)
 		}
 		if err := c.observe(ctx, l); err != nil {
 			return err

@@ -56,7 +56,7 @@ func (s *Spool) comeBack(ctx context.Context, f *feed) error {
 	if !others { // it may have been on its way when flod ended, and be in some of the tables
 		e := waits[first]
 		s.mu.Lock()
-		s.note(fmt.Sprintf("flod used another spool folder for a while. %d flows that waited in this one since %s can be missing: a part of them may be stored, so flo does not send them again.",
+		s.note(fmt.Sprintf("flod used another spool folder for a while. %d flows that waited in this one since %s can be missing. A part of them may be stored, so flo does not send them again.",
 			e.records, e.first.UTC().Format(time.RFC3339)))
 		s.mu.Unlock()
 		first++

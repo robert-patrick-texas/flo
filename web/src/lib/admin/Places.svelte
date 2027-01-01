@@ -72,7 +72,7 @@
 	key={(r) => String(r.id)}
 	nothing={isRegion
 		? 'No region yet.'
-		: 'No location yet. A location only says where in a site a router stands.'}
+		: 'No location yet. A location only says where in a site a router is.'}
 />
 {#if adding}<PlaceForm {kind} onclose={() => (adding = false)} />{/if}
 {#if editing}<PlaceForm

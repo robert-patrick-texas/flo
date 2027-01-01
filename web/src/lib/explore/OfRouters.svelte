@@ -26,8 +26,8 @@
 	</div>
 {:else}
 	{#if limit === 'noted'}<p>
-			Each flow stands at the router that counted it. Traffic into a site is counted where it
-			enters, often in a data center.
+			Each flow shows at the router that counted it. Traffic into a site is counted where it enters,
+			often in a data center.
 		</p>{/if}
 	{@render children()}
 {/if}

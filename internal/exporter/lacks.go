@@ -29,21 +29,21 @@ const (
 )
 
 var lackWords = [allLacks]string{
-	decode.LackAddress: "Records of the router do not have both full addresses, so flo cannot store them: have it send the source and the destination address of each flow.",
-	decode.LackInput:   "Records of the router have no input interface or no bytes. flo stores them and cannot count them: have it send both.",
-	decode.LackPackets: "Records of the router do not say how many packets they are of. flo stores them and cannot count them: have it send the packets (field 2).",
-	decode.LackTime:    "Records of the router have no start or no end, so nobody knows which minutes they belong to: have it send both, such as collect timestamp absolute first and last.",
-	decode.LackWidth:   "The byte counter of the router has 4 bytes, and a flow was so large that it can have run over: 4.3 GB are missing each time. Set a long one, such as collect counter bytes long.",
-	decode.LackSense:   "A record of the router says an amount that no router can have seen. flo stores such a record and does not count it: look for a newer version of its software.",
-	decode.LackBack:    "A record of the router holds both ways of a conversation. flo reads only the way out, so the way back is missing from the totals: have the router send a record for each way.",
-	lackInputs:         "Most records of the router have the input interface 0, so flo cannot count them: have it send the interface that the traffic arrived on.",
-	lackOrigins:        "Records of what the Internet answers do not say where it came in, or have the input interface 0. The router made them as the traffic left, and flo cannot count them: add match interface input to the flow record of each monitor with output.",
-	lackClock:          "The clock of the router jumped by more than 5 seconds against that of this server, or this server stood still for so long. Nobody knows the times of its flows around that moment, so those minutes are incomplete. When it happens again to this router alone, look at its NTP.",
-	lackTotals:         "Each record of a long transfer has the bytes of all of it, and not those since the last record. So flo counts them again and again: have the router send the amounts of each record (field 1, octetDeltaCount).",
-	lackIdentity:       "Two routers send from one address, and flo cannot tell them apart. Give each one a sending address of its own: look for address translation (NAT) between them and flo.",
-	lackRate:           "The router names a sampler in its records, and does not say how many packets it leaves out. So nobody knows what is missing: turn sampling off.",
-	noDirection:        "The router measures both directions, and its records do not say which one they are of. So its totals are wrong: add match flow direction to its flow record.",
-	sentTwice:          "The router sends the same flows twice, from two exporters or two monitors. flo counts each flow once: remove one of the two from the settings of the router.",
+	decode.LackAddress: "Records of the router lack one or both full addresses, so flo cannot store them. Have the router send the source and the destination address of each flow.",
+	decode.LackInput:   "Records of the router have no input interface or no bytes. flo stores them and cannot count them. Have the router send both.",
+	decode.LackPackets: "Records of the router do not say how many packets they are of. flo stores them and cannot count them. Have the router send the packets (field 2).",
+	decode.LackTime:    "Records of the router have no start or no end, so nobody knows which minutes they belong to. Have the router send both, such as collect timestamp absolute first and last.",
+	decode.LackWidth:   "The byte counter of the router has 4 bytes, and a very large flow can have run over it. Then 4.3 GB are missing each time. Set a long one, such as collect counter bytes long.",
+	decode.LackSense:   "A record of the router says an amount that no router can have seen. flo stores such a record and does not count it. Look for a newer version of its software.",
+	decode.LackBack:    "A record of the router holds both ways of a conversation. flo reads only the way out, so the way back is missing from the totals. Have the router send a record for each way.",
+	lackInputs:         "Most records of the router have the input interface 0, so flo cannot count them. Have the router send the interface that the traffic arrived on.",
+	lackOrigins:        "Records of what the Internet answers do not say where it came in, or have the input interface 0. The router made them as the traffic left, and flo cannot count them. Add match interface input to the flow record of each monitor with output.",
+	lackClock:          "The clock of the router jumped by over 5 seconds against this server, or this server stood still that long. Nobody knows the times of the flows around that moment, so those minutes are incomplete. When it happens again to this router alone, look at its NTP.",
+	lackTotals:         "Each record of a long transfer has the bytes of all of it, and not those since the last record. So flo counts them again and again. Have the router send the amounts of each record (field 1, octetDeltaCount).",
+	lackIdentity:       "Two routers send from one address, and flo cannot tell them apart. Give each one a sending address of its own. Look for address translation (NAT) between them and flo.",
+	lackRate:           "The router names a sampler in its records, and does not say how many packets it leaves out. So nobody knows what is missing. Turn sampling off.",
+	noDirection:        "The router measures both directions, and its records do not say which one they are of. So its totals are wrong. Add match flow direction to its flow record.",
+	sentTwice:          "The router sends the same flows twice, from two exporters or two monitors. flo counts each flow once. Remove one of the two from the settings of the router.",
 }
 
 const (

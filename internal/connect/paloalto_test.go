@@ -145,7 +145,7 @@ func TestSuggestIsCareful(t *testing.T) {
 		{"no zone leads to the Internet", natRule("a", "in", "out", "203.0.113.0/26", "any", "any", ""), nil, nil, ""},
 		{"from any zone", natRule("a", "any", "out", "203.0.113.0/26", "any", "any", "") + users, nil, []string{poolRange}, ""},
 		{"IPv6 prefixes", natRule("a", "in", "out", "2001:db8:1::/48", "any", "any", "<nat-type>nptv6</nat-type>"), nil, nil, "between IPv4 and IPv6"},
-		{"the address of an interface", natRule("a", "in", "out", "any", "any", "any", `<source-translation><dynamic-ip-and-port><interface-address><interface>ethernet1/1</interface></interface-address></dynamic-ip-and-port></source-translation>`), nil, nil, "add that address"},
+		{"the address of an interface", natRule("a", "in", "out", "any", "any", "any", `<source-translation><dynamic-ip-and-port><interface-address><interface>ethernet1/1</interface></interface-address></dynamic-ip-and-port></source-translation>`), nil, nil, "Add that address"},
 	})
 }
 

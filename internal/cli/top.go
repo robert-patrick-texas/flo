@@ -138,7 +138,7 @@ func (r *ranking) run(c *cobra.Command, a *App, what string) error {
 	case !compares && c.Flags().Changed("minimum"):
 		return usage("give --with too: --minimum is about two periods")
 	case compares && r.measure == "hosts" && r.direction == "both":
-		return usage("give --direction in or --direction out to compare numbers of hosts: a host can be in both, so they are never added")
+		return usage("give --direction in or --direction out to compare numbers of hosts. A host can be in both, so flo never adds them")
 	}
 	in, err := r.read(c.Context(), a)
 	if err != nil {
@@ -292,7 +292,7 @@ func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 		out = append(out, "There can be more rows, and flo-api cannot add them up. Give a larger --limit.") // a rate has no rest here
 	}
 	if slices.Contains(q.GroupBy, centers) {
-		out = append(out, "Traffic that crosses two data centers stands in both rows, so the total is that of the rows.")
+		out = append(out, "Traffic that crosses two data centers is in both rows, so the total is that of the rows.")
 	}
 	if answer.BothEnds {
 		out = append(out, tui.BothEnds)
@@ -300,13 +300,13 @@ func rankNotes(answer apitypes.Answer, q apitypes.Query, in asked) []string {
 			out = append(out, "Traffic without a server has no row, and is in the total.")
 		}
 	} else if len(in.Selection) == 0 && in.view == "counted" && q.Measure != apitypes.MeasureHosts && slices.ContainsFunc(q.GroupBy, func(f string) bool { return strings.HasPrefix(f, "near.") }) {
-		out = append(out, "Traffic between two sites stands at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.")
+		out = append(out, "Traffic between two sites shows at the field site, or at its sender where both are of one kind. Choose one, such as --site S02, to see all that it received.")
 	}
 	if slices.Contains(q.GroupBy, "tag") {
 		out = append(out, "A flow can have several tags, so the rows can add up to more than the total.")
 	}
 	if slices.Contains(q.GroupBy, "router") && in.view == "counted" {
-		out = append(out, "Each flow stands in the row of the router that counted it. Traffic into a site is counted where it enters, often in a data center.")
+		out = append(out, "Each flow is in the row of the router that counted it. Traffic into a site is counted where it enters, often in a data center.")
 	}
 	if q.Measure == apitypes.MeasureHosts {
 		out = append(out, "These are different hosts at the other end. Never add two of these numbers.")

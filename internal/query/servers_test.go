@@ -205,7 +205,7 @@ func TestWhenAServerIsCounted(t *testing.T) {
 		t.Errorf("Archive from %s: %v", a.Info.Resolution, both(a.Total))
 	}
 	in.Selection, in.Kind, in.GroupBy, in.Time.To = nil, "ranking", []string{"near.server"}, at(15, 0)
-	if a := ask(t, q, in); a.Info.To != at(14, 20) || !strings.Contains(notes(a), "only up to December 26, 14:20") || !strings.Contains(notes(a), "Archive (not yet)") || !strings.Contains(notes(a), "not known, and it stands under No server") {
+	if a := ask(t, q, in); a.Info.To != at(14, 20) || !strings.Contains(notes(a), "only up to December 26, 14:20") || !strings.Contains(notes(a), "Archive (not yet)") || !strings.Contains(notes(a), "not known, and it shows under No server") {
 		t.Errorf("a chart to %s: %s", a.Info.To, notes(a))
 	}
 	in.Time, in.Compare.With = model.TimeRange{Last: "3h"}, "previous"

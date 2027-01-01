@@ -33,7 +33,7 @@ func (i *Imports) measure(ctx context.Context, p *settings.Preview, e *apitypes.
 		return
 	}
 	if len(p.Fresh) > mostNew || len(ports) > mostNew {
-		e.Warnings = fewer(append(e.Warnings, "The traffic is not worked out: the import has too many new ranges or roles."))
+		e.Warnings = fewer(append(e.Warnings, "flo cannot say how much traffic it touches: the import has too many new ranges or roles."))
 		return
 	}
 	roles := strings.Join(ports, " OR ")

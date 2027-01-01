@@ -280,7 +280,7 @@ func (pl *planner) later(q *question, a int64) {
 	}
 	where := ""
 	if q.has("server") && !q.both {
-		where = ", and it stands under No server"
+		where = ", and it shows under No server"
 	}
 	pl.p.lacks = true
 	pl.p.notes = append(pl.p.notes, "Counted later than this period begins: "+format.Some(all, few)+". What they had before is not known"+where+".")

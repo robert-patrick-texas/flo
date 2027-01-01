@@ -81,7 +81,7 @@ func TestTheListOfChecksums(t *testing.T) {
 		sum + " *flo.deb\r\n":                     "",
 		sum + "  other.deb\n":                     "is not in",
 		sum + "  flo.deb.old\n":                   "is not in",
-		sum + "  flo.deb\n" + sum + "  flo.deb\n": "stands twice",
+		sum + "  flo.deb\n" + sum + "  flo.deb\n": "is twice in",
 		strings.Repeat("b", 64) + "  x/flo.deb\n": "is not in",
 		"": "is not in",
 		sum + "  other.deb\n" + sum + "  flo.deb\nmore\n": "",

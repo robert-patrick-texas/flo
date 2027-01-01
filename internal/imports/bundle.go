@@ -177,7 +177,7 @@ func (r *bundleReader) places() {
 	for i, x := range r.b.Sites {
 		upper := strings.ToUpper(x.Code)
 		if x.key() == "" || x.Code == "" || codes[upper] {
-			r.bad("sites", i, "code", "%q is missing, has no ID, or stands twice", x.Code)
+			r.bad("sites", i, "code", "%q is missing, has no ID, or is there twice", x.Code)
 			continue
 		}
 		if (x.Latitude == nil) != (x.Longitude == nil) {
@@ -195,7 +195,7 @@ func (r *bundleReader) devices() {
 	seen := map[string]bool{}
 	for i, x := range r.b.Devices {
 		if x.key() == "" || x.Name == "" || seen[x.key()] {
-			r.bad("devices", i, "name", "%q has no name or no ID, or stands twice", x.Name)
+			r.bad("devices", i, "name", "%q has no name or no ID, or is there twice", x.Name)
 			continue
 		}
 		seen[x.key()] = true

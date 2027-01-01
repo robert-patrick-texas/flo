@@ -133,7 +133,7 @@ func (s *suggestion) published(at int) {
 	names := addresses(r.Destination)
 	switch {
 	case m.clients == nil:
-		s.note(at, "its clients come from inside, or from a zone that flo does not know as one of the Internet, so it publishes nothing")
+		s.note(at, "its clients come from inside, or from a zone that flo does not know as the Internet. So it publishes nothing")
 	case m.everyDestination:
 		s.note(at, "it changes the destination of all addresses, so there is no public address to name")
 	case r.DestinationNAT == "spread":
@@ -347,7 +347,7 @@ func (s *suggestion) untranslated(at int) {
 			continue
 		}
 		if above := s.translated(at, p); above != "" {
-			s.note(at, "the rule %q above it translates %s or a part of it, so flo does not take that range as free of NAT", above, p)
+			s.note(at, "the rule %q above it translates %s or a part of it, so that range is not free of NAT", above, p)
 			continue
 		}
 		s.scope([]netip.Prefix{p}, model.ScopeRegisteredRaw, "")

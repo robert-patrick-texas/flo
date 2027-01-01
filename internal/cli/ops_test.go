@@ -214,7 +214,7 @@ func TestWhatAChangeNeeds(t *testing.T) {
 	}{
 		{change{}, "Nothing stops", "sudo systemctl reload flod"},
 		{change{restart: []string{"node.name", "api.listen"}}, "A restart is needed for node.name, api.listen.", "force: sudo systemctl restart flod"},
-		{change{sockets: true, restart: []string{"collector.listen"}}, "are lost", "sudo flo setup --yes, and then sudo systemctl restart flod"},
+		{change{sockets: true, restart: []string{"collector.listen"}}, "That loses the flows", "sudo flo setup --yes, and then sudo systemctl restart flod"},
 		{change{restart: []string{"time.zone"}}, "No flow is lost", "sudo flo setup --yes, and then"},
 	} {
 		if q, l := c.change.question(), c.change.later(); !strings.Contains(q, c.question) || !strings.Contains(l, c.later) {

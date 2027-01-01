@@ -51,8 +51,8 @@
 <Panel title="Links to the other tools" ask={links}>
 	<form onsubmit={save}>
 		<p>
-			{'{name}'} stands for the name of the router, {'{interface}'} for the name of the interface, and
-			{'{code}'} for the code of the site.
+			{'{name}'} is the name of the router, {'{interface}'} that of the interface, and {'{code}'} the
+			code of the site.
 		</p>
 		{#each FIELDS as [key, name] (key)}
 			<Field

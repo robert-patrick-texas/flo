@@ -133,7 +133,7 @@ func (m *mistakes) serverEntries(list []apitypes.ServerEntryInput) []apitypes.Se
 	out = slices.CompactFunc(out, func(a, b apitypes.ServerEntryInput) bool { return inPlace(a, b) == 0 })
 	for i := 1; i < len(out); i++ {
 		if a, b := out[i-1], out[i]; a.Public != "other" && b.Public != "other" && SamePart(a, b) {
-			m.add("entries", "%s stands twice, once public and once not", PartText(b))
+			m.add("entries", "%s is there twice, once public and once not", PartText(b))
 		}
 	}
 	if most := maxParts(); len(out) > most {

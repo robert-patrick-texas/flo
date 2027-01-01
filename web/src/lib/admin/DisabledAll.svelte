@@ -82,7 +82,7 @@
 					maxlength={500}
 					bind:value={reason}
 					error={wrong.of('reason')}
-					help="It stands in the audit. What is deleted cannot come back."
+					help="The audit keeps it. What is deleted cannot come back."
 				/>{/if}
 		{:else if wrong.busy}<Waiting rows={4} />{/if}
 		<Buttons

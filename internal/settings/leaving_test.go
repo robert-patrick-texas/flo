@@ -50,7 +50,7 @@ func TestAnInterfaceMeasuredWhereTrafficLeaves(t *testing.T) {
 	in := apitypes.RoleChange{Role: "firewall", Measured: "leaving", Interfaces: []int64{line.Id}, RebuildFrom: time.Now().Add(-time.Hour)}
 	p, err := b.SetRoles(b.ctx, b.admin, in, false)
 	must(t, err)
-	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "on every LAN it needs a monitor with output") {
+	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "every LAN needs a monitor with output") {
 		t.Errorf("the warnings are %q", p.Warnings)
 	}
 	if !b.leaves("Te0/0/1") || b.leaves("Te0/0/0") || b.port("Te0/0/1").Measured != "leaving" {

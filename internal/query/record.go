@@ -164,7 +164,7 @@ func (ix *index) whyMark(f *model.Flow) string {
 	case f.Leaving:
 		counted := *f
 		counted.Leaving = false
-		return ix.whyMark(&counted) + " The router metered it as it left, as the settings ask for this interface."
+		return ix.whyMark(&counted) + " The router measured it as it left, as the settings ask for this interface."
 	case m == model.Outside:
 		return "It was seen outside the firewall. It adds to the outside totals only."
 	case m == model.Counted && r == model.RoleFirewall && f.SrcFacts.Scope.Outside():
@@ -182,7 +182,7 @@ func (ix *index) whyMark(f *model.Flow) string {
 	case r == model.RoleFirewall && gateway != nil && gateway.ID == ix.siteOfRouter(f.Router):
 		return "It arrived from the firewall that " + source.Code + " lies behind, and nobody had said so yet. To count it, count the stored flows of " + source.Code + " again."
 	case r == model.RoleFirewall:
-		return "It arrived from the firewall, but its source is inside the enterprise, at a site that does not lie behind this firewall. What a firewall turns back has counted where it entered."
+		return "It arrived from the firewall, but its source is inside the enterprise and does not lie behind this firewall. What a firewall turns back has counted where it entered."
 	case r == model.RoleWAN:
 		return "It arrived from the WAN. The router where it entered counts it."
 	case r == model.RoleRouter:
@@ -200,9 +200,9 @@ func (ix *index) whyExtra(f *model.Flow) string {
 	leaves := ix.interfaceAt(f.Router, f.InIf, f.Sent()).Leaving()
 	switch {
 	case f.Leaving && !leaves:
-		return "The router metered it as it left. The record of its arrival decides what counts."
+		return "The router measured it as it left. The record of its arrival decides what counts."
 	case f.Leaving && f.Dst.IsMulticast():
-		return "It is multicast, and the router metered it as it left. It can leave by several interfaces, so none of these records counts."
+		return "It is multicast, and the router measured it as it left. It can leave by several interfaces, so none of these records counts."
 	case !f.Leaving && leaves:
 		return "What arrives on this interface is measured where it leaves the router. The record of that decides what counts."
 	}

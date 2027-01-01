@@ -24,7 +24,7 @@ func (w *world) tries(r *Rebuilder, in settings.RoleRebuild) (out Result, n int)
 		if err == nil {
 			return got.(Result), n
 		}
-		if n == 4 || !strings.Contains(err.Error(), "went while they were corrected") {
+		if n == 4 || !strings.Contains(err.Error(), "went during the correction") {
 			w.t.Fatalf("try %d: %v", n, err)
 		}
 	}

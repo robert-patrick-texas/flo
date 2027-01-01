@@ -107,8 +107,8 @@
 				<h1>{headline}</h1>
 				<p class="lead">
 					{#if welcome.data?.demo}
-						The pages show the demo network. This list is about your own, whose flows are stored all
-						the time. To do a step, press Show my own network.
+						The pages show the demo network. This list is about your own network, and flo stores its
+						flows all the time. To do a step, press Show my own network.
 					{:else if next}
 						{next.detail}
 					{:else}
@@ -146,7 +146,7 @@
 				{:else}
 					<p>
 						A made-up company with 40 sites and ten days of traffic. Everybody who uses flo sees it
-						until you turn it off. Your own flows are stored all the time.
+						until you turn it off. flo stores your own flows all the time.
 					</p>
 					<p>First make it on the server, once: <code>sudo flo demo</code></p>
 					<button class="control" disabled={wrong.busy} onclick={() => show(true)}>

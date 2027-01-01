@@ -80,8 +80,8 @@ func TestWhyAFirewallRecordCounts(t *testing.T) {
 	}{
 		{vpnEast, inside, model.RoleFirewall, model.Counted, "the firewall that the site of its source lies behind"},
 		{vpnEast, inside, model.RoleFirewall, model.Kept, "count the stored flows of VPN-EAST again"},
-		{vpnEast, r05, model.RoleFirewall, model.Kept, "a site that does not lie behind this firewall"},
-		{s01, inside, model.RoleFirewall, model.Kept, "a site that does not lie behind this firewall"},
+		{vpnEast, r05, model.RoleFirewall, model.Kept, "does not lie behind this firewall"},
+		{s01, inside, model.RoleFirewall, model.Kept, "does not lie behind this firewall"},
 		{vpnEast, hub, model.RoleHosts, model.Kept, "VPN-EAST lies behind the firewall of DC1, so it counts only as it arrives from there."},
 		{s01, hub, model.RoleHosts, model.Kept, "Its next hop is another router"},
 	} {

@@ -32,7 +32,7 @@
 
 <ChartPanel
 	title="The data center on the way"
-	note="What crosses two of them stands in both"
+	note="What crosses two of them is in both"
 	{height}
 	ask={hubs}
 	{question}

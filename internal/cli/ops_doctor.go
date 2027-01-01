@@ -71,7 +71,7 @@ func newCheck(a *App) *cobra.Command {
 	c.AddCommand(&cobra.Command{
 		Use:   "health",
 		Short: "One line for Nagios and CheckMK",
-		Long: "Prints one line with the worst first, and ends with 0 (OK), 1 (WARNING), 2 (CRITICAL) or 3 (UNKNOWN), as a Nagios plugin does.\n" +
+		Long: "Prints one line with the worst first, as a Nagios plugin does. It ends with 0 (OK), 1 (WARNING), 2 (CRITICAL) or 3 (UNKNOWN).\n" +
 			"Run it each minute, as root.",
 		Example: "  sudo flo check health",
 		Args:    cobra.NoArgs,

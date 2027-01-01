@@ -100,9 +100,9 @@ func checkInterface(ctx context.Context, tx *Tx, old *apitypes.Interface, in *ap
 
 // warnLeaving says what the router must do now, or nothing that comes in there counts.
 func (tx *Tx) warnLeaving(old *apitypes.Interface, role apitypes.InterfaceRole) {
-	tx.Warn("What arrives on %s of %s counts only where the router measures it as it leaves: on every LAN it needs a monitor with output, with the input interface and the direction in its records.", old.Name, old.Router.Name)
+	tx.Warn("What arrives on %s of %s counts only where the router measures it as it leaves. So every LAN needs a monitor with output, and its records need the input interface and the direction.", old.Name, old.Router.Name)
 	if role == "hosts" || role == "cloud" {
-		tx.Warn("%s of %s has the role %s. Measure such an interface as traffic arrives: people there also use the lines and tunnels of the router, which have no monitor with output.", old.Name, old.Router.Name, role)
+		tx.Warn("%s of %s has the role %s. Measure such an interface as traffic arrives. People there also use the lines and tunnels of the router, and those have no monitor with output.", old.Name, old.Router.Name, role)
 	}
 }
 

@@ -340,7 +340,7 @@ func (r *Router) look(d *domain, c *counts, f *model.Flow, note *decode.Note, at
 	r.lack(d, c, lack, at)
 	if f.Leaving && !d.Egress {
 		if d.Egress, d.News = true, true; !both {
-			r.event(d, at, model.EventEgress, "The router also reports traffic as it leaves. flo stores these records and counts none of them: meter arriving traffic only. Or say of the interface that the traffic comes in by that it is measured where it leaves.")
+			r.event(d, at, model.EventEgress, "The router also reports traffic as it leaves. flo stores these records and counts none of them. Take the monitor with output away. Or say in flo that the interface where the traffic comes in is measured where it leaves.")
 		}
 	}
 	c.ends(f, lack)

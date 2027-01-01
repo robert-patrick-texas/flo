@@ -88,7 +88,7 @@
 
 <Title
 	title="Circuits"
-	lead="The lines of each site. A page says how full a line is by the rate that stands here."
+	lead="The lines of each site. A page says how full a line is by the rate that you give here."
 >
 	<button class="control" onclick={() => (editing = 'new')}>Add a circuit</button>
 </Title>

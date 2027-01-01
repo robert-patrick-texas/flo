@@ -143,7 +143,7 @@ func (s *Scenario) check() error {
 	free := int64(0)
 	for _, b := range s.Traffic.Bursts {
 		if b.From < free || b.To <= b.From || b.To > s.Minutes*60 || b.RecordsPerSecond <= s.Traffic.RecordsPerSecond || b.RecordsPerSecond > maxRate {
-			return fmt.Errorf("a burst needs from, a later to inside the scenario, and a rate above the usual one and up to %d. It begins after the one before it", maxRate)
+			return fmt.Errorf("a burst needs from and a later to, both inside the scenario. Its rate is above the usual one, and %d at most. It begins after the one before it", maxRate)
 		}
 		free = b.To
 	}

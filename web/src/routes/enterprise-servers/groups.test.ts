@@ -80,7 +80,7 @@ test('an empty list says why, and what this person can do', () => {
 		'No server is in use. Operators and admins can add one.'
 	);
 	expect(nothing('pay', 'all', 'admin')).toBe(
-		'No server fits "pay". One that has ended stands under Show, Ended.'
+		'No server fits "pay". One that has ended is under Show, Ended.'
 	);
 	expect(nothing('pay', 'ended', 'admin')).toBe('No server fits "pay".');
 	expect(nothing('', 'ended', 'admin')).toBe('No server has ended.');

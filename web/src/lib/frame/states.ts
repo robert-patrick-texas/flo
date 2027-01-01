@@ -37,7 +37,7 @@ export function nothing(terms: readonly Term[], info?: Schema['Info']): string {
 
 /** Where traffic between two sites stands while no place is chosen (contract/query.md, "Near, far, in and out"). */
 export const BETWEEN =
-	'Traffic between two sites stands at the field site, or at its sender where both are of one kind.';
+	'Traffic between two sites shows at the field site, or at its sender where both are of one kind.';
 
 type Silence = Schema['Silence'];
 const time = (at: number, long: boolean): string => (long ? `${day(at)}, ${clock(at)}` : clock(at));

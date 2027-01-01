@@ -54,8 +54,8 @@ func newRestore(a *App) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "restore FILE",
 		Short: "Put a backup back",
-		Long: "Puts the settings database, the files of /etc/flo and the keys of a backup in place of those that are there.\n" +
-			"What people changed since the backup is lost, so flo saves the state of now first, for the way back.\n" +
+		Long: "Puts back the settings database, the files of /etc/flo and the keys from a backup. They take the place of those that are there.\n" +
+			"What people changed since the backup is lost, so flo saves the current state first, for the way back.\n" +
 			"The collector goes on, and stored flows stay. All people must sign in again, and a token that was ended stays ended.\n" +
 			"On a new server, run flo setup first.",
 		Example: "  sudo flo restore " + backup.Directory + "/flo-SERVER-20260102T030405Z.tar.gz",
@@ -69,7 +69,7 @@ func newRestore(a *App) *cobra.Command {
 			if err := a.root("flo restore"); err != nil {
 				return err
 			}
-			if !yes && !a.confirm(c.Context(), "This takes the place of all settings and accounts. The state of now is saved first. Go on?") {
+			if !yes && !a.confirm(c.Context(), "This replaces all settings and accounts. flo saves the current state first. Go on?") {
 				return ExitError{ExitFailed, errors.New("nothing was changed")}
 			}
 			m, saved, err := backup.Restore(c.Context(), a.host(), a.ConfigDir, args[0])
