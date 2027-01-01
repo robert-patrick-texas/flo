@@ -185,6 +185,12 @@ func (r *Runner) next(ctx context.Context) (*job, error) {
 			free = append(free, kind)
 		}
 	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	// The answer is heard also when flo-worker stops meanwhile. Else the database gives the job to nobody: it waits for a minute, and loses a try.
+	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), lost/3)
+	defer stop()
 	j := new(job)
 	err := r.o.DB.QueryRow(ctx, `UPDATE job SET state = 'running', attempts = attempts + 1, progress = 0, error = NULL, started_at = now(), beat_at = now()
 		WHERE id = (SELECT id FROM job WHERE state = 'waiting' AND (run_at <= now() OR run_at > now() + $2::interval) AND kind = ANY($1) ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)

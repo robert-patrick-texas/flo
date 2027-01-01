@@ -70,11 +70,12 @@ func newBench(t *testing.T, options ...string) *bench {
 	if !strings.Contains(strings.Join(options, "\n"), "time.zone") {
 		options = append([]string{`time.zone = "UTC"`}, options...)
 	}
-	text := fmt.Sprintf("settings.directory = %q\nquery.export_directory = %q\n%s\n", filepath.Join(dir, "published"), filepath.Join(dir, "export"), strings.Join(options, "\n"))
+	db := fewConnections(t, testdb.Postgres(t))
+	text := fmt.Sprintf("settings.directory = %q\nquery.export_directory = %q\npostgres.connection = %q\n%s\n", filepath.Join(dir, "published"), filepath.Join(dir, "export"), testdb.ReachPostgres(db), strings.Join(options, "\n"))
 	must(t, os.WriteFile(filepath.Join(dir, "config.toml"), []byte(text), 0o600))
 	c, err := config.Load(dir)
 	must(t, err)
-	b := &bench{t: t, db: fewConnections(t, testdb.Postgres(t)), flows: testdb.ClickHouse(t), clock: new(model.TestClock)}
+	b := &bench{t: t, db: db, flows: testdb.ClickHouse(t), clock: new(model.TestClock)}
 	b.clock.Set(time.Now())
 	sealer, _ := testdb.Keys(t)
 	b.store = settings.New(b.db, settings.Options{Directory: c.Text("settings.directory"), Sealer: sealer})

@@ -135,7 +135,7 @@ func TestTheOptionsAsInTheFile(t *testing.T) {
 			t.Errorf("%s is %q, and its default is %q", o.Key, o.Value, o.Default)
 		}
 	}
-	if o := got["retention.flow_days"]; o.Value != "15" || o.Default != "10" || !strings.HasSuffix(o.From, "config.toml:4") {
+	if o := got["retention.flow_days"]; o.Value != "15" || o.Default != "10" || !strings.HasSuffix(o.From, "config.toml:5") {
 		t.Errorf("%+v", o)
 	}
 }

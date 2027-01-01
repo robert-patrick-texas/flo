@@ -2,6 +2,12 @@
 
 What changed for the people who run and use flo. The newest version comes first.
 
+## Unreleased
+
+### Fixed
+
+- **A job could lose one of its three tries when `flo-worker` stopped in the moment in which it took the job.** It then waited for a minute. Now the job goes back in line at once.
+
 ## 0.5.1 - 2027-01-01
 
 Path shows the whole way sooner again, and the way by each gateway a moment later. **`gateways` is no longer in the answer of `POST /path`, which breaks a script that reads it:** see Additional Notes.
