@@ -39,6 +39,7 @@ reader() { CLICKHOUSE_USER=flo_read CLICKHOUSE_PASSWORD=$(cat /etc/flo/clickhous
 check "the reader reads flows, with limits of its own" reader 'SELECT count() FROM flo.flow SETTINGS max_execution_time = 5'
 refused "the reader writes nothing" reader 'TRUNCATE TABLE flo.flow'
 refused "the reader reads nothing else" reader 'SELECT count() FROM system.query_log'
+check "the reader sees the parts of its own tables alone" is "$(reader "SELECT countIf(database = 'flo') > 0, countIf(NOT startsWith(database, 'flo')) FROM system.parts")" $'1\t0'
 refused "the reader opens no address" reader "SELECT * FROM url('http://127.0.0.1/', LineAsString)"
 refused "the user default is gone" env CLICKHOUSE_USER=default clickhouse-client --host 127.0.0.1 -q 'SELECT 1'
 ports() { awk 'FNR > 1 && $4 == "0A" {print $2}' /proc/net/tcp /proc/net/tcp6; }

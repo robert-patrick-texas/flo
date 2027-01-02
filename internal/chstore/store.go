@@ -40,6 +40,10 @@ type Options struct {
 // Rights are what the user of flod and flo-worker needs beside those on its own database. flo setup gives them, and so does each update.
 var Rights = []string{"SELECT ON system.parts", "SELECT ON system.disks", "SELECT ON system.processes", "SELECT ON system.detached_parts"}
 
+// ReaderRights are what the user of flo-api needs beside reading its own databases: the list of parts says what is new, in a fifth of the time that
+// asking each table takes. ClickHouse shows him only the parts of tables that he may read. Without the right, every answer is the same and slower.
+var ReaderRights = []string{"SELECT ON system.parts"}
+
 // Keep says how many days each kind of data stays, and how much space the flow data may take: see Limit.
 type Keep struct {
 	Flows, Minutes, Hours, RangeHours, Health int

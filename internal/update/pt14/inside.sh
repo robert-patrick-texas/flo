@@ -23,6 +23,7 @@ flows() { ch -q 'SELECT count() FROM flo.flow'; }
 more_flows() { [ "$(flows)" -gt "$1" ]; }
 state() { python3 -Ic 'import json, sys; print(json.load(open("/var/lib/flo/update/state.json"))[sys.argv[1]])' "$1"; }
 rights() { ch -q 'SHOW GRANTS' | grep -c detached_parts; }
+reader_rights() { CLICKHOUSE_USER=flo_read CLICKHOUSE_PASSWORD=$(cat /etc/flo/clickhouse-read.password) clickhouse-client --host 127.0.0.1 -q 'SHOW GRANTS' | grep -c 'system\.parts'; }
 update() { flo self-update "$@" >/root/update.log 2>&1; local code=$?; sed 's/^/      /' /root/update.log; return $code; }
 
 section "GitHub, and flo 90.1.0"
@@ -56,6 +57,7 @@ TOML
 chmod -R a+rX /root/flows && chmod a+x /root
 check "the routers are registered" change 90.1.0 routers /root/flows/settings.json
 check "its flo setup did not give the right that a later release needs" is "$(rights)" 0
+check "nor the one of the reader" is "$(reader_rights)" 0
 first=$(change 90.1.0 site S01)
 check "flod takes them" await 20 in_force
 systemd-run --quiet --unit flows -p Type=exec -p StandardOutput=file:/root/flows.log -p StandardError=file:/root/flows.log \
@@ -82,6 +84,7 @@ check "flows are stored right after it" await 30 more_flows "$before"
 check "the settings from before are there" is "$(pg "SELECT code FROM site WHERE id = $first")" S01
 check "the new tables are there" pg 'SELECT count(*) FROM later'
 check "the update gave the user of ClickHouse that right" is "$(rights)" 1
+check "and the reader the other one" is "$(reader_rights)" 1
 second=$(change 90.2.0 site S02)
 check "the settings file has the higher format" is "$(format_of /var/lib/flo/published/settings.json)" 2
 check "flod takes it" await 20 in_force

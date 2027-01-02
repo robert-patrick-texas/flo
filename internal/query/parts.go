@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/ClickHouse/ch-go/proto"
 
@@ -75,24 +74,10 @@ func (q *Querier) readParts(ctx context.Context, r *reading) {
 	m.mu.Unlock()
 	ctx, stop := context.WithTimeout(ctx, newestTime)
 	defer stop()
-	var all []string
-	for _, t := range slices.Sorted(maps.Keys(tables)) {
-		times := "toUInt64(0) AS since, toUInt64(0) AS until"
-		if tables[t].byTime {
-			times = "toUInt64(toUnixTimestamp(min(time))) AS since, toUInt64(toUnixTimestamp(max(time))) AS until"
-		}
-		all = append(all, "SELECT '"+t+"' AS name, CAST(_part, 'String') AS part, count() AS n, "+times+" FROM "+t+" GROUP BY part")
-	}
-	// A new table counts its parts from 1 again. Its own number stands beside them, as a part without a time.
-	all = append(all, "SELECT name, '"+tablePrefix+"' || toString(uuid), toUInt64(0), toUInt64(0), toUInt64(0) FROM system.tables WHERE database = currentDatabase()",
-		// Parts of the records and of the summaries that went early: the oldest ones first. What comes late can fill such a part again. One
-		// that is still to come went while the clock was ahead, and says nothing of the data of now.
-		"SELECT '"+removedParts+"', CAST(table, 'String'), toUInt64(0), toUInt64(0), toUInt64(toUnixTimestamp(max(until))) FROM removed_part WHERE until <= "+strconv.FormatInt(q.o.Clock.Now().Add(24*time.Hour).Unix(), 10)+" GROUP BY table",
-		"SELECT '"+halfDays+"', '', toUInt64(0), toUInt64(toUnixTimestamp(min(begin))), toUInt64(toUnixTimestamp(max(end))) FROM half_day GROUP BY day")
 	var name, id proto.ColStr
 	var rows, since, until proto.ColUInt64
 	r.parts, r.times, r.removed = map[string][]tablePart{}, map[string]span{}, map[string]int64{}
-	r.err = q.run(ctx, "SELECT name, part, n, since, until FROM ("+strings.Join(all, " UNION ALL ")+") ORDER BY name, part SETTINGS max_threads = 1", &args{},
+	r.err = q.readAll(ctx,
 		proto.Results{{Name: "name", Data: &name}, {Name: "part", Data: &id}, {Name: "n", Data: &rows}, {Name: "since", Data: &since}, {Name: "until", Data: &until}}, func(n int) error {
 			for i := range n {
 				x := span{int64(since.Row(i)) * 1000, int64(until.Row(i)) * 1000}

@@ -117,5 +117,6 @@ Each service has a system user, so that a fault in the one that reads packets fr
   `system.disks`, `system.processes` and `system.detached_parts` (`chstore.Rights`). `flo setup` gives them. The package gives them again
   at each update, before a service starts.
 - `clickhouse.read_user` needs `readonly = 2`, or no `readonly` and only `GRANT SELECT` on the database. With `readonly = 1` every
-  question fails, because each one sets its own limits of time and memory.
+  question fails, because each one sets its own limits of time and memory. `SELECT` on `system.parts` (`chstore.ReaderRights`) makes the pages open
+  sooner: that list says in one place what is new. ClickHouse shows in it only the parts of tables that the user may read.
 - A stored secret goes through `internal/secret`: `flo-api` seals it, and only `flo-worker` opens it.

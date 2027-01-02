@@ -184,7 +184,7 @@ func TestTheSettingsOfClickHouse(t *testing.T) {
 		t.Errorf("%s\n%s", server, users)
 	}
 	_, reader, _ := strings.Cut(users, "<flo_read>\n") // the user, and not the profile
-	if !strings.Contains(reader, "GRANT SELECT ON flo.*") || strings.Contains(reader, "ALL") || strings.Contains(reader, "system.") || !strings.Contains(reader, "<profile>flo_read</profile>") {
+	if !strings.Contains(reader, "GRANT SELECT ON flo.*") || strings.Contains(reader, "ALL") || strings.Count(reader, "system.") != 1 || !strings.Contains(reader, "<query>GRANT SELECT ON system.parts</query>") || !strings.Contains(reader, "<profile>flo_read</profile>") {
 		t.Errorf("the reader may do more than read:\n%s", reader)
 	}
 }

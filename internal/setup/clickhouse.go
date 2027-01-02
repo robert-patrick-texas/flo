@@ -70,16 +70,17 @@ func clickhouseUsers(c *config.Config, write, read string) string {
         <default remove="remove"/>
 `)
 	own := []string{c.Text("clickhouse.database"), c.Text("clickhouse.demo_database")}
-	for _, u := range []struct{ name, password, profile, rights string }{{c.Text("clickhouse.user"), write, "default", "ALL"}, {c.Text("clickhouse.read_user"), read, "flo_read", "SELECT"}} {
+	for _, u := range []struct {
+		name, password, profile, rights string
+		beside                          []string
+	}{{c.Text("clickhouse.user"), write, "default", "ALL", chstore.Rights}, {c.Text("clickhouse.read_user"), read, "flo_read", "SELECT", chstore.ReaderRights}} {
 		fmt.Fprintf(&b, "        <%s>\n            <password_sha256_hex>%x</password_sha256_hex>\n            <networks><ip>127.0.0.1</ip></networks>\n            <profile>%s</profile>\n            <quota>default</quota>\n            <grants>\n",
 			u.name, sha256.Sum256([]byte(u.password)), u.profile)
 		for _, db := range own {
 			fmt.Fprintf(&b, "                <query>GRANT %s ON %s.*</query>\n", u.rights, db)
 		}
-		if u.rights == "ALL" {
-			for _, r := range chstore.Rights {
-				fmt.Fprintf(&b, "                <query>GRANT %s</query>\n", r)
-			}
+		for _, r := range u.beside {
+			fmt.Fprintf(&b, "                <query>GRANT %s</query>\n", r)
 		}
 		fmt.Fprintf(&b, "            </grants>\n        </%s>\n", u.name)
 	}
@@ -157,11 +158,22 @@ func (h *Host) FlowRights(ctx context.Context, c *config.Config) error {
 	return nil
 }
 
-// LacksRights names what the user of flod and flo-worker needs beside its own database, and may not do.
+// LacksRights names what the users of flo need beside their own databases, and may not do.
 func LacksRights(ctx context.Context, c *config.Config) (lacks []string, err error) {
 	ctx, stop := context.WithTimeout(ctx, 10*time.Second)
 	defer stop()
-	o, err := chdb.OptionsFrom(c, false)
+	if lacks, err = lacksOf(ctx, c, false, chstore.Rights); err != nil {
+		return nil, err
+	}
+	reader, err := lacksOf(ctx, c, true, chstore.ReaderRights)
+	for _, r := range reader {
+		lacks = append(lacks, r+" for "+c.Text("clickhouse.read_user"))
+	}
+	return lacks, err
+}
+
+func lacksOf(ctx context.Context, c *config.Config, read bool, rights []string) (lacks []string, err error) {
+	o, err := chdb.OptionsFrom(c, read)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +183,7 @@ func LacksRights(ctx context.Context, c *config.Config) (lacks []string, err err
 		return nil, err
 	}
 	defer pool.Close()
-	for _, r := range chstore.Rights {
+	for _, r := range rights {
 		var has proto.ColUInt8
 		if err := pool.Do(ctx, ch.Query{Body: "CHECK GRANT " + r, Result: proto.Results{{Name: "result", Data: &has}}}); err != nil {
 			return nil, err

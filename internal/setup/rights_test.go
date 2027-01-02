@@ -46,16 +46,21 @@ func TestLacksRights(t *testing.T) {
 	}
 	do("CREATE USER " + name)
 	defer do("DROP USER " + name)
+	do("CREATE USER " + name + "_read")
+	defer do("DROP USER " + name + "_read")
+	do("GRANT SELECT ON " + name + ".* TO " + name + "_read")
 	do("GRANT ALL ON " + name + ".* TO " + name)
 	do("GRANT SELECT ON system.parts, SELECT ON system.disks, SELECT ON system.processes TO " + name) // what an older flo setup gave
-	c := options(t, "[clickhouse]\naddress = \""+os.Getenv("FLO_TEST_CLICKHOUSE")+"\"\nuser = \""+name+"\"\npassword_file = \"\"\ndatabase = \""+name+"\"\n")
+	c := options(t, "[clickhouse]\naddress = \""+os.Getenv("FLO_TEST_CLICKHOUSE")+"\"\nuser = \""+name+"\"\npassword_file = \"\"\nread_user = \""+name+"_read\"\nread_password_file = \"\"\ndatabase = \""+name+"\"\n")
 	expect := func(want ...string) {
 		t.Helper()
 		if lacks, err := LacksRights(t.Context(), c); err != nil || !slices.Equal(lacks, want) {
 			t.Errorf("it lacks %q (%v), not %q", lacks, err, want)
 		}
 	}
-	expect("SELECT ON system.detached_parts")
+	expect("SELECT ON system.detached_parts", "SELECT ON system.parts for "+name+"_read")
 	do("GRANT SELECT ON system.detached_parts TO " + name)
+	expect("SELECT ON system.parts for " + name + "_read")
+	do("GRANT SELECT ON system.parts TO " + name + "_read")
 	expect()
 }

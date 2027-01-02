@@ -46,6 +46,7 @@ release() {
     echo "flo-release namespaces=\"flo-release\" $(cut -d' ' -f1,2 "$work/key.pub")" >"$src/packaging/release-signers"
     if [ "$version" = 90.1.0 ]; then
         replace "$src/internal/chstore/store.go" ', "SELECT ON system.detached_parts"' ''
+        replace "$src/internal/chstore/store.go" 'ReaderRights = []string{"SELECT ON system.parts"}' 'ReaderRights = []string{}'
     else
         replace "$src/internal/model/settings.go" 'SettingsFormat = 1' 'SettingsFormat = 2'
         replace "$src/internal/spool/file.go" $'\tformat = 1' $'\tformat = 2'

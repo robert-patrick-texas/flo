@@ -4,6 +4,10 @@ What changed for the people who run and use flo. The newest version comes first.
 
 ## Unreleased
 
+### Changed
+
+- **Pages open sooner.** Before each group of questions, flo looks at what is new in its tables, and that look takes 5 milliseconds and not 25. With 20 million flow records and 5 people at once, half of all pages open within 0.13 seconds (it was 0.31). For this the user of `clickhouse.read_user` may now see the list of the parts of its own tables. The update gives the right by itself. With a ClickHouse that `flo setup` did not set up, run there: `GRANT SELECT ON system.parts TO flo_read`. Without it everything works as before.
+
 ### Fixed
 
 - **A job could lose one of its three tries when `flo-worker` stopped in the moment in which it took the job.** It then waited for a minute. Now the job goes back in line at once.

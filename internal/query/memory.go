@@ -36,6 +36,8 @@ type memory struct {
 	next *reading
 	turn sync.Mutex        // held by who reads the names of the parts
 	grew map[string]*grown // by table, for the next look. turn holds it
+
+	asksEach bool // flo may not read the list of all parts: see readAll. turn holds it
 }
 
 // said is one answer, or one that is on its way.
