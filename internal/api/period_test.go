@@ -106,7 +106,7 @@ func TestADatabaseThatSaysNothing(t *testing.T) {
 	db, err := pgxpool.New(t.Context(), "postgres://flo@"+l.Addr().String()+"/flo?sslmode=disable")
 	must(t, err)
 	defer db.Close()
-	b.s.Auth = auth.New(db, func() auth.Limits { return auth.LimitsFrom(b.config) })
+	b.s.Auth = auth.NewForTests(db, func() auth.Limits { return auth.LimitsFrom(b.config) })
 	begin := time.Now()
 	b.wants(b.reader, "GET", "/session", nil, http.StatusServiceUnavailable, "database_away")
 	if took := time.Since(begin); took > 2*admitTime {

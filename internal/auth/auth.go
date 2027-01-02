@@ -54,6 +54,12 @@ func New(db *pgxpool.Pool, limits func() Limits) *Auth {
 	return &Auth{db: db, limits: limits, now: time.Now, passwords: newPasswords(usual)}
 }
 
+// NewForTests is New with a hash that costs nothing, and so protects nothing. Hundreds of tests sign people in and are about something else: the
+// real hash would be most of their work. TestNoProgramHasTheCheapHash holds that only tests call this.
+func NewForTests(db *pgxpool.Pool, limits func() Limits) *Auth {
+	return &Auth{db: db, limits: limits, now: time.Now, passwords: newPasswords(cost{memory: 64, passes: 1, threads: 1})}
+}
+
 // Root is who uses the socket on the server itself.
 var Root = model.Viewer{Key: "root", Name: "root", Role: model.Admin}
 

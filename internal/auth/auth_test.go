@@ -41,10 +41,10 @@ func newBench(t *testing.T) *bench {
 	db := testdb.Postgres(t)
 	b := &bench{t: t, clock: new(model.TestClock), store: settings.New(db, settings.Options{Directory: t.TempDir()})}
 	b.clock.Set(time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC))
-	b.Auth = New(db, func() Limits {
+	b.Auth = NewForTests(db, func() Limits {
 		return Limits{Idle: 30 * time.Minute, Lifetime: 12 * time.Hour, PasswordLength: 15, WaitAfter: 5, LongestWait: 30 * time.Second, Trusted: home}
 	})
-	b.now, b.passwords = b.clock.Now, newPasswords(cost{memory: 64, passes: 1, threads: 1})
+	b.now = b.clock.Now
 	b.id = b.account("example-operator", model.Operator)
 	return b
 }
