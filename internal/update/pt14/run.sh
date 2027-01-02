@@ -15,13 +15,13 @@ root=$(cd "$here/../../.." && pwd)
 run=$$
 name=flo-pt14-$run
 image=flo-package-test
-work=$root/dist/pt14.$run
+work=$root/dist/.pt14.$run # Go looks into no folder with a dot: else ./... of a check beside this takes the copies of the source in
 
 # shellcheck disable=SC2329 # the trap calls it
 clean() {
     [ -n "${KEEP:-}" ] || docker rm -f "flo-pt14-${run:?}" >/dev/null 2>&1 || true
     docker rmi "flo-package-test:pt14-${run:?}" >/dev/null 2>&1 || true
-    rm -rf "$root/dist/pt14.${run:?}"
+    rm -rf "$root/dist/.pt14.${run:?}"
 }
 trap clean EXIT
 mkdir -p "$work/tls" "$work/github"
@@ -68,7 +68,7 @@ release 90.1.0
 (cd "$work/tls" && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=Test CA' -keyout ca.key -out ca.pem &&
     openssl req -newkey rsa:2048 -nodes -subj '/CN=api.github.com' -keyout key.pem -out req.pem &&
     openssl x509 -req -in req.pem -CA ca.pem -CAkey ca.key -days 2 -extfile <(echo 'subjectAltName=DNS:api.github.com') -out cert.pem) 2>/dev/null
-rm "$root/dist/pt14.${run:?}/tls/ca.key"
+rm "$root/dist/.pt14.${run:?}/tls/ca.key"
 cp "$here/github.py" "$here/inside.sh" "$work/"
 
 if [ -n "${FLO_TEST_IMAGE:-}" ]; then # as in packaging/tests/run.sh

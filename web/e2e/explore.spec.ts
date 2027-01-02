@@ -62,7 +62,8 @@ test('from the headline to the conversation, and no address stands in the addres
 	page
 }) => {
 	await open(page, '/explore');
-	await settled(page); // the figures beside the headline move the panels down when they come
+	await expect(page.getByRole('rowheader', { name: 'Started at the other end' })).toBeVisible(); // the figures move the panels down when they come
+	await settled(page);
 	const top = (await panel(page, 'Traffic by application').boundingBox())?.y;
 	await panel(page, 'Traffic by application')
 		.getByRole('group', { name: 'Values' })
