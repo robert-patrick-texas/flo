@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -115,7 +116,7 @@ func newSend() *cobra.Command {
 	s, to, rate := new(setup), "", 0
 	c := &cobra.Command{Use: "send <scenario>", Short: "Send the packets to a collector",
 		Long: `Send the packets of all routers over UDP. A scenario is sent as fast as --rate allows, whatever its own time is: flod then
-needs collector.clock = "traffic". With --now it begins with this minute and takes as long as it says.`,
+needs collector.clock = "traffic". With --now it begins with this minute and takes as long as it says. Ctrl-C ends it, and it says what it has sent.`,
 		RunE: func(c *cobra.Command, args []string) error {
 			ports, err := addresses(to)
 			if err != nil {
@@ -136,7 +137,16 @@ needs collector.clock = "traffic". With --now it begins with this minute and tak
 			defer send.Close()
 			put, finish := send.Ahead(c.Context())
 			r.OnPacket = put
-			if err := errors.Join(s.play(c.Context(), r, c.OutOrStdout()), finish()); err != nil {
+			var says bytes.Buffer // kept until the last packet has left: the traffic is made ahead
+			err = errors.Join(s.play(c.Context(), r, &says), finish())
+			if c.Context().Err() != nil { // the truth is that of the whole scenario, so only what has left can be said
+				_, err = fmt.Fprintf(c.OutOrStdout(), "%s, stopped: %d records in %d packets\n", r.Scenario.Name, send.Records, send.Packets)
+				return err
+			}
+			if err != nil {
+				return err
+			}
+			if _, err := says.WriteTo(c.OutOrStdout()); err != nil {
 				return err
 			}
 			if s.now {

@@ -57,8 +57,8 @@ browser tests. `Package` has `make package-test`. `Pages` publishes the document
   `make check` and `make test-db` run with it, and `RACE=` leaves it out. To run it on GitHub at once: `gh workflow run ci.yml -f race=true`.
 - **A commit that changes only texts that no test reads starts `Pages` alone:** those in the first folder, in `docs/` itself, in `docs/development/` and in `docs/screenshots/`. The guides and the design start
   everything, because tests take their commands from there.
-- **`tools/db-part.sh` splits the packages with databases into five parts.** A new package is in the part `others` until somebody names it elsewhere. On GitHub two machines share the part `questions`: the
-  second one runs every test that the first one does not.
+- **`tools/db-part.sh` splits the packages with databases into five parts.** A new package is in the part `others` until somebody names it elsewhere. On GitHub two machines share each of the
+  parts `questions` and `storage`: the second one has all that the first one does not.
 
 ## Where the tests of the pilot live
 

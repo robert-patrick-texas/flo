@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [demo, api, questions-1, questions-2, storage, others] # tools/db-part.sh
+        part: [demo, api, questions-1, questions-2, storage-1, storage-2, others] # tools/db-part.sh
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:

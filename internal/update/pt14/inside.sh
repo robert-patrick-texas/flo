@@ -5,7 +5,12 @@ source /test/lib.sh
 connection="host=/var/run/postgresql dbname=flo options='-c role=flo'"
 # As flo-api would do it. change VERSION site|routers VALUE
 change() { runuser -u flo-worker -- "/pt14/change-$1" "$connection" /var/lib/flo/published "$2" "$3"; }
-release() { cp -r "/pt14/github/v$1" "/srv/github/v$1"; }
+# The notes are the last file of a release that run.sh writes.
+release() {
+    for _ in $(seq 1200); do [ -e "/pt14/github/v$1/notes.md" ] || [ -e /pt14/build.failed ] && break; sleep 0.5; done
+    cp -r "/pt14/github/v$1" "/srv/github/v$1"
+    [ -e "/pt14/github/v$1/notes.md" ] || { fail "$1 was not built"; finish; }
+}
 installed() { is "$(flo --version | cut -d' ' -f2)" "$1"; }
 format_of() { python3 -Ic 'import json, sys; print(json.load(open(sys.argv[1]))["format"])' "$1"; }
 published() { python3 -Ic 'import json; print(json.load(open("/var/lib/flo/published/settings.json"))["version"])'; }
@@ -159,7 +164,11 @@ check "every service runs" running
 
 section "the flows"
 check "the socket was open all the time" is "$(socket_run)" "$socket"
-check "the sender is done" await 400 bash -c '! systemctl is-active -q flows'
+# The traffic went on over every step. Some seconds of it after the last one are enough.
+before=$(flows)
+check "flows are stored after the last update" await 30 more_flows "$before"
+sleep 5
+systemctl stop flows
 sent=$(sed -n 's/.*: \([0-9]*\) records in .*/\1/p' /root/flows.log)
 all_stored() { is "$(flows)" "$sent"; }
 check "all $sent flows are stored, each one once" await 90 all_stored

@@ -77,20 +77,7 @@ async function whole(page: Page, path: string, { wrong, quiet }: ReturnType<type
 		.not.toContainText(/not built|NaN|undefined/, { timeout: 1000 });
 }
 
-for (const theme of THEMES)
-	test(`every page in ${theme}`, async ({ page }) => {
-		await page.addInitScript((name) => localStorage.setItem('flo.theme', name), theme);
-		const seen = watch(page);
-		await signIn(page, '/explore?' + DAY);
-		await expect(page.locator('header').getByText('Demo network')).toBeVisible();
-		const all = [...everybody, ...admin, '/welcome', '/investigations', ...(await things(page))];
-		for (const path of all) {
-			await whole(page, path, seen);
-			await expect(page.locator('html'), path).toHaveAttribute('data-theme', theme);
-			const name = path.replace(/^\//, '').replaceAll(/[^a-z0-9]+/gi, '-');
-			await page.screenshot({ path: `${SHOTS}/${theme}/${name}.png`, fullPage: true });
-		}
-	});
+// The longest one comes first, because the tests run side by side.
 
 /** The pages that a name opens, and how the address of one looks. */
 const KINDS =
@@ -116,7 +103,8 @@ test('each name opens the page of its thing', async ({ page }) => {
 			const key = href.replace(/\?[^#]*/, '');
 			const had = count.get(kind ?? '') ?? 0;
 			// Three of each kind from each page: a list can have thousands.
-			if (!kind || !name || found.has(key) || had >= 3) continue;
+			// "Back" says where somebody came from, and names nothing.
+			if (!kind || !name || name === 'Back' || found.has(key) || had >= 3) continue;
 			count.set(kind, had + 1);
 			found.set(key, { name, on: path });
 		}
@@ -136,6 +124,21 @@ test('each name opens the page of its thing', async ({ page }) => {
 		await expect.soft(page.locator('main'), what).toContainText(word, { timeout: 5000 });
 	}
 });
+
+for (const theme of THEMES)
+	test(`every page in ${theme}`, async ({ page }) => {
+		await page.addInitScript((name) => localStorage.setItem('flo.theme', name), theme);
+		const seen = watch(page);
+		await signIn(page, '/explore?' + DAY);
+		await expect(page.locator('header').getByText('Demo network')).toBeVisible();
+		const all = [...everybody, ...admin, '/welcome', '/investigations', ...(await things(page))];
+		for (const path of all) {
+			await whole(page, path, seen);
+			await expect(page.locator('html'), path).toHaveAttribute('data-theme', theme);
+			const name = path.replace(/^\//, '').replaceAll(/[^a-z0-9]+/gi, '-');
+			await page.screenshot({ path: `${SHOTS}/${theme}/${name}.png`, fullPage: true });
+		}
+	});
 
 test('a host opens its page from every list of hosts', async ({ page }) => {
 	const seen = watch(page);

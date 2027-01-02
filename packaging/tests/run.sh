@@ -29,7 +29,13 @@ clean() {
 trap clean EXIT
 mkdir -p "$work"
 
-if [ -n "${FLO_TEST_PACKAGES:-}" ]; then cp "$FLO_TEST_PACKAGES"/*.deb "$work/"; else "$here/packages.sh" "$work"; fi
+if [ -n "${FLO_TEST_PACKAGES:-}" ]; then
+    cp "$FLO_TEST_PACKAGES"/*.deb "$work/"
+elif [[ " ${tests[*]} " == *" update "* ]]; then
+    "$here/packages.sh" "$work"
+else
+    "$here/packages.sh" "$work" one # only the test "update" takes the later one
+fi
 # The shared tag is the cache of the next build. This run uses a tag of its own, which no other run moves.
 if [ -n "${FLO_TEST_IMAGE:-}" ]; then
     docker tag "$FLO_TEST_IMAGE" "$image:run-$run"

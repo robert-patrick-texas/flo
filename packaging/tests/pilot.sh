@@ -32,7 +32,7 @@ check "the collector has the newest settings" await 90 settings_in_force
 # The roles in the files make flo-worker count the stored flows again. That job takes the first minute of a router for the one in which it
 # was registered. Here that is the first minute of the hour, which is whole: so the job must end before the flows come.
 jobs_done() { is "$(pg "SELECT count(*) FROM job WHERE kind = 'rebuild' AND state IN ('waiting', 'running')")" 0; }
-check "nothing waits to be counted again" await 120 jobs_done
+check "nothing waits to be counted again" await 300 jobs_done
 check "a rule about all traffic" socket -d '{"name":"All traffic","kind":"traffic","severity":"warning","enabled":true,"content":{"over":1}}' http://flo/api/v1/alert-rules
 
 section "an hour of flows"

@@ -63,7 +63,7 @@ release() {
 }
 echo "builds three releases"
 [ -d "$root/web/build" ] || make -C "$root" --silent web-build
-for version in 90.1.0 90.2.0 90.3.0; do release "$version"; done
+release 90.1.0
 
 (cd "$work/tls" && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=Test CA' -keyout ca.key -out ca.pem &&
     openssl req -newkey rsa:2048 -nodes -subj '/CN=api.github.com' -keyout key.pem -out req.pem &&
@@ -76,6 +76,8 @@ if [ -n "${FLO_TEST_IMAGE:-}" ]; then # as in packaging/tests/run.sh
 else
     docker build --quiet --network host -t "$image:cache" -t "$image:pt14-$run" "$root/packaging/container" >/dev/null
 fi
+# The other two are built while the first one is installed. inside.sh waits for each of them.
+(release 90.2.0 && release 90.3.0) >"$work/build.log" 2>&1 || { cat "$work/build.log" >&2; echo failed >"$work/build.failed"; } &
 docker run --detach --name "$name" --privileged --cgroupns=private --network none --tmpfs /run --tmpfs /run/lock \
     -v "$root/packaging/tests:/test:ro" -v "$root/docs/operations:/guides:ro" -v "$work:/pt14:ro" "$image:pt14-$run" >/dev/null
 for _ in $(seq 60); do

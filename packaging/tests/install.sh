@@ -78,7 +78,8 @@ rm -f /etc/nginx/sites-enabled/default
 systemctl restart nginx
 check "the example is right" guide install nginx
 answer() { curl -sk --resolve flo.example.com:443:127.0.0.1 -o /dev/null -D - https://flo.example.com/; }
-check "it answers with TLS, and asks for TLS from now on" bash -c "$(declare -f answer); answer | grep -qi '^strict-transport-security: max-age='"
+# A reload returns before nginx answers by the new settings.
+check "it answers with TLS, and asks for TLS from now on" await 10 bash -c "$(declare -f answer); answer | grep -qi '^strict-transport-security: max-age='"
 rm -f /etc/nginx/sites-enabled/flo
 systemctl stop nginx
 systemctl start test-mirror

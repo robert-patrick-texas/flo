@@ -17,6 +17,8 @@ type Sender struct {
 	Rate int               // records a second at most. 0: no limit
 	Live bool              // a packet waits for its time by the clock of this host
 
+	Packets uint64        // that have left
+	Records uint64        // in them, each one once
 	Refused uint64        // packets that found nobody at the port. They are lost
 	Late    time.Duration // while Live, in the seconds of Judged: the most that a packet left after its second was over
 	Judged  [2]int64      // from and to. The first seconds make good for the late start, and all that is open ends in the last one
@@ -82,6 +84,10 @@ func (s *Sender) Send(ctx context.Context, p Packet) error {
 	}
 	if err != nil && !errors.Is(err, syscall.ECONNREFUSED) {
 		return fmt.Errorf("a packet of %s cannot be sent: %w", p.Router.Name, err)
+	}
+	s.Packets++
+	if !p.Copy {
+		s.Records += uint64(p.Records)
 	}
 	return nil
 }

@@ -178,7 +178,7 @@ def main() -> int:
     every = PARTS | NIGHT if options.night else PARTS
     parts = dict.fromkeys(every, "asked for") if options.all or options.night else chosen(changes(options.base), folders)
     for name, part in every.items():
-        print(f"{'run' if name in parts else 'leave'}: {name}: {parts.get(name) or 'none of its own files changed. ' + part.otherwise}")
+        print(f"{'run' if name in parts else 'leave'}: {name}: {parts.get(name) or 'none of its own files changed. ' + part.otherwise}", flush=True)
     if options.list:
         return 0
     # The night has names and ports of its own, so that it is not in the way of a run by day.
