@@ -2,15 +2,24 @@
 
 What changed for the people who run and use flo. The newest version comes first.
 
-## Unreleased
+## 0.5.2 - 2027-01-02
+
+Pages open sooner, because flo finds out what is new in its tables in a fifth of the time. The update turns this on by itself, and no setting or table changes.
 
 ### Changed
 
-- **Pages open sooner.** Before each group of questions, flo looks at what is new in its tables, and that look takes 5 milliseconds and not 25. With 20 million flow records and 5 people at once, half of all pages open within 0.13 seconds (it was 0.31). For this the user of `clickhouse.read_user` may now see the list of the parts of its own tables. The update gives the right by itself. With a ClickHouse that `flo setup` did not set up, run there: `GRANT SELECT ON system.parts TO flo_read`. Without it everything works as before.
+- **Pages open sooner.** Before each group of questions, flo looks at what is new in its tables. It now takes that from one list that ClickHouse keeps, and no longer asks each table. The look takes 5 milliseconds and not 25. With 20 million flow records and 5 people at once, half of all pages open within 0.13 seconds (it was 0.31), and 95 of 100 within 0.46 (it was 0.65).
 
 ### Fixed
 
 - **A job could lose one of its three tries when `flo-worker` stopped in the moment in which it took the job.** It then waited for a minute. Now the job goes back in line at once.
+
+### Additional Notes
+
+- **The ClickHouse user of `clickhouse.read_user` gets one right more:** `SELECT ON system.parts`, the list of the parts of tables. ClickHouse shows it only the parts of tables that it may read, which are those of flo. `flo setup` and the update give this right.
+- **With a ClickHouse that `flo setup` did not set up,** give the right yourself, and then run `sudo systemctl restart flo-api`. With the usual name of the user that is `GRANT SELECT ON system.parts TO flo_read`. Without it all answers are the same and pages are as fast as before, and `flo doctor` names the right that is missing.
+- **To go back to 0.5.1:** `sudo flo self-update --rollback` works. All settings are then those from before the update, and everybody must sign in again.
+- TypeScript stays at version 6 for now, because the tools of Svelte do not take version 7 yet.
 
 ## 0.5.1 - 2027-01-01
 
