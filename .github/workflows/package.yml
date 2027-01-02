@@ -88,8 +88,10 @@ jobs:
             run: packaging/tests/run.sh backup databases update
           - part: pilot
             run: packaging/tests/run.sh pilot
-          - part: demo
-            run: packaging/tests/run.sh demo
+          - part: demo-1
+            run: packaging/tests/run.sh demo-1
+          - part: demo-2
+            run: packaging/tests/run.sh demo-2
           - part: self-update
             run: internal/update/pt14/run.sh
     runs-on: ubuntu-26.04

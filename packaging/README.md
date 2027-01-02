@@ -32,6 +32,7 @@ who run flo are in [`docs/operations`](../docs/operations/install.md).
 
 - **A block of a guide with the line `<!-- test: NAME -->` before it is run word for word.** Change the guide, and the test changes.
 - `packaging/tests/run.sh backup` runs one test. `KEEP=1` leaves its container.
+- **On GitHub two machines share the browser tests of `demo`:** `run.sh demo-1` runs the longest one, and `run.sh demo-2` all others. Each half fills a demo of its own.
 - The first build of the image fetches about 1 GB. It holds two patches of each database. When a repository drops the older one, the build stops: raise
   the version in `container/Dockerfile`, and in `tests/databases.sh`.
 
