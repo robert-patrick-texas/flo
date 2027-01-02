@@ -6,6 +6,7 @@ export default {
 	testDir: 'e2e-demo',
 	outputDir: 'test-results/demo',
 	timeout: 600_000,
+	expect: { timeout: 60_000 }, // many pages at once on a small machine
 	// Side by side, because these tests only look. All sign in with one name, so flo lets some of them wait for a moment.
 	fullyParallel: true,
 	workers: 4
