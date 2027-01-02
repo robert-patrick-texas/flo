@@ -23,9 +23,14 @@ func used(t *testing.T) *world {
 }
 
 // since gives flo one hour of traffic so many days ago. Without it, in the first hours of a month in UTC, the coverage of the day before makes each period begin
-// at that midnight.
+// at that midnight. It is in the detailed tables too, as real traffic is. Else flo finds that the detail of all days before today is gone, and in the first hours
+// of a day in UTC a period that begins before midnight has none.
 func (w *world) since(days int) {
-	w.sql("INSERT INTO interface_1h (time, router, interface, direction, category, dscp, collector, bytes, packets, flows, batch) SELECT %d, %d, 1, 1, 1, 0, 1, 1, 1, 1, 1", w.end.AddDate(0, 0, -days).Truncate(time.Hour).Unix(), w.router["S01"])
+	at, router := w.end.AddDate(0, 0, -days).Truncate(time.Hour).Unix(), w.router["S01"]
+	for _, table := range []string{"interface_1h", "interface_1m"} {
+		w.sql("INSERT INTO %s (time, router, interface, direction, category, dscp, collector, bytes, packets, flows, batch) SELECT %d, %d, 1, 1, 1, 0, 1, 1, 1, 1, 1", table, at, router)
+	}
+	w.sql("INSERT INTO flow (time, router, start, end, exported, received, bytes, packets, mark) SELECT %[1]d, %[2]d, %[1]d, %[1]d, %[1]d, %[1]d, 1, 1, 1", at, router)
 }
 
 func (w *world) lately() apitypes.Focus { return apitypes.Focus{Time: apitypes.TimeRange{Last: "2h"}} }
